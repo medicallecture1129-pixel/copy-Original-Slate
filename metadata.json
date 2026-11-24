@@ -1,0 +1,6 @@
+{
+  "name": "NotePDF",
+  "description": "Offline-first Android PDF note-taking and annotation studio with Bangla and English UI, PowerPoint-style page sidebar, Open-With in-place saving, OCR, and optional AI study assistance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

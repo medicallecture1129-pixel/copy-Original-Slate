@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Slate</string>
+    <string name="widget_name">Slate Recent &amp; Notes</string>
+    <string name="shortcut_new_pdf_short">New PDF</string>
+    <string name="shortcut_new_pdf_long">Create Blank Note PDF</string>
+    <string name="shortcut_scan_short">Scan Doc</string>
+    <string name="shortcut_scan_long">Scan Document to PDF</string>
+    <string name="shortcut_recent_short">Last File</string>
+    <string name="shortcut_recent_long">Open Last Edited PDF</string>
+</resources>

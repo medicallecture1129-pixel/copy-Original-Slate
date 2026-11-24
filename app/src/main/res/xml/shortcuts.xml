@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_blank_pdf"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_new_pdf_short"
+        android:shortcutLongLabel="@string/shortcut_new_pdf_long">
+        <intent
+            android:action="com.aistudio.notepdf.ACTION_NEW_PDF"
+            android:targetPackage="com.aistudio.notepdf.qrxvkm"
+            android:targetClass="com.example.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="scan_document"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_scan_short"
+        android:shortcutLongLabel="@string/shortcut_scan_long">
+        <intent
+            android:action="com.aistudio.notepdf.ACTION_SCAN"
+            android:targetPackage="com.aistudio.notepdf.qrxvkm"
+            android:targetClass="com.example.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="open_last_file"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_recent_short"
+        android:shortcutLongLabel="@string/shortcut_recent_long">
+        <intent
+            android:action="com.aistudio.notepdf.ACTION_OPEN_LAST"
+            android:targetPackage="com.aistudio.notepdf.qrxvkm"
+            android:targetClass="com.example.MainActivity" />
+    </shortcut>
+</shortcuts>

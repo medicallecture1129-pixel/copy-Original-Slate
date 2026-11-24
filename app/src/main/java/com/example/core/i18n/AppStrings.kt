@@ -1,0 +1,983 @@
+package com.example.core.i18n
+
+import androidx.compose.runtime.staticCompositionLocalOf
+
+enum class AppLanguage { BANGLA, ENGLISH }
+
+interface AppStrings {
+    val appName: String
+    val tagline: String
+    // Bottom nav
+    val navHome: String
+    val navRecent: String
+    val navFavorites: String
+    val navSettings: String
+    // Home & File Manager
+    val homeTitle: String
+    val searchPlaceholder: String
+    val smartFolders: String
+    val smartThisWeek: String
+    val smartFavorites: String
+    val smartLargeFiles: String
+    val smartByTag: String
+    val recycleBin: String
+    val folders: String
+    val files: String
+    val emptyFolderTitle: String
+    val emptyFolderHint: String
+    val newFolder: String
+    val importPdf: String
+    val newBlankPdf: String
+    val pdfFromImages: String
+    val scanDocument: String
+    val sortName: String
+    val sortDate: String
+    val sortSize: String
+    val ascending: String
+    val descending: String
+    val gridView: String
+    val listView: String
+    val selectedCount: (Int) -> String
+    val pagesCount: (Int) -> String
+    // File & folder actions
+    val rename: String
+    val move: String
+    val copy: String
+    val delete: String
+    val duplicate: String
+    val favorite: String
+    val unfavorite: String
+    val share: String
+    val mergePdfs: String
+    val splitPdf: String
+    val compressPdf: String
+    val protectPdf: String
+    val unlockPdf: String
+    val exportImages: String
+    val printPdf: String
+    val versionHistory: String
+    val pinFolder: String
+    val unpinFolder: String
+    val lockFolder: String
+    val unlockFolder: String
+    val changeColor: String
+    val tagsAndNotes: String
+    val setReminder: String
+    val duplicateCheck: String
+    val restore: String
+    val deleteForever: String
+    val emptyRecycleBin: String
+    val cancel: String
+    val confirm: String
+    val save: String
+    val create: String
+    val close: String
+    val undo: String
+    val redo: String
+    val ok: String
+    // Editor & Tools
+    val saveSuccessInternal: String
+    val savedToOriginalFile: String
+    val saveFailedPrefix: String
+    val saveAsCopy: String
+    val openButtonLabel: String
+    val requestWritePermissionMsg: String
+    val openWithReadOnlyUseOpenMsg: String
+    val chooseFileForWrite: String
+    val saveAsFallbackMsg: String
+    val readOnlyMode: String
+    val nightMode: String
+    val presentationMode: String
+    val splitScreenMode: String
+    val addPdfMerge: String
+    val goToPage: String
+    val bookmarksAndToc: String
+    val searchInPdf: String
+    val studySummary: String
+    val flashcards: String
+    val aiAssistant: String
+    val ocrPage: String
+    val audioNotes: String
+    val voiceTyping: String
+    val zoomToWrite: String
+    val quickPenBar: String
+    val ruler: String
+    val protractor: String
+    val gridSnap: String
+    val shapeRecognition: String
+    val palmRejection: String
+    val stylusOnly: String
+    val pageProperties: String
+    val clearPage: String
+    val clearDocument: String
+    val exportNotesOnly: String
+    val crashRecoveryTitle: String
+    val crashRecoveryMessage: String
+    val recoverDraft: String
+    val discardDraft: String
+    // Page Sidebar
+    val thumbnailSidebar: String
+    val addPageBefore: String
+    val addPageAfter: String
+    val addPageEnd: String
+    val importPdfHere: String
+    val duplicatePage: String
+    val rotate90: String
+    val rotate180: String
+    val rotate270: String
+    val exportPage: String
+    val addBookmark: String
+    val copyPage: String
+    val cutPage: String
+    val pastePage: String
+    val deletePagesConfirm: (Int) -> String
+    val cannotDeleteLastPage: String
+    val selectAll: String
+    val deselectAll: String
+    val invertSelection: String
+    val rangeSelect: String
+    val extractPdf: String
+    val sendToFile: String
+    // AI Study
+    val aiConsentTitle: String
+    val aiConsentDesc: String
+    val aiAllowAndSend: String
+    val aiSummarize: String
+    val aiTranslateBnEn: String
+    val aiExplainSimple: String
+    val aiGenerateMcq: String
+    val aiOfflineNotice: String
+    // Settings
+    val settingsTitle: String
+    val themeSection: String
+    val themeLight: String
+    val themeDark: String
+    val themeSystem: String
+    val highContrast: String
+    val languageLabel: String
+    val editorDefaults: String
+    val saveModeLabel: String
+    val saveModeEditable: String
+    val saveModeFlatten: String
+    val autoSaveLabel: String
+    val keepBackupOnReplace: String
+    val stylusSection: String
+    val handwritingSmoothing: String
+    val scribbleToErase: String
+    val oneHandedAndAccess: String
+    val oneHandedMode: String
+    val leftHandedMode: String
+    val largeButtonsMode: String
+    val storageAndBackup: String
+    val clearCache: String
+    val recycleRetention: String
+    val backupZipExport: String
+    val restoreZipImport: String
+    val driveBackupSync: String
+    val appLockSection: String
+    val enableAppLock: String
+    val blockScreenshots: String
+    val aboutSection: String
+    // Study & Recent
+    val recentFiles: String
+    val studyProgress: String
+    val pomodoroTimer: String
+    val startTimer: String
+    val pauseTimer: String
+    val resetTimer: String
+    val knowIt: String
+    val dontKnow: String
+    val flipCard: String
+    val lockPromptTitle: String
+    val enterPin: String
+    val unlockWithBiometric: String
+    val wrongPin: String
+    // Upgrade v2 strings
+    val moreOptions: String
+    val toolsLabel: String
+    val pagesLabel: String
+    val missingSourceFile: String
+    val allFilesPermissionTitle: String
+    val allFilesPermissionMsg: String
+    val grantPermission: String
+    val saveCopyAutomatically: String
+    val savedAutoFallback: String
+    // MozaBook Whiteboard F01-F30 strings
+    val newWhiteboard: String
+    val backgroundPanelTitle: String
+    val treasureBoxTitle: String
+    val myComputerTitle: String
+    val webSplitMode: String
+    val whiteboardMode: String
+    val desktopOverlayMode: String
+    val colorBoardTitle: String
+    val hardTippedPen: String
+    val exportWordDocx: String
+    val exportPptxSlides: String
+    val unsavedExitTitle: String
+    val unsavedExitMessage: String
+    val importingFileWait: String
+    val captureToBoard: String
+    val readAloudTts: String
+    // Spec Save / Export / Workspace / Cloud Sync Strings
+    val saveStatusSaved: String
+    val saveStatusSaving: String
+    val saveStatusUnsaved: String
+    val saveStatusFailed: String
+    val openWithReadOnlySaveAsNotice: String
+    val pptxJpgImageSlideNote: String
+    val crashRecoveryPromptShort: String
+    val sendToDevice: String
+    val largeFileCloudLimitMsg: String
+    val incomingTransferTitle: String
+    val incomingTransferPrompt: (String, String) -> String
+    val downloadAndSave: String
+    val workspaceFolderTitle: String
+    val workspaceFolderPromptDesc: String
+    val chooseWorkspaceFolder: String
+    val syncWorkspaceNow: String
+    val deviceConnectionTitle: String
+    val deviceConnectionDesc: String
+    val googleDriveBackupTitle: String
+    val googleDriveBackupDesc: String
+    val sparkQuotaLabel: String
+    val transferTtlNote: String
+    // New feature strings
+    val grantWriteAccessFile: String
+    val grantFolderAccess: String
+    val fullscreenModeLabel: String
+    val fillOpacityLabel: String
+    val borderWidthLabel: String
+    val textHighlightLabel: String
+    val boxBackgroundLabel: String
+    val boxBorderLabel: String
+    val centerPointLabel: String
+    val incircleLabel: String
+    val circumcircleLabel: String
+    val cropImageLabel: String
+    val applyCropLabel: String
+    val websiteUrlLabel: String
+    val pointOnlyLabel: String
+    val fadeDurationLabel: String
+    val eraserFilterPen: String
+    val eraserFilterHighlighter: String
+    val eraserFilterShape: String
+    val eraserFilterText: String
+    val laserPointerLabel: String
+    val pageLayoutTitle: String
+    val pageColorLabel: String
+    val pageSizeLabel: String
+    val pageOrientationLabel: String
+    val pageTemplateLabel: String
+    val importLabel: String
+    val displayOverlayMode: String
+    val modeLabel: String
+    val applyToNewPagesNote: String
+    // Feature upgrade v3 strings
+    val bringForward: String
+    val sendBackward: String
+    val flipHorizontal: String
+    val flipVertical: String
+    val eraserFilterImage: String
+    val eraserFilterSticker: String
+    val eraserFilterStickyNote: String
+    val eraserFilterLink: String
+    val eraserFilterStamp: String
+    val eraserFilterSignature: String
+    val coverPhotoLabel: String
+    val yesLabel: String
+    val noLabel: String
+    val geometryHelperStyleLabel: String
+    val doneLabel: String
+    val overallOpacityLabel: String
+    val searchMatchCounter: (Int, Int) -> String
+    val exportLabel: String
+    val fitPageToScreen: String
+    val voiceNoteLabel: String
+    val stopwatchLabel: String
+    val timerLabel: String
+    val blinkLabel: String
+    val allFilesAccessTitle: String
+    val allFilesAccessDesc: String
+    val grantAllFilesAccess: String
+    val allFilesAccessGranted: String
+    val renameFileLabel: String
+    val withNotesLabel: String
+    val originalOnlyLabel: String
+    val editingToggleLabel: String
+    val speedLabel: String
+    val recordVoiceHint: String
+    val recordingInProgress: String
+    val reRecordLabel: String
+    val folderIconColorLabel: String
+    val classRecordingLabel: String
+    val classRecordingSetupTitle: String
+    val aspectRatioLabel: String
+    val recordNoiseCancelledAudioLabel: String
+    val startRecordingLabel: String
+    val savingProgressTitle: String
+    val waveHeightLabel: String
+    val customSizeLabel: String
+    val openPowerPointWord: String
+    // 18 Themes & Continuous Voice Dictation
+    val designThemeLabel: String
+    val designThemeDesc: String
+    val themeCatAll: String
+    val themeCatCyber: String
+    val themeCatAurora: String
+    val themeCatNebula: String
+    val themeCatSolar: String
+    val activeThemeBadge: String
+    val voiceListeningContinuous: String
+    val voicePausedLabel: String
+    val voicePauseBtn: String
+    val voiceResumeBtn: String
+    val voiceStopBtn: String
+}
+
+object BanglaStrings : AppStrings {
+    override val appName = "SLATE"
+    override val tagline = "WRITE EVERYTHING • অফলাইন বাংলা + English স্টুডিও"
+    override val navHome = "হোম"
+    override val navRecent = "সাম্প্রতিক"
+    override val navFavorites = "ফেভারিট"
+    override val navSettings = "সেটিংস"
+    override val homeTitle = "ফাইলসমূহ"
+    override val searchPlaceholder = "ফাইল, PDF টেক্সট, ট্যাগ বা নোট খুঁজুন..."
+    override val smartFolders = "স্মার্ট ফোল্ডার"
+    override val smartThisWeek = "এই সপ্তাহে খোলা"
+    override val smartFavorites = "ফেভারিট"
+    override val smartLargeFiles = "বড় ফাইল"
+    override val smartByTag = "ট্যাগ অনুযায়ী"
+    override val recycleBin = " রিসাইকেল বিন"
+    override val folders = "ফোল্ডারসমূহ"
+    override val files = "PDF ফাইলসমূহ"
+    override val emptyFolderTitle = "এখানে কোনো ফাইল বা ফোল্ডার নেই"
+    override val emptyFolderHint = "নতুন নোটবুক, স্ক্যান বা ফোনের PDF/ছবি/Word/PPT খুলতে Open বা + বাটনে ট্যাপ করুন"
+    override val newFolder = "নতুন ফোল্ডার"
+    override val importPdf = "ফাইল খুলুন (PDF / ছবি / Word / PPT)"
+    override val newBlankPdf = "নতুন ফাঁকা PDF / নোটবুক"
+    override val pdfFromImages = "ছবি থেকে নতুন PDF"
+    override val scanDocument = "স্ক্যান থেকে PDF"
+    override val sortName = "নাম"
+    override val sortDate = "তারিখ"
+    override val sortSize = "সাইজ"
+    override val ascending = "ঊর্ধ্বক্রম"
+    override val descending = "নিম্নক্রম"
+    override val gridView = "গ্রিড ভিউ"
+    override val listView = "লিস্ট ভিউ"
+    override val selectedCount: (Int) -> String = { count -> "${toBanglaDigits(count)}টি নির্বাচিত" }
+    override val pagesCount: (Int) -> String = { count -> "${toBanglaDigits(count)} পৃষ্ঠা" }
+    override val rename = "রিনেম"
+    override val move = "মুভ"
+    override val copy = "কপি"
+    override val delete = "ডিলিট"
+    override val duplicate = "ডুপ্লিকেট"
+    override val favorite = "ফেভারিট করুন"
+    override val unfavorite = "ফেভারিট সরান"
+    override val share = "শেয়ার"
+    override val mergePdfs = "মার্জ করুন"
+    override val splitPdf = "ভাগ করুন (Split)"
+    override val compressPdf = "কম্প্রেস"
+    override val protectPdf = "পাসওয়ার্ড প্রোটেক্ট"
+    override val unlockPdf = "পাসওয়ার্ড আনলক"
+    override val exportImages = "ছবি এক্সপোর্ট (PNG/JPG)"
+    override val printPdf = "প্রিন্ট"
+    override val versionHistory = "সংস্করণ ইতিহাস"
+    override val pinFolder = "পিন করুন"
+    override val unpinFolder = "আনপিন করুন"
+    override val lockFolder = "ফোল্ডার লক"
+    override val unlockFolder = "লক সরান"
+    override val changeColor = "রঙ পরিবর্তন"
+    override val tagsAndNotes = "ট্যাগ ও নোট"
+    override val setReminder = "রিমাইন্ডার"
+    override val duplicateCheck = "ডুপ্লিকেট চেক"
+    override val restore = "রিস্টোর"
+    override val deleteForever = "স্থায়ীভাবে ডিলিট"
+    override val emptyRecycleBin = "বিন খালি করুন"
+    override val cancel = "বাতিল"
+    override val confirm = "নিশ্চিত করুন"
+    override val save = "সেভ"
+    override val create = "তৈরি করুন"
+    override val close = "বন্ধ"
+    override val undo = "আনডু"
+    override val redo = "রিডু"
+    override val ok = "ঠিক আছে"
+    override val saveSuccessInternal = "অ্যাপ ফোল্ডারে সেভ হয়েছে"
+    override val savedToOriginalFile = "Saved to original location"
+    override val saveFailedPrefix = "সেভ করা যায়নি: "
+    override val saveAsCopy = "Save as copy"
+    override val openButtonLabel = "Open"
+    override val requestWritePermissionMsg = "মূল ফাইলে লেখা সম্ভব হয়নি। নিচে অনুমতি দিন অথবা \"Save as copy\" ব্যবহার করুন।"
+    override val openWithReadOnlyUseOpenMsg = "এই এক্সটার্নাল ফাইলে সরাসরি সেভের অনুমতি নেই। \"Save as copy\" দিয়ে সেভ করুন।"
+    override val chooseFileForWrite = "স্থায়ী অনুমতি দিন"
+    override val saveAsFallbackMsg = "Save as copy দিয়ে সেভ করুন"
+    override val readOnlyMode = "Read-Only লক"
+    override val nightMode = "নাইট মোড"
+    override val presentationMode = "প্রেজেন্টেশন মোড"
+    override val splitScreenMode = "স্প্লিট স্ক্রিন"
+    override val addPdfMerge = "PDF যোগ / মার্জ"
+    override val goToPage = "পেজে যান"
+    override val bookmarksAndToc = "বুকমার্ক ও সূচিপত্র"
+    override val searchInPdf = "PDF-এ খুঁজুন"
+    override val studySummary = "স্টাডি সামারি"
+    override val flashcards = "ফ্ল্যাশকার্ড"
+    override val aiAssistant = "AI সহায়তা"
+    override val ocrPage = "OCR টেক্সট রূপান্তর"
+    override val audioNotes = "অডিও নোট"
+    override val voiceTyping = "বাংলা ভয়েস টাইপিং"
+    override val zoomToWrite = "জুম করে লিখুন"
+    override val quickPenBar = "কুইক পেন বার"
+    override val ruler = "রুলার"
+    override val protractor = "প্রটেক্টর"
+    override val gridSnap = "গ্রিড ও স্ন্যাপ"
+    override val shapeRecognition = "অটো শেপ রিকগনিশন"
+    override val palmRejection = "পাম রিজেকশন"
+    override val stylusOnly = "শুধু স্টাইলাস মোড"
+    override val pageProperties = "পেজ প্রপার্টি"
+    override val clearPage = "এই পেজ মুছুন"
+    override val clearDocument = "পুরো ডকুমেন্টের অ্যানোটেশন মুছুন"
+    override val exportNotesOnly = "শুধু অ্যানোটেশনসহ/ছাড়া এক্সপোর্ট"
+    override val crashRecoveryTitle = "অসেভড কাজ পাওয়া গেছে"
+    override val crashRecoveryMessage = "আগের সেশনে কিছু অসেভড অ্যানোটেশন ছিল। সেগুলো কি পুনরুদ্ধার করতে চান?"
+    override val recoverDraft = "পুনরুদ্ধার করুন"
+    override val discardDraft = "বাদ দিন"
+    override val thumbnailSidebar = "থাম্বনেইল সাইডবার"
+    override val addPageBefore = "আগে ফাঁকা পেজ যোগ"
+    override val addPageAfter = "পরে ফাঁকা পেজ যোগ"
+    override val addPageEnd = "শেষে ফাঁকা পেজ যোগ"
+    override val importPdfHere = "এখানে অন্য PDF যোগ"
+    override val duplicatePage = "পেজ ডুপ্লিকেট"
+    override val rotate90 = "৯০° ঘোরান"
+    override val rotate180 = "১৮০° ঘোরান"
+    override val rotate270 = "২৭০° ঘোরান"
+    override val exportPage = "এই পেজ এক্সপোর্ট"
+    override val addBookmark = "বুকমার্ক যোগ"
+    override val copyPage = "পেজ কপি"
+    override val cutPage = "পেজ কাট"
+    override val pastePage = "পেজ পেস্ট"
+    override val deletePagesConfirm: (Int) -> String = { count -> "${toBanglaDigits(count)}টি পেজ ডিলিট হবে। আপনি কি নিশ্চিত?" }
+    override val cannotDeleteLastPage = "শেষ একটি পেজ ডিলিট করা যাবে না (PDF ফাঁকা থাকতে পারে না)।"
+    override val selectAll = "সব নির্বাচন"
+    override val deselectAll = "নির্বাচন বাতিল"
+    override val invertSelection = "উল্টো নির্বাচন"
+    override val rangeSelect = "রেঞ্জ সিলেক্ট"
+    override val extractPdf = "নতুন PDF এক্সট্র্যাক্ট"
+    override val sendToFile = "অন্য ফাইলে পাঠান"
+    override val aiConsentTitle = "অফলাইন স্টাডি সহায়তা ও গোপনীয়তা"
+    override val aiConsentDesc = "সব তথ্য আপনার ফোনে অফলাইনেই প্রক্রিয়াজাত হয়।"
+    override val aiAllowAndSend = "চালু করুন"
+    override val aiSummarize = "সারসংক্ষেপ"
+    override val aiTranslateBnEn = "বাংলা ↔ ইংরেজি অনুবাদ"
+    override val aiExplainSimple = "সহজ ব্যাখ্যা"
+    override val aiGenerateMcq = "MCQ প্রশ্ন তৈরি"
+    override val aiOfflineNotice = "সব স্টাডি সহায়তা অফলাইনেই কাজ করে।"
+    override val settingsTitle = "সেটিংস"
+    override val themeSection = "থিম ও ভাষা"
+    override val themeLight = "লাইট"
+    override val themeDark = "ডার্ক"
+    override val themeSystem = "সিস্টেম"
+    override val highContrast = "হাই-কন্ট্রাস্ট থিম"
+    override val languageLabel = "অ্যাপের ভাষা"
+    override val editorDefaults = "এডিটর ও সেভ সেটিংস"
+    override val saveModeLabel = "অ্যানোটেশন সেভ মোড"
+    override val saveModeEditable = "Editable (স্ট্যান্ডার্ড অবজেক্ট)"
+    override val saveModeFlatten = "Flatten (পেজের সাথে মিশিয়ে ফেলা)"
+    override val autoSaveLabel = "অটো-সেভ"
+    override val keepBackupOnReplace = "মূল ফাইল রিপ্লেসের আগে ব্যাকআপ রাখুন"
+    override val stylusSection = "স্টাইলাস ও লেখা"
+    override val handwritingSmoothing = "হাতের লেখা স্মুথিং"
+    override val scribbleToErase = "আঁচড় কেটে মোছা (Scribble to Erase)"
+    override val oneHandedAndAccess = "একহাতে ব্যবহার ও অ্যাক্সেসিবিলিটি"
+    override val oneHandedMode = "একহাতে ব্যবহার মোড (নিচে টুলবার)"
+    override val leftHandedMode = "বাম-হাতি লেআউট"
+    override val largeButtonsMode = "বড় বাটন মোড"
+    override val storageAndBackup = "স্টোরেজ, ক্যাশ ও ব্যাকআপ"
+    override val clearCache = "ক্যাশ পরিষ্কার করুন"
+    override val recycleRetention = "রিসাইকেল বিন সময়সীমা"
+    override val backupZipExport = "সম্পূর্ণ ZIP ব্যাকআপ এক্সপোর্ট"
+    override val restoreZipImport = "ZIP ব্যাকআপ থেকে রিস্টোর"
+    override val driveBackupSync = "Google Drive / ক্লাউড ব্যাকআপ"
+    override val appLockSection = "নিরাপত্তা ও অ্যাপ লক"
+    override val enableAppLock = "অ্যাপ লক (পিন / বায়োমেট্রিক)"
+    override val blockScreenshots = "স্ক্রিনশট ও Recent Apps প্রিভিউ বন্ধ"
+    override val aboutSection = "অ্যাপ সম্পর্কে"
+    override val recentFiles = "সাম্প্রতিক ফাইল (শেষ ২০টি)"
+    override val studyProgress = "পড়ার অগ্রগতি ও সাপ্তাহিক রিপোর্ট"
+    override val pomodoroTimer = "পোমোডোরো স্টাডি টাইমার"
+    override val startTimer = "শুরু"
+    override val pauseTimer = "বিরতি"
+    override val resetTimer = "রিসেট"
+    override val knowIt = "জানি"
+    override val dontKnow = "জানি না"
+    override val flipCard = "কার্ড ঘোরান"
+    override val lockPromptTitle = "SLATE লক করা আছে"
+    override val enterPin = "পিন দিন"
+    override val unlockWithBiometric = "ফিঙ্গারপ্রিন্ট দিয়ে খুলুন"
+    override val wrongPin = "ভুল পিন, আবার চেষ্টা করুন"
+    override val moreOptions = "আরও অপশন"
+    override val toolsLabel = "টুলস"
+    override val pagesLabel = "পেজ"
+    override val missingSourceFile = "মূল ফাইল অনুপস্থিত"
+    override val allFilesPermissionTitle = "ফাইলে লেখা সম্ভব হয়নি"
+    override val allFilesPermissionMsg = "মূল ফাইলের ওপর লেখার অনুমতি না থাকায় Save ব্যর্থ হয়েছে। \"Save as copy\" দিয়ে নতুন কপি সেভ করুন।"
+    override val grantPermission = "Save as copy"
+    override val saveCopyAutomatically = "বাতিল"
+    override val savedAutoFallback = "নতুন কপি হিসেবে সেভ হয়েছে"
+    override val newWhiteboard = "নতুন হোয়াইটবোর্ড (MozaBook 16:9)"
+    override val backgroundPanelTitle = "ব্যাকগ্রাউন্ড"
+    override val treasureBoxTitle = "ট্রেজার বক্স"
+    override val myComputerTitle = "মাই কম্পিউটার"
+    override val webSplitMode = "ওয়েব ব্রাউজার স্প্লিট"
+    override val whiteboardMode = "হোয়াইটবোর্ড মোড"
+    override val desktopOverlayMode = "ডেস্কটপ ওভারলে (সব অ্যাপের ওপর আঁকা)"
+    override val colorBoardTitle = "কালার বোর্ড"
+    override val hardTippedPen = "হার্ড-টিপড কলম"
+    override val exportWordDocx = "Word (.docx)"
+    override val exportPptxSlides = "PowerPoint (.pptx)"
+    override val unsavedExitTitle = "বর্তমান ফাইল সেভ করা হয়নি"
+    override val unsavedExitMessage = "বর্তমান ফাইলের পরিবর্তন সেভ করা হয়নি, সেভ করবেন?"
+    override val importingFileWait = "ফাইল ইমপোর্ট হচ্ছে..."
+    override val captureToBoard = "বোর্ডে ক্যাপচার"
+    override val readAloudTts = "পড়ে শোনান (TTS)"
+    override val saveStatusSaved = "সেভ হয়েছে"
+    override val saveStatusSaving = "সেভ হচ্ছে..."
+    override val saveStatusUnsaved = "অসংরক্ষিত পরিবর্তন আছে"
+    override val saveStatusFailed = "সেভ ব্যর্থ"
+    override val openWithReadOnlySaveAsNotice = "আসল ফাইলে লেখার অনুমতি নেই। অ্যাপের ভেতরের \"Open\" বাটন দিয়ে ফাইলটি খুলুন অথবা \"Save as copy\" ব্যবহার করুন।"
+    override val pptxJpgImageSlideNote = "PPTX ও JPG এক্সপোর্টে প্রতিটি পেজ ছবি হিসেবে রেন্ডার হবে (প্রতি স্লাইডে একটা পেজের ছবি)।"
+    override val crashRecoveryPromptShort = "অসংরক্ষিত কাজ পুনরুদ্ধার করবেন?"
+    override val sendToDevice = "অন্য ডিভাইসে পাঠাও (.slate)"
+    override val largeFileCloudLimitMsg = "অন্য ডিভাইসে এডিটেবল নোটসহ পাঠাতে .slate শেয়ার ব্যবহার করুন।"
+    override val incomingTransferTitle = "SLATE নোটবুক (.slate)"
+    override val incomingTransferPrompt: (String, String) -> String = { name, mb -> "ফাইল: $name ($mb MB)" }
+    override val downloadAndSave = "ইমপোর্ট ও সেভ"
+    override val workspaceFolderTitle = "ওয়ার্কস্পেস ফোল্ডার সিঙ্ক"
+    override val workspaceFolderPromptDesc = "ফোনের একটি ফোল্ডার বেছে নিন। ওই ফোল্ডারের সব PDF স্বয়ংক্রিয়ভাবে SLATE-এ সিঙ্ক হবে ও সেখানেই সেভ থাকবে।"
+    override val chooseWorkspaceFolder = "ওয়ার্কস্পেস ফোল্ডার বাছাই করুন"
+    override val syncWorkspaceNow = "ফোল্ডার এখনই স্ক্যান করুন"
+    override val deviceConnectionTitle = "ডিভাইস শেয়ারিং (.slate)"
+    override val deviceConnectionDesc = "অন্য ডিভাইসের SLATE অ্যাপে এডিটেবল নোটসহ পাঠাতে .slate ফরম্যাট ব্যবহৃত হয়।"
+    override val googleDriveBackupTitle = "Google Drive ব্যাকআপ (ঐচ্ছিক)"
+    override val googleDriveBackupDesc = "নিজের ব্যক্তিগত Google Drive-এ PDF ব্যাকআপ রাখুন। বড় ফাইলের জন্য আদর্শ।"
+    override val sparkQuotaLabel = "লোকাল স্টোরেজ ব্যবহার"
+    override val transferTtlNote = "শেয়ার করা .slate ফাইল সরাসরি অন্য ডিভাইসের SLATE অ্যাপে খোলে।"
+    override val grantWriteAccessFile = "আসল ফাইলে অনুমতি দিন"
+    override val grantFolderAccess = "প্যারেন্ট ফোল্ডার লিংক করুন"
+    override val fullscreenModeLabel = "ফুলস্ক্রিন মোড"
+    override val fillOpacityLabel = "ভরাট স্বচ্ছতা (Fill Opacity)"
+    override val borderWidthLabel = "বর্ডার প্রস্থ"
+    override val textHighlightLabel = "টেক্সট হাইলাইট"
+    override val boxBackgroundLabel = "বক্স ব্যাকগ্রাউন্ড"
+    override val boxBorderLabel = "বক্স বর্ডার"
+    override val centerPointLabel = "কেন্দ্রবিন্দু"
+    override val incircleLabel = "অন্তরবৃত্ত"
+    override val circumcircleLabel = "পরিবৃত্ত"
+    override val cropImageLabel = "ছবি ক্রপ করুন"
+    override val applyCropLabel = "ক্রপ প্রয়োগ করুন"
+    override val websiteUrlLabel = "ওয়েবসাইট URL"
+    override val pointOnlyLabel = "লেজার ট্রেইল"
+    override val fadeDurationLabel = "মিলিয়ে যাওয়ার সময়"
+    override val eraserFilterPen = "কলম"
+    override val eraserFilterHighlighter = "হাইলাইটার"
+    override val eraserFilterShape = "আকৃতি"
+    override val eraserFilterText = "টেক্সট"
+    override val laserPointerLabel = "লেজার পয়েন্টার"
+    override val pageLayoutTitle = "পেজ লেআউট"
+    override val pageColorLabel = "পেজের রঙ"
+    override val pageSizeLabel = "পেজের সাইজ"
+    override val pageOrientationLabel = "ওরিয়েন্টেশন"
+    override val pageTemplateLabel = "পেজের টেম্পলেট"
+    override val importLabel = "ইমপোর্ট"
+    override val displayOverlayMode = "ডিসপ্লে ওভারলে"
+    override val modeLabel = "মোড"
+    override val applyToNewPagesNote = "এই পরিবর্তন শুধু নতুন যুক্ত করা পেজগুলোতে প্রয়োগ হবে; আগের পেজ অপরিবর্তিত থাকবে।"
+    override val bringForward = "এক ধাপ সামনে আনুন"
+    override val sendBackward = "এক ধাপ পেছনে নিন"
+    override val flipHorizontal = "আনুভূমিক ফ্লিপ (H)"
+    override val flipVertical = "উল্লম্ব ফ্লিপ (V)"
+    override val eraserFilterImage = "ছবি"
+    override val eraserFilterSticker = "স্টিকার"
+    override val eraserFilterStickyNote = "স্টিকি নোট"
+    override val eraserFilterLink = "লিংক"
+    override val eraserFilterStamp = "স্ট্যাম্প"
+    override val eraserFilterSignature = "স্বাক্ষর"
+    override val coverPhotoLabel = "কভার ফটো"
+    override val yesLabel = "হ্যাঁ"
+    override val noLabel = "না"
+    override val geometryHelperStyleLabel = "সহায়ক রেখার ধরন"
+    override val doneLabel = "সম্পন্ন"
+    override val overallOpacityLabel = "স্বচ্ছতা (Opacity)"
+    override val searchMatchCounter: (Int, Int) -> String = { cur, total -> "${toBanglaDigits(cur)} / ${toBanglaDigits(total)}" }
+    override val exportLabel = "Export"
+    override val fitPageToScreen = "Fit Page to Screen"
+    override val voiceNoteLabel = "Voice Note"
+    override val stopwatchLabel = "Stopwatch"
+    override val timerLabel = "Timer"
+    override val blinkLabel = "ব্লিঙ্ক (Blink)"
+    override val allFilesAccessTitle = "সব ফাইলে সরাসরি সেভ অনুমতি"
+    override val allFilesAccessDesc = "ফোনের স্টোরেজ থেকে Open with দিয়ে খোলা PDF-এ সরাসরি একই ফাইলে সেভ করতে All Files Access চালু করুন।"
+    override val grantAllFilesAccess = "অনুমতি চালু করুন"
+    override val allFilesAccessGranted = "সব ফাইলে সেভ অনুমতি চালু আছে"
+    override val renameFileLabel = "ফাইলের নাম (Rename)"
+    override val withNotesLabel = "With Notes (নোটসহ)"
+    override val originalOnlyLabel = "Original Only (নোট ছাড়া)"
+    override val editingToggleLabel = "এডিটিং"
+    override val speedLabel = "স্পিড"
+    override val recordVoiceHint = "ভয়েস নোট রেকর্ড করতে মাইকে ট্যাপ করুন"
+    override val recordingInProgress = "রেকর্ডিং চলছে..."
+    override val reRecordLabel = "আবার রেকর্ড"
+    override val folderIconColorLabel = "আইকনের রঙ"
+    override val classRecordingLabel = "রেকর্ডিং"
+    override val classRecordingSetupTitle = "ক্লাস ও ক্যানভাস রেকর্ডিং"
+    override val aspectRatioLabel = "ভিডিও অনুপাত (Aspect Ratio)"
+    override val recordNoiseCancelledAudioLabel = "নয়েজ-মুক্ত অডিও রেকর্ড করুন"
+    override val startRecordingLabel = "রেকর্ডিং শুরু করুন"
+    override val savingProgressTitle = "ফাইল সেভ হচ্ছে"
+    override val waveHeightLabel = "ঢেউয়ের উচ্চতা"
+    override val customSizeLabel = "কাস্টম সাইজ"
+    override val openPowerPointWord = "PowerPoint / Word খুলুন (.pptx, .ppt, .docx, .doc)"
+    override val designThemeLabel = "অ্যাপ থিম ও অরোরা স্টাইল (১৮টি)"
+    override val designThemeDesc = "সিলেক্ট করা থিমের রঙ, বর্ডার গ্লো ও অ্যাটমোস্ফিয়ার লাইট ও ডার্ক দুই মোডেই পুরো অ্যাপে থাকবে"
+    override val themeCatAll = "সব (১৮)"
+    override val themeCatCyber = "সাইবার"
+    override val themeCatAurora = "অরোরা"
+    override val themeCatNebula = "নেবুলা"
+    override val themeCatSolar = "সোলার"
+    override val activeThemeBadge = "সক্রিয়"
+    override val voiceListeningContinuous = "শুনছি... (বিরতিতে বন্ধ হবে না)"
+    override val voicePausedLabel = "ভয়েস বিরতিতে আছে"
+    override val voicePauseBtn = "বিরতি"
+    override val voiceResumeBtn = "চালু করুন"
+    override val voiceStopBtn = "শেষ"
+}
+
+object EnglishStrings : AppStrings {
+    override val appName = "SLATE"
+    override val tagline = "WRITE EVERYTHING • Offline Bangla + English Studio"
+    override val navHome = "Home"
+    override val navRecent = "Recent"
+    override val navFavorites = "Favorites"
+    override val navSettings = "Settings"
+    override val homeTitle = "Files"
+    override val searchPlaceholder = "Search files, PDF text, tags, notes..."
+    override val smartFolders = "Smart Folders"
+    override val smartThisWeek = "Opened This Week"
+    override val smartFavorites = "Favorites"
+    override val smartLargeFiles = "Large Files"
+    override val smartByTag = "By Tag"
+    override val recycleBin = "Recycle Bin"
+    override val folders = "Folders"
+    override val files = "PDF Documents"
+    override val emptyFolderTitle = "Nothing here yet"
+    override val emptyFolderHint = "Tap Open or + to create a notebook, scan, or open a PDF, Image, Word, or PPT file from storage"
+    override val newFolder = "New Folder"
+    override val importPdf = "Open File (PDF / Image / Word / PPT)"
+    override val newBlankPdf = "New Blank PDF / Notebook"
+    override val pdfFromImages = "PDF from Images"
+    override val scanDocument = "Scan Document to PDF"
+    override val sortName = "Name"
+    override val sortDate = "Date"
+    override val sortSize = "Size"
+    override val ascending = "Ascending"
+    override val descending = "Descending"
+    override val gridView = "Grid View"
+    override val listView = "List View"
+    override val selectedCount: (Int) -> String = { count -> "$count selected" }
+    override val pagesCount: (Int) -> String = { count -> "$count pages" }
+    override val rename = "Rename"
+    override val move = "Move"
+    override val copy = "Copy"
+    override val delete = "Delete"
+    override val duplicate = "Duplicate"
+    override val favorite = "Add to Favorites"
+    override val unfavorite = "Remove Favorite"
+    override val share = "Share"
+    override val mergePdfs = "Merge PDFs"
+    override val splitPdf = "Split PDF"
+    override val compressPdf = "Compress"
+    override val protectPdf = "Password Protect"
+    override val unlockPdf = "Unlock PDF"
+    override val exportImages = "Export Images (PNG/JPG)"
+    override val printPdf = "Print"
+    override val versionHistory = "Version History"
+    override val pinFolder = "Pin to Top"
+    override val unpinFolder = "Unpin"
+    override val lockFolder = "Lock Folder"
+    override val unlockFolder = "Unlock Folder"
+    override val changeColor = "Change Color"
+    override val tagsAndNotes = "Tags & Notes"
+    override val setReminder = "Set Reminder"
+    override val duplicateCheck = "Duplicate Check"
+    override val restore = "Restore"
+    override val deleteForever = "Delete Permanently"
+    override val emptyRecycleBin = "Empty Bin"
+    override val cancel = "Cancel"
+    override val confirm = "Confirm"
+    override val save = "Save"
+    override val create = "Create"
+    override val close = "Close"
+    override val undo = "Undo"
+    override val redo = "Redo"
+    override val ok = "OK"
+    override val saveSuccessInternal = "Saved in app folder"
+    override val savedToOriginalFile = "Saved to original location"
+    override val saveFailedPrefix = "Save failed: "
+    override val saveAsCopy = "Save as copy"
+    override val openButtonLabel = "Open"
+    override val requestWritePermissionMsg = "Write access unavailable. Grant access below or use \"Save as copy\"."
+    override val openWithReadOnlyUseOpenMsg = "External URI is read-only. Use \"Save as copy\" or reopen inside SLATE."
+    override val chooseFileForWrite = "Grant Write Access"
+    override val saveAsFallbackMsg = "Save as copy"
+    override val readOnlyMode = "Read-Only Lock"
+    override val nightMode = "Night Mode"
+    override val presentationMode = "Presentation Mode"
+    override val splitScreenMode = "Split Screen"
+    override val addPdfMerge = "Add / Merge PDF"
+    override val goToPage = "Go to Page"
+    override val bookmarksAndToc = "Bookmarks & TOC"
+    override val searchInPdf = "Search in PDF"
+    override val studySummary = "Study Summary"
+    override val flashcards = "Flashcards"
+    override val aiAssistant = "AI Assistant"
+    override val ocrPage = "OCR Text Recognition"
+    override val audioNotes = "Audio Notes"
+    override val voiceTyping = "Bangla Voice Typing"
+    override val zoomToWrite = "Zoom to Write"
+    override val quickPenBar = "Quick Pen Bar"
+    override val ruler = "Ruler"
+    override val protractor = "Protractor"
+    override val gridSnap = "Grid & Snap"
+    override val shapeRecognition = "Auto Shape Recognition"
+    override val palmRejection = "Palm Rejection"
+    override val stylusOnly = "Stylus-Only Mode"
+    override val pageProperties = "Page Properties"
+    override val clearPage = "Clear Current Page"
+    override val clearDocument = "Clear All Annotations"
+    override val exportNotesOnly = "Export With/Without Annotations"
+    override val crashRecoveryTitle = "Unsaved Work Found"
+    override val crashRecoveryMessage = "Unsaved annotations were recovered from your last session. Would you like to restore them?"
+    override val recoverDraft = "Recover"
+    override val discardDraft = "Discard"
+    override val thumbnailSidebar = "Thumbnail Sidebar"
+    override val addPageBefore = "Add Blank Page Before"
+    override val addPageAfter = "Add Blank Page After"
+    override val addPageEnd = "Add Blank Page at End"
+    override val importPdfHere = "Insert PDF Here"
+    override val duplicatePage = "Duplicate Page"
+    override val rotate90 = "Rotate 90°"
+    override val rotate180 = "Rotate 180°"
+    override val rotate270 = "Rotate 270°"
+    override val exportPage = "Export Page"
+    override val addBookmark = "Add Bookmark"
+    override val copyPage = "Copy Page"
+    override val cutPage = "Cut Page"
+    override val pastePage = "Paste Page"
+    override val deletePagesConfirm: (Int) -> String = { count -> "Delete $count page(s)? You can undo right after." }
+    override val cannotDeleteLastPage = "Cannot delete the last remaining page (a PDF cannot be empty)."
+    override val selectAll = "Select All"
+    override val deselectAll = "Deselect All"
+    override val invertSelection = "Invert Selection"
+    override val rangeSelect = "Range Select"
+    override val extractPdf = "Extract New PDF"
+    override val sendToFile = "Send to File"
+    override val aiConsentTitle = "Offline Study Assistant Privacy"
+    override val aiConsentDesc = "Processed 100% offline on your device."
+    override val aiAllowAndSend = "Enable Tools"
+    override val aiSummarize = "Summarize"
+    override val aiTranslateBnEn = "Translate BN ↔ EN"
+    override val aiExplainSimple = "Explain Simply"
+    override val aiGenerateMcq = "Generate MCQs"
+    override val aiOfflineNotice = "Offline study tools are ready to use on your device."
+    override val settingsTitle = "Settings"
+    override val themeSection = "Appearance & Language"
+    override val themeLight = "Light"
+    override val themeDark = "Dark"
+    override val themeSystem = "System"
+    override val highContrast = "High-Contrast Theme"
+    override val languageLabel = "App Language"
+    override val editorDefaults = "Editor & Save Behavior"
+    override val saveModeLabel = "Annotation Save Mode"
+    override val saveModeEditable = "Editable (Standard PDF Objects)"
+    override val saveModeFlatten = "Flatten (Burned into Pages)"
+    override val autoSaveLabel = "Auto-Save"
+    override val keepBackupOnReplace = "Backup original before replacing"
+    override val stylusSection = "Stylus & Handwriting"
+    override val handwritingSmoothing = "Handwriting Smoothing"
+    override val scribbleToErase = "Scribble to Erase"
+    override val oneHandedAndAccess = "One-Handed & Accessibility"
+    override val oneHandedMode = "One-Handed Mode (Bottom Bar)"
+    override val leftHandedMode = "Left-Handed Layout"
+    override val largeButtonsMode = "Large Buttons Mode"
+    override val storageAndBackup = "Storage, Cache & Backup"
+    override val clearCache = "Clear Render Cache"
+    override val recycleRetention = "Recycle Bin Retention"
+    override val backupZipExport = "Export Full ZIP Backup"
+    override val restoreZipImport = "Restore from ZIP Backup"
+    override val driveBackupSync = "Google Drive / Cloud Backup"
+    override val appLockSection = "Security & App Lock"
+    override val enableAppLock = "App Lock (PIN / Biometric)"
+    override val blockScreenshots = "Block Screenshots & Recents Preview"
+    override val aboutSection = "About SLATE"
+    override val recentFiles = "Recent Files (Last 20)"
+    override val studyProgress = "Reading Progress & Weekly Report"
+    override val pomodoroTimer = "Pomodoro Study Timer"
+    override val startTimer = "Start"
+    override val pauseTimer = "Pause"
+    override val resetTimer = "Reset"
+    override val knowIt = "Know"
+    override val dontKnow = "Review"
+    override val flipCard = "Flip Card"
+    override val lockPromptTitle = "SLATE is Locked"
+    override val enterPin = "Enter PIN"
+    override val unlockWithBiometric = "Unlock with Biometric"
+    override val wrongPin = "Incorrect PIN, try again"
+    override val moreOptions = "More Options"
+    override val toolsLabel = "Tools"
+    override val pagesLabel = "Pages"
+    override val missingSourceFile = "Source missing"
+    override val allFilesPermissionTitle = "Cannot Overwrite Original File"
+    override val allFilesPermissionMsg = "Write permission to the original file is unavailable. Use \"Save as copy\" to save your annotations."
+    override val grantPermission = "Save as copy"
+    override val saveCopyAutomatically = "Cancel"
+    override val savedAutoFallback = "Saved as copy"
+    override val newWhiteboard = "New Whiteboard (MozaBook 16:9)"
+    override val backgroundPanelTitle = "Background"
+    override val treasureBoxTitle = "Treasure box"
+    override val myComputerTitle = "My computer"
+    override val webSplitMode = "Web Browser Split"
+    override val whiteboardMode = "Whiteboard Mode"
+    override val desktopOverlayMode = "Desktop Overlay (Draw over apps)"
+    override val colorBoardTitle = "Color board"
+    override val hardTippedPen = "Hard-tipped pen"
+    override val exportWordDocx = "Word (.docx)"
+    override val exportPptxSlides = "PowerPoint (.pptx)"
+    override val unsavedExitTitle = "Unsaved Changes"
+    override val unsavedExitMessage = "Current file has unsaved changes. Save before closing?"
+    override val importingFileWait = "Importing file..."
+    override val captureToBoard = "Capture to Board"
+    override val readAloudTts = "Read Aloud (TTS)"
+    override val saveStatusSaved = "Saved"
+    override val saveStatusSaving = "Saving..."
+    override val saveStatusUnsaved = "Unsaved changes"
+    override val saveStatusFailed = "Save failed"
+    override val openWithReadOnlySaveAsNotice = "Cannot overwrite this external URI. Open via the in-app Open button, or use Save as copy."
+    override val pptxJpgImageSlideNote = "In PPTX & JPG export, each page is rendered as an image (one page image per slide)."
+    override val crashRecoveryPromptShort = "Recover unsaved work?"
+    override val sendToDevice = "Share to Device (.slate)"
+    override val largeFileCloudLimitMsg = "Share the .slate file directly to another device with SLATE."
+    override val incomingTransferTitle = "SLATE Notebook (.slate)"
+    override val incomingTransferPrompt: (String, String) -> String = { name, mb -> "File: $name ($mb MB)" }
+    override val downloadAndSave = "Import & Save"
+    override val workspaceFolderTitle = "Workspace Folder Sync"
+    override val workspaceFolderPromptDesc = "Pick a folder on phone storage. PDFs inside stay synced with SLATE automatically."
+    override val chooseWorkspaceFolder = "Choose Workspace Folder"
+    override val syncWorkspaceNow = "Scan Folder Now"
+    override val deviceConnectionTitle = "Device Sharing (.slate)"
+    override val deviceConnectionDesc = "Uses the proprietary .slate container so editable annotations & notes open in SLATE on another device."
+    override val googleDriveBackupTitle = "Google Drive Backup (Optional)"
+    override val googleDriveBackupDesc = "Back up PDFs to your personal Google Drive. Recommended for larger files."
+    override val sparkQuotaLabel = "Local Storage"
+    override val transferTtlNote = "Shared .slate files open exclusively in SLATE with full editable annotations."
+    override val grantWriteAccessFile = "Grant Write Access to Original File"
+    override val grantFolderAccess = "Link Parent Folder"
+    override val fullscreenModeLabel = "Fullscreen Mode"
+    override val fillOpacityLabel = "Fill Opacity"
+    override val borderWidthLabel = "Border Width"
+    override val textHighlightLabel = "Text Highlight"
+    override val boxBackgroundLabel = "Box Background"
+    override val boxBorderLabel = "Box Border"
+    override val centerPointLabel = "Center Point"
+    override val incircleLabel = "Incircle"
+    override val circumcircleLabel = "Circumcircle"
+    override val cropImageLabel = "Crop Image"
+    override val applyCropLabel = "Apply Crop"
+    override val websiteUrlLabel = "Website URL"
+    override val pointOnlyLabel = "Laser Trail"
+    override val fadeDurationLabel = "Fade Time"
+    override val eraserFilterPen = "Pen"
+    override val eraserFilterHighlighter = "Highlighter"
+    override val eraserFilterShape = "Shape"
+    override val eraserFilterText = "Text"
+    override val laserPointerLabel = "Laser Pointer"
+    override val pageLayoutTitle = "Page Layout"
+    override val pageColorLabel = "Page Color"
+    override val pageSizeLabel = "Page Size"
+    override val pageOrientationLabel = "Orientation"
+    override val pageTemplateLabel = "Page Template"
+    override val importLabel = "Import"
+    override val displayOverlayMode = "Display Overlay"
+    override val modeLabel = "Mode"
+    override val applyToNewPagesNote = "Applies only to newly added pages in this PDF; existing pages stay unchanged."
+    override val bringForward = "Bring Forward"
+    override val sendBackward = "Send Backward"
+    override val flipHorizontal = "Flip Horizontal"
+    override val flipVertical = "Flip Vertical"
+    override val eraserFilterImage = "Images"
+    override val eraserFilterSticker = "Stickers"
+    override val eraserFilterStickyNote = "Sticky Notes"
+    override val eraserFilterLink = "Links"
+    override val eraserFilterStamp = "Stamps"
+    override val eraserFilterSignature = "Signatures"
+    override val coverPhotoLabel = "Cover Photo"
+    override val yesLabel = "Yes"
+    override val noLabel = "No"
+    override val geometryHelperStyleLabel = "Helper Line Style"
+    override val doneLabel = "Done"
+    override val overallOpacityLabel = "Opacity"
+    override val searchMatchCounter: (Int, Int) -> String = { cur, total -> "$cur of $total" }
+    override val exportLabel = "Export"
+    override val fitPageToScreen = "Fit Page to Screen"
+    override val voiceNoteLabel = "Voice Note"
+    override val stopwatchLabel = "Stopwatch"
+    override val timerLabel = "Timer"
+    override val blinkLabel = "Blink"
+    override val allFilesAccessTitle = "All Files Access (Direct Overwrite)"
+    override val allFilesAccessDesc = "Allow overwriting PDFs opened via 'Open with' directly in their original folder without extra prompts."
+    override val grantAllFilesAccess = "Grant Access"
+    override val allFilesAccessGranted = "All Files Access Active"
+    override val renameFileLabel = "Rename"
+    override val withNotesLabel = "With Notes"
+    override val originalOnlyLabel = "Original Only"
+    override val editingToggleLabel = "Editing"
+    override val speedLabel = "Speed"
+    override val recordVoiceHint = "Tap mic to record a voice note"
+    override val recordingInProgress = "Recording..."
+    override val reRecordLabel = "Re-record"
+    override val folderIconColorLabel = "Icon Color"
+    override val classRecordingLabel = "Recording"
+    override val classRecordingSetupTitle = "Class & Canvas Recording"
+    override val aspectRatioLabel = "Video Aspect Ratio"
+    override val recordNoiseCancelledAudioLabel = "Record Noise-Cancelled Audio"
+    override val startRecordingLabel = "Start Recording"
+    override val savingProgressTitle = "Saving Document"
+    override val waveHeightLabel = "Wave Height"
+    override val customSizeLabel = "Custom Size"
+    override val openPowerPointWord = "Open PowerPoint / Word (.pptx, .ppt, .docx, .doc)"
+    override val designThemeLabel = "App Theme Studio (18 Themes)"
+    override val designThemeDesc = "Infuses aura, frosted glass, borders, and dual-accent neon across the entire app in both Light & Dark mode"
+    override val themeCatAll = "All (18)"
+    override val themeCatCyber = "Cyber"
+    override val themeCatAurora = "Aurora"
+    override val themeCatNebula = "Nebula"
+    override val themeCatSolar = "Solar"
+    override val activeThemeBadge = "ACTIVE"
+    override val voiceListeningContinuous = "Listening continuously..."
+    override val voicePausedLabel = "Voice dictation paused"
+    override val voicePauseBtn = "Pause"
+    override val voiceResumeBtn = "Resume"
+    override val voiceStopBtn = "Done"
+}
+
+fun toBanglaDigits(number: Int): String = toBanglaDigits(number.toString())
+
+fun toBanglaDigits(input: String): String {
+    val bangla = charArrayOf('০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯')
+    return buildString(input.length) {
+        for (ch in input) {
+            if (ch in '0'..'9') append(bangla[ch - '0']) else append(ch)
+        }
+    }
+}
+
+val LocalAppStrings = staticCompositionLocalOf<AppStrings> { BanglaStrings }

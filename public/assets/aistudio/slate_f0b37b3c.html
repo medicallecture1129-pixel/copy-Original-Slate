@@ -1,0 +1,2601 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SLATE App — Complete UI/UX Overhaul, 23 Custom Icons &amp; 35 Bug Fixes Specification</title>
+  <style>
+    :root {
+      --bg-page: #f4f6f9;
+      --bg-card: #ffffff;
+      --bg-subtle: #f8fafc;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --border-light: #e2e8f0;
+      --accent-primary: #15803d;
+      --accent-primary-light: #dcfce7;
+      --accent-secondary: #0f172a;
+
+      /* 4 Segment Colors */
+      --seg1-bg: #f8fafc;
+      --seg1-border: #64748b;
+      --seg1-title: #334155;
+
+      --seg2-bg: #fef2f2;
+      --seg2-border: #ef4444;
+      --seg2-title: #b91c1c;
+
+      --seg3-bg: #eff6ff;
+      --seg3-border: #3b82f6;
+      --seg3-title: #1d4ed8;
+
+      --seg4-bg: #f0fdf4;
+      --seg4-border: #16a34a;
+      --seg4-title: #15803d;
+
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: "Noto Sans Bengali", "Hind Siliguri", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.65;
+      font-size: 15px;
+    }
+
+    /* Top Header */
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #14532d 100%);
+      color: #ffffff;
+      padding: 40px 24px 32px;
+      border-bottom: 4px solid #22c55e;
+    }
+
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    .hero-badge {
+      display: inline-block;
+      background: rgba(34, 197, 94, 0.2);
+      border: 1px solid rgba(74, 222, 128, 0.5);
+      color: #86efac;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      letter-spacing: 0.4px;
+      margin-bottom: 12px;
+    }
+
+    .hero h1 {
+      font-size: 28px;
+      font-weight: 800;
+      margin-bottom: 10px;
+      line-height: 1.3;
+    }
+
+    .hero p {
+      color: #cbd5e1;
+      max-width: 900px;
+      font-size: 15px;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-top: 24px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+    }
+
+    .stat-num {
+      font-size: 22px;
+      font-weight: 800;
+      color: #4ade80;
+    }
+
+    .stat-label {
+      font-size: 12.5px;
+      color: #e2e8f0;
+    }
+
+    /* Sticky Quick Nav */
+    .sticky-nav {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border-light);
+      padding: 10px 0;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .nav-links a {
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-main);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-light);
+      padding: 6px 12px;
+      border-radius: 999px;
+      transition: all 0.2s;
+    }
+
+    .nav-links a:hover {
+      background: var(--accent-primary);
+      color: #ffffff;
+      border-color: var(--accent-primary);
+    }
+
+    /* Section Headings */
+    .section-header {
+      margin: 38px 0 18px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .section-header h2 {
+      font-size: 22px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .section-tag {
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    /* AI Studio System Prompt Box */
+    .ai-note {
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      border-left: 5px solid #d97706;
+      border-radius: var(--radius-md);
+      padding: 16px 20px;
+      margin-top: 24px;
+      font-size: 14px;
+      color: #78350f;
+    }
+
+    .ai-note strong {
+      color: #92400e;
+    }
+
+    /* 23 Icon Gallery */
+    .icon-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    .icon-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      transition: transform 0.15s ease;
+    }
+
+    .icon-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+    }
+
+    .icon-preview-box {
+      width: 68px;
+      height: 68px;
+      border-radius: 14px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+
+    .icon-title {
+      font-weight: 700;
+      font-size: 14.5px;
+      color: #0f172a;
+      margin-bottom: 4px;
+    }
+
+    .icon-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .icon-badge {
+      display: inline-block;
+      margin-top: 7px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+    }
+
+    .icon-badge.dynamic {
+      background: #ecfdf5;
+      color: #047857;
+      border-color: #a7f3d0;
+    }
+
+    .icon-badge.exception {
+      background: #fff7ed;
+      color: #c2410c;
+      border-color: #fed7aa;
+    }
+
+    /* Visual Comparison Mockups */
+    .mockup-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 18px;
+      margin-top: 16px;
+    }
+
+    .mockup-card {
+      background: #ffffff;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .mockup-card h3 {
+      font-size: 16px;
+      margin-bottom: 12px;
+      color: #0f172a;
+    }
+
+    .compare-row {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .compare-box {
+      border-radius: 10px;
+      padding: 12px;
+      border: 1px dashed #cbd5e1;
+    }
+
+    .compare-box.old {
+      background: #fef2f2;
+      border-color: #fca5a5;
+    }
+
+    .compare-box.new {
+      background: #f0fdf4;
+      border-color: #86efac;
+    }
+
+    .compare-label {
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    .compare-box.old .compare-label { color: #b91c1c; }
+    .compare-box.new .compare-label { color: #15803d; }
+
+    /* Fake Mini Toolbars for Mockup */
+    .mini-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 6px 10px;
+      gap: 4px;
+      overflow-x: auto;
+    }
+
+    .mini-tool {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 4px 6px;
+      border-radius: 8px;
+      color: #334155;
+      white-space: nowrap;
+    }
+
+    .mini-tool.swapped {
+      background: #dcfce7;
+      color: #15803d;
+      border: 1px solid #86efac;
+    }
+
+    /* Toggle Chips Demo */
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .old-solid-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #15803d;
+      color: #ffffff;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .old-solid-pill span {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      color: #15803d;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 900;
+    }
+
+    .new-eraser-pill-on {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #f0fdf4;
+      color: #14532d;
+      border: 1.5px solid #16a34a;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .new-eraser-pill-on span {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 1.5px solid #16a34a;
+      color: #16a34a;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 900;
+    }
+
+    .new-eraser-pill-off {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #ffffff;
+      color: #475569;
+      border: 1.5px solid #cbd5e1;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .new-eraser-pill-off span {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 1.5px solid #94a3b8;
+      display: inline-block;
+    }
+
+    /* Dark Mode Modal Demo */
+    .dark-demo {
+      background: #181a20;
+      padding: 14px;
+      border-radius: 12px;
+      color: #e2e8f0;
+    }
+
+    .dark-btn-broken {
+      display: block;
+      width: 100%;
+      padding: 9px;
+      margin-top: 8px;
+      border-radius: 8px;
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      text-align: center;
+      font-size: 13px;
+    }
+
+    .dark-btn-fixed {
+      display: block;
+      width: 100%;
+      padding: 9px;
+      margin-top: 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1.5px solid rgba(255, 255, 255, 0.24);
+      color: #f8fafc;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* Problem Card with 4 Segments */
+    .problem-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 24px;
+      overflow: hidden;
+    }
+
+    .problem-header {
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border-light);
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .problem-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .problem-id {
+      background: #0f172a;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 4px 10px;
+      border-radius: 8px;
+    }
+
+    .problem-title {
+      font-size: 17px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .problem-meta {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .severity {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .sev-critical { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+    .sev-high { background: #ffedd5; color: #c2410c; border: 1px solid #fdba74; }
+    .sev-medium { background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; }
+    .sev-ui { background: #f3e8ff; color: #7e22ce; border: 1px solid #d8b4fe; }
+
+    .timestamp-tag {
+      font-size: 11.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: #f1f5f9;
+      color: #334155;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+    }
+
+    /* 4-Segment Grid */
+    .segments-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      padding: 18px 20px;
+    }
+
+    @media (max-width: 820px) {
+      .segments-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .segment {
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      border-left: 4px solid;
+    }
+
+    .segment h4 {
+      font-size: 13.5px;
+      font-weight: 800;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .segment p, .segment ul {
+      font-size: 13.8px;
+      color: #1e293b;
+    }
+
+    .segment ul {
+      padding-left: 18px;
+      margin-top: 4px;
+    }
+
+    .segment li {
+      margin-bottom: 4px;
+    }
+
+    .seg-1 { background: var(--seg1-bg); border-color: var(--seg1-border); }
+    .seg-1 h4 { color: var(--seg1-title); }
+
+    .seg-2 { background: var(--seg2-bg); border-color: var(--seg2-border); }
+    .seg-2 h4 { color: var(--seg2-title); }
+
+    .seg-3 { background: var(--seg3-bg); border-color: var(--seg3-border); }
+    .seg-3 h4 { color: var(--seg3-title); }
+
+    .seg-4 { background: var(--seg4-bg); border-color: var(--seg4-border); }
+    .seg-4 h4 { color: var(--seg4-title); }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      background: rgba(15, 23, 42, 0.07);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #0f172a;
+    }
+
+    /* Checklist Table */
+    .checklist-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #ffffff;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 50px;
+    }
+
+    .checklist-table th, .checklist-table td {
+      padding: 12px 15px;
+      border-bottom: 1px solid var(--border-light);
+      text-align: left;
+      font-size: 13.5px;
+    }
+
+    .checklist-table th {
+      background: #0f172a;
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .checklist-table tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+
+    .footer {
+      text-align: center;
+      padding: 26px 16px;
+      color: var(--text-muted);
+      font-size: 13px;
+      border-top: 1px solid var(--border-light);
+      background: #ffffff;
+    }
+
+    @media print {
+      .sticky-nav { display: none; }
+      .problem-card { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HERO HEADER -->
+  <header class="hero">
+    <div class="container">
+      <span class="hero-badge">SLATE APP — MASTER TECHNICAL &amp; UI/UX SPECIFICATION</span>
+      <h1>SLATE অ্যাপ: পূর্ণাঙ্গ বাগ-ফিক্স, UI/UX আপডেট এবং ২৩টি কাস্টম আইকন ডকুমেন্টেশন</h1>
+      <p>
+        এই ডকুমেন্টটি দুইটি বিস্তারিত ভিডিও অডিট (<code>video_1.mp4</code>: ৬০ মিনিট ও <code>video_2.mp4</code>: ২৮ মিনিট) এবং
+        প্রদত্ত ২৩টি অ্যাপ আইকনের রেফারেন্স শীট (<strong>অ্যাপ আইকন ও নামের তালিকা</strong>) একত্রিত করে তৈরি করা হয়েছে।
+        এতে প্রতিটি সমস্যার জন্য ৪টি করে সেগমেন্ট—<strong>(১) বর্তমান ইন্টারফেস</strong>, <strong>(২) বর্তমান আচরণ ও সমস্যা</strong>,
+        <strong>(৩) ঠিক করার উপায় / টেকনিক্যাল সমাধান</strong> এবং <strong>(৪) আপডেটের পর ফলাফল</strong>—সুনির্দিষ্টভাবে উল্লেখ করা হয়েছে।
+      </p>
+      <div class="stats-row">
+        <div class="stat-box">
+          <div class="stat-num">৩৫টি</div>
+          <div class="stat-label">চিহ্নিত সমস্যা ও ফিচার আপডেট</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num">২৩টি</div>
+          <div class="stat-label">হুবহু Inline SVG কাস্টম আইকন</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num">৪টি করে</div>
+          <div class="stat-label">প্রতি সমস্যার পূর্ণাঙ্গ সেগমেন্ট</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num">৫টি মডিউল</div>
+          <div class="stat-label">Home, Theme, Canvas, Objects, Modes</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- STICKY NAVIGATION -->
+  <nav class="sticky-nav">
+    <div class="container">
+      <div class="nav-links">
+        <a href="#icons-spec">২৩টি কাস্টম আইকন</a>
+        <a href="#visual-patterns">UI/UX তুলনামূলক মকআপ</a>
+        <a href="#mod-a">মডিউল A: হোম, ফোল্ডার ও স্ক্যানার (১–৮)</a>
+        <a href="#mod-b">মডিউল B: আইকন, টুলবার ও থিম (৯–১২)</a>
+        <a href="#mod-c">মডিউল C: পেন, ইরেজার, লেজার, শেপ ও জুম (১৩–১৭)</a>
+        <a href="#mod-d">মডিউল D: সিলেকশন, পপআপ ও অবজেক্টস (১৮–২৬)</a>
+        <a href="#mod-e">মডিউল E: পেজ, সাইডবার, রেকর্ডিং ও মোডস (২৭–৩৫)</a>
+        <a href="#master-checklist">AI Studio চেকলিস্ট</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+
+    <!-- AI STUDIO INSTRUCTION NOTE -->
+    <div class="ai-note">
+      <strong>AI Studio / ডেভেলপার নির্দেশনা:</strong> এই HTML ডকুমেন্টটি SLATE অ্যাপের সোর্স কোড আপডেট করার একক ব্লুপ্রিন্ট।
+      নিচের সেকশন ১-এ প্রদত্ত <strong>২৩টি SVG আইকন</strong> হুবহু সেই ভেক্টর ডিজাইনে অ্যাপের টুলবার ও পপআপ মেনুতে বসাতে হবে (শুধুমাত্র <code>Shapes</code> টুলবার আইকন বাদে, যেটি বর্তমানের মতোই ডায়নামিকভাবে সিলেক্টেড শেপ ও কালার দেখাবে)।
+      এরপর সেকশন ৩-এর <strong>১ থেকে ৩৫ পর্যন্ত প্রতিটি সমস্যার</strong> ৩নং ও ৪নং সেগমেন্ট অনুযায়ী কোডবেস আপডেট করুন।
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 1: 23 CUSTOM APP ICONS SPECIFICATION                        -->
+    <!-- =================================================================== -->
+    <section id="icons-spec">
+      <div class="section-header">
+        <h2>সেকশন ১: ২৩টি কাস্টম অ্যাপ আইকনের হুবহু SVG ডিজাইন ও ইমপ্লিমেন্টেশন রুলস</h2>
+        <span class="section-tag">অ্যাপ আইকন ও নামের তালিকা (২৩টি আইকন)</span>
+      </div>
+
+      <div class="icon-grid">
+
+        <!-- 1. Hand / Pan (#002) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <path d="M18 24V11.5C18 10.1 19.1 9 20.5 9C21.9 9 23 10.1 23 11.5V22M23 22V8.5C23 7.1 24.1 6 25.5 6C26.9 6 28 7.1 28 8.5V22M28 22V10.5C28 9.1 29.1 8 30.5 8C31.9 8 33 9.1 33 10.5V22M33 22V14.5C33 13.1 34.1 12 35.5 12C36.9 12 38 13.1 38 14.5V28C38 35.2 32.5 41 25.5 41C20.2 41 16.5 38.2 14.2 33.8L10.3 25.8C9.6 24.4 10.2 22.8 11.5 22.1C12.8 21.4 14.4 22 15.1 23.2L18 28V24Z" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M21 32.5C23.5 31.8 27 31.8 29.5 32.5" stroke="#1E293B" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="icon-title">Hand / Pan (#002)</div>
+          <div class="icon-meta">বটম টুলবার পজিশন #১ — ক্যানভাস প্যান/স্ক্রল করার টুল।</div>
+          <span class="icon-badge">Static Vector (#1E293B)</span>
+        </div>
+
+        <!-- 2. Box / Tap (#019) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <rect x="9" y="9" width="24" height="24" rx="4" stroke="#D97706" stroke-width="3" stroke-dasharray="4.5 3.5" fill="#FFFBEB"/>
+              <circle cx="32" cy="32" r="9.5" fill="#B45309"/>
+              <path d="M28 32.2L30.8 35L36.2 29.2" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="icon-title">Box / Tap (#019)</div>
+          <div class="icon-meta">Selection সাব-মেনু ও টুলবার #২ (যখন Box সিলেক্টেড থাকে)।</div>
+          <span class="icon-badge">Selection State Swap</span>
+        </div>
+
+        <!-- 3. Lasso (#041) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <ellipse cx="25" cy="22" rx="14" ry="11" stroke="#DB2777" stroke-width="3.2" stroke-dasharray="3.5 3.8" stroke-linecap="round"/>
+              <circle cx="15" cy="32.5" r="4.8" fill="#DB2777"/>
+              <path d="M13 35.5C11.5 38 10 39.5 8.5 40.5" stroke="#DB2777" stroke-width="2.8" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="icon-title">Lasso (#041)</div>
+          <div class="icon-meta">Selection সাব-মেনু ও টুলবার #২ (যখন Lasso সিলেক্টেড থাকে)।</div>
+          <span class="icon-badge">Selection State Swap</span>
+        </div>
+
+        <!-- 4. Ballpoint (#053) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <g transform="rotate(45 24 24)">
+                <rect x="19" y="7" width="10" height="24" rx="2" fill="#94A3B8" stroke="#1E293B" stroke-width="2.2"/>
+                <rect x="21.5" y="4" width="5" height="3" rx="1" fill="#475569" stroke="#1E293B" stroke-width="1.8"/>
+                <polygon points="19,31 29,31 24,42" fill="#E2E8F0" stroke="#1E293B" stroke-width="2.2" stroke-linejoin="round"/>
+                <polygon points="22.3,38.2 25.7,38.2 24,42.8" fill="#1E293B"/>
+              </g>
+            </svg>
+          </div>
+          <div class="icon-title">Ballpoint (#053)</div>
+          <div class="icon-meta">Pen সাব-মেনু ও টুলবার #৩ — নিব/টিপের রঙ একটিভ পেন কালার অনুযায়ী বদলাবে।</div>
+          <span class="icon-badge dynamic">Dynamic Nib Color</span>
+        </div>
+
+        <!-- 5. Hard-Tip (#062) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <g transform="rotate(45 24 24)">
+                <rect x="19" y="7" width="10" height="22" rx="2" fill="#EA580C" stroke="#1E293B" stroke-width="2.2"/>
+                <rect x="19" y="29" width="10" height="4" fill="#E2E8F0" stroke="#1E293B" stroke-width="2"/>
+                <path d="M22.5 33H25.5L25 39H23L22.5 33Z" fill="#CBD5E1" stroke="#1E293B" stroke-width="1.8"/>
+                <line x1="24" y1="39" x2="24" y2="43.5" stroke="#1E293B" stroke-width="2.2" stroke-linecap="round"/>
+              </g>
+            </svg>
+          </div>
+          <div class="icon-title">Hard-Tip (#062)</div>
+          <div class="icon-meta">Pen সাব-মেনু ও টুলবার #৩ — সুক্ষ্ম টিপের রঙ একটিভ পেন কালার নেবে।</div>
+          <span class="icon-badge dynamic">Dynamic Nib Color</span>
+        </div>
+
+        <!-- 6. Fountain Pen -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <g transform="rotate(45 24 24)">
+                <rect x="19.5" y="6" width="9" height="21" rx="2" fill="#1E293B" stroke="#0F172A" stroke-width="2"/>
+                <rect x="19" y="26" width="10" height="3.5" fill="#F59E0B" stroke="#0F172A" stroke-width="1.8"/>
+                <path d="M19.5 29.5H28.5L27 36L24 43L21 36L19.5 29.5Z" fill="#D97706" stroke="#0F172A" stroke-width="2" stroke-linejoin="round"/>
+                <line x1="24" y1="36" x2="24" y2="42.5" stroke="#0F172A" stroke-width="1.6"/>
+                <circle cx="24" cy="34.8" r="1.3" fill="#0F172A"/>
+              </g>
+            </svg>
+          </div>
+          <div class="icon-title">Fountain Pen</div>
+          <div class="icon-meta">Pen সাব-মেনু ও টুলবার #৩ — গোল্ডেন নিব/ব্যান্ডে সিলেক্টেড ইনক টিপ টিন্ট।</div>
+          <span class="icon-badge dynamic">Dynamic Nib Color</span>
+        </div>
+
+        <!-- 7. Pencil (#092) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <g transform="rotate(45 24 24)">
+                <rect x="19" y="7" width="10" height="24" rx="1.5" fill="#C2410C" stroke="#1E293B" stroke-width="2.1"/>
+                <line x1="22.3" y1="7" x2="22.3" y2="31" stroke="#EA580C" stroke-width="1.5"/>
+                <line x1="25.7" y1="7" x2="25.7" y2="31" stroke="#9A3412" stroke-width="1.5"/>
+                <polygon points="19,31 29,31 24,42" fill="#FDE68A" stroke="#1E293B" stroke-width="2.1" stroke-linejoin="round"/>
+                <polygon points="22.2,38 25.8,38 24,42.5" fill="#1E293B"/>
+              </g>
+            </svg>
+          </div>
+          <div class="icon-title">Pencil (#092)</div>
+          <div class="icon-meta">Pen সাব-মেনু ও টুলবার #৩ — পেন্সিলের গ্রাফাইট টিপ একটিভ পেন কালার নেবে।</div>
+          <span class="icon-badge dynamic">Dynamic Nib Color</span>
+        </div>
+
+        <!-- 8. Marker (#108) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <g transform="rotate(45 24 24)">
+                <rect x="18" y="6" width="12" height="20" rx="2.5" fill="#7C3AED" stroke="#1E293B" stroke-width="2.2"/>
+                <rect x="19" y="26" width="10" height="7" fill="#CBD5E1" stroke="#1E293B" stroke-width="2"/>
+                <polygon points="20.5,33 27.5,33 27,39 21,42" fill="#7C3AED" stroke="#1E293B" stroke-width="2" stroke-linejoin="round"/>
+              </g>
+            </svg>
+          </div>
+          <div class="icon-title">Marker (#108)</div>
+          <div class="icon-meta">Pen সাব-মেনু ও টুলবার #৩ — চওড়া মার্কার টিপ সিলেক্টেড কালারে বদলাবে।</div>
+          <span class="icon-badge dynamic">Dynamic Nib Color</span>
+        </div>
+
+        <!-- 9. Brush (#126) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <g transform="rotate(45 24 24)">
+                <path d="M21 6H27L26.5 25H21.5L21 6Z" fill="#94A3B8" stroke="#1E293B" stroke-width="2.1"/>
+                <rect x="20.5" y="25" width="7" height="4.5" fill="#E2E8F0" stroke="#1E293B" stroke-width="2"/>
+                <path d="M20.5 29.5H27.5C28 34.5 26 39 24 43C21.5 39 20 34.5 20.5 29.5Z" fill="#7C3AED" stroke="#1E293B" stroke-width="2.1" stroke-linejoin="round"/>
+              </g>
+            </svg>
+          </div>
+          <div class="icon-title">Brush (#126)</div>
+          <div class="icon-meta">Pen সাব-মেনু ও টুলবার #৩ — ব্রাশের ব্রিসল একটিভ পেন কালার প্রদর্শন করবে।</div>
+          <span class="icon-badge dynamic">Dynamic Nib Color</span>
+        </div>
+
+        <!-- 10. Calligraphy (#141) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <g transform="rotate(45 24 24)">
+                <rect x="19" y="6" width="10" height="8" rx="1.5" fill="#5B21B6" stroke="#4C1D95" stroke-width="2"/>
+                <rect x="19" y="14" width="10" height="16" fill="#FFFFFF" stroke="#4C1D95" stroke-width="2"/>
+                <rect x="19.5" y="30" width="9" height="4.5" fill="#6D28D9" stroke="#4C1D95" stroke-width="1.8"/>
+                <polygon points="20,34.5 28,34.5 27,42 21,42" fill="#FFFFFF" stroke="#4C1D95" stroke-width="2" stroke-linejoin="round"/>
+                <line x1="24" y1="35" x2="24" y2="41.5" stroke="#4C1D95" stroke-width="1.8"/>
+              </g>
+            </svg>
+          </div>
+          <div class="icon-title">Calligraphy (#141)</div>
+          <div class="icon-meta">Pen সাব-মেনু ও টুলবার #৩ — চ্যাপ্টা নিব ও ইনক টিপ একটিভ পেন কালারে আপডেট হবে।</div>
+          <span class="icon-badge dynamic">Dynamic Nib Color</span>
+        </div>
+
+        <!-- 11. Highlighter (#154) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <g transform="rotate(45 24 24)">
+                <rect x="17.5" y="7" width="13" height="22" rx="2.5" fill="#CBD5E1" stroke="#1E293B" stroke-width="2.2"/>
+                <path d="M18.5 29H29.5L28 35H20L18.5 29Z" fill="#0EA5E9" stroke="#1E293B" stroke-width="2"/>
+                <polygon points="20.5,35 27.5,35 27.5,40.5 20.5,43" fill="#38BDF8" stroke="#1E293B" stroke-width="2" stroke-linejoin="round"/>
+              </g>
+            </svg>
+          </div>
+          <div class="icon-title">Highlighter (#154)</div>
+          <div class="icon-meta">বটম টুলবার #৪ — হাইলাইটারের নীল টিপ/কলার সিলেক্টেড হাইলাইটার কালার অনুযায়ী বদলাবে।</div>
+          <span class="icon-badge dynamic">Dynamic Tip Color</span>
+        </div>
+
+        <!-- 12. Stroke Eraser (#185) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <g transform="rotate(45 23 22)">
+                <rect x="17" y="9" width="12" height="17" rx="2" fill="#B45309" stroke="#78350F" stroke-width="2.2"/>
+                <rect x="17" y="26" width="12" height="8.5" rx="1.5" fill="#FEF3C7" stroke="#78350F" stroke-width="2.2"/>
+              </g>
+              <path d="M27 37C31.5 34.5 36 35.5 39 38.5" stroke="#92400E" stroke-width="2.8" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="icon-title">Stroke Eraser (#185)</div>
+          <div class="icon-meta">Eraser সাব-মেনু ও টুলবার #৫ (Laser-এর আগে নতুন অবস্থানে)।</div>
+          <span class="icon-badge">Moved Before Laser</span>
+        </div>
+
+        <!-- 13. Pixel Eraser (#196) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <g transform="rotate(45 23 22)">
+                <rect x="17" y="9" width="12" height="17" rx="2" fill="#2563EB" stroke="#1E40AF" stroke-width="2.2"/>
+                <rect x="17" y="26" width="12" height="8.5" rx="1.5" fill="#FFFFFF" stroke="#1E40AF" stroke-width="2.2"/>
+              </g>
+              <rect x="29" y="30" width="4.5" height="4.5" rx="0.5" fill="#3B82F6"/>
+              <rect x="35" y="30" width="4.5" height="4.5" rx="0.5" fill="#60A5FA"/>
+              <rect x="29" y="36" width="4.5" height="4.5" rx="0.5" fill="#60A5FA"/>
+              <rect x="35" y="36" width="4.5" height="4.5" rx="0.5" fill="#2563EB"/>
+            </svg>
+          </div>
+          <div class="icon-title">Pixel Eraser (#196)</div>
+          <div class="icon-meta">Eraser সাব-মেনু ও টুলবার #৫ — পিক্সেল বাই পিক্সেল ইরেজ।</div>
+          <span class="icon-badge">Moved Before Laser</span>
+        </div>
+
+        <!-- 14. Laser Pointer (#172) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <circle cx="24" cy="24" r="10.5" stroke="#1E293B" stroke-width="2.6"/>
+              <line x1="24" y1="8" x2="24" y2="14" stroke="#1E293B" stroke-width="2.6" stroke-linecap="round"/>
+              <line x1="24" y1="34" x2="24" y2="40" stroke="#1E293B" stroke-width="2.6" stroke-linecap="round"/>
+              <line x1="8" y1="24" x2="14" y2="24" stroke="#1E293B" stroke-width="2.6" stroke-linecap="round"/>
+              <line x1="34" y1="24" x2="40" y2="24" stroke="#1E293B" stroke-width="2.6" stroke-linecap="round"/>
+              <circle cx="24" cy="24" r="4.6" fill="#EF4444"/>
+            </svg>
+          </div>
+          <div class="icon-title">Laser Pointer (#172)</div>
+          <div class="icon-meta">বটম টুলবার #৬ (Eraser-এর পরে) — Light/Dark মোডে স্পষ্ট ক্রসহেয়ার + একটিভ ডট কালার।</div>
+          <span class="icon-badge dynamic">Dynamic Center Dot + Contrast</span>
+        </div>
+
+        <!-- 15. Text Style (#215) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <path d="M13 13H35M24 13V36M20 36H28" stroke="#10B981" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="icon-title">Text Style (#215)</div>
+          <div class="icon-meta">বটম টুলবার #৭ — <code>T</code> আইকনের ফন্ট-ফ্যামিলি ও কালার সিলেক্টেড টেক্সট ফন্ট ও কালার অনুযায়ী বদলাবে।</div>
+          <span class="icon-badge dynamic">Dynamic Font &amp; Text Color</span>
+        </div>
+
+        <!-- 16. Shapes (#226) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <rect x="9" y="13" width="30" height="22" rx="3" fill="#0F766E" stroke="#EF4444" stroke-width="3.2"/>
+            </svg>
+          </div>
+          <div class="icon-title">Shapes (#226)</div>
+          <div class="icon-meta">বটম টুলবার #৮ — ডিফল্ট হিসেবে #226 থাকলেও এটি বর্তমানের মতোই <strong>সিলেক্টেড শেপ + স্ট্রোক + ফিল</strong> লাইভ দেখাবে।</div>
+          <span class="icon-badge exception">Keep Live Shape Preview</span>
+        </div>
+
+        <!-- 17. Insert (#242) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <rect x="10" y="10" width="28" height="28" rx="6" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.8"/>
+              <path d="M24 17V31M17 24H31" stroke="#1E293B" stroke-width="2.8" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="icon-title">Insert (#242)</div>
+          <div class="icon-meta">বটম টুলবার #৯ — ক্লিক করলে Insert পপআপ মেনু খুলবে (৭টি আইটেম)।</div>
+          <span class="icon-badge">Static Vector (#1E293B)</span>
+        </div>
+
+        <!-- 18. Image (#261) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <rect x="9" y="11" width="30" height="26" rx="4.5" fill="#FFFBEB" stroke="#B45309" stroke-width="2.6"/>
+              <circle cx="30" cy="19" r="3" fill="#B45309"/>
+              <path d="M12 34L20.5 22.5L26.5 30L30.5 25.5L36 34H12Z" fill="#B45309"/>
+            </svg>
+          </div>
+          <div class="icon-title">Image (#261)</div>
+          <div class="icon-meta">Insert (<code>+</code>) মেনু আইটেম #২ — ছবি যোগ করার আইকন।</div>
+          <span class="icon-badge">Insert Menu</span>
+        </div>
+
+        <!-- 19. Signature (#272) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <path d="M27.5 11L33 16.5L19.5 30L12.5 31.5L14 24.5L27.5 11Z" fill="#16A34A" stroke="#14532D" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M9 36.5C13 33.5 16.5 38.5 20.5 35.5C24.5 32.5 28.5 37.5 33 34.5C35.5 33 37.5 34.5 39 35.5" stroke="#15803D" stroke-width="2.8" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="icon-title">Signature (#272)</div>
+          <div class="icon-meta">Insert (<code>+</code>) মেনু আইটেম #৩ — সিগনেচার প্যাড আইকন।</div>
+          <span class="icon-badge">Insert Menu</span>
+        </div>
+
+        <!-- 20. Stamp (#287) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <path d="M24 7L28.5 11L34.5 10.5L36.5 16.2L41.5 19.5L39.5 25L41.5 30.5L36.5 33.8L34.5 39.5L28.5 39L24 43L19.5 39L13.5 39.5L11.5 33.8L6.5 30.5L8.5 25L6.5 19.5L11.5 16.2L13.5 10.5L19.5 11L24 7Z" fill="#16A34A"/>
+              <path d="M17.5 25.2L22 29.8L31.5 20" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="icon-title">Stamp (#287)</div>
+          <div class="icon-meta">Insert (<code>+</code>) মেনু আইটেম #৪ — স্ট্যাম্প ব্যাজ।</div>
+          <span class="icon-badge">Insert Menu</span>
+        </div>
+
+        <!-- 21. Sticker (#302) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <polygon points="24,8 28.9,17.8 39.8,19.4 31.9,27.1 33.8,38 24,32.9 14.2,38 16.1,27.1 8.2,19.4 19.1,17.8" fill="#FEF08A" stroke="#D97706" stroke-width="2.6" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="icon-title">Sticker (#302)</div>
+          <div class="icon-meta">Insert (<code>+</code>) মেনু আইটেম #৫ — স্টিকার প্যাক।</div>
+          <span class="icon-badge">Insert Menu</span>
+        </div>
+
+        <!-- 22. Link (#321) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <path d="M20 30H15.5C12.2 30 9.5 27.3 9.5 24C9.5 20.7 12.2 18 15.5 18H20" stroke="#15803D" stroke-width="3.4" stroke-linecap="round"/>
+              <path d="M28 18H32.5C35.8 18 38.5 20.7 38.5 24C38.5 27.3 35.8 30 32.5 30H28" stroke="#15803D" stroke-width="3.4" stroke-linecap="round"/>
+              <line x1="17" y1="24" x2="31" y2="24" stroke="#15803D" stroke-width="3.4" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="icon-title">Link (#321)</div>
+          <div class="icon-meta">Insert (<code>+</code>) মেনু আইটেম #৬ — ওয়েব লিংক / হাইপারলিংক।</div>
+          <span class="icon-badge">Insert Menu</span>
+        </div>
+
+        <!-- 23. Voice Note (#343) -->
+        <div class="icon-card">
+          <div class="icon-preview-box">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+              <circle cx="24" cy="24" r="15" stroke="#10B981" stroke-width="2.8" fill="#ECFDF5"/>
+              <path d="M12.5 24H16.5L19.5 15.5L23.5 32.5L27.5 19.5L30.5 24H35.5" stroke="#059669" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="icon-title">Voice Note (#343)</div>
+          <div class="icon-meta">Insert (<code>+</code>) মেনু আইটেম #৭ — অডিও রেকর্ড ও প্লেব্যাক।</div>
+          <span class="icon-badge">Insert Menu</span>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 2: VISUAL UI/UX BEFORE vs AFTER MOCKUPS                     -->
+    <!-- =================================================================== -->
+    <section id="visual-patterns">
+      <div class="section-header">
+        <h2>সেকশন ২: মূল UI/UX স্ট্যান্ডার্ডাইজেশন ও ভিজ্যুয়াল তুলনা (Before vs After)</h2>
+        <span class="section-tag">Core Design Patterns</span>
+      </div>
+
+      <div class="mockup-grid">
+        <!-- Mockup 1: Toolbar Order Swap -->
+        <div class="mockup-card">
+          <h3>১. বটম এডিটর টুলবার সিকোয়েন্স পরিবর্তন (Eraser ↔ Laser Swap)</h3>
+          <div class="compare-row">
+            <div class="compare-box old">
+              <span class="compare-label">বর্তমান অর্ডার (ভুল)</span>
+              <div class="mini-toolbar">
+                <div class="mini-tool">Hand</div>
+                <div class="mini-tool">Select</div>
+                <div class="mini-tool">Pen</div>
+                <div class="mini-tool">Highlight</div>
+                <div class="mini-tool" style="background:#fee2e2;color:#b91c1c;">Laser</div>
+                <div class="mini-tool" style="background:#fee2e2;color:#b91c1c;">Eraser</div>
+                <div class="mini-tool">Text</div>
+                <div class="mini-tool">Shapes</div>
+                <div class="mini-tool">Insert</div>
+              </div>
+            </div>
+            <div class="compare-box new">
+              <span class="compare-label">আপডেটের পর (Eraser আগে, Laser পরে)</span>
+              <div class="mini-toolbar">
+                <div class="mini-tool">Hand</div>
+                <div class="mini-tool">Select</div>
+                <div class="mini-tool">Pen</div>
+                <div class="mini-tool">Highlight</div>
+                <div class="mini-tool swapped">Eraser</div>
+                <div class="mini-tool swapped">Laser</div>
+                <div class="mini-tool">Text</div>
+                <div class="mini-tool">Shapes</div>
+                <div class="mini-tool">Insert</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mockup 2: Unified Pill Toggle Buttons -->
+        <div class="mockup-card">
+          <h3>২. সমস্ত পপআপে ইউনাইটেড টগল পিল ডিজাইন (Eraser-Style Theme Pill)</h3>
+          <div class="compare-row">
+            <div class="compare-box old">
+              <span class="compare-label">বর্তমান অসামঞ্জস্যপূর্ণ বাটন (Solid Green + Right Check)</span>
+              <div class="pill-row">
+                <div class="old-solid-pill">Laser Trail <span>✓</span></div>
+                <div class="old-solid-pill">Blink <span>✓</span></div>
+                <div class="old-solid-pill">Circumcircle <span>✓</span></div>
+              </div>
+            </div>
+            <div class="compare-box new">
+              <span class="compare-label">আপডেটের পর (ইউনাইটেড থিম-বর্ডার পিল ও বামে চেকমার্ক)</span>
+              <div class="pill-row">
+                <div class="new-eraser-pill-on"><span>✓</span> Laser Trail</div>
+                <div class="new-eraser-pill-on"><span>✓</span> Blink</div>
+                <div class="new-eraser-pill-off"><span></span> Circumcircle</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mockup 3: Dark Mode Dialog Borders -->
+        <div class="mockup-card">
+          <h3>৩. ডার্ক মোড ডায়ালগ ও বাটন বর্ডার ফিক্স (Insert Image / Import)</h3>
+          <div class="compare-row">
+            <div class="compare-box old">
+              <span class="compare-label">বর্তমান ডার্ক মোড (বর্ডার অদৃশ্য)</span>
+              <div class="dark-demo">
+                <div style="font-weight:700;font-size:13px;">Insert Image / ছবি যোগ</div>
+                <div class="dark-btn-broken">Take Camera Photo (বর্ডার নেই)</div>
+                <div class="dark-btn-broken">Cancel (ব্যাকগ্রাউন্ডে মিশে গেছে)</div>
+              </div>
+            </div>
+            <div class="compare-box new">
+              <span class="compare-label">আপডেটের পর (স্পষ্ট বর্ডার ও হাই-কন্ট্রাস্ট)</span>
+              <div class="dark-demo">
+                <div style="font-weight:700;font-size:13px;color:#fff;">Insert Image / ছবি যোগ</div>
+                <div class="dark-btn-fixed">Take Camera Photo</div>
+                <div class="dark-btn-fixed" style="border-color:rgba(248,113,113,0.45);color:#fca5a5;">Cancel</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mockup 4: Unified Drag Bar -->
+        <div class="mockup-card">
+          <h3>৪. Presentation Mode ও Display Overlay ড্র্যাগ-বার ইউনিফিকেশন</h3>
+          <div class="compare-row">
+            <div class="compare-box old">
+              <span class="compare-label">বর্তমান Display Overlay (অপ্রয়োজনীয় ডাস্টবিন ও ভুল অর্ডার)</span>
+              <div style="background:#1e293b;color:#fff;padding:8px 12px;border-radius:999px;display:inline-flex;gap:10px;font-size:12px;">
+                <span>⠿</span><span style="color:#4ade80;">ON</span><span>Pen</span><span>HL</span><span>Er</span><span>Las</span><span style="color:#f87171;">🗑️ Dustbin</span><span>×</span>
+              </div>
+            </div>
+            <div class="compare-box new">
+              <span class="compare-label">আপডেটের পর (Presentation-এর মতো ক্লিন + অটো-ওরিয়েন্টেশন স্ন্যাপ)</span>
+              <div style="background:#0f172a;color:#fff;padding:8px 12px;border-radius:999px;display:inline-flex;gap:10px;font-size:12px;border:1px solid #334155;">
+                <span>⠿</span><span>Pen</span><span>HL</span><span>Er</span><span>Las</span><span style="color:#4ade80;">ON/OFF</span><span>×</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- MODULE A: HOME, SECURITY, FOLDERS, IMPORT & SCANNER (PROBLEMS 1-8)  -->
+    <!-- =================================================================== -->
+    <section id="mod-a">
+      <div class="section-header">
+        <h2>মডিউল A: হোম স্ক্রিন, সিকিউরিটি, ফোল্ডার, ফাইল ইম্পোর্ট ও স্ক্যানার</h2>
+        <span class="section-tag">সমস্যা ১ – ৮</span>
+      </div>
+
+      <!-- PROBLEM 1 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#01</span>
+            <h3 class="problem-title">গ্লোবাল App Lock অফ করলে ইন্ডিভিজুয়াল Locked Folder আনলক হয়ে যাওয়া</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-critical">Critical Security Bug</span>
+            <span class="timestamp-tag">video_1 • 02:05 – 03:38</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p>Settings-এর <code>Security &amp; App Lock</code> সেকশনে একটি গ্লোবাল <code>App Lock (PIN / Biometric)</code> টগল আছে এবং হোম স্ক্রিনে ফোল্ডারের ৩-ডট মেনুতে <code>Lock Folder</code> অপশন ও লাল তালা আইকন (🔒) দেখা যায়।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <p>গ্লোবাল <code>App Lock</code> অন থাকলে লক করা ফোল্ডার খুলতে পিন চায়; কিন্তু Settings থেকে গ্লোবাল <code>App Lock</code> অফ করে দিলে ফোল্ডারের নামের পাশে তালা (🔒) চিহ্ন দেখালেও ক্লিক করলে কোনো পিন না চেয়েই সরাসরি ফোল্ডার খুলে যায়! ফলে পুরো অ্যাপ লক না করে কোনো ব্যক্তিগত ফোল্ডার আলাদাভাবে লক করা যাচ্ছে না।</p>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li><code>folder.isLocked</code> ভেরিফিকেশনকে গ্লোবাল <code>isAppLockEnabled</code> ফ্ল্যাগ থেকে সম্পূর্ণ আলাদা (decouple) করুন।</li>
+              <li>যদি কোনো ইউজার গ্লোবাল App Lock অফ থাকা অবস্থায় প্রথমবার <code>Lock Folder</code> চাপেন এবং আগে কোনো PIN সেট না থাকে, তাহলে পপআপে একটি PIN/Biometric সেট করিয়ে নিন (অথবা সেভ করা মাস্টার PIN ব্যবহার করুন)।</li>
+              <li>ফোল্ডার ওপেন, <code>Unlock Folder</code>, <code>Delete</code> বা <code>Move</code> করার সময় <code>if (folder.isLocked)</code> চেক করে পিন/বায়োমেট্রিক ডায়ালগ বাধ্যতামূলক করুন।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>অ্যাপের গ্লোবাল লক অফ থাকলেও যেকোনো 🔒 লকড ফোল্ডারে ট্যাপ করলে <code>SLATE Folder Locked — Enter PIN</code> স্ক্রিন আসবে এবং সঠিক PIN বা ফিঙ্গারপ্রিন্ট ছাড়া ফোল্ডারের ভেতরের ডকুমেন্ট দেখা যাবে না।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 2 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#02</span>
+            <h3 class="problem-title">নেস্টেড ফোল্ডারের ভেতর সিস্টেম ব্যাক (Back) বাটন কাজ না করা</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-high">Navigation Bug</span>
+            <span class="timestamp-tag">video_1 • 03:38 – 04:02</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p>ফোল্ডারের ভেতরে সাব-ফোল্ডার খুললে ফিল্টার চিপের নিচে ব্রেডক্রাম্ব পাথ দেখায় (যেমন: <code>Home &gt; 1 &gt; 1</code>)।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <p>সাব-ফোল্ডারের ভেতরে থাকা অবস্থায় ফোনের হার্ডওয়্যার/জেসচার ব্যাক বাটন চাপলে আগের প্যারেন্ট ফোল্ডারে ফেরত না গিয়ে অ্যাপটি সরাসরি এক্সিট হয়ে ফোনের হোম স্ক্রিনে চলে যায়। ইউজারকে বাধ্য হয়ে উপরের ছোট ব্রেডক্রাম্ব লেখায় ট্যাপ করতে হয়।</p>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li><code>MainActivity</code> / <code>HomeFragment</code>-এ <code>OnBackPressedCallback</code> যুক্ত করুন।</li>
+              <li>ব্যাক প্রেস হলে প্রথমে চেক করুন <code>currentFolderStack.isNotEmpty()</code> (অর্থাৎ ইউজার রুট <code>Home</code>-এ নেই)। সত্য হলে প্যারেন্ট ফোল্ডারে পপ করুন (<code>navigateUpToParentFolder()</code>)।</li>
+              <li>শুধুমাত্র ইউজার যখন রুট ফোল্ডারে থাকবেন তখনই ব্যাক বাটন অ্যাপ এক্সিট করবে।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p><code>Home &gt; Folder A &gt; Subfolder B</code> থেকে সিস্টেম ব্যাক চাপলে ধাপে ধাপে <code>Folder A</code> ও তারপর <code>Home</code>-এ ফিরবে এবং রুট থেকে ব্যাক চাপলে অ্যাপ বন্ধ হবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 3 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#03</span>
+            <h3 class="problem-title">হোম স্ক্রিনের <code>+</code> FAB বাটন অস্বাভাবিকভাবে উপরে উঠে থাকা (UI Scale অ্যালাইনমেন্ট)</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-ui">UI Layout Bug</span>
+            <span class="timestamp-tag">video_1 • 04:02 – 04:32</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p><code>Files</code> স্ক্রিনের ডানদিকে সবুজ গোলাকার <code>+</code> Floating Action Button দেখা যায়, নিচে বটম ন্যাভিগেশন বার (<code>Home | Recent | Favorites | Settings</code>)।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <p><code>UI Scale</code> (যেমন <code>85%</code>) কমালে বা সাধারণ অবস্থাতেই <code>+</code> বাটনটি বটম ন্যাভিগেশন বারের কাছাকাছি না থেকে স্ক্রিনের বেশ উপরে ভাসতে থাকে এবং ডকুমেন্ট কার্ডগুলোকে ঢেকে দেয়।</p>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li><code>+</code> FAB কন্টেইনারকে ডকুমেন্ট গ্রিডের স্কেল র‍্যাপার থেকে বাইরে বের করে সরাসরি রুট <code>CoordinatorLayout</code> / <code>ConstraintLayout</code>-এ রাখুন।</li>
+              <li><code>layout_constraintBottom_toTopOf="@id/bottomNav"</code> এবং ফিক্সড <code>marginBottom="16dp"</code>, <code>marginEnd="16dp"</code> সেট করুন যাতে UI Scale পরিবর্তন হলেও পজিশন শিফট না হয়।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>UI Scale <code>85%</code> থেকে <code>125%</code> যাই থাকুক না কেন, সবুজ <code>+</code> বাটনটি সর্বদা বটম নেভ বারের ঠিক <code>16dp</code> উপরে নিচের ডান কোণায় সুন্দরভাবে অবস্থান করবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 4 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#04</span>
+            <h3 class="problem-title">Open File / Image ইম্পোর্ট করার সময় স্মার্ট অপশন ডায়ালগ (Separate vs Merge vs Append)</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-high">Feature Enhancement</span>
+            <span class="timestamp-tag">video_1 • 05:00 – 07:22</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p><code>+</code> মেনু থেকে <code>Open File (PDF / Image / Word / PPT)</code> চাপলে ফোনের ফাইল পিকার খোলে।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <p>সিঙ্গেল ফাইল সিলেক্ট করলে সরাসরি আলাদা নোটবুক হিসেবে খুলে যায়—অন্য কোনো বিদ্যমান ফাইলের ভেতরে অ্যাড করার অপশন নেই। আবার একাধিক ছবি বা ফাইল সিলেক্ট করলে প্রতিটির জন্য একটি করে আলাদা ফাইল খুলে যায়, একসাথে একটি PDF-এ মার্জ করা বা চলমান কোনো ফাইলে যুক্ত করার অপশন আসে না।</p>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li>ফাইল পিকারের রেজাল্ট কলব্যাকে সিলেক্টেড ফাইলের সংখ্যা (<code>uris.size</code>) চেক করুন:</li>
+              <li><strong>যদি ১টি ফাইল হয়:</strong> ২ অপশন বিশিষ্ট ডায়ালগ দেখান—(১) <em>Open as Separate New File</em>, (২) <em>Add to an Existing File</em> (ডকুমেন্ট লিস্ট থেকে ফাইল ও পেজ পজিশন বেছে নিয়ে যুক্ত করা)।</li>
+              <li><strong>যদি ২ বা ততোধিক ফাইল/ছবি হয়:</strong> ৩ অপশন বিশিষ্ট ডায়ালগ দেখান—(১) <em>Open as Separate Files</em>, (২) <em>Merge All into Single File</em>, (৩) <em>Add All to an Existing File</em>।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>একটি ফাইল ইম্পোর্টে ২টি এবং একাধিক ফাইল/ছবি ইম্পোর্টে ৩টি স্পষ্ট অপশনসহ সুন্দর পপআপ আসবে; ফলে ইউজার ইচ্ছামতো আলাদা, মার্জড বা এক্সিস্টিং ফাইলে যুক্ত করতে পারবেন।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 5 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#05</span>
+            <h3 class="problem-title">Word (<code>.docx</code>) ও PowerPoint (<code>.pptx</code>) ইম্পোর্টে ফন্ট, ডিজাইন নষ্ট হওয়া ও স্লাইড সংখ্যা কমে যাওয়া</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-critical">Critical Engine Bug</span>
+            <span class="timestamp-tag">video_1 • 07:22 – 09:38 &amp; 51:40 – 53:05</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p>হোম স্ক্রিন <code>Open File</code> বা এডিটরের <code>Menu → Import</code> থেকে <code>.pptx</code> / <code>.docx</code> সিলেক্ট করলে পেজগুলো এডিটরে লোড হয়।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <p>৫২টি স্লাইডের রঙিন ও ডায়াগ্রামসমৃদ্ধ PowerPoint ফাইল (যেমন <code>CPR, Defibrillation...pptx</code>) ইম্পোর্ট করলে মাত্র ১৭টি ভাঙা পেজ আসে; ডায়াগ্রাম ও থিম গায়েব হয়ে যায়, অদ্ভুত কোড/র-টেক্সট (<code>/Type /Pages</code>) চলে আসে এবং ফন্ট ও ফরম্যাটিং সম্পূর্ণ নষ্ট হয়ে যায়। Word ডকুমেন্টেও একই সমস্যা হয়।</p>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li>বর্তমান কাঁচা XML টেক্সট এক্সট্র্যাক্টর বাদ দিয়ে হাই-ফিডেলিটি অফিস রেন্ডারিং পাইপলাইন ব্যবহার করুন (যেমন পূর্ণাঙ্গ <strong>Apache POI Slide/Docx Vector &amp; Font Renderer</strong> বা এম্বেডেড WebView/Canvas ভেক্টর কনভার্টার / LibreOffice-কম্প্যাটিবল PDF কনভার্সন)।</li>
+              <li>প্রতিটি স্লাইডের ব্যাকগ্রাউন্ড, ছবি, শেপ, টেবিল, রঙ, বাংলা/ইংরেজি ফন্ট এবং অ্যাসপেক্ট রেশিও হুবহু ১:১ রেন্ডার করে হাই-রেজোলিউশন PDF পেজে রূপান্তর করে SLATE-এ লোড করুন।</li>
+              <li>সব স্লাইড পার্স না হওয়া পর্যন্ত লোডিং কমপ্লিট করবেন না যাতে স্লাইড সংখ্যা (৫২টি → ৫২টি) অক্ষুণ্ণ থাকে।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>যেকোনো Word বা PowerPoint ফাইল ওপেন/ইম্পোর্ট করলে আসল ফাইলের মতোই হুবহু ফন্ট, কালার, ডায়াগ্রাম ও সঠিক সংখ্যক স্লাইড/পেজ (৫২/৫২) কোনো বিকৃতি ছাড়াই লোড হবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 6 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#06</span>
+            <h3 class="problem-title">CamScanner মানের Document Scanner (ফ্ল্যাশ, অটো-এজ ডিটেকশন, এনহ্যান্স ও রেশিও ভিউফাইন্ডার)</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-high">Camera &amp; CV Overhaul</span>
+            <span class="timestamp-tag">video_1 • 09:38 – 13:00</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p><code>+ → Scan Document to PDF</code> ক্যামেরা স্ক্রিনে উপরে পিল (<code>Flash: AUTO | Grid | Ratio: A4/16:9 | Max</code>), মাঝে নীল ড্যাশড বক্স এবং ছবি তোলার পর <code>Original | Magic | Enhance | Lighten | B&amp;W</code> ফিল্টার ও ম্যানুয়াল ক্রপ স্ক্রিন আছে।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <ul>
+              <li><code>Flash: ON</code> করলেও লাইভ টর্চ বা ছবি তোলার সময় ফ্ল্যাশ ঠিকমতো কাজ করে না।</li>
+              <li>ডকুমেন্টের চারপাশ অটো-ডিটেক্ট করে না—প্রতিবার ম্যানুয়ালি ৪টি কর্নার টানতে হয়।</li>
+              <li><code>Magic</code> বা <code>Enhance</code> চাপলেও কাগজের ছায়া ও ধূসর ভাব থেকে যায়; CamScanner-এর মতো ধবধবে সাদা ও ঝকঝকে হয় না।</li>
+              <li><code>Ratio</code> (যেমন <code>4:3</code>, <code>16:9</code>, <code>A4</code>) বদলালে শুধু উপরের ড্যাশড গাইডলাইন বক্সের সাইজ বদলায়, কিন্তু লাইভ ক্যামেরা ভিউফাইন্ডার পুরো স্ক্রিনেই থাকে এবং ছবির রেশিও আসলে বদলায় না।</li>
+            </ul>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li><strong>Flash ফিক্স:</strong> CameraX <code>CameraControl.enableTorch(true)</code> (লাইভ টর্চের জন্য) এবং <code>ImageCapture.FLASH_MODE_ON/AUTO</code> সঠিকভাবে বাইন্ড করুন।</li>
+              <li><strong>Auto-Edge Detection:</strong> Google ML Kit Document Scanner API অথবা OpenCV Canny Edge + Largest Quadrilateral Contour ডিটেকশন যুক্ত করুন যাতে রিয়েল-টাইমে কাগজের কোণা ধরে এবং অটো-পার্সপেক্টিভ ওয়ার্প (dewarp) করে।</li>
+              <li><strong>CamScanner-Grade Enhance:</strong> ইলুমিনেশন নর্মালাইজেশন, শ্যাডো রিমুভাল ও অ্যাডাপ্টিভ শার্পনিং/ব্ল্যাক-লেভেল বুস্ট যুক্ত করে কাগজের ব্যাকগ্রাউন্ড সাদা এবং লেখা গাঢ় করুন।</li>
+              <li><strong>True Ratio Viewport:</strong> সিলেক্টেড Ratio (<code>4:3</code>, <code>16:9</code>, <code>A4</code>, <code>Full</code>) অনুযায়ী <code>PreviewView</code> কন্টেইনারের আসল প্রস্থ ও উচ্চতা রিসাইজ করুন এবং ক্যাপচার আউটপুটও সেই অ্যাসপেক্ট রেশিওতে ক্রপ করে সেভ করুন।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>ফ্ল্যাশ নির্ভুলভাবে জ্বলবে, Ratio বদলালে আসল ক্যামেরা স্ক্রিনই রিসাইজ হবে, কাগজের বর্ডার অটো ডিটেক্ট হয়ে সোজা হবে এবং স্ক্যান করা পেজ CamScanner-এর মতো ধবধবে সাদা ও স্পষ্ট দেখাবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 7 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#07</span>
+            <h3 class="problem-title">PDF from Images-এ ছবি ক্রপ ও অ্যাডজাস্ট করার অপশন না থাকা</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-medium">Workflow Missing</span>
+            <span class="timestamp-tag">video_1 • 13:00 – 13:26</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p><code>+ → PDF from Images</code> চাপলে গ্যালারি ওপেন হয় এবং ছবি সিলেক্ট করে <code>Done</code> চাপলেই সরাসরি PDF তৈরি হয়ে এডিটরে খুলে যায়।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <p>একাধিক ছবি দিয়ে PDF বানানোর আগে কোনো ছবি ক্রপ বা রোটেট করার সুযোগ পাওয়া যায় না; অপ্রয়োজনীয় ব্যাকগ্রাউন্ডসহই PDF হয়ে যায়।</p>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li>গ্যালারি থেকে ছবি সিলেক্ট করার পর এবং PDF জেনারেশনের আগে একটি মধ্যবর্তী <strong>Review &amp; Crop Queue Screen</strong> যোগ করুন (থাম্বনেইল স্ট্রিপ + প্রতিটি ছবির জন্য <code>Crop | Rotate | Filter | Reorder</code> বাটন)।</li>
+              <li><code>Create PDF</code> বাটনে ক্লিক করলে ক্রপ করা পেজগুলো দিয়ে চূড়ান্ত PDF তৈরি হবে।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>গ্যালারি থেকে ছবি নেওয়ার পর প্রতিটি ছবি আলাদাভাবে সহজেই ক্রপ, রোটেট ও সাজিয়ে তারপর নিখুঁত PDF তৈরি করা যাবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 8 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#08</span>
+            <h3 class="problem-title">ফোল্ডার আইকন বাগ (Star দিলে Heart আসে, Work আইকন ভুল) এবং Edit Folder অপশন না থাকা</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-medium">UI &amp; Icon Mapping Bug</span>
+            <span class="timestamp-tag">video_1 • 13:26 – 14:25</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p><code>New Folder</code> পপআপে <code>Icon</code> অপশনে <code>folder | school | book | science | work | star</code> চিপ রয়েছে। পুরোনো ফোল্ডারের ৩-ডট মেনুতে শুধু <code>Rename</code> আছে।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <ul>
+              <li><code>star</code> আইকন সিলেক্ট করলে ফোল্ডারের উপর স্টার (★)-এর বদলে <strong>Heart (♥)</strong> আইকন দেখা যায়!</li>
+              <li><code>work</code> সিলেক্ট করলে ব্রিফকেসের বদলে ৪টি ডায়মন্ড আকৃতির অদ্ভুত চিহ্ন দেখা যায়।</li>
+              <li>ফোল্ডার তৈরির পর তার কালার, আইকন কালার বা আইকন টাইপ এডিট করার কোনো অপশন নেই (শুধু Rename করা যায়)।</li>
+            </ul>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li>ফোল্ডার আইকন ম্যাপে <code>"star"</code> কী-কে সঠিক স্টার ভেক্টর (<code>Icons.Rounded.Star</code>) এবং <code>"work"</code> কী-কে ব্রিফকেস ভেক্টরের (<code>Icons.Rounded.Work</code>) সাথে ম্যাপিং করুন।</li>
+              <li>ফোল্ডার ৩-ডট মেনুতে <code>Rename</code>-এর পরিবর্তে (বা পাশে) <code>Edit Folder</code> অপশন যোগ করুন, যা পূর্বনির্বাচিত নাম, ব্যাকগ্রাউন্ড কালার, আইকন কালার ও আইকনসহ পূর্ণাঙ্গ এডিট মোডাল খুলবে।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p><code>star</code> বেছে নিলে সুন্দর স্টার (★) আইকন, <code>work</code> বেছে নিলে ব্রিফকেস আইকন দেখাবে এবং যেকোনো সময় পুরোনো ফোল্ডারের নাম, রঙ ও আইকন এডিট করা যাবে।</p>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- MODULE B: ICONS, TOOLBAR ORDER, TOGGLE CHIPS & DARK MODE (9-12)     -->
+    <!-- =================================================================== -->
+    <section id="mod-b">
+      <div class="section-header">
+        <h2>মডিউল B: ২৩টি আইকন প্রতিস্থাপন, টুলবার অর্ডার, পিল টগল ও ডার্ক মোড থিম</h2>
+        <span class="section-tag">সমস্যা ৯ – ১২</span>
+      </div>
+
+      <!-- PROBLEM 9 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#09</span>
+            <h3 class="problem-title">অ্যাপের ২৩টি টুল আইকন প্রতিস্থাপন এবং ডায়নামিক নিব কালার ও ফন্ট/কালার প্রিভিউ</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-ui">Icon Overhaul</span>
+            <span class="timestamp-tag">video_1 • 14:40 – 22:00</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p>বটম টুলবার, সিলেকশন পপআপ, পেন স্টাইল, ইরেজার ও ইনসার্ট (<code>+</code>) মেনুতে বর্তমান জেনেরিক স্ট্রোক আইকন ব্যবহৃত হচ্ছে।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <p>বর্তমান আইকনগুলো রেফারেন্স শীটের ২৩টি রঙিন ও সুস্পষ্ট আইকনের সাথে মিলছে না। এছাড়া ফন্ট বা টেক্সট কালার বদলালে টুলবারের <code>T</code> আইকন তার নিজের ফন্ট ও রঙ আপডেট করে না।</p>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li>সেকশন ১-এ প্রদত্ত <strong>২৩টি SVG আইকন</strong> হুবহু সেই আকার ও স্টাইলে Vector Drawable হিসেবে ইমপ্লিমেন্ট করুন।</li>
+              <li><strong>ডায়নামিক নিব কালার:</strong> ৭টি পেন (<code>Ballpoint #053</code>, <code>Hard-Tip #062</code>, <code>Fountain Pen</code>, <code>Pencil #092</code>, <code>Marker #108</code>, <code>Brush #126</code>, <code>Calligraphy #141</code>) এবং <code>Highlighter (#154)</code> আইকনের নিব/টিপ লেয়ারকে আলাদা ভেক্টর পাথ রেখে <code>activeColor</code> দিয়ে টিন্ট করুন।</li>
+              <li><strong>Text Style (#215):</strong> টুলবারের <code>T</code> অক্ষরটিকে নির্বাচিত <code>activeTextColor</code> ও <code>activeFontFamily</code> (Arial, Solaiman, Noto BN, Jakarta) দিয়ে লাইভ রেন্ডার করুন।</li>
+              <li><strong>Shapes (#226) ব্যতিক্রম:</strong> রেফারেন্স #226 ডিফল্ট আইকন হলেও, বর্তমান অ্যাপের মতো টুলবারে সিলেক্টেড শেপ (Circle/Triangle/Rect ইত্যাদি), স্ট্রোক ও ফিল কালারের লাইভ প্রিভিউ চালু রাখুন।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>টুলবার ও পপআপগুলোর ২৩টি আইকন হুবহু রেফারেন্স ছবির মতো দেখাবে; পেনের কালার বা টেক্সটের ফন্ট/রঙ বদলালে টুলবারের আইকনের নিব ও <code>T</code>-ও সাথে সাথে সেই রঙ ও ফন্টে পরিবর্তিত হবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 10 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#10</span>
+            <h3 class="problem-title">বটম টুলবার থেকে Eraser আইকনটি Laser Pointer-এর আগে নিয়ে আসা</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-ui">Toolbar Sequence</span>
+            <span class="timestamp-tag">video_1 • 16:55 – 17:15</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p>বটম টুলবারে বর্তমান ক্রম: <code>Hand → Select → Pen → Highlighter → Laser Pointer → Eraser → Text → Shapes → Insert</code>।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <p>লেখার টুল (<code>Pen</code>, <code>Highlighter</code>)-এর ঠিক পরেই <code>Eraser</code> না থাকায় এবং মাঝে <code>Laser Pointer</code> থাকায় লেখার সময় দ্রুত ইরেজার ব্যবহার করা অসুবিধাজনক হয়; আবার Presentation Mode-এর অর্ডারের সাথেও অমিল থাকে।</p>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <p>বটম টুলবারের আইটেম অ্যারেতে Index 4 ও Index 5 অদলবদল করে নতুন সিকোয়েন্স সেট করুন: <code>[Hand, Box/Lasso, Pen, Highlighter, Eraser, Laser Pointer, Text, Shapes, Insert]</code>।</p>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p><code>Highlighter</code>-এর ঠিক পাশেই থাকবে <code>Eraser</code> (#185/#196) এবং তার পরে থাকবে <code>Laser Pointer</code> (#172)—যা পুরো অ্যাপের টুল অর্ডারকে একীভূত করবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 11 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#11</span>
+            <h3 class="problem-title">সমস্ত পপআপে ইউনাইটেড Eraser-স্টাইল থিম টগল বাটন (Pill Chips) ব্যবহার</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-ui">Design Consistency</span>
+            <span class="timestamp-tag">video_1 • 18:05 – 18:45</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p><code>Eraser</code> পপআপের চিপগুলোতে বামে গোল চেকমার্ক ও রঙিন আউটলাইন (<code>[✓] Pen</code>); অপরদিকে <code>Laser Pointer</code> ও <code>Helper Line Style</code>-এ সলিড সবুজ ফিল ও ডানে চেকমার্ক।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <p>একই অ্যাপের ভিন্ন ভিন্ন টুল পপআপে অন/অফ বাটনগুলো আলাদা স্টাইলে থাকায় ইউজার ইন্টারফেস অসামঞ্জস্যপূর্ণ দেখায়।</p>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <p>একটি রিউজেবল <code>SlateTogglePill</code> কম্পোনেন্ট তৈরি করুন—<strong>Eraser পপআপের স্টাইল অনুযায়ী:</strong> Active অবস্থায় <code>1.5dp</code> থিম-প্রাইমারি বর্ডার, ১০% থিম-টিন্ট ব্যাকগ্রাউন্ড এবং বাম পাশে গোল চেকমার্ক ব্যাজ; Inactive অবস্থায় মিউট গ্রে বর্ডার ও খালি গোল চিহ্ন। Laser Pointer, Shapes, Auto-Shape ও Helper Lines সহ সব জায়গায় এটি ব্যবহার করুন।</p>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>পুরো অ্যাপের প্রতিটি পপআপে অন/অফ বাটন একই সুন্দর থিম-কালার্ড বর্ডার ও চেকমার্ক ডিজাইনে দেখাবে এবং অ্যাপের থিম পাল্টালে অটো কালার অ্যাডাপ্ট করবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 12 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#12</span>
+            <h3 class="problem-title">ডার্ক মোডে বাটন বর্ডার অদৃশ্য হয়ে যাওয়া এবং থিম প্যালেট সিস্টেম আধুনিকায়ন</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-high">Dark Mode Contrast</span>
+            <span class="timestamp-tag">video_2 • 24:12 – 26:55</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p><code>Theme Mode: Dark</code> চালু করলে <code>Insert Image / ছবি যোগ</code> বা <code>Import</code> ডায়ালগের ভেতরে <code>Take Camera Photo</code> ও <code>Cancel</code> বাটন গাঢ় ধূসর কার্ডের ভেতর থাকে।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <ul>
+              <li>ডার্ক মোডে ডায়ালগের সেকেন্ডারি বাটন ও ইনপুট বক্সের বর্ডার কালার অদৃশ্য থাকে—ফলে বাটনগুলো ব্যাকগ্রাউন্ডে মিশে গিয়ে বোঝা যায় না।</li>
+              <li>থিম প্যালেট (<code>Sunset</code>, <code>Cobalt</code>, <code>Aurora</code> ইত্যাদি) বদলালে শুধু কিছু লিমিটেড জায়গায় রঙ লাগে, টুলবার অ্যাক্টিভ রিং, পিল ও ডার্ক সারফেস আকর্ষণীয়ভাবে সমন্বিত হয় না।</li>
+            </ul>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li>ডার্ক মোডে প্রতিটি ডায়ালগ/কার্ড/বাটনের জন্য গ্লোবাল আউটলাইন টোকেন যোগ করুন: <code>--border-dark: rgba(255,255,255,0.20)</code>, <code>--surface-elevated: #222631</code>, <code>--text-dark-primary: #F8FAFC</code>।</li>
+              <li><code>Insert Image</code>, <code>Import</code>, <code>Export</code>, <code>Link</code> ও <code>Thumbnail Context Menu</code>-এর সব সেকেন্ডারি বাটনে স্পষ্ট <code>1.5dp</code> স্ট্রোক দিন।</li>
+              <li>থিম ইঞ্জিনে (<code>Swatch 1</code> Primary, <code>Swatch 2</code> Accent, <code>Swatch 3</code> Soft Tint) ব্যবহার করে প্রাইমারি অ্যাক্টিভ রিং, পিল, FAB ও কার্ড হাইলাইট আধুনিক Material-3 গ্রেডিয়েন্ট/টোন দিয়ে আপগ্রেড করুন (২৩টি টুল আইকনের মূল রঙ অক্ষুণ্ণ রেখে)।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>ডার্ক মোডে প্রতিটি পপআপ, কার্ড ও ক্যানসেল/সেকেন্ডারি বাটন পরিষ্কার বর্ডারসহ ঝকঝকে দেখাবে এবং যেকোনো কালার থিম সিলেক্ট করলে পুরো অ্যাপ প্রিমিয়াম ও আধুনিক দেখাবে।</p>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- MODULE C: LASER, ERASER, AUTO-SHAPE, TEXT & 15X ZOOM (13-17)        -->
+    <!-- =================================================================== -->
+    <section id="mod-c">
+      <div class="section-header">
+        <h2>মডিউল C: লেজার পয়েন্টার, ইরেজার হিটবক্স, অটো-শেপ, টেক্সট ও ১৫x জুম/পেন্সিল</h2>
+        <span class="section-tag">সমস্যা ১৩ – ১৭</span>
+      </div>
+
+      <!-- PROBLEM 13 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#13</span>
+            <h3 class="problem-title">Laser Pointer ট্রেইল ভেঙে যাওয়া, Blink বাগ এবং Light/Dark মোডে আইকন ভিজিবিলিটি</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-high">Canvas Rendering Bug</span>
+            <span class="timestamp-tag">video_1 • 16:45, 31:48 &amp; video_2 • 14:00</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p>বটম টুলবার, প্রেজেন্টেশন মোড ও ডিসপ্লে ওভারলেতে Laser Pointer টুলে ট্রেইল, Blink এবং কালার অপশন রয়েছে।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <ul>
+              <li>লেজার দিয়ে বৃত্ত বা দ্রুত কিছু আঁকলে মসৃণ কার্ভ না হয়ে মাঝে মাঝে ফাঁকা গ্যাপ পড়ে ভেঙে ভেঙে স্ট্রেইট লাইন তৈরি হয়।</li>
+              <li><code>Blink</code> চালু করলে লেজার অস্বস্তিকরভাবে অনিয়মিত জ্বলে-নেভে।</li>
+              <li>Light Mode টুলবারে সাদা/হালকা লেজার আইকন ভালোভাবে দেখা যায় না।</li>
+            </ul>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li>র-পয়েন্ট লাইনের পরিবর্তে <strong>Quadratic Bézier / Catmull-Rom Spline Smoothing</strong> ও <code>MotionEvent.getHistoricalX/Y()</code> ব্যবহার করে অবিচ্ছিন্ন গ্লোয়িং পাথ আঁকুন।</li>
+              <li><code>Blink</code>-এর জন্য 60fps সাইন-ওয়েভ আলফা অ্যানিমেশন (<code>alpha: 0.35f..1.0f</code>) ব্যবহার করুন।</li>
+              <li>টুলবার আইকন #172-এ Light Mode-এ গাঢ় <code>#1E293B</code> ও Dark Mode-এ <code>#F1F5F9</code> ক্রসহেয়ার স্ট্রোক দিন এবং কেন্দ্রের ডটটি সিলেক্টেড লেজার কালারে রাখুন।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>যত দ্রুতই ঘোরানো হোক লেজার ট্রেইল একদম মসৃণ ও নিরবচ্ছিন্ন কার্ভ আঁকবে, Blink সুন্দরভাবে পালস করবে এবং Light ও Dark উভয় মোডেই আইকন স্পষ্ট দেখাবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 14 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#14</span>
+            <h3 class="problem-title">Stroke Eraser প্রিম্যাচিউর হিট-বাগ এবং Pixel Eraser অফসেট ও হাইলাইটার না মোছা</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-critical">Core Drawing Bug</span>
+            <span class="timestamp-tag">video_1 • 32:35 – 33:55</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p><code>Eraser</code> মেনুতে <code>Stroke Eraser (#185)</code> ও <code>Pixel Eraser (#196)</code>, সাইজ স্লাইডার এবং ফিল্টার চিপ (<code>Pen</code>, <code>Highlighter</code>, <code>Shapes</code> ইত্যাদি) আছে।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <ul>
+              <li><code>Stroke Eraser</code>: ইরেজার গোল সার্কেলটি দাগে স্পর্শ করার আগেই (বাউন্ডিং বক্স বড় হওয়ায়) দূর থেকেই দাগ মুছে দেয়, আবার কখনো ঠিকমতো টাচ ধরতে পারে না।</li>
+              <li><code>Pixel Eraser</code>: সার্কেল যেখানে ঘষা হয় তার বদলে পাশের অফসেট অংশ মুছে যায়, এবং <strong>Highlighter স্ট্রোক একদমই মুছতে পারে না</strong>!</li>
+            </ul>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li><strong>Stroke Eraser Hit-Test:</strong> বাউন্ডিং বক্স চেক বাদ দিয়ে প্রতিটি স্ট্রোকের সেগমেন্টের সাথে <code>pointToSegmentDistance(cursor, p1, p2) &lt;= eraserRadius + strokeWidth / 2</code> চেক করুন।</li>
+              <li><strong>Pixel Eraser Coordinate &amp; Highlighter Fix:</strong> প্যান ও জুম ম্যাট্রিক্সের ইনভার্স (<code>inverseMatrix.mapPoints</code>) দিয়ে কার্সরকে হুবহু ক্যানভাস কোঅর্ডিনেটে ম্যাপ করুন এবং Pen ও Highlighter—উভয় পাথের পলিলাইনের উপর এক্স্যাক্ট সার্কেল ইন্টারসেকশন স্প্লিটিং চালান।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>Stroke Eraser-এর বৃত্ত দাগে স্পর্শ করা মাত্রই সেই দাগটি মুছবে (আগে বা পরে নয়), এবং Pixel Eraser পেন ও হাইলাইটার—উভয়েরই ঠিক বৃত্তের নিচের অংশটুকু নিখুঁতভাবে মুছে দেবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 15 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#15</span>
+            <h3 class="problem-title">Auto-Shape Recognition ভুল শেপ শনাক্ত করা (ত্রিভুজকে চতুর্ভুজ/পঞ্চভুজ বানানো)</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-high">Geometry Algorithm</span>
+            <span class="timestamp-tag">video_1 • 20:30 – 21:40 &amp; 37:00</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p><code>Shapes</code> পপআপে <code>Auto-Shape</code> টগল অন করে হাতে ত্রিভুজ, বৃত্ত বা সামান্তরিক আঁকলে সেটি জ্যামিতিক শেপে কনভার্ট হয়।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <p>হাতে সুন্দর ত্রিভুজ আঁকলে সেটা চতুর্ভুজ বা পঞ্চভুজ হয়ে যায়; বৃত্ত আঁকলে আয়তক্ষেত্র/বর্গক্ষেত্র হয়ে যায়; সামান্তরিক আঁকলে অন্য রকম চতুর্ভুজে রূপান্তরিত হয়।</p>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li><strong>Ramer-Douglas-Peucker (RDP)</strong> অ্যালগরিদম + <strong>Circularity Ratio (<code>4πA / P²</code>)</strong> ও কর্নার অ্যাঙ্গেল ক্লাস্টারিং দিয়ে জিওমেট্রিক ক্লাসিফায়ার লিখুন।</li>
+              <li>Circularity &gt; 0.82 হলে Circle/Ellipse; ৩ কর্নার হলে Triangle (Equilateral/Right/Isosceles স্ন্যাপিং); ৪ কর্নার হলে বিপরীত বাহুর সমান্তরালতা ও ৯০° কোণ চেক করে Square, Rectangle, Rhombus বা Parallelogram চিহ্নিত করুন; ৫-কনকেভ কর্নার হলে Star।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>হাতে ত্রিভুজ আঁকলে নিখুঁত ত্রিভুজ, বৃত্ত আঁকলে গোল বৃত্ত, সামান্তরিক আঁকলে সামান্তরিক এবং স্টার আঁকলে নিখুঁত স্টার তৈরি হবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 16 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#16</span>
+            <h3 class="problem-title">Text Tool: আধুনিক ভয়েস-টু-টেক্সট (STT), স্ক্রিন না-ঢাকা এডিট পপআপ ও বক্সের ভেতর ফ্রি টেক্সট অ্যালাইনমেন্ট</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-high">Text UX &amp; STT Upgrade</span>
+            <span class="timestamp-tag">video_1 • 33:55 – 36:50</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p><code>Text Style</code> মোডালে মাইক্রোফোন বাটন, ফন্ট লিস্ট, কালার, হাইলাইট, ব্যাকগ্রাউন্ড ও বর্ডার সেটিংস আছে।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <ul>
+              <li>মাইক বাটনে চাপলে পুরোনো মডেলের Google Voice পপআপ আসে যেটি বাংলা/ইংরেজি কথা সঠিকভাবে টেক্সটে রূপান্তর করতে ব্যর্থ হয়।</li>
+              <li>লেখা এডিট করার সময় বড় ডায়ালগ স্ক্রিনের মাঝখানে খুলে মূল টেক্সট অবজেক্টকেই ঢেকে দেয় এবং নিচের অপশন দেখতে স্ক্রল করতে হয়।</li>
+              <li>টেক্সট বক্স বড় করলে লেখা সবসময় বাম-উপরে আটকে থাকে—বক্সের মাঝখানে বা নিচে অ্যালাইন করা যায় না।</li>
+            </ul>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li>পুরোনো ডায়ালগ-বেসড RecognizerIntent বাদ দিয়ে <strong>Android Continuous SpeechRecognizer (Partial Results + Multilingual <code>bn-BD / en-US</code>)</strong> অথবা Gemini/Whisper STT স্ট্রিমিং ব্যবহার করুন যাতে কথা বলা মাত্রই লাইভ টেক্সট বক্সে লেখা ওঠে।</li>
+              <li>এডিট টেক্সট পপআপকে স্ক্রলবিহীন ও কম্প্যাক্ট করে সিলেক্টেড টেক্সট বক্সের বিপরীত পাশে (উপরে বা নিচে) ফ্লোটিং রাখুন।</li>
+              <li>টেক্সট স্টাইলে হরাইজন্টাল (<code>Left | Center | Right</code>)-এর সাথে <strong>Vertical Alignment (<code>Top | Middle | Bottom</code>)</strong> যুক্ত করুন।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>মাইকে কথা বললে নিখুঁতভাবে বাংলা/ইংরেজি লেখা হয়ে যাবে, এডিট পপআপ কখনো লেখাকে ঢাকবে না, এবং যেকোনো বড় কালার বক্সের ঠিক মাঝখানে বা ইচ্ছামতো পজিশনে টেক্সট বসানো যাবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 17 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#17</span>
+            <h3 class="problem-title">১৫x ম্যাক্স জুম, ১px-এর নিচে স্ট্রোক সাইজ (<code>0.25px</code>), রিয়েলিস্টিক পেন্সিল টেক্সচার ও <code>0–100%</code> অপাসিটি</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-high">Precision Drawing</span>
+            <span class="timestamp-tag">video_1 • 44:38 – 46:25</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p>উপরে জুম পিল (সর্বোচ্চ <code>10.0x</code>), এবং পেন পপআপে সাইজ (<code>W 1px</code> সর্বনিম্ন) ও অপাসিটি (<code>A 100%</code>) স্লাইডার।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <ul>
+              <li>ক্যানভাস ১০x-এর বেশি জুম হয় না, সূক্ষ্ম ডায়াগ্রামে আরও জুম প্রয়োজন।</li>
+              <li>পেন সাইজ সর্বনিম্ন <code>1px</code> হওয়ায় ১০x-১৫x জুমে লেখা অনেক মোটা দেখায়।</li>
+              <li><code>Pencil</code> টুল আসল গ্রাফাইট পেন্সিলের মতো না এঁকে বড় বড় গোল এয়ারব্রাশ ডট/ব্লব আঁকে।</li>
+              <li><code>W</code> ও <code>A</code> লেখা বুঝতে অসুবিধা হয় এবং অপাসিটি স্লাইডার সব জায়গায় সঠিকভাবে ০–১০০% কাজ করে না।</li>
+            </ul>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li><code>MAX_ZOOM_SCALE</code> <code>10.0f</code> থেকে বাড়িয়ে <strong><code>15.0f</code></strong> করুন এবং হাই জুমে ভেক্টর রেন্ডারিং ক্রিস্প রাখুন (পিক্সেলেটেড হবে না)।</li>
+              <li>স্ট্রোক উইডথ <code>Float</code> করে <strong><code>0.25px</code></strong> থেকে শুরু করুন (<code>0.25px, 0.5px, 0.75px, 1px...</code> ধাপে)।</li>
+              <li><code>Pencil (#092)</code>-এর জন্য সূক্ষ্ম পেপার-গ্রেইন BitmapShader + 1px–3px টেক্সচার্ড গ্রাফাইট ব্রাশ রেন্ডারিং লিখুন যাতে বড় গোল ডট না আসে।</li>
+              <li><code>W</code>/<code>A</code>-এর পরিবর্তে স্পষ্ট <code>Size / Width</code> ও <code>Opacity</code> আইকন/লেবেল ব্যবহার করুন এবং সব অপাসিটি স্লাইডারকে <code>0%–100%</code> রেঞ্জে লক করুন।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>১৫x পর্যন্ত স্মুথ জুম করা যাবে, <code>0.25px/0.5px</code> দিয়ে মাইক্রো-নোট লেখা যাবে, পেন্সিল একদম আসল কাঠপেন্সিলের গ্রাফাইটের মতো আঁকবে এবং অপাসিটি ০–১০০% নির্ভুল কাজ করবে।</p>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- MODULE D: SELECTION, FLOATING POPUPS, LAYERING & OBJECTS (18-26)    -->
+    <!-- =================================================================== -->
+    <section id="mod-d">
+      <div class="section-header">
+        <h2>মডিউল D: সিলেকশন, ফ্লোটিং এডিট পপআপ, লেয়ার, কপি-পেস্ট ও ইনসার্ট অবজেক্টস</h2>
+        <span class="section-tag">সমস্যা ১৮ – ২৬</span>
+      </div>
+
+      <!-- PROBLEM 18 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#18</span>
+            <h3 class="problem-title">সব অবজেক্টে Edit বাটন যুক্ত করা এবং নন-স্ক্রলেবল স্মার্ট নন-ওভারল্যাপিং এডিট পপআপ</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-critical">Major UX Overhaul</span>
+            <span class="timestamp-tag">video_1 • 22:45 – 31:45 &amp; video_2 • 01:15</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p>অবজেক্ট সিলেক্ট করলে উপরে ভাসমান পিল <code>[Edit? | Layers | Opacity | Lock | ⋮]</code> আসে; Shapes বা Text-এর এডিট পপআপে স্ক্রল করতে হয়।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <ul>
+              <li><strong>Missing Edit Button:</strong> Pen স্ট্রোক, Highlighter স্ট্রোক, একাধিক Pen একসাথে সিলেক্ট করলে, Grouped অবজেক্ট, Signature, Stamp, Sticker এবং Treasure Box অবজেক্টে কোনো <code>Edit (✏️)</code> বাটনই নেই!</li>
+              <li><strong>Scrollable &amp; Overlapping Popup:</strong> Shape Style ও Text Edit পপআপের ভেতরে অপশন দেখতে স্ক্রল করতে হয় (যেমন Fill Opacity বা Helper Line Style ঢেকে থাকে), এবং পপআপটি সরাসরি সিলেক্টেড অবজেক্টের উপরে এসে অবজেক্টকে ঢেকে ফেলে ও ড্র্যাগ করলে উপরে-নিচে লাফায়।</li>
+            </ul>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li><strong>Universal Edit Support:</strong> সিলেক্টেড <code>Pen</code> (সিঙ্গেল/মাল্টি), <code>Highlighter</code>, <code>Group</code> (গ্রুপের সব আইটেমে একসাথে কালার/স্ট্রোক/অপাসিটি এডিট), <code>Signature</code>, <code>Stamp</code>, <code>Sticker</code> এবং <code>Treasure Box Objects</code>—সবার ফ্লোটিং টুলবারে <code>Edit (✏️)</code> বাটন যুক্ত করুন।</li>
+              <li><strong>Zero-Scroll Compact Grid:</strong> প্রতিটি এডিট পপআপকে ২–৩ কলামের কম্প্যাক্ট কার্ড হিসেবে তৈরি করুন যাতে কোনো অভ্যন্তরীণ স্ক্রল না লাগে এবং সব অপশন এক নজরে দেখা যায়।</li>
+              <li><strong>Collision-Free Positioning:</strong> অবজেক্টের বাউন্ডিং বক্সের উপরে জায়গা কম থাকলে নিচে, আর নিচে কম থাকলে উপরে/পাশে প্লেস করুন—যাতে পপআপ কখনোই সিলেক্টেড অবজেক্টকে ঢেকে না দেয়।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>লেখা, হাইলাইট, গ্রুপ, স্টিকার বা কেমিস্ট্রি ডায়াগ্রাম—সব অবজেক্টই সিলেক্ট করে লাইভ এডিট করা যাবে; আর পপআপ সবসময় অবজেক্টের পাশেই পরিষ্কারভাবে থাকবে যাতে লাইভ পরিবর্তন সরাসরি চোখে দেখা যায়।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 19 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#19</span>
+            <h3 class="problem-title">Lasso সিলেকশন সেন্সিটিভিটি ফিক্স (পুরো দাগ ঘেরার বদলে স্পর্শ করলেই সিলেক্ট)</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-high">Selection Bug</span>
+            <span class="timestamp-tag">video_1 • 26:20 – 26:50</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p><code>Lasso (#041)</code> দিয়ে স্ট্রোক বা অবজেক্টের চারপাশে গোলাকার দাগ টেনে সিলেক্ট করা হয়।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <p>লাসো দিয়ে কোনো স্ট্রোকের সামান্য অংশ ছুঁয়ে গেলে বা আংশিক ঘেরলে সেটি সিলেক্ট হয় না—প্রায় পুরো স্ট্রোকটিই বড় লুপের ভেতরে না ঢোকা পর্যন্ত সিলেকশন ধরে না।</p>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <p>Lasso হিট-টেস্টিং লজিককে <em>Full Bounds Containment</em> থেকে পরিবর্তন করে <strong>Intersection Mode</strong>-এ আনুন: লাসো পাথের কোনো সেগমেন্ট স্ট্রোকের/অবজেক্টের যেকোনো অংশ ক্রস করলে বা একটি ভার্টেক্স পলিগনের ভেতরে পড়লেই পুরো অবজেক্ট সিলেক্ট হয়ে যাবে।</p>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>লাসো টুল দিয়ে যেকোনো স্ট্রোকের সামান্য অংশ ছুঁয়ে দিলেই মুহূর্তের মধ্যে পুরো স্ট্রোক বা অবজেক্টটি সিলেক্ট হয়ে যাবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 20 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#20</span>
+            <h3 class="problem-title">Layer Ordering বাগ (<code>Send Backward</code> / <code>Bring Forward</code> এক ধাপের বদলে সবার নিচে যাওয়া)</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-high">Z-Index Logic Bug</span>
+            <span class="timestamp-tag">video_1 • 24:35 – 25:55, 42:05, 44:05</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p>ফ্লোটিং পিলের Layers আইকনে চাপলে <code>Bring to Front</code>, <code>Bring Forward</code>, <code>Send Backward</code>, <code>Send to Back</code> মেনু আসে।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <p>৩ নম্বর লেয়ারে থাকা অবজেক্টে <code>Send Backward</code> (১ ধাপ নিচে নামানোর জন্য) চাপলে সেটি ২ নম্বরে না গিয়ে সরাসরি সবার নিচে ১ নম্বরে চলে যায়! Shapes, Images, Signature ও Stickers—সব ক্ষেত্রেই এক ধাপ সামনে/পেছনে নেওয়া ঠিকমতো কাজ করে না।</p>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li>সব ক্যানভাস অবজেক্টকে একক অর্ডার্ড লিস্টে (<code>zOrder</code>) রেখে নিচের এক্স্যাক্ট ইনডেক্স অপারেশন লিখুন:</li>
+              <li><code>Bring Forward</code>: <code>if (idx &lt; size - 1) swap(idx, idx + 1)</code></li>
+              <li><code>Send Backward</code>: <code>if (idx &gt; 0) swap(idx, idx - 1)</code></li>
+              <li><code>Bring to Front</code>: মুভ টু <code>size - 1</code>; <code>Send to Back</code>: মুভ টু <code>0</code>।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p><code>Bring Forward</code> / <code>Send Backward</code> প্রতিটি ক্লিকে ঠিক ১টি লেয়ার উপরে বা নিচে নেবে, আর <code>To Front</code> / <code>To Back</code> সবার উপরে বা নিচে নিয়ে যাবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 21 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#21</span>
+            <h3 class="problem-title">অন্য পেজের ফাঁকা জায়গায় Long-Press করে সরাসরি Paste করার সুবিধা</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-medium">Workflow Enhancement</span>
+            <span class="timestamp-tag">video_1 • 29:00 – 29:48</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p><code>Copy</code> / <code>Cut</code> / <code>Paste</code> শুধুমাত্র কোনো অবজেক্ট সিলেক্ট করার পর ভাসমান <code>⋮</code> মেনুর ভেতরে দেখা যায়।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <p>১নং পেজ থেকে কিছু Copy করে ২নং খালি পেজে গেলে খালি জায়গায় চেপে ধরলে (Long-Press) কিছুই আসে না! ইউজারকে বাধ্য হয়ে ২নং পেজে অযথা একটা অবজেক্ট সিলেক্ট করে <code>⋮ → Paste</code> খুঁজতে হয়।</p>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <p>গ্লোবাল এডিটর ক্লিপবোর্ডে ডাটা থাকলে (<code>clipboardItem != null</code>) খালি ক্যানভাসে ৫০০ms লং-প্রেস ডিটেক্ট করে টাচ পজিশনে একটি ছোট কনটেক্সট বাটন <code>[ Paste ]</code> দেখান এবং চাপলে ঠিক সেই পজিশনে অবজেক্টটি পেস্ট করুন।</p>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>যেকোনো পেজ থেকে কপি করে অন্য খালি পেজে আঙুল চেপে ধরলেই <code>Paste</code> পপআপ আসবে এবং ট্যাপ করা মাত্র সেখানেই অবজেক্ট পেস্ট হয়ে যাবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 22 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#22</span>
+            <h3 class="problem-title">Image টুল বাগ: মাল্টি-সিলেক্ট, মোটা ক্রপ হ্যান্ডেল, ৯০° রোটেশনে ছবি চ্যাপ্টা হওয়া, ০° টিল্ট স্ন্যাপ ও মেনু ক্লিনআপ</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-critical">6-in-1 Image Bug</span>
+            <span class="timestamp-tag">video_1 • 38:25 – 43:25</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p><code>Insert → Image</code>-এ <code>Crop | Transform | Adjust | Frame</code> ট্যাব এবং ক্যানভাস <code>⋮</code> মেনুতে <code>Duplicate, Copy, Cut, Paste, Flip H, Flip V, Convert to Text, Delete</code> অপশন রয়েছে।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <ul>
+              <li>গ্যালারি থেকে একসাথে ১টির বেশি ছবি আপলোড করা যায় না।</li>
+              <li>Crop হ্যান্ডেলগুলো অত্যন্ত চিকন হওয়ায় হাত দিয়ে ধরা কঠিন।</li>
+              <li><code>Transform</code>-এ ৯০° রোটেট করলে ছবির প্রস্থ-উচ্চতা অদলবদল না হয়ে পুরোনো বক্সের ভেতরেই ছবিকে লম্বায়/চওড়ায় চ্যাপ্টা (squish) করে ফেলে!</li>
+              <li><code>Tilt</code> স্লাইডার ঘুরিয়ে ০°-তে আনতে গেলে হ্যাপ্টিক বা ম্যাগনেটিক স্ন্যাপ নেই।</li>
+              <li><code>Frame</code> ট্যাবের Corner Radius বাটন ঠিকমতো কাজ করে না এবং এখানে ও ফ্লোটিং বারে—দুই জায়গায় ডুপ্লিকেট <code>Opacity</code> আছে।</li>
+              <li><code>⋮</code> মেনুতে <code>Flip Horizontal/Vertical</code> (যা Transform-এ আছে) এবং অকেজো <code>Convert to Text</code> অযথা রাখা হয়েছে।</li>
+            </ul>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li><code>PickMultipleVisualMedia</code> ব্যবহার করে একসাথে একাধিক ছবি ইনসার্ট চালু করুন।</li>
+              <li>Crop কর্নার ও এজ হ্যান্ডেলগুলোর ভিজ্যুয়াল স্ট্রোক <code>4dp</code> এবং টাচ-টার্গেট <code>48dp</code> করুন।</li>
+              <li>৯০°/২৭০° রোটেশনে আউটপুট বিটম্যাপ ও ফ্রেমের <code>width</code> ও <code>height</code> অদলবদল করুন যাতে আসল অ্যাসপেক্ট রেশিও ঠিক থাকে।</li>
+              <li><code>Tilt</code> স্লাইডারে <code>|angle| &lt;= 2.5°</code> হলে স্বয়ংক্রিয়ভাবে <code>0°</code>-এ ম্যাগনেটিক স্ন্যাপ ও হালকা হ্যাপ্টিক ভাইব্রেশন দিন।</li>
+              <li><code>Frame</code> ট্যাবের Radius স্লাইডার ও বাটন ফিক্স করুন এবং এখান থেকে ডুপ্লিকেট <code>Opacity</code> সরিয়ে ফেলুন (ফ্লোটিং বারের 👁️ অপাসিটিই রাখুন)।</li>
+              <li>ইমেজের <code>⋮</code> মেনু থেকে <code>Flip Horizontal</code>, <code>Flip Vertical</code> এবং <code>Convert to Text</code> (সারা অ্যাপ থেকেই OCR/Convert to Text বাদ দিন) রিমুভ করুন।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>একসাথে একাধিক ছবি নেওয়া যাবে, ক্রপ হ্যান্ডেল সহজে ধরা যাবে, ৯০° ঘোরালে ছবির অনুপাত নষ্ট হবে না, টিল্ট ০°-তে আটকে যাবে এবং ডুপ্লিকেট/অকেজো বাটন ছাড়া ক্লিন মেনু পাওয়া যাবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 23 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#23</span>
+            <h3 class="problem-title">Signature টুল: লেখার সময় ল্যাগ/আটকে যাওয়া, পেজের কোণায় ক্লিপিং ও Edit বাটন না থাকা</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-high">Canvas &amp; Input Bug</span>
+            <span class="timestamp-tag">video_1 • 43:25 – 44:38</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p><code>Insert → Signature</code> প্যাডে সাইন এঁকে <code>Save &amp; Place</code> করলে ক্যানভাসে সিগনেচার আসে।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <p>প্যাডে সাইন আঁকার সময় লেখা আটকে আটকে (ল্যাগ) যায়; ক্যানভাসে বসানোর পর পেজের উপরের দিকে টেনে নিয়ে গেলে সিগনেচার কেটে যায়/লাফ দেয় এবং এতে কালার বা পুরুত্ব বদলানোর কোনো <code>Edit</code> বাটন নেই।</p>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li>সিগনেচার ড্রয়িং প্যাডকে হার্ডওয়্যার-অ্যাক্সিলারেটেড ভেক্টর <code>quadTo</code> স্মুথিং দিয়ে রেন্ডার করুন (প্রতি মুভ ইভেন্টে প্যারেন্ট রি-লেআউট বন্ধ করুন)।</li>
+              <li>ক্যানভাসে সিগনেচারকে ভেক্টর স্ট্রোক গ্রুপ হিসেবে রেখে পজিশন ক্ল্যাম্পিং ঠিক করুন (কোনো ক্লিপিং ছাড়া) এবং ফ্লোটিং বারে <code>Edit (✏️)</code> (কালার ও স্ট্রোক সাইজ) ও সঠিক লেয়ারিং যুক্ত করুন।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>সিগনেচার প্যাডে কলমের মতোই মসৃণভাবে সাইন আঁকা যাবে, পেজের যেকোনো প্রান্তে নিলেও কাটবে না এবং বসানোর পরও রঙ ও সাইজ এডিট করা যাবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 24 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#24</span>
+            <h3 class="problem-title">Stamp ও Sticker টুল: অতিরিক্ত খালি প্যাডিং, রিসাইজ বাগ, নতুন স্টিকার প্যাক ও Edit বাটন</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-medium">Object Rendering &amp; UX</span>
+            <span class="timestamp-tag">video_1 • 46:25 – 48:00</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p><code>Stamp</code>-এ APPROVED/DRAFT ইত্যাদি এবং <code>Sticker</code>-এ QUESTION/EXCELLENT জাতীয় ব্যাজ আছে।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <p>Stamp ও Sticker—কোনোটাতেই <code>Edit</code> বাটন নেই। এছাড়া স্টিকারের সংখ্যা খুব কম এবং <code>QUESTION</code> স্টিকার বসালে ছোট লেখার চারপাশে প্রচুর খালি জায়গা নিয়ে বড় বক্স হয়; রিসাইজ করলে লেখা সমানভাবে বড়-ছোট না হয়ে খালি মার্জিন বাড়ে-কমে।</p>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li>স্টিকার টেক্সট বা ভেক্টরের চারপাশের অতিরিক্ত প্যাডিং সরিয়ে <strong>Tight-Wrap Bounding Box</strong> ব্যবহার করুন এবং কর্নার ড্র্যাগে আনুপাতিকভাবে ফন্ট/ভেক্টর স্কেল করুন।</li>
+              <li>স্টিকার গ্যালারিতে একাডেমিক, অ্যারো, রিঅ্যাকশন, ম্যাথ ও সায়েন্সের আরও অনেক ভেক্টর স্টিকার যুক্ত করুন।</li>
+              <li>Stamp ও Sticker উভয়ের সিলেকশন বারে <code>Edit (✏️)</code> বাটন দিয়ে কালার, ব্যাকগ্রাউন্ড ও স্টাইল পরিবর্তন যোগ করুন।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>সমৃদ্ধ স্টিকার প্যাক পাওয়া যাবে, স্টিকারের বক্স লেখার সাথে টাইটভাবে ফিট থাকবে ও কোণা টানলে সমানভাবে বড়-ছোট হবে এবং স্ট্যাম্প/স্টিকার উভয়ই এডিট করা যাবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 25 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#25</span>
+            <h3 class="problem-title">Link ও Sticky Note-এ Opacity কাজ না করা এবং Link এডিট পপআপে আইকন কালার পিকার না থাকা</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-medium">Property Binding Bug</span>
+            <span class="timestamp-tag">video_1 • 37:25 &amp; 48:00 – 50:00</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p>ক্যানভাসে <code>Sticky Note</code> ও <code>Link</code> আইকন হিসেবে বসে এবং উপরে ফ্লোটিং বারে <code>Opacity (👁️)</code> ও <code>Edit</code> দেখা যায়।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <ul>
+              <li><code>Link</code> বা <code>Sticky Note</code>-এ Opacity স্লাইডার কমিয়ে ০% বা ৫০% করলেও ক্যানভাসের আইকনের স্বচ্ছতায় কোনো পরিবর্তন আসে না (ডেড কন্ট্রোল)।</li>
+              <li><code>Sticky Note</code> বা <code>Voice Note</code>-এ আইকন কালার বদলানোর সুযোগ থাকলেও <code>Link</code> এডিট মোডালে কোনো Icon Color Picker নেই!</li>
+            </ul>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li><code>CanvasRenderer</code>-এ Sticky Note ও Link ব্যাজ আঁকার সময় <code>paint.alpha = (item.opacity * 255).toInt()</code> বাইন্ড করুন যাতে অপাসিটি সত্যিকার অর্থে কাজ করে (আর যদি কোনো নির্দিষ্ট এলিমেন্টে অপাসিটি অপ্রয়োজনীয় হয় তবে ডেড বাটন রাখবেন না)।</li>
+              <li><code>Add/Edit Link</code> পপআপে <code>Icon Color</code> সোয়াচ পিকার যোগ করুন (Sticky Note ও Voice Note-এর মতো)।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>Sticky Note ও Link-এর অপাসিটি স্লাইডার তাৎক্ষণিকভাবে ব্যাজের স্বচ্ছতা বদলাবে এবং Link ব্যাজের রঙ ইউজার নিজের পছন্দমতো পাল্টাতে পারবেন।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 26 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#26</span>
+            <h3 class="problem-title">Voice Note প্লেব্যাক স্পিড মেনু (<code>1x, 1.25x, 1.5x, 1.75x, 2x</code>) ও লাইভ কালার সিলেকশন</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-medium">Audio Player UX</span>
+            <span class="timestamp-tag">video_1 • 50:00 – 51:35</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p>ভয়েস নোট প্লে করলে উপরে মিনি প্লেয়ার (<code>▶ hello 00:00/00:07 | 1.25x | ×</code>) আসে; তৈরি করার সময় নিচে কালার ডট দেখা যায়।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <p>প্লেব্যাক স্পিড বাটনে চাপলে সরাসরি পছন্দমতো স্পিড বেছে নেওয়ার পপআপ আসে না—বারবার ট্যাপ করে সাইকেল করতে হয় এবং <code>1.75x</code>-এর মতো মান মিসিং/অগোছালো। এছাড়া রেকর্ড অবস্থায় কালার সিলেক্ট ফিডব্যাক স্পষ্ট নয়।</p>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li>স্পিড বাটনে (<code>1.0x</code>) ট্যাপ করলে ছোট একটি পপওভার মেনু ওপেন করুন যেখানে এক নজরে <code>1x</code>, <code>1.25x</code>, <code>1.5x</code>, <code>1.75x</code> এবং <code>2x</code> অপশন থাকবে (<code>MediaPlayer.setPlaybackParams</code>)।</li>
+              <li>ভয়েস নোট ক্রিয়েট মোডালে সিলেক্ট করা কালার ডটে অ্যাক্টিভ রিং ও তাৎক্ষণিক ব্যাজ প্রিভিউ দেখান।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>স্পিড বাটনে ট্যাপ করেই এক ক্লিকে <code>1x–2x</code> এর যেকোনো স্পিড বাছাই করা যাবে এবং ভয়েস নোটের কালার সিলেকশন স্পষ্টভাবে কাজ করবে।</p>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- MODULE E: PAGE NAV, SIDEBAR, RECORDING & MODES (27-35)              -->
+    <!-- =================================================================== -->
+    <section id="mod-e">
+      <div class="section-header">
+        <h2>মডিউল E: পেজ ন্যাভিগেশন, থাম্বনেইল সাইডবার, রেকর্ডিং, নাইট মোড ও স্পেশাল মোডস</h2>
+        <span class="section-tag">সমস্যা ২৭ – ৩৫</span>
+      </div>
+
+      <!-- PROBLEM 27 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#27</span>
+            <h3 class="problem-title">Vertical Scroll ও দ্রুত Horizontal Flip-এ পেজ নম্বর ইন্ডিকেটর ফ্রিজ/ভুল হওয়া (<code>18/14</code>)</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-critical">Navigation Sync Bug</span>
+            <span class="timestamp-tag">video_1 • 56:15 &amp; video_2 • 04:32 – 05:38</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p>টপ/বটম এডিটর বারে পেজ কাউন্টার পিল (যেমন <code>&lt; 5/5 &gt;</code> বা <code>&lt; 14/14 &gt;</code>) দেখা যায়।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <ul>
+              <li><strong>Vertical Scroll মোডে:</strong> ১৪নং পেজ থেকে স্ক্রল করে ১নং পেজে গেলেও পেজ নম্বর একটুও বদলায় না—পুরোনো নম্বরেই আটকে থাকে!</li>
+              <li><strong>Horizontal Flip মোডে:</strong> দ্রুত পরপর পেজ উল্টালে পেজ কাউন্টার দেরি করে এবং মাঝে মাঝে মোট পেজের চেয়েও বেশি সংখ্যা (যেমন ১৪ পেজের ডকুমেন্টে <code>18/14</code>!) দেখায়।</li>
+            </ul>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li>Vertical Scroll কন্টেইনারে <code>OnScrollChangeListener</code> লাগিয়ে প্রতি স্ক্রল ফ্রেমে ভিউপোর্টের কেন্দ্রবিন্দু (<code>viewportCenterY</code>) কোন পেজের ভেতর আছে তা হিসাব করে তাৎক্ষণিক পেজ নম্বর আপডেট করুন (Google Drive PDF Viewer-এর মতো)।</li>
+              <li>সবসময় <code>clamp(pageIndex + 1, 1, totalPages)</code> প্রয়োগ করুন যাতে কখনো <code>18/14</code> না হয় এবং ViewPager স্লাইডে সিঙ্ক্রোনাস আপডেট দিন।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>উপরে-নিচে স্ক্রল বা ডানে-বামে ফ্লিপ করলে ঠিক সেই মুহূর্তের সঠিক পেজ নম্বর রিয়েল-টাইমে দেখাবে এবং কখনোই মোট পেজ সংখ্যার বাইরে যাবে না।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 28 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#28</span>
+            <h3 class="problem-title">টুলবারের কুইক <code>+</code> বাটন দিয়ে নতুন পেজ শেষের বদলে বর্তমান পেজের ঠিক পরে যুক্ত হওয়া</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-high">Page Insertion Logic</span>
+            <span class="timestamp-tag">video_1 • 57:25 – 59:35</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p>পেজ কাউন্টারের পাশে <code>+</code> (Add Page) বাটন রয়েছে (যেমন <code>&lt; 2/5 &gt; +</code>)।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <p>২ বা ৩ নম্বর পেজে থাকা অবস্থায় <code>+</code> চাপলে নতুন পেজটি ৩/৪ নম্বরে যুক্ত না হয়ে ডকুমেন্টের একদম শেষে (<code>6/6</code> বা <code>14/14</code>) চলে যায়।</p>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <p>টুলবার <code>+</code> বাটনের ক্লিক হ্যান্ডলারে <code>appendPage()</code> বাদ দিয়ে <code>insertPageAt(currentPageIndex + 1, activePageLayout)</code> কল করুন এবং ভিউপোর্টকে <code>currentPageIndex + 1</code>-এ নিয়ে যান।</p>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>২/৫ নম্বর পেজে থেকে <code>+</code> চাপলে নতুন পেজটি ঠিক ৩/৬ নম্বর পজিশনে (২নং পেজের পরপরই) ডকুমেন্টের বর্তমান লেআউট অনুযায়ী যুক্ত হবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 29 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#29</span>
+            <h3 class="problem-title">Fullscreen Mode অন থাকা অবস্থায় ডায়ালগ খুললে সিস্টেম নেভিগেশন বার লাফিয়ে ওঠা</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-medium">Immersive Mode Bug</span>
+            <span class="timestamp-tag">video_2 • 00:00 – 01:02</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p><code>Menu → Mode → Fullscreen Mode</code> অন করলে স্ট্যাটাস বার ও নিচের সিস্টেম ন্যাভিগেশন বার লুকানো থাকে।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <p>ইমেজ, টেক্সট বা কোনো পপআপ ডায়ালগ ওপেন করলেই নিচ থেকে অ্যান্ড্রয়েডের ব্যাক/হোম ন্যাভিগেশন বার বেরিয়ে আসে এবং পুরো ক্যানভাস ও টুলবার উপরে-নিচে লাফ দেয়।</p>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <p>শুধু মূল Activity নয়, বরং সব <code>Dialog</code>, <code>BottomSheetDialog</code> ও <code>PopupWindow</code> উইন্ডোতে <code>WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE</code> ও <code>hide(WindowInsetsCompat.Type.systemBars())</code> প্রয়োগ করুন (<code>FLAG_NOT_FOCUSABLE</code> ট্রেকসহ)।</p>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>Fullscreen Mode চালু থাকলে যেকোনো পপআপ বা টুল ওপেন করলেও সিস্টেম ন্যাভিগেশন বার আর উঁকি দেবে না বা স্ক্রিন কাঁপবে না।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 30 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#30</span>
+            <h3 class="problem-title">Treasure Box Tools ক্লিনআপ (OCR ও Dice বাদ দেওয়া) + Class Timer ও Calculator আপগ্রেড</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-high">Tools Redesign</span>
+            <span class="timestamp-tag">video_2 • 01:55 – 04:15</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p>ট্রেজার বক্সে <code>Tools</code> ট্যাবে <code>OCR Text Recognition</code>, <code>Spotlight Reveal</code>, <code>Dice / Randomizer</code>, <code>Class Timer</code> ও <code>Calculator</code> রয়েছে।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <ul>
+              <li><code>OCR Text Recognition</code> ঠিকমতো কাজ করে না ও অপ্রয়োজনীয়; <code>Dice / Randomizer</code>-ও প্রয়োজন নেই।</li>
+              <li><code>Class Timer</code> ও Stopwatch সাধারণ UI-এর এবং পড়ানোর সময় মিনিমাইজ করে ছোট বাবল বানানো যায় না।</li>
+              <li><code>Calculator</code>-এ <code>5 × 2</code> লিখলে উপরের পুরো সমীকরণ (<code>5 × 2 =</code>) দেখায় না—শুধু শেষ সংখ্যা দেখায় এবং কোনো সায়েন্টিফিক ফাংশন নেই।</li>
+            </ul>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li><strong>অপ্রয়োজনীয় টুল রিমুভ:</strong> <code>OCR Text Recognition</code> (সারা অ্যাপ থেকে) ও <code>Dice / Randomizer</code> সম্পূর্ণ বাদ দিন; শুধুমাত্র <code>Spotlight Reveal</code>, <code>Class Timer</code> এবং <code>Calculator</code> রাখুন।</li>
+              <li><strong>Class Timer / Stopwatch রিডিজাইন:</strong> Android Clock-এর মতো আধুনিক সার্কুলার টাইম-পিকার ও ডায়াল দিন এবং একটি <strong>Minimize (—)</strong> বাটন দিন যা টাইমারকে ড্র্যাগেবল ছোট ফ্লোটিং ব্যাজে (<code>⏱ 12:45</code>) রূপান্তর করবে।</li>
+              <li><strong>Calculator আপগ্রেড:</strong> ডুয়াল-লাইন ডিসপ্লে যুক্ত করুন (উপরে পূর্ণাঙ্গ এক্সপ্রেশন <code>5 × 2 =</code>, নিচে রেজাল্ট <code>10</code>) এবং একটি কলাপসিবল <strong>Scientific</strong> বাটন টগল (<code>sin, cos, tan, log, ln, √, x², π</code>) যোগ করুন।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>অপ্রয়োজনীয় OCR/Dice মুক্ত পরিচ্ছন্ন Tools ট্যাব, মিনিমাইজযোগ্য আধুনিক ঘড়ি-স্টাইল ক্লাস টাইমার এবং পূর্ণাঙ্গ এক্সপ্রেশন ও সায়েন্টিফিক মোডসমৃদ্ধ ক্যালকুলেটর পাওয়া যাবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 31 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#31</span>
+            <h3 class="problem-title">Night Mode অন করলে গ্রিড/রুল্ড লাইন অদৃশ্য হওয়া ও রঙিন পেজ উল্টে যাওয়া</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-critical">Canvas Night Mode Bug</span>
+            <span class="timestamp-tag">video_2 • 05:38 – 07:02</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p><code>⋮ → Night Mode</code> চালু করলে সাদা পেপার কালো হয়; কিন্তু Grid, Graph বা Ruled পেজের লাইন গায়েব হয়ে যায়, আর নীল পেপার অদ্ভুত কমলা রঙে ইনভার্ট হয়ে যায়।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <p>পুরো ক্যানভাসে অন্ধের মতো কালার ইনভার্সন ফিল্টার চালানোর কারণে পেজের কালো গ্রিড/গ্রাফ লাইনগুলো ডার্ক ব্যাকগ্রাউন্ডের ভেতর হারিয়ে যায়—ফলে নাইট মোডে গ্রাফ বা লাইন দেখে লেখা অসম্ভব হয়ে পড়ে।</p>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li>র-ইনভার্সন বাদ দিয়ে সেমান্টিক নাইট-মোড পেপার রেন্ডারার ব্যবহার করুন:</li>
+              <li>সাদা ব্যাকগ্রাউন্ড <code>#121212</code> / <code>#181A20</code>-এ বদলান এবং টেমপ্লেট লাইনগুলোকে (Ruled, Grid, Graph, Dotted, Cornell) স্পষ্ট ডার্ক-মোড রঙে আঁকুন (<code>rgba(255,255,255,0.16)</code> মাইনর লাইন, <code>0.28</code> মেজর লাইন, মিউট লাল মার্জিন)।</li>
+              <li>শুধুমাত্র পিওর-ব্ল্যাক কালি/টেক্সটকে (<code>#000000</code>) সফট অফ-হোয়াইট (<code>#F1F5F9</code>)-এ ম্যাপ করুন—রঙিন কালি (লাল, নীল, সবুজ) আসল রঙে উজ্জ্বল রাখুন।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>Night Mode-এ সাদা পেজ আরামদায়ক ডার্ক হলেও সব গ্রিড, গ্রাফ ও রুল্ড লাইন পরিষ্কার দেখা যাবে এবং নীল-লাল-সবুজ লেখাগুলো উজ্জ্বল থাকবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 32 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#32</span>
+            <h3 class="problem-title">Screen Split Mode: ফোল্ডার ব্রাউজিং না থাকা ও ডান প্যানেলে টুল ডিসিংক বাগ</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-high">Split Screen State Bug</span>
+            <span class="timestamp-tag">video_2 • 07:20 – 08:58 &amp; 16:10</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p><code>⋮ → Split Screen</code> চাপলে দ্বিতীয় ডকুমেন্ট বাছাইয়ের পপআপে শুধু ফ্ল্যাট ফাইল লিস্ট দেখা যায় এবং নিচে একটি কমন টুলবার থাকে।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <ul>
+              <li>ডকুমেন্ট পিকার পপআপে ফোল্ডারগুলো দেখায় না—ফোল্ডারের ভেতরের ফাইল খুঁজে পাওয়া কঠিন।</li>
+              <li>বটম টুলবারে Highlighter বা Marker সিলেক্ট করলে বাম পেজে হাইলাইট কাজ করে, কিন্তু ডান পাশের স্প্লিট পেজে লিখতে গেলেই সেটি আবার সাধারণ পেনে ফিরে যায়!</li>
+            </ul>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li>Split Screen ফাইল পিকারে ফোল্ডার ন্যাভিগেশন (Folders + Breadcrumbs) সাপোর্ট যুক্ত করুন।</li>
+              <li><code>LeftCanvasView</code> ও <code>RightCanvasView</code> উভয়কেই একটি <strong>Single Shared <code>ToolStateViewModel</code></strong>-এর সাথে বাইন্ড করুন যাতে টুলবার থেকে পেন, মার্কার, হাইলাইটার বা ইরেজার বদলালে দুটি প্যানেই তাৎক্ষণিক একভাবে কাজ করে।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>Split Screen-এ ফোল্ডার ব্রাউজ করে যেকোনো ২য় ফাইল খোলা যাবে এবং বটম টুলবারে সিলেক্ট করা মার্কার/হাইলাইটার/পেন দুই পাশের ক্যানভাসেই নিখুঁত কাজ করবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 33 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#33</span>
+            <h3 class="problem-title">Presentation Mode ও Display Overlay ড্র্যাগ-বার: অটো-ওরিয়েন্টেশন স্ন্যাপ, অ্যারো ফেইড, ডাস্টবিন রিমুভ ও উইডথ রিসেট ফিক্স</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-critical">Overlay &amp; Presentation Bug</span>
+            <span class="timestamp-tag">video_2 • 08:58 – 14:35</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p><code>Presentation Mode</code>-এ কালো ফ্লোটিং বার (<code>Pen | HL | Er | Laser | &lt; | &gt; | ON/OFF | ×</code>) ও <code>Display Overlay</code>-তে ভিন্ন রকমের বার (উপরে <code>ON/OFF</code>, নিচে লাল <code>🗑️</code> ডাস্টবিন)।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <ul>
+              <li><strong>Orientation Stuck Bug:</strong> উভয় মোডেই ড্র্যাগ বারটি উপরে বা নিচে টানলে হরাইজন্টাল হয় (মাঝে মাঝে <code>Exit Presentation</code> বাটন ঢেকে দেয়), কিন্তু আবার ডান/বাম প্রান্তে আনলে আর ভার্টিক্যাল হয় না—আড়াআড়ি আটকে থাকে!</li>
+              <li><strong>Arrow Boundary:</strong> Presentation Mode-এ ১নং বা শেষ পেজে থাকলেও <code>&lt;</code> বা <code>&gt;</code> তীর ঝাপসা না হয়ে সাদা হয়ে থাকে।</li>
+              <li><strong>Display Overlay Mismatch &amp; Width Reset:</strong> Display Overlay বারের UI প্রেজেন্টেশন বারের মতো সুন্দর নয় এবং এতে অপ্রয়োজনীয় ডাস্টবিন আইকন আছে। সবচেয়ে বড় বাগ হলো: পেনের সাইজ (<code>14px</code>/<code>16px</code>) বা কালার বদলালেই লেখার সময় সাইজ আবার <strong><code>1px</code></strong>-এ রিসেট হয়ে যায়! Highlighter ও Eraser-এর সাইজ বদলালেও আসল দাগ মোটা/বড় হয় না এবং লেজার ভেঙে যায়।</li>
+            </ul>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li><strong>Auto Edge Orientation:</strong> ড্র্যাগ শেষ হওয়ার পর স্ক্রিনের ৪ প্রান্তের দূরত্ব মাপুন—যদি Left বা Right প্রান্ত কাছে হয় তবে <code>VERTICAL</code> এবং Top বা Bottom প্রান্ত কাছে হলে <code>HORIZONTAL</code> ওরিয়েন্টেশনে স্ন্যাপ করুন (<code>Exit Presentation</code> পিলের বাউন্ডস এড়িয়ে)।</li>
+              <li><strong>Arrow Dimming:</strong> প্রথম পেজে <code>prevBtn.alpha = 0.3f</code> ও শেষ পেজে <code>nextBtn.alpha = 0.3f</code> সেট করুন।</li>
+              <li><strong>Unify Display Overlay UI:</strong> ডিসপ্লে ওভারলেকে হুবহু Presentation Mode-এর ডার্ক বার ও সাব-পপআপ টেমপ্লেটে রূপান্তর করুন (অর্ডার: <code>Drag | Pen | Highlighter | Eraser | Laser | ON/OFF | ×</code>) এবং <code>🗑️</code> ডাস্টবিন রিমুভ করুন।</li>
+              <li><strong>Overlay Brush State Persistence:</strong> ওভারলে সার্ভিসে প্রতিটি টুলের <code>strokeWidth</code>, <code>color</code> ও <code>eraserRadius</code> স্টেটে স্থায়ী রাখুন (কালার/সাবটাইপ বদলালে যেন সাইজ <code>1px</code>-এ রিসেট না হয়) এবং লাইভ রেন্ডারার ও স্প্লাইন লেজার পাথে পাস করুন।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>দুই মোডের ড্র্যাগ-বারই উপরে-নিচে হরাইজন্টাল ও ডানে-বামে অটো ভার্টিক্যাল হবে, ডিসপ্লে ওভারলে দেখতে প্রিমিয়াম হবে (ডাস্টবিন ছাড়া), এবং যেকোনো সাইজে পেন/হাইলাইটার/ইরেজার ও লেজার নির্ভুল কাজ করবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 34 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#34</span>
+            <h3 class="problem-title">Class &amp; Canvas Recording: 1440p QHD ফেইল, প্রি-ফিল্ড ফাইলনেম, Split Screen ফেইল ও পেজ ট্রানজিশন</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-critical">MediaRecorder &amp; UX Bug</span>
+            <span class="timestamp-tag">video_2 • 14:35 – 17:58</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p><code>⋮ → Recording</code> মোডালে <code>16:9 (1080p HD)</code>, <code>16:9 (1440p QHD)</code>, <code>4:3</code>, <code>9:16</code>, <code>1:1</code> এবং শেষে <code>Recording Saved</code> পপআপে প্রি-ফিল্ড নাম (<code>Slate_Rec___...</code>) আসে।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <ul>
+              <li><code>16:9 (1440p QHD)</code> সিলেক্ট করে স্টার্ট করলে <em>"Unable to start class recording"</em> এরর আসে!</li>
+              <li>সেভ করার সময় নাম লেখার বক্স আগে থেকেই অগোছালো টেক্সটে ভরা থাকে—ডিলিট না করে কপি-পেস্ট বা টাইপ করা যায় না।</li>
+              <li><strong>Split Screen</strong> অবস্থায় রেকর্ডিং সেভ করতে গেলে <em>"Recording failed or too short"</em> বলে ফেইল করে!</li>
+              <li>স্লাইড/পেজ পরিবর্তন করলে রেকর্ডেড ভিডিওতে কোনো ট্রানজিশন ছাড়াই হঠাৎ কাট হয় (এবং জুম করে লিখলে ব্রাশ স্ট্রোক অসমান দেখায়)।</li>
+            </ul>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li><strong>1440p QHD Fallback:</strong> রেকর্ডার শুরুর আগে হার্ডওয়্যার <code>MediaCodecList</code> ক্যাপাবিলিটি চেক করুন; যদি ডিভাইসের এনকোডার ২K-সাপোর্ট লিমিটেড হয় তবে স্মুথলি ম্যাক্স সাপোর্টেড 16:9 রেজোলিউশনে (বা সেফ বিটরেটে) কনফিগার করে রেকর্ড চালু করুন যাতে ক্র্যাশ/ফেইল না হয়।</li>
+              <li><strong>Blank Filename Box:</strong> <code>Recording File Name</code> ইনপুটটি সম্পূর্ণ খালি (<code>""</code>) রাখুন (সাবটাইটেল হিন্ট দিন); ইউজার কিছু না লিখলে অটো টাইমস্ট্যাম্প নাম সেভ হবে, লিখলে বা পেস্ট করলে সরাসরি সেটিই নেবে।</li>
+              <li><strong>Split Screen Capture:</strong> সিঙ্গেল ক্যানভাসের বদলে পুরো কম্পোজিট কন্টেইনার (<code>SplitRootLayout</code>) বা অফস্ক্রিন ফ্রেম-বাফার ক্যাপচার করুন।</li>
+              <li><strong>~1s Cross-Fade Transition:</strong> রেকর্ডিং চলাকালীন পেজ সুইচ হলে আউটপুট ভিডিওতে <code>0.8s–1.0s</code> স্মুথ ফেড-আউট / ফেড-ইন ট্রানজিশন রেন্ডার করুন।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>1440p QHD ও Split Screen উভয় ক্ষেত্রেই নির্বিঘ্নে ক্লাস রেকর্ড ও সেভ হবে, ফাইলনেম বক্স খালি থাকবে দ্রুত টাইপ/পেস্ট করার জন্য এবং স্লাইড পাল্টালে ১ সেকেন্ডের স্মুথ ফেড ট্রানজিশন দেখা যাবে।</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- PROBLEM 35 -->
+      <article class="problem-card">
+        <div class="problem-header">
+          <div class="problem-title-wrap">
+            <span class="problem-id">#35</span>
+            <h3 class="problem-title">Thumbnail Sidebar: Export/Share ক্র্যাশ ফিক্স, বুকমার্ক আইকন রিমুভ, স্ক্রল রিসেট, লাইট থিম পপআপ ও ফাস্ট ড্র্যাগ/রোটেশন</h3>
+          </div>
+          <div class="problem-meta">
+            <span class="severity sev-critical">App Crash &amp; Performance</span>
+            <span class="timestamp-tag">video_2 • 17:58 – 24:12</span>
+          </div>
+        </div>
+        <div class="segments-grid">
+          <div class="segment seg-1">
+            <h4>১. বর্তমানে ইন্টারফেসে কেমন দেখা যাচ্ছে</h4>
+            <p>টুলবারের ২য় আইকন (<code>Thumbnail Sidebar</code>)-এ প্রতিটি পেজ কার্ডের উপরে বামে আলাদা <code>Bookmark</code> বাটন ও ডানে <code>⋮</code> বাটন আছে; <code>⋮</code> চাপলে কালো ৩x৪ গ্রিড মেনু (<code>+ Before | + After | Insert | Rotate | Duplicate | Bookmark | Export | Copy | Cut | Paste | Share | Delete</code>) আসে।</p>
+          </div>
+          <div class="segment seg-2">
+            <h4>২. বর্তমানে কীভাবে রান করছে ও সমস্যা কী</h4>
+            <ul>
+              <li><strong>App Crash:</strong> <code>⋮</code> মেনু থেকে <code>Export</code> বা <code>Share</code>-এ ট্যাপ করা মাত্রই পুরো <strong>SLATE অ্যাপ ক্র্যাশ করে বন্ধ হয়ে যায় (<em>Slate keeps stopping</em>)</strong>!</li>
+              <li><strong>Redundant Bookmark Icon:</strong> থাম্বনেইলের উপরে বাম কোণায় আলাদা বুকমার্ক আইকনটি জায়গা নষ্ট করে এবং ঠিকমতো কাজ করে না (যদিও ৩-ডট মেনুর ভেতরেই Bookmark রয়েছে)।</li>
+              <li><strong>Hardcoded Dark Grid Menu:</strong> অ্যাপ Light Mode-এ থাকলেও ৩-ডট অ্যাকশন পপআপ সবসময় কালো থিমে ওপেন হয়।</li>
+              <li><strong>Scroll Jump to Page 1:</strong> নিচের দিকে ১৬নং পেজ থাম্বনেইলে ট্যাপ করলে সাইডবারের স্ক্রল পজিশন হারিয়ে আবার ১নং পেজে লাফ দিয়ে চলে যায়!</li>
+              <li><strong>Slow Drag-Reorder &amp; Rotation Lag:</strong> থাম্বনেইল ধরে ড্র্যাগ করে পেজের ক্রম বদলাতে গেলে বা স্ক্রল করতে গেলে Google Drive-এর মতো স্মুথ নয়, অনেক স্লো; আর <code>Rotate 90°</code> দিলে আপডেট হতে ল্যাগ করে।</li>
+            </ul>
+          </div>
+          <div class="segment seg-3">
+            <h4>৩. ঠিক করার উপায় ও টেকনিক্যাল সমাধান</h4>
+            <ul>
+              <li><strong>Fix Export &amp; Share Crash:</strong> মেইন থ্রেড ও <code>FileUriExposedException</code> এড়াতে ব্যাকগ্রাউন্ড <code>Coroutine</code>-এ সিঙ্গেল পেজ রেন্ডার করে <code>FileProvider.getUriForFile()</code> দিয়ে শেয়ার করুন এবং Export/Share উভয় ক্ষেত্রে ফরম্যাট চয়েস ডায়ালগ (<code>PDF | Image | PPTX | Word</code>) ওপেন করুন।</li>
+              <li><strong>Clean Thumbnail Card:</strong> প্রতিটি থাম্বনেইলের উপরের বাম দিকের আলাদা বুকমার্ক আইকনটি <strong>রিমুভ করুন</strong>; <code>⋮</code> মেনুর ভেতরের <code>Bookmark</code> অপশনটি ঠিক করে রাখুন (বুকমার্ক হলে ছোট প্যাসিভ স্ট্যাটাস ডট দেখাতে পারেন)।</li>
+              <li><strong>Theme-Aware <code>⋮</code> Popup:</strong> লাইট মোডে পপআপ গ্রিডের ব্যাকগ্রাউন্ড সাদা/হালকা কার্ড ও টেক্সট গাঢ় রাখুন; ডার্ক মোডে এলিভেটেড ডার্ক রাখুন।</li>
+              <li><strong>Preserve Scroll Position:</strong> <code>RecyclerView</code> অ্যাডাপ্টারে <code>setHasStableIds(true)</code> ও <code>DiffUtil</code> ব্যবহার করুন; পেজ সিলেক্টে <code>notifyDataSetChanged()</code> বা <code>scrollToPosition(0)</code> বাদ দিয়ে কেবল সিলেকশন বর্ডার আপডেট করুন।</li>
+              <li><strong>60fps Smooth Scroll, Drag &amp; Instant Rotate:</strong> থাম্বনেইলের জন্য ইন-মেমরি <code>LruCache</code> বিটম্যাপ + <code>ItemTouchHelper</code> অটো-স্ক্রল স্পিড টিউন করুন (Google Drive PDF স্টাইল); Rotate 90°-তে তাৎক্ষণিক মেটাডেটা রোটেশন + ব্যাকগ্রাউন্ড রি-রেন্ডার করুন।</li>
+            </ul>
+          </div>
+          <div class="segment seg-4">
+            <h4>৪. ঠিক করার পরে কেমন দেখাবে ও কাজ করবে</h4>
+            <p>Export ও Share আর ক্র্যাশ করবে না এবং PDF/Image/PPTX/Word হিসেবে এক্সপোর্ট/শেয়ার করা যাবে; থাম্বনেইল কার্ড পরিচ্ছন্ন হবে; ১৬নং পেজ খুললে সাইডবার ১৬নং পেজেই থাকবে; এবং স্ক্রল, ড্র্যাগ-রিঅর্ডার ও রোটেশন মাখনের মতো স্মুথ চলবে।</p>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 4: AI STUDIO MASTER VERIFICATION CHECKLIST                -->
+    <!-- =================================================================== -->
+    <section id="master-checklist">
+      <div class="section-header">
+        <h2>সেকশন ৪: AI Studio ফাইনাল ভেরিফিকেশন চেকলিস্ট</h2>
+        <span class="section-tag">Acceptance Matrix</span>
+      </div>
+
+      <table class="checklist-table">
+        <thead>
+          <tr>
+            <th>এরিয়া / মডিউল</th>
+            <th>মাস্ট-হ্যাভ পরিবর্তন (Summary of Changes)</th>
+            <th>সংশ্লিষ্ট আইটেম নং</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>২৩টি কাস্টম আইকন ও অর্ডার</strong></td>
+            <td>সেকশন ১-এর হুবহু ২৩টি SVG আইকন বসাতে হবে; Pen/Highlighter নিব কালার ডায়নামিক; <code>T</code> ফন্ট ও কালার ডায়নামিক; Shapes লাইভ প্রিভিউ রাখবে; টুলবারে Eraser হবে Laser-এর আগে।</td>
+            <td>#09, #10</td>
+          </tr>
+          <tr>
+            <td><strong>থিম ও ডার্ক মোড</strong></td>
+            <td>সমস্ত পপআপে Eraser-স্টাইল থিম বর্ডার পিল টগল; ডার্ক মোড ডায়ালগে স্পষ্ট বাটন বর্ডার; Night Mode-এ গ্রিড/গ্রাফ লাইন দৃশ্যমান রাখা।</td>
+            <td>#11, #12, #31</td>
+          </tr>
+          <tr>
+            <td><strong>হোম, সিকিউরিটি ও স্ক্যানার</strong></td>
+            <td>গ্লোবাল App Lock অফ থাকলেও Folder Lock চালু থাকা; নেস্টেড ফোল্ডারে ব্যাক বাটন; FAB অ্যালাইনমেন্ট; ১ বা মাল্টি ফাইল ইম্পোর্ট প্রম্পট; Word/PPTX ১:১ রেন্ডারিং; CamScanner-গ্রেড স্ক্যানার ও রেশিও ভিউফাইন্ডার; Star/Work ফোল্ডার আইকন ও Edit Folder।</td>
+            <td>#01 – #08</td>
+          </tr>
+          <tr>
+            <td><strong>ড্রয়িং, ইরেজার ও টেক্সট</strong></td>
+            <td>Laser স্প্লাইন স্মুথিং ও Blink; Stroke/Pixel ইরেজার ও হাইলাইটার ফিক্স; Auto-Shape জ্যামিতি; লাইভ STT ও নন-কভারিং টেক্সট এডিট + বক্স অ্যালাইনমেন্ট; ১৫x জুম, ০.২৫px পেন ও গ্রাফাইট পেন্সিল।</td>
+            <td>#13 – #17</td>
+          </tr>
+          <tr>
+            <td><strong>সিলেকশন ও ইনসার্ট অবজেক্ট</strong></td>
+            <td>সব অবজেক্টে Edit বাটন + স্ক্রলমুক্ত স্মার্ট পপআপ; Lasso টাচ সিলেকশন; ১-স্টেপ Layer Ordering; খালি জায়গায় Long-press Paste; Image ৯০°/০° টিল্ট/মাল্টি-পিক/রেডিয়াস ফিক্স; Signature, Stamp, Sticker, Link, Voice Note (1x–2x)।</td>
+            <td>#18 – #26</td>
+          </tr>
+          <tr>
+            <td><strong>সাইডবার, রেকর্ডিং ও মোডস</strong></td>
+            <td>স্ক্রল পেজ কাউন্টার; <code>+</code> বর্তমান পেজের পর যোগ হওয়া; Fullscreen স্টেবিলিটি; OCR/Dice রিমুভ + মডার্ন Timer ও Calculator; Split Screen ফোল্ডার ও টুল সিঙ্ক; Overlay ও Presentation ইউনিফিকেশন ও উইডথ ফিক্স; 1440p/Split রেকর্ডিং + ১s ফেড; Sidebar Export/Share ক্র্যাশ ফিক্স, বুকমার্ক ক্লিন ও স্মুথ রিঅর্ডার।</td>
+            <td>#27 – #35</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <strong>SLATE App Master Engineering &amp; Design Specification</strong> • Generated from full two-video audit (<code>video_1.mp4</code> + <code>video_2.mp4</code>) &amp; 23-Icon Reference Sheet • Ready for Google AI Studio.
+  </footer>
+
+</body>
+</html>

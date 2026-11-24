@@ -1,0 +1,205 @@
+package com.example.data.local.entity
+
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+enum class DocumentOrigin {
+    WORKSPACE,
+    OPEN_WITH,
+    IMPORTED
+}
+
+@Entity(
+    tableName = "folders",
+    indices = [Index("safTreeUri")]
+)
+data class FolderEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val parentId: String? = null,
+    val colorHex: String = "#3B5BDB",
+    val iconName: String = "folder",
+    val iconColorHex: String = "#FFFFFF",
+    val isPinned: Boolean = false,
+    val isLocked: Boolean = false,
+    val safTreeUri: String? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "documents",
+    indices = [Index("folderId"), Index("deletedAt"), Index("updatedAt"), Index("sourceKey"), Index("safDocumentUri")]
+)
+data class DocumentEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val folderId: String? = null,
+    val filePath: String,
+    val originUri: String? = null,
+    val sourceKey: String? = null,
+    val resolvedPath: String? = null,
+    val thumbPath: String? = null,
+    val pageCount: Int = 1,
+    val sizeBytes: Long = 0L,
+    val isFavorite: Boolean = false,
+    val isReadOnly: Boolean = false,
+    val lastOpenedPage: Int = 0,
+    val lastOpenedAt: Long = System.currentTimeMillis(),
+    val notes: String = "",
+    val reminderAt: Long? = null,
+    val deletedAt: Long? = null,
+    val originType: String = DocumentOrigin.WORKSPACE.name,
+    val mimeType: String = "application/pdf",
+    val canWriteBack: Boolean = true,
+    val lastSavedAt: Long? = null,
+    val lastSavedHash: String? = null,
+    val draftPath: String? = null,
+    val safDocumentUri: String? = null,
+    val safLastModified: Long? = null,
+    val driveFileId: String? = null,
+    val driveLastHash: String? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "annotations",
+    indices = [Index("documentId"), Index("pageIndex")]
+)
+data class AnnotationEntity(
+    @PrimaryKey val id: String,
+    val documentId: String,
+    val pageIndex: Int,
+    val type: String,
+    val geometryJson: String,
+    val colorArgb: Int,
+    val strokeWidth: Float,
+    val opacity: Float,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "bookmarks",
+    indices = [Index("documentId")]
+)
+data class BookmarkEntity(
+    @PrimaryKey val id: String,
+    val documentId: String,
+    val pageIndex: Int,
+    val title: String,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "tags")
+data class TagEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val colorHex: String = "#0D9488"
+)
+
+@Entity(
+    tableName = "document_tags",
+    primaryKeys = ["documentId", "tagId"],
+    indices = [Index("tagId")]
+)
+data class DocumentTagCrossRef(
+    val documentId: String,
+    val tagId: String
+)
+
+@Entity(
+    tableName = "folder_tags",
+    primaryKeys = ["folderId", "tagId"],
+    indices = [Index("tagId")]
+)
+data class FolderTagCrossRef(
+    val folderId: String,
+    val tagId: String
+)
+
+@Entity(tableName = "pen_presets")
+data class PenPresetEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val tool: String,
+    val colorArgb: Int,
+    val width: Float,
+    val opacity: Float,
+    val sortOrder: Int = 0
+)
+
+@Entity(tableName = "saved_signatures")
+data class SavedSignatureEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val pointsJson: String,
+    val imagePath: String? = null,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "audio_notes",
+    indices = [Index("documentId"), Index("pageIndex")]
+)
+data class AudioNoteEntity(
+    @PrimaryKey val id: String,
+    val documentId: String,
+    val pageIndex: Int,
+    val filePath: String,
+    val title: String,
+    val durationMs: Long = 0L,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "flashcards",
+    indices = [Index("documentId")]
+)
+data class FlashcardEntity(
+    @PrimaryKey val id: String,
+    val documentId: String,
+    val pageIndex: Int,
+    val question: String,
+    val answer: String,
+    val status: String = "NEW", // NEW, KNOWN, UNKNOWN
+    val nextReviewAt: Long = System.currentTimeMillis(),
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "version_snapshots",
+    indices = [Index("documentId")]
+)
+data class VersionSnapshotEntity(
+    @PrimaryKey val id: String,
+    val documentId: String,
+    val snapshotPath: String,
+    val annotationsJson: String,
+    val pageCount: Int,
+    val sizeBytes: Long,
+    val label: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "study_sessions")
+data class StudySessionEntity(
+    @PrimaryKey val id: String,
+    val documentId: String,
+    val dateKey: String, // yyyy-MM-dd
+    val pagesRead: Int,
+    val durationSeconds: Long,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "page_ocr_text",
+    primaryKeys = ["documentId", "pageIndex"]
+)
+data class PageOcrEntity(
+    val documentId: String,
+    val pageIndex: Int,
+    val extractedText: String,
+    val updatedAt: Long = System.currentTimeMillis()
+)

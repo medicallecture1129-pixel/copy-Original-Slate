@@ -1,0 +1,2227 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SLATE App — Complete UI/UX, Vector Icon, Animation & Engineering Specification (Video 1 & Video 2)</title>
+<style>
+  :root {
+    --bg-page: #f4f7f5;
+    --bg-surface: #ffffff;
+    --bg-subtle: #eef3f0;
+    --bg-dark: #141c24;
+    --bg-dark-elev: #1d2732;
+    --bg-dark-card: #24303d;
+    --border-light: #d7e2dc;
+    --border-dark: #334354;
+    --text-main: #13201b;
+    --text-muted: #52635c;
+    --text-on-dark: #eef4f1;
+    --text-muted-dark: #9fb0ba;
+    --primary: #1b6b46;
+    --primary-bright: #22a06b;
+    --primary-soft: #dff3e8;
+    --danger: #d92d20;
+    --danger-soft: #fee4e2;
+    --warn: #d97706;
+    --warn-soft: #fef3c7;
+    --info: #1d4ed8;
+    --info-soft: #dbeafe;
+    --radius-sm: 8px;
+    --radius-md: 14px;
+    --radius-lg: 20px;
+    --radius-pill: 999px;
+    --shadow-sm: 0 2px 8px rgba(16, 28, 22, 0.06);
+    --shadow-md: 0 8px 24px rgba(16, 28, 22, 0.10);
+    --shadow-float: 0 12px 32px rgba(10, 20, 16, 0.16);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: 'Noto Sans Bengali', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg-page);
+    color: var(--text-main);
+    line-height: 1.6;
+    padding-bottom: 80px;
+  }
+
+  /* Header Hero */
+  .hero {
+    background: linear-gradient(135deg, #0f241b 0%, #163b2b 52%, #112922 100%);
+    color: #f4faf6;
+    padding: 44px 24px 36px;
+    border-bottom: 4px solid var(--primary-bright);
+  }
+
+  .hero-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+
+  .hero-badge-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.10);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+  }
+
+  .hero h1 {
+    font-size: clamp(24px, 3vw, 36px);
+    font-weight: 800;
+    line-height: 1.25;
+    margin-bottom: 10px;
+  }
+
+  .hero p {
+    color: #cde0d5;
+    max-width: 920px;
+    font-size: 15px;
+  }
+
+  .ai-directive {
+    margin-top: 20px;
+    padding: 16px 20px;
+    background: rgba(0, 0, 0, 0.28);
+    border-left: 4px solid #34d399;
+    border-radius: var(--radius-sm);
+    font-size: 13.5px;
+    color: #e6f5ec;
+  }
+
+  /* Sticky TOC Bar */
+  .toc-bar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border-light);
+    padding: 10px 24px;
+  }
+
+  .toc-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .toc-link {
+    text-decoration: none;
+    color: var(--text-main);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-light);
+    transition: all 0.2s var(--ease-smooth);
+  }
+
+  .toc-link:hover {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+    transform: translateY(-1px);
+  }
+
+  /* Layout Container */
+  .container {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 28px 20px;
+  }
+
+  .section-divider {
+    margin: 44px 0 22px;
+    padding: 14px 20px;
+    background: var(--bg-dark);
+    color: var(--text-on-dark);
+    border-radius: var(--radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .section-divider h2 {
+    font-size: 20px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-divider span.tag {
+    font-size: 12px;
+    padding: 4px 12px;
+    border-radius: var(--radius-pill);
+    background: rgba(34, 160, 107, 0.25);
+    color: #6ee7b7;
+    border: 1px solid rgba(110, 231, 183, 0.35);
+    font-weight: 600;
+  }
+
+  /* Spec Card */
+  .spec-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    margin-bottom: 26px;
+    box-shadow: var(--shadow-sm);
+    break-inside: avoid;
+  }
+
+  .spec-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border-light);
+    margin-bottom: 18px;
+  }
+
+  .spec-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .spec-num {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--primary);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+
+  .spec-header h3 {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .spec-subtitle {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .time-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-light);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--primary);
+    white-space: nowrap;
+  }
+
+  /* Before / After Comparison Grid */
+  .ba-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 18px;
+  }
+
+  @media (max-width: 900px) {
+    .ba-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .ba-panel {
+    border-radius: var(--radius-md);
+    padding: 16px;
+    border: 1px solid var(--border-light);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .ba-panel.before {
+    background: #fff9f8;
+    border-color: #f5c2be;
+  }
+
+  .ba-panel.after {
+    background: #f5fbf7;
+    border-color: #b7e2ca;
+  }
+
+  .ba-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    width: fit-content;
+  }
+
+  .ba-panel.before .ba-label {
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+
+  .ba-panel.after .ba-label {
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+
+  .mockup-stage {
+    background: #e9efec;
+    border-radius: var(--radius-md);
+    padding: 14px;
+    border: 1px solid #d0dbd5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 120px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .mockup-stage.dark {
+    background: #141c24;
+    border-color: #2c3a48;
+    color: #f1f5f9;
+  }
+
+  .ba-notes {
+    font-size: 13.5px;
+    color: #2c3a34;
+    padding-left: 18px;
+  }
+
+  .ba-notes li {
+    margin-bottom: 5px;
+  }
+
+  /* AI Studio Tech Box */
+  .ai-spec {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid var(--info);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    font-size: 13px;
+    color: #1e293b;
+  }
+
+  .ai-spec-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 800;
+    font-size: 12.5px;
+    color: var(--info);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-bottom: 6px;
+  }
+
+  .ai-spec code {
+    background: #e2e8f0;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    color: #0f172a;
+  }
+
+  /* =========================================================
+     CUSTOM REDESIGNED BUTTONS & ANIMATIONS SHOWCASE
+     ========================================================= */
+  .anim-showcase-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+  }
+
+  .anim-box {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-md);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .anim-box h4 {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .anim-box p {
+    font-size: 12.5px;
+    color: var(--text-muted);
+  }
+
+  /* New Button Components */
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .slate-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 18px;
+    border-radius: var(--radius-pill);
+    font-size: 13px;
+    font-weight: 600;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: transform 0.22s var(--ease-spring), box-shadow 0.22s var(--ease-smooth), background 0.2s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .slate-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(27, 107, 70, 0.22);
+  }
+
+  .slate-btn:active {
+    transform: scale(0.93);
+  }
+
+  .slate-btn-primary {
+    background: linear-gradient(135deg, #1b6b46, #229660);
+    color: #fff;
+  }
+
+  .slate-btn-secondary {
+    background: #fff;
+    color: var(--primary);
+    border-color: #b7d7c6;
+  }
+
+  .slate-btn-secondary:hover {
+    background: var(--primary-soft);
+  }
+
+  .slate-btn-ghost {
+    background: rgba(27, 107, 70, 0.08);
+    color: var(--primary);
+  }
+
+  .slate-btn-danger {
+    background: #fee4e2;
+    color: #b42318;
+    border-color: #fecdca;
+  }
+
+  /* Animated Switch */
+  .slate-switch {
+    width: 48px;
+    height: 28px;
+    border-radius: 999px;
+    background: #cbd5e1;
+    padding: 3px;
+    display: inline-flex;
+    align-items: center;
+    cursor: pointer;
+    transition: background 0.25s var(--ease-smooth);
+    border: none;
+  }
+
+  .slate-switch.on {
+    background: var(--primary-bright);
+  }
+
+  .slate-switch-knob {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22);
+    transition: transform 0.28s var(--ease-spring);
+  }
+
+  .slate-switch.on .slate-switch-knob {
+    transform: translateX(20px);
+  }
+
+  /* Animated Demo Keyframes */
+  @keyframes toolBounce {
+    0%, 100% { transform: scale(1); }
+    45% { transform: scale(1.12); }
+    70% { transform: scale(0.96); }
+  }
+
+  @keyframes laserPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+    50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+  }
+
+  @keyframes shimmerStroke {
+    0% { stroke-dashoffset: 180; }
+    50% { stroke-dashoffset: 0; }
+    100% { stroke-dashoffset: -180; }
+  }
+
+  @keyframes cardFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-3px); }
+  }
+
+  .demo-tool-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    color: #203028;
+    cursor: pointer;
+    transition: all 0.22s var(--ease-spring);
+  }
+
+  .demo-tool-btn:hover {
+    background: rgba(27, 107, 70, 0.10);
+    transform: translateY(-2px);
+  }
+
+  .demo-tool-btn.active {
+    background: #d7efe2;
+    color: #145335;
+    box-shadow: inset 0 0 0 1.5px #1b6b46;
+    animation: toolBounce 2.6s infinite;
+  }
+
+  /* =========================================================
+     MOCKUP UI WIDGETS (HOME, TOOLBARS, POPUPS, OVERLAYS)
+     ========================================================= */
+  .phone-bar-mock {
+    width: 100%;
+    max-width: 390px;
+    background: #ffffff;
+    border: 1px solid #d5e0da;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .bottom-nav-mock {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 8px 6px 10px;
+    background: #f8fbf9;
+    border-top: 1px solid #e1ebe5;
+    position: relative;
+  }
+
+  .bnav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #55665e;
+  }
+
+  .bnav-item.active {
+    color: #1b6b46;
+  }
+
+  .bnav-pill {
+    padding: 4px 14px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .bnav-item.active .bnav-pill {
+    background: #d5eee0;
+  }
+
+  .fab-old {
+    width: 66px;
+    height: 66px;
+    border-radius: 50%;
+    background: #1b6b46;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+  }
+
+  .fab-new {
+    width: 48px;
+    height: 48px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #1b6b46, #249e64);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 16px rgba(27, 107, 70, 0.30);
+    transition: transform 0.22s var(--ease-spring);
+  }
+
+  .fab-new:hover {
+    transform: scale(1.07);
+  }
+
+  /* Editor Old Clunky Toolbars vs New Symmetrical Toolbars */
+  .old-toolbar-stack {
+    width: 100%;
+    max-width: 410px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .old-top-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #e6eeea;
+    border-radius: 28px;
+    padding: 4px 10px;
+    border: 1px solid #cbd6d0;
+  }
+
+  .old-top-left-inner {
+    background: #ffffff;
+    border-radius: 24px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid #d5dfda;
+  }
+
+  .old-top-right-bare {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 6px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .old-bottom-row {
+    width: 100%;
+    background: #eef4f1;
+    border: 1px solid #cedbd4;
+    border-radius: 22px;
+    padding: 6px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .old-icon-underlined {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 5px;
+    border-radius: 8px;
+  }
+
+  .ugly-underline {
+    width: 14px;
+    height: 3px;
+    border-radius: 2px;
+  }
+
+  /* NEW Symmetrical Unified Toolbars */
+  .new-toolbar-stack {
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .new-pill-bar {
+    width: 100%;
+    height: 48px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid #c9dcd1;
+    border-radius: 24px;
+    padding: 4px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 6px 18px rgba(18, 45, 32, 0.08);
+  }
+
+  .new-pill-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .new-pill-divider {
+    width: 1px;
+    height: 24px;
+    background: #d7e4dc;
+    margin: 0 2px;
+  }
+
+  .new-tbtn {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #1f3329;
+    position: relative;
+    transition: all 0.2s var(--ease-spring);
+  }
+
+  .new-tbtn.active {
+    background: #d9f1e4;
+    color: #125637;
+    box-shadow: inset 0 0 0 1.5px #1b6b46;
+  }
+
+  .new-page-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #1f3329;
+    padding: 0 4px;
+  }
+
+  /* Pen Popup Grid */
+  .pen-popup-mock {
+    width: 100%;
+    max-width: 380px;
+    background: #1a232e;
+    border: 1px solid #303f4f;
+    border-radius: 18px;
+    padding: 14px;
+    color: #f1f5f9;
+  }
+
+  .pen-preview-box {
+    height: 44px;
+    background: #121922;
+    border: 1px solid #2b3846;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+    padding: 0 14px;
+  }
+
+  .pen-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+
+  .pen-card {
+    background: #232e3c;
+    border: 1.5px solid #324152;
+    border-radius: 12px;
+    padding: 8px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #cbd5e1;
+  }
+
+  .pen-card.active {
+    border-color: #22a06b;
+    background: rgba(34, 160, 107, 0.16);
+    color: #ffffff;
+  }
+
+  /* Shape Matrix Table */
+  .shape-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    margin-top: 8px;
+  }
+
+  .shape-table th, .shape-table td {
+    border: 1px solid var(--border-light);
+    padding: 8px 10px;
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  .shape-table th {
+    background: var(--bg-subtle);
+    font-weight: 700;
+  }
+
+  .badge-fixed {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #e0e7ff;
+    color: #3730a3;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .badge-free {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #166534;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  /* Floating Bar Dock Showcase */
+  .dock-bar-h {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #17212b;
+    border: 1px solid #324354;
+    border-radius: 999px;
+    padding: 6px 12px;
+    color: #eef4f8;
+    box-shadow: var(--shadow-float);
+  }
+
+  .dock-bar-v {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    background: #17212b;
+    border: 1px solid #324354;
+    border-radius: 999px;
+    padding: 10px 6px;
+    color: #eef4f8;
+    box-shadow: var(--shadow-float);
+  }
+
+  .dock-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .dock-btn.active {
+    background: #22a06b;
+    color: #fff;
+  }
+
+  .dock-pill-toggle {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+    background: #22a06b;
+    color: #fff;
+    letter-spacing: 0.4px;
+  }
+
+  /* Export 2x2 Grid vs 3+1 */
+  .export-grid-old {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 220px;
+  }
+
+  .export-grid-new {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    width: 240px;
+  }
+
+  .exp-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: #fff;
+    border: 1px solid #cbd9d1;
+    font-size: 12px;
+    font-weight: 700;
+    color: #1d2f27;
+  }
+
+  .exp-chip.active {
+    background: #e1f3e8;
+    border-color: #1b6b46;
+    color: #145335;
+  }
+
+  /* SVG Icon Library Appendix Grid */
+  .svg-catalog {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+    gap: 12px;
+  }
+
+  .svg-item {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-light);
+    border-radius: 12px;
+    padding: 14px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    text-align: center;
+    transition: transform 0.2s var(--ease-spring), border-color 0.2s ease;
+  }
+
+  .svg-item:hover {
+    transform: translateY(-2px);
+    border-color: var(--primary);
+    background: #fff;
+  }
+
+  .svg-item span {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .svg-item code {
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+
+  /* Print Optimization */
+  @media print {
+    .toc-bar { display: none; }
+    body { background: #fff; padding: 0; }
+    .spec-card { box-shadow: none; break-inside: avoid; }
+    .hero { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .ba-panel, .mockup-stage, .pen-popup-mock { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+
+<!-- =========================================================
+     HERO & MASTER DIRECTIVE FOR AI STUDIO
+     ========================================================= -->
+<header class="hero">
+  <div class="hero-inner">
+    <div class="hero-badge-row">
+      <span class="hero-badge">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12h8M8 8h5M8 16h6"/></svg>
+        SLATE APP MASTER SPECIFICATION
+      </span>
+      <span class="hero-badge">VIDEO 1 (00:00–23:31) + VIDEO 2 (00:00–20:13)</span>
+      <span class="hero-badge">100% VECTOR SVG + CSS (ZERO TEXT/EMOJI ICONS)</span>
+    </div>
+    <h1>SLATE অ্যাপ — সম্পূর্ণ UI/UX রিডিজাইন, ভেক্টর আইকন, অ্যানিমেশন ও ইঞ্জিনিয়ারিং স্পেসিফিকেশন</h1>
+    <p>
+      উভয় ভিডিওর প্রতিটি মিনিট, স্ক্রিন, পপআপ, বাগ এবং ইউজার-ফিডব্যাক বিশ্লেষণ করে <strong>বর্তমানে যেমন আছে (Before)</strong> বনাম <strong>আপডেটের পর ভবিষ্যতে যেমন হবে (After)</strong> — HTML, CSS এবং কাস্টম Vector SVG-এর মাধ্যমে সাজানো পূর্ণাঙ্গ ব্লুপ্রিন্ট।
+    </p>
+    <div class="ai-directive">
+      <strong>GOOGLE AI STUDIO IMPLEMENTATION DIRECTIVE:</strong>
+      Update the SLATE application codebase strictly following every Before/After specification, CSS layout geometry, spring animation curve, bug fix, and inline Vector SVG icon definition below. Do <strong>NOT</strong> use emoji or Unicode keyboard text glyphs anywhere for app UI icons. Ensure clean visual hierarchy, uniform toolbar borders/gaps, zero underlines under icons, non-blocking live-updating inspectors, immersive fullscreen retention across popups, and responsive Phone / Tablet Portrait / Tablet Landscape toolbars.
+    </div>
+  </div>
+</header>
+
+<nav class="toc-bar">
+  <div class="toc-inner">
+    <a class="toc-link" href="#design-system">০. ডিজাইন, বাটন ও অ্যানিমেশন</a>
+    <a class="toc-link" href="#part-video-1">ভিডিও ১ (পয়েন্ট ১–১৭)</a>
+    <a class="toc-link" href="#toolbar-redesign">বটম টুলবার রিডিজাইন</a>
+    <a class="toc-link" href="#pen-highlighter">পেন ও হাইলাইটার</a>
+    <a class="toc-link" href="#shapes-spec">শেপস ও ইনস্পেক্টর</a>
+    <a class="toc-link" href="#overlay-presentation">ওভারলে ও প্রেজেন্টেশন</a>
+    <a class="toc-link" href="#part-video-2">ভিডিও ২ (পয়েন্ট ১৮–২৭)</a>
+    <a class="toc-link" href="#svg-library">সম্পূর্ণ SVG আইকন লাইব্রেরি</a>
+  </div>
+</nav>
+
+<main class="container">
+
+  <!-- =========================================================
+       PART 0: DESIGN SYSTEM, BUTTONS & ANIMATIONS
+       ========================================================= -->
+  <section id="design-system" class="section-divider">
+    <h2>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z"/></svg>
+      পর্ব ০: নতুন বাটন ডিজাইন, স্পেসিং ও অ্যানিমেশন সিস্টেম
+    </h2>
+    <span class="tag">GLOBAL UI &amp; MOTION TOKENS</span>
+  </section>
+
+  <article class="spec-card">
+    <div class="spec-header">
+      <div class="spec-title-wrap">
+        <span class="spec-num">00</span>
+        <div>
+          <h3>নতুন বাটন ডিজাইন, স্প্রিং অ্যানিমেশন ও ঘিজিবিজিহীন ক্লিন লেআউট সিস্টেম</h3>
+          <p class="spec-subtitle">বাটনে ক্লিক করলে, টুল সুইচ করলে, পপআপ খুললে ও টুলবার ড্র্যাগ করলে কেমন স্মুথ অ্যানিমেশন হবে</p>
+        </div>
+      </div>
+      <span class="time-chip">GLOBAL MOTION SPEC</span>
+    </div>
+
+    <div class="anim-showcase-grid">
+      <div class="anim-box">
+        <h4>১. নতুন বাটন স্টাইল (Interactive Hover &amp; Press)</h4>
+        <p>পুরোনো ফ্ল্যাট বাটনের বদলে পিল-শেপ গ্র্যাডিয়েন্ট, সূক্ষ্ম বর্ডার ও স্প্রিং প্রেস অ্যানিমেশন (<code>scale(0.93)</code> → <code>translateY(-2px)</code>)।</p>
+        <div class="btn-row">
+          <button class="slate-btn slate-btn-primary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg>
+            Save &amp; Apply
+          </button>
+          <button class="slate-btn slate-btn-secondary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Add Page
+          </button>
+          <button class="slate-btn slate-btn-ghost">Export</button>
+          <button class="slate-btn slate-btn-danger">Delete</button>
+        </div>
+      </div>
+
+      <div class="anim-box">
+        <h4>২. টুলবার বাটন অ্যাক্টিভ ও স্প্রিং বাউন্স</h4>
+        <p>নিচে কোনো আন্ডারলাইন নয়—অ্যাক্টিভ টুল সফট ক্যাপসুল ফিল ও সূক্ষ্ম রিং-গ্লো নিয়ে পপ-আপ হয় (<code>cubic-bezier(0.34,1.56,0.64,1)</code>)।</p>
+        <div class="btn-row">
+          <button class="demo-tool-btn" title="Hand Pan">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M6 14v-1a2 2 0 0 0-2-2v4a6 6 0 0 0 6 6h2a6 6 0 0 0 6-6v-3a2 2 0 0 0-2-2h0a2 2 0 0 0-2 2"/></svg>
+          </button>
+          <button class="demo-tool-btn active" title="Active Pen">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
+          </button>
+          <button class="demo-tool-btn" title="Highlighter">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l-6 6v3h9l3-3"/><path d="M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
+          </button>
+          <button class="demo-tool-btn" title="Laser" style="animation: laserPulse 2.2s infinite;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3" fill="#dc2626"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="anim-box">
+        <h4>৩. স্মুথ টগল সুইচ ও ইনস্পেক্টর ট্রানজিশন</h4>
+        <p>সব সেটিংস টগলে স্প্রিং সুইচ এবং পপআপ খোলার সময় <code>translateY(8px) scale(0.96)</code> থেকে <code>scale(1)</code> স্মুথ স্লাইড-ইন।</p>
+        <div class="btn-row">
+          <button class="slate-switch on" aria-label="Toggle On"><span class="slate-switch-knob"></span></button>
+          <span style="font-size:12.5px;font-weight:700;color:var(--primary);">Auto-Save ON</span>
+          <button class="slate-switch" aria-label="Toggle Off"><span class="slate-switch-knob"></span></button>
+          <span style="font-size:12.5px;font-weight:600;color:var(--text-muted);">Locked OFF</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="ai-spec" style="margin-top:16px;">
+      <div class="ai-spec-title">AI Studio Animation Rules</div>
+      Use unified duration tokens: Micro-tap feedback <code>160ms cubic-bezier(0.34,1.56,0.64,1)</code>, Popover open/close <code>220ms cubic-bezier(0.22,1,0.36,1)</code>, Toolbar edge-dock morph <code>260ms spring</code>, Card/Thumbnail drag elevation shadow transition <code>180ms ease-out</code>.
+    </div>
+  </article>
+
+
+  <!-- =========================================================
+       PART 1: VIDEO 1 CHRONOLOGICAL AUDIT (POINTS 1 - 17)
+       ========================================================= -->
+  <section id="part-video-1" class="section-divider">
+    <h2>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      পর্ব ১: প্রথম ভিডিওর শুরু থেকে শেষ পর্যন্ত সব পরিবর্তন (Points 1–17)
+    </h2>
+    <span class="tag">VIDEO 1 • 00:00 – 23:31</span>
+  </section>
+
+  <!-- POINT 1: Home, Bottom Nav & FAB -->
+  <article class="spec-card">
+    <div class="spec-header">
+      <div class="spec-title-wrap">
+        <span class="spec-num">01</span>
+        <div>
+          <h3>হোম স্ক্রিন, বটম নেভিগেশন বার ও অতিরিক্ত বড় FAB (+) বাটন</h3>
+          <p class="spec-subtitle">বটম বার ছোট হলেও ওপরের প্লাস (+) বাটনটি অযথা বিশাল হয়ে আছে; হেডার ও ন্যাভ আইকন পলিশ</p>
+        </div>
+      </div>
+      <span class="time-chip">Video 1 • 00:00 – 01:35</span>
+    </div>
+
+    <div class="ba-grid">
+      <div class="ba-panel before">
+        <span class="ba-label">বর্তমানে যেমন আছে (Before)</span>
+        <div class="mockup-stage">
+          <div class="phone-bar-mock" style="padding-top:14px;">
+            <div style="display:flex;justify-content:flex-end;padding:0 16px 12px;">
+              <div class="fab-old" title="Oversized 66px FAB">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+              </div>
+            </div>
+            <div class="bottom-nav-mock">
+              <div class="bnav-item active"><span class="bnav-pill"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg></span>Home</div>
+              <div class="bnav-item"><span class="bnav-pill"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Recent</div>
+              <div class="bnav-item"><span class="bnav-pill"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.8 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2"/></svg></span>Favorites</div>
+              <div class="bnav-item"><span class="bnav-pill"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg></span>Settings</div>
+            </div>
+          </div>
+          <ul class="ba-notes">
+            <li>বটম ন্যাভের ওপরের <strong>FAB (+)</strong> বাটনটি অনেক বড় (~64–68dp), স্ক্রিনে অপ্রয়োজনীয় জায়গা নেয়।</li>
+            <li>হোম ট্যাব/সার্চ/সর্ট/কার্ড আইকনগুলো সাধারণ মানের।</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="ba-panel after">
+        <span class="ba-label">আপডেটের পর যেমন হবে (After)</span>
+        <div class="mockup-stage">
+          <div class="phone-bar-mock" style="padding-top:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:0 14px 12px;">
+              <span style="font-size:11.5px;font-weight:700;color:#41584d;">Compact 48px Squircle FAB + Spring Hover</span>
+              <div class="fab-new" title="Compact 48px FAB">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+              </div>
+            </div>
+            <div class="bottom-nav-mock">
+              <div class="bnav-item active"><span class="bnav-pill"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1b6b46" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg></span>Home</div>
+              <div class="bnav-item"><span class="bnav-pill"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Recent</div>
+              <div class="bnav-item"><span class="bnav-pill"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 3 15 9 21.5 9.8 16.8 14.3 18 20.8 12 17.6 6 20.8 7.2 14.3 2.5 9.8 9 9 12 3"/></svg></span>Favorites</div>
+              <div class="bnav-item"><span class="bnav-pill"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2.2" fill="#f8fbf9"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2.2" fill="#f8fbf9"/></svg></span>Settings</div>
+            </div>
+          </div>
+          <ul class="ba-notes">
+            <li>FAB বাটনের মাপ কমিয়ে সুষম <code>48dp</code>–<code>52dp</code> রাউন্ডেড-স্কয়ার্কল (`border-radius: 16px`) করা হবে।</li>
+            <li>হোম, রিসেন্ট, ফেভারিট ও সেটিংস ট্যাবে স্মুথ পিল-মর্ফ অ্যানিমেশন, ক্লিন সার্চ/গ্রিড/সর্ট SVG আইকন এবং ফোল্ডার সিঙ্ক ইন্ডিকেটর যোগ হবে।</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="ai-spec">
+      <div class="ai-spec-title">AI Studio Spec</div>
+      Resize Home Floating Action Button from <code>64dp+</code> to compact <code>48dp</code> (rounded corner <code>16dp</code>, elevation <code>6dp</code>, spring press <code>scale(0.92)</code>). Maintain bottom padding clear of Android gesture/3-button system nav bar. Polish header icons (Search, Filter/Sort, Layout Toggle) with uniform <code>2px</code> stroke Vector SVGs.
+    </div>
+  </article>
+
+  <!-- POINT 2: Appearance & Colors -->
+  <article class="spec-card">
+    <div class="spec-header">
+      <div class="spec-title-wrap">
+        <span class="spec-num">02</span>
+        <div>
+          <h3>সেটিংস — Appearance &amp; Colors (থিম মোড, কালার প্যালেট, ক্যানভাস ব্যাকগ্রাউন্ড ও UI Scale)</h3>
+          <p class="spec-subtitle">Light / Dark / System থিম, ১২টি প্যালেট, Color Board এবং UI Scale আরও সুন্দর ও স্মুথ করা</p>
+        </div>
+      </div>
+      <span class="time-chip">Video 1 • 01:35 – 01:55</span>
+    </div>
+    <div class="ba-grid">
+      <div class="ba-panel before">
+        <span class="ba-label">বর্তমানে যেমন আছে (Before)</span>
+        <ul class="ba-notes">
+          <li>থিম ও প্যালেট কার্ডগুলো সাধারণ বর্ডারযুক্ত; পেন্সিল এডিট আইকন ও Color Board ট্যাবের ভিজ্যুয়াল পলিশ আরও আধুনিক করার সুযোগ আছে।</li>
+          <li>UI Scale পরিবর্তন করলে ঠিক কতটা সাইজ বদলাবে তা তাৎক্ষণিক লাইভ বোঝা যায় না।</li>
+        </ul>
+      </div>
+      <div class="ba-panel after">
+        <span class="ba-label">আপডেটের পর যেমন হবে (After)</span>
+        <ul class="ba-notes">
+          <li>সিলেক্টেড থিম ও প্যালেট কার্ডে অ্যানিমেটেড অ্যাকসেন্ট রিং, আধুনিক SVG আইকন (`Sun`, `Moon`, `Monitor`, `Palette`, `Pipette`) ও স্মুথ ট্রানজিশন।</li>
+          <li><code>UI Scale</code> স্লাইডারের পাশে রিয়েল-টাইম মিনি প্রিভিউ চিপ, যাতে স্লাইড করার সাথে সাথে স্কেলিং বোঝা যায়।</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
+  <!-- POINT 3: Page Layout & YouTube 16:9 Ratio -->
+  <article class="spec-card">
+    <div class="spec-header">
+      <div class="spec-title-wrap">
+        <span class="spec-num">03</span>
+        <div>
+          <h3>সেটিংস — Page Layout: পেজ কালার ডিলিট/এডিট, YouTube 16:9 রেশিও ও কাস্টম পেজ সাইজ</h3>
+          <p class="spec-subtitle">"16:9 HD mm" টেক্সট বাগ ফিক্স, সব প্রিসেট কালার ডিলিটযোগ্য করা এবং YouTube ভিডিও সাইজে ফুল-স্ক্রিন ম্যাচ করা</p>
+        </div>
+      </div>
+      <span class="time-chip">Video 1 • 01:55 – 03:22</span>
+    </div>
+
+    <div class="ba-grid">
+      <div class="ba-panel before">
+        <span class="ba-label">বর্তমানে যেমন আছে (Before)</span>
+        <div class="mockup-stage dark">
+          <div style="font-size:11px;color:#93c5fd;background:#1e293b;padding:4px 10px;border-radius:999px;">
+            16:9 • 16:9 HD mm • Landscape (Buggy "mm" unit!)
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span style="width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid #475569;display:inline-block;" title="Cannot delete preset"></span>
+            <span style="width:20px;height:20px;border-radius:50%;background:#fef3c7;border:2px solid #475569;display:inline-block;" title="Cannot delete preset"></span>
+            <span style="width:20px;height:20px;border-radius:50%;background:#65a30d;border:2px solid #fff;position:relative;display:inline-block;">
+              <span style="position:absolute;top:-5px;right:-5px;width:12px;height:12px;border-radius:50%;background:#ef4444;color:#fff;font-size:8px;display:flex;align-items:center;justify-content:center;">×</span>
+            </span>
+          </div>
+        </div>
+        <ul class="ba-notes">
+          <li>প্রিভিউ ক্যাপশনে <strong>"16:9 HD mm"</strong> ভুল ইউনিট দেখায় (রেশিওতে mm হয় না)।</li>
+          <li>শুধু নতুন যোগ করা পেজ কালার ডিলিট করা যায়—পুরোনো ডিফল্ট কালারগুলো ডিলিট বা এডিট করা যায় না।</li>
+          <li>পেজ সাইজ কাস্টম এডিট করা যায় না; রেকর্ড করলে পেজ YouTube <code>16:9</code> স্ক্রিনে পুরোপুরি ফিট হয় না।</li>
+        </ul>
+      </div>
+
+      <div class="ba-panel after">
+        <span class="ba-label">আপডেটের পর যেমন হবে (After)</span>
+        <div class="mockup-stage dark">
+          <div style="font-size:11px;color:#6ee7b7;background:#0f2e22;border:1px solid #22a06b;padding:4px 10px;border-radius:999px;">
+            16:9 • YouTube HD (1920×1080) • Landscape
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span style="width:20px;height:20px;border-radius:50%;background:#fff;position:relative;display:inline-block;">
+              <svg style="position:absolute;top:-4px;right:-4px;background:#ef4444;border-radius:50%;" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </span>
+            <span style="width:20px;height:20px;border-radius:50%;background:#fef3c7;position:relative;display:inline-block;">
+              <svg style="position:absolute;top:-4px;right:-4px;background:#ef4444;border-radius:50%;" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </span>
+            <span style="width:20px;height:20px;border-radius:50%;background:#65a30d;position:relative;display:inline-block;">
+              <svg style="position:absolute;top:-4px;right:-4px;background:#ef4444;border-radius:50%;" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </span>
+            <span style="font-size:10.5px;color:#cbd5e1;">+ Custom Size</span>
+          </div>
+        </div>
+        <ul class="ba-notes">
+          <li><strong>সব পেজ কালার এডিট ও ডিলিটযোগ্য:</strong> Edit মোডে ডিফল্ট ও কাস্টম সব কালারই রিমুভ/এডিট করা যাবে (সাথে Reset Defaults বাটন)।</li>
+          <li><strong>সঠিক 16:9 / 4:3 YouTube ফিট:</strong> Portrait (`9:16`) ও Landscape (`16:9`) উভয়েই ভিডিও রেকর্ডিংয়ের সময় পেজ ফুল-ব্লিড YouTube <code>16:9</code> ফ্রেমে সুন্দরভাবে ফিট হবে।</li>
+          <li><strong>Custom Page Size + Template Density:</strong> নিজের মতো পেজ সাইজ/রেশিও যোগ ও এডিট করার অপশন।</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="ai-spec">
+      <div class="ai-spec-title">AI Studio Spec</div>
+      Remove erroneous <code>mm</code> suffix for ratio presets (<code>16:9</code>, <code>4:3</code>). Make the entire Page Color list mutable (support edit/delete on built-in + custom colors, plus a Restore Defaults action). Add a <code>+ Custom Size</code> builder (width, height, unit <code>mm / px / ratio</code>). Ensure <code>16:9 Landscape</code> pages map 1:1 to <code>1920x1080</code> YouTube frame without black letterbox gaps during Class Recording.
+    </div>
+  </article>
+
+  <!-- POINT 4: Editor & Save Behavior + Plain Language Explanations -->
+  <article class="spec-card">
+    <div class="spec-header">
+      <div class="spec-title-wrap">
+        <span class="spec-num">04</span>
+        <div>
+          <h3>সেটিংস — Editor &amp; Save Behavior ও স্টোরেজ অপশনগুলোর সহজ ব্যাখ্যা</h3>
+          <p class="spec-subtitle">Auto-Save, Backup Original Before Replacing, Version History Limit এগুলো কীভাবে কাজ করে ও সেটিংসে সহায়ক হেল্প টেক্সট যোগ করা</p>
+        </div>
+      </div>
+      <span class="time-chip">Video 1 • 03:22 – 03:45</span>
+    </div>
+
+    <div class="ba-grid">
+      <div class="ba-panel before">
+        <span class="ba-label">বর্তমানে যেমন আছে (Before)</span>
+        <ul class="ba-notes">
+          <li>সেটিংসে শুধু অপশনের নাম আছে, কোনো সহজ ব্যাখ্যা বা স্ট্যাটাস না থাকায় Auto-Save সত্যিই কাজ করছে কি না বা Backup/Version History-র কাজ কী তা বোঝা যায় না।</li>
+        </ul>
+      </div>
+      <div class="ba-panel after">
+        <span class="ba-label">আপডেটের পর যেমন হবে (After)</span>
+        <ul class="ba-notes">
+          <li>প্রতিটি জটিল সেটিংসের নিচে ১ লাইনের পরিষ্কার বাংলা/ইংরেজি হেল্প টেক্সট ও <strong>(i) ইনফো আইকন</strong> থাকবে:</li>
+          <li><strong>Annotation Save Mode:</strong> <code>Editable</code> = লেখা/শেপ আলাদা লেয়ার হিসেবে থাকে (পরে ইরেজ বা সরানো যাবে); <code>Flatten</code> = PDF-এর ভেতর স্থায়ীভাবে মার্জ হয়ে যায়।</li>
+          <li><strong>Auto-Save (15s / 30s / 60s):</strong> প্রতি ১৫/৩০/৬০ সেকেন্ডে ব্যাকগ্রাউন্ডে নিরাপদ ড্রাফট সেভ হয়, অ্যাপ হঠাৎ বন্ধ হলেও কাজ হারায় না (কোনো ল্যাগ ছাড়াই)।</li>
+          <li><strong>Backup original before replacing:</strong> মূল PDF ওভাররাইট করার আগে আগের মূল ফাইলটির একটি সেফ ব্যাকআপ কপি রেখে দেয়।</li>
+          <li><strong>Version History Limit (যেমন 10):</strong> একটি ফাইলের সর্বোচ্চ কয়টি পুরোনো সেভ-ভার্সন সংরক্ষিত থাকবে তার সীমা (নতুন সেভ হলে সবচেয়ে পুরোনোটি অটো মুছে জায়গা বাঁচায়)।</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="ai-spec">
+      <div class="ai-spec-title">AI Studio Spec</div>
+      Verify background coroutine/worker <code>Auto-Save</code> runs off the UI thread strictly on the chosen interval (<code>15s / 30s / 60s</code>) whenever dirty strokes exist, updating a subtle non-blocking badge (<code>Saved</code>). Add concise 1-line subtitle helper descriptions directly beneath each toggle/slider in Settings.
+    </div>
+  </article>
+
+  <!-- POINT 5: Stylus, Handwriting & One-Handed Accessibility -->
+  <article class="spec-card">
+    <div class="spec-header">
+      <div class="spec-title-wrap">
+        <span class="spec-num">05</span>
+        <div>
+          <h3>সেটিংস — Stylus &amp; Handwriting এবং One-Handed &amp; Accessibility পরিমার্জন</h3>
+          <p class="spec-subtitle">Handwriting Smoothing সব পেনে ধারাবাহিক রাখা ও অপ্রয়োজনীয় Large Buttons Mode বাদ দেওয়া</p>
+        </div>
+      </div>
+      <span class="time-chip">Video 1 • 03:45 – 03:56 + V2 14:50</span>
+    </div>
+
+    <div class="ba-grid">
+      <div class="ba-panel before">
+        <span class="ba-label">বর্তমানে যেমন আছে (Before)</span>
+        <ul class="ba-notes">
+          <li><code>Large Buttons Mode</code> টগল চালু করলে বাটনগুলো অসামঞ্জস্যপূর্ণ ও ঘিজিবিজি হয়ে যায় (ভিডিও-২ ১৪:৫০-এ মার্ক করা ছিল: <strong>"বাদ যাবে"</strong>)।</li>
+          <li><code>Handwriting Smoothing</code> অপশন থাকলেও Hard-Tip বা অন্যান্য পেনে মাঝে মাঝে অদ্ভুত স্ন্যাপিং হয়।</li>
+        </ul>
+      </div>
+      <div class="ba-panel after">
+        <span class="ba-label">আপডেটের পর যেমন হবে (After)</span>
+        <ul class="ba-notes">
+          <li><strong>Large Buttons Mode সরানো হবে:</strong> এর বদলে Appearance-এর ক্লিন <code>UI Scale (85%–125%)</code> পুরো অ্যাপকে সুষমভাবে স্কেল করবে।</li>
+          <li><strong>সুষম Handwriting Smoothing:</strong> সব পেনে (বিশেষ করে Hard-Tip ও Ballpoint) স্মুথ কার্ভ ফিল্টার সুনির্দিষ্টভাবে কাজ করবে এবং <code>One-Handed / Left-Handed</code> লেআউটে বর্ডার-স্পেসিং ভাঙবে না।</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
+  <!-- POINT 6: Security & App Lock Bug -->
+  <article class="spec-card">
+    <div class="spec-header">
+      <div class="spec-title-wrap">
+        <span class="spec-num">06</span>
+        <div>
+          <h3>সেটিংস — Security &amp; App Lock: মাস্টার সুইচ OFF থাকলে PIN ও Fingerprint লক থাকা</h3>
+          <p class="spec-subtitle">App Lock বন্ধ থাকা অবস্থায় পাসওয়ার্ড ও ফিঙ্গারপ্রিন্ট বাটনে ক্লিক করা গেলে কালো স্ক্রিন ও সিকিউরিটি বাগ তৈরি হয়</p>
+        </div>
+      </div>
+      <span class="time-chip">Video 1 • 03:56 – 04:26</span>
+    </div>
+
+    <div class="ba-grid">
+      <div class="ba-panel before">
+        <span class="ba-label">বর্তমানে যেমন আছে (Before)</span>
+        <div class="mockup-stage dark">
+          <div style="width:100%;max-width:320px;background:#1e293b;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;font-size:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span>App Lock (PIN / Biometric)</span>
+              <span class="slate-switch"><span class="slate-switch-knob"></span></span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #334155;padding-top:8px;">
+              <span>Password / 4-Digit PIN</span>
+              <span style="background:#334155;padding:3px 10px;border-radius:999px;color:#fff;">Set PIN (Clickable!)</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #334155;padding-top:8px;">
+              <span style="color:#f87171;">Fingerprint Unlock (Opens black bug!)</span>
+              <span class="slate-switch"><span class="slate-switch-knob"></span></span>
+            </div>
+          </div>
+        </div>
+        <ul class="ba-notes">
+          <li><strong>App Lock OFF</strong> থাকা সত্ত্বেও <code>Set PIN</code> ও <code>Fingerprint</code> অ্যাক্টিভ থাকে এবং ক্লিক করলে ব্ল্যাক বায়োমেট্রিক স্ক্রিনে আটকে যায়।</li>
+        </ul>
+      </div>
+
+      <div class="ba-panel after">
+        <span class="ba-label">আপডেটের পর যেমন হবে (After)</span>
+        <div class="mockup-stage dark">
+          <div style="width:100%;max-width:320px;background:#1e293b;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;font-size:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span>App Lock (PIN / Biometric)</span>
+              <span class="slate-switch"><span class="slate-switch-knob"></span></span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #334155;padding-top:8px;opacity:0.42;pointer-events:none;">
+              <span>Password / 4-Digit PIN</span>
+              <span style="background:#334155;padding:3px 10px;border-radius:999px;color:#94a3b8;">Locked</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #334155;padding-top:8px;opacity:0.42;pointer-events:none;">
+              <span>Fingerprint (Biometric Unlock)</span>
+              <span class="slate-switch"><span class="slate-switch-knob"></span></span>
+            </div>
+          </div>
+        </div>
+        <ul class="ba-notes">
+          <li><code>App Lock</code> OFF থাকলে নিচের PIN এবং Fingerprint অপশন <strong>Disabled (`opacity: 0.42`, নন-ক্লিকেবল)</strong> থাকবে।</li>
+          <li>App Lock ON করলেই কেবল PIN সেট করার ডায়ালগ আসবে এবং PIN সেট হলেই Fingerprint টগল সক্রিয় হবে।</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="ai-spec">
+      <div class="ai-spec-title">AI Studio Spec</div>
+      Bind <code>enabled = appLockEnabled</code> to both <code>Set PIN</code> row and <code>Fingerprint</code> switch. When <code>appLockEnabled == false</code>, disable touch events, dim opacity to <code>0.42</code>, and never launch <code>BiometricPrompt</code>. When toggling <code>App Lock</code> ON without a saved PIN, prompt PIN creation first.
+    </div>
+  </article>
+
+  <!-- POINT 7: Storage, Cache & Backup Explanations -->
+  <article class="spec-card">
+    <div class="spec-header">
+      <div class="spec-title-wrap">
+        <span class="spec-num">07</span>
+        <div>
+          <h3>সেটিংস — Storage, Cache, Backup &amp; Workspace Folder Sync (পরিষ্কার ব্যাখ্যাসহ)</h3>
+          <p class="spec-subtitle">রেন্ডার ক্যাশ, রিসাইকেল বিন, ২৪ ঘণ্টা অটো-ব্যাকআপ, জিপ ব্যাকআপ ও অল ফাইলস অ্যাক্সেসের সহজ বিবরণ</p>
+        </div>
+      </div>
+      <span class="time-chip">Video 1 • 04:26 – 04:55</span>
+    </div>
+
+    <div class="ba-grid">
+      <div class="ba-panel before">
+        <span class="ba-label">বর্তমানে যেমন আছে (Before)</span>
+        <ul class="ba-notes">
+          <li>সেটিংসে অনেকগুলো টেকনিক্যাল নাম আছে কিন্তু ইউজার সহজে বুঝতে পারেন না কোনটি ক্লিয়ার করলে নোটস হারাবে কি না।</li>
+        </ul>
+      </div>
+      <div class="ba-panel after">
+        <span class="ba-label">আপডেটের পর যেমন হবে (After)</span>
+        <ul class="ba-notes">
+          <li><strong>Clear Render Cache:</strong> শুধু দ্রুত লোডিংয়ের জন্য রাখা টেম্পোরারি থাম্বনেইল/ছবি মুছে জায়গা খালি করে—আপনার মূল PDF বা লেখা একদমই ডিলিট হয় না।</li>
+          <li><strong>Recycle Bin Retention (7/30 days):</strong> ডিলিট করা ফাইল কত দিন রিসাইকেল বিনে সুরক্ষিত থাকবে (দরকার হলে ফিরিয়ে আনা যাবে)।</li>
+          <li><strong>Scheduled Auto-Backup (24h) &amp; Wi-Fi Only:</strong> প্রতি ২৪ ঘণ্টায় স্বয়ংক্রিয় ব্যাকআপ নেয়; Wi-Fi Only চালু থাকলে মোবাইল ডাটা খরচ করে না।</li>
+          <li><strong>Export / Restore ZIP Backup:</strong> সব নোটস, PDF, অ্যানোটেশন ও সেটিংস একটি ZIP ফাইলে সংরক্ষণ করে নতুন ফোনে রিস্টোর করার সুবিধা।</li>
+          <li><strong>All Files Access &amp; Workspace Folder Sync:</strong> সিলেক্ট করা ফোল্ডারের ভেতরের সব ফাইল সরাসরি অটো-সিঙ্ক ও সেভ করে রাখে।</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
+  <!-- POINT 8: Fullscreen System Bar Leak -->
+  <article class="spec-card">
+    <div class="spec-header">
+      <div class="spec-title-wrap">
+        <span class="spec-num">08</span>
+        <div>
+          <h3>Fullscreen Mode — পপআপ বা মেনু খুললে Android সিস্টেম নেভিগেশন বার বেরিয়ে আসা বন্ধ করা</h3>
+          <p class="spec-subtitle">পেন পপআপ, থ্রি-ডট মেনু বা সেটিংস পপওভার খুললেই নিচের সিস্টেম ব্যাক/হোম বার বের হয়ে পড়ে</p>
+        </div>
+      </div>
+      <span class="time-chip">Video 1 • 04:55 – 05:25 &amp; 16:48 – 17:10</span>
+    </div>
+
+    <div class="ba-grid">
+      <div class="ba-panel before">
+        <span class="ba-label">বর্তমানে যেমন আছে (Before)</span>
+        <ul class="ba-notes">
+          <li>Fullscreen Mode ON করলে প্রথমে সিস্টেম নেভিগেশন বার লুকিয়ে যায়, কিন্তু যেকোনো <strong>Popup, Dropdown বা More (3-dots)</strong> মেনু খুললেই Android-এর সিস্টেম বার নিচে ভেসে ওঠে।</li>
+        </ul>
+      </div>
+      <div class="ba-panel after">
+        <span class="ba-label">আপডেটের পর যেমন হবে (After)</span>
+        <ul class="ba-notes">
+          <li>Fullscreen Mode চালু থাকা অবস্থায় কোনো পপআপ, ডায়ালগ, কালার বোর্ড বা ড্রপডাউন খুললেও সিস্টেম স্ট্যাটাস বার ও নেভিগেশন বার <strong>সম্পূর্ণ হাইড (Immersive Sticky)</strong> থাকবে।</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="ai-spec">
+      <div class="ai-spec-title">AI Studio Spec</div>
+      Apply <code>WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE</code> and hide <code>WindowInsetsCompat.Type.systemBars()</code> on EVERY <code>Dialog</code>, <code>BottomSheetDialog</code>, <code>PopupWindow</code>, and Compose <code>DialogProperties(decorFitsSystemWindows = false)</code> / <code>Popup</code> window whenever <code>isFullscreen == true</code>.
+    </div>
+  </article>
+
+  <!-- POINT 9: Bottom Toolbars Redesign & Multi-Device Layout -->
+  <article id="toolbar-redesign" class="spec-card">
+    <div class="spec-header">
+      <div class="spec-title-wrap">
+        <span class="spec-num">09</span>
+        <div>
+          <h3>এডিটর বটম টুলবার — সম্পূর্ণ রিডিজাইন, সমান বর্ডার/গ্যাপ, আন্ডারলাইন বাতিল, নতুন SVG আইকন ও ৩-ডিভাইস লেআউট</h3>
+          <p class="spec-subtitle">টপ ও বটম টুলবারের অমিল বর্ডার/হাইট ঠিক করা, সব আন্ডারলাইন বাদ দেওয়া, নতুন হ্যান্ড/ল্যাসো/লেজার/শেপ আইকন ও ট্যাবলেট লেআউট</p>
+        </div>
+      </div>
+      <span class="time-chip">Video 1 • 05:25, 17:28–19:08 &amp; V2 02:38, 14:48</span>
+    </div>
+
+    <div class="ba-grid">
+      <div class="ba-panel before">
+        <span class="ba-label">বর্তমানে যেমন আছে (Before)</span>
+        <div class="mockup-stage">
+          <div class="old-toolbar-stack">
+            <div class="old-top-row">
+              <div class="old-top-left-inner">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2"><path d="M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5z"/></svg>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+              </div>
+              <div class="old-top-right-bare">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="2"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a5 5 0 0 1 0 10h-1"/></svg>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a5 5 0 0 0 0 10h1"/></svg>
+                <span>+</span>
+                <span>&lt; 19/19 &gt;</span>
+              </div>
+            </div>
+            <div class="old-bottom-row">
+              <div class="old-icon-underlined"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2"><path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M6 14v-3a2 2 0 0 0-4 0v5a6 6 0 0 0 6 6h4a6 6 0 0 0 6-6v-3"/></svg><span class="ugly-underline" style="background:#94a3b8;"></span></div>
+              <div class="old-icon-underlined"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-dasharray="3 2"><ellipse cx="12" cy="12" rx="7" ry="5"/></svg></div>
+              <div class="old-icon-underlined"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><path d="M17 3l4 4L7 21H3v-4z"/></svg><span class="ugly-underline" style="background:#111;"></span></div>
+              <div class="old-icon-underlined"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b45309" stroke-width="2"><path d="M14 4l6 6-9 9H5v-6z"/></svg><span class="ugly-underline" style="background:#f59e0b;"></span></div>
+              <div class="old-icon-underlined"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2"><circle cx="12" cy="12" r="5"/></svg></div>
+              <div class="old-icon-underlined"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2"><rect x="4" y="8" width="14" height="10" rx="2" transform="rotate(-25 11 13)"/></svg></div>
+              <div class="old-icon-underlined"><span style="font-weight:800;font-size:13px;">Tt</span><span class="ugly-underline" style="background:#111;"></span></div>
+              <div class="old-icon-underlined"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2"><rect x="4" y="4" width="9" height="9"/><circle cx="15" cy="15" r="5"/></svg><span class="ugly-underline" style="background:#111;"></span></div>
+              <div class="old-icon-underlined"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></div>
+            </div>
+          </div>
+          <ul class="ba-notes">
+            <li>ওপরের বারের বাম অংশ আলাদা উঁচু বর্ডারের ভেতর, ডান অংশ বর্ডারহীন—হাইট ও প্যাডিং মেলে না!</li>
+            <li>ওপরের সারির আইকনের গ্যাপ আর নিচের সারির গ্যাপ অসমান।</li>
+            <li>Hand, Pen, Highlighter, Tt, Shape, Link—আইকনের নিচে <strong>অসুন্দর আন্ডারলাইন</strong> দেখা যায়।</li>
+            <li>Hand, Lasso, Laser, Eraser আইকনগুলো অগোছালো দেখায়।</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="ba-panel after">
+        <span class="ba-label">আপডেটের পর যেমন হবে (After)</span>
+        <div class="mockup-stage">
+          <div class="new-toolbar-stack">
+            <!-- Row 1: Unified Height 48px, Identical Border & Balanced Left/Right -->
+            <div class="new-pill-bar">
+              <div class="new-pill-group">
+                <span class="new-tbtn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></span>
+                <span class="new-tbtn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></span>
+                <span class="new-tbtn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></span>
+                <span class="new-tbtn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5l-4-4"/></svg></span>
+                <span class="new-tbtn"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5.5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="18.5" r="1.6"/></svg></span>
+              </div>
+              <span class="new-pill-divider"></span>
+              <div class="new-pill-group">
+                <span class="new-tbtn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H12"/></svg></span>
+                <span class="new-tbtn" style="opacity:0.38;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H12"/></svg></span>
+                <span class="new-tbtn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg></span>
+                <div class="new-page-pill">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>
+                  <span>19/19</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18l6-6-6-6"/></svg>
+                </div>
+              </div>
+            </div>
+
+            <!-- Row 2: Identical Height 48px, ZERO Underlines, Equal Gaps, Crisp New SVG Icons -->
+            <div class="new-pill-bar">
+              <span class="new-tbtn" title="Hand"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11.5V6.5a1.5 1.5 0 0 0-3 0v4"/><path d="M15 10V4.5a1.5 1.5 0 0 0-3 0V10"/><path d="M12 10V5.5a1.5 1.5 0 0 0-3 0v5.5"/><path d="M9 11.5V8a1.5 1.5 0 0 0-3 0v6a6 6 0 0 0 6 6h1.5a5.5 5.5 0 0 0 5.5-5.5v-3a1.5 1.5 0 0 0-3 0"/></svg></span>
+              <span class="new-tbtn" title="Lasso"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-dasharray="3.2 2.4"><path d="M12 4c4.8 0 8.5 2.9 8.5 6.5S16.8 17 12 17c-2.1 0-4-.6-5.5-1.5"/><path d="M6.5 15.5C4.5 14 3.5 12.2 3.5 10.5 3.5 6.9 7.2 4 12 4"/><circle cx="7.5" cy="17.5" r="2.2" stroke-dasharray="none"/><path d="M7.5 19.7c.2 1.2 1.2 2 2.5 2" stroke-dasharray="none"/></svg></span>
+              <span class="new-tbtn active" title="Pen (No Underline!)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20l7-7 2 2-7 7H12v-2z" fill="rgba(27,107,70,0.18)"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></span>
+              <span class="new-tbtn" title="Highlighter"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3.5l5 5-9.5 9.5-5.5.5.5-5.5 9.5-9.5z"/><path d="M4 20h14" stroke="#f59e0b" stroke-width="2.4"/></svg></span>
+              <span class="new-tbtn" title="Laser"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="2.6" fill="#dc2626"/><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5"/></svg></span>
+              <span class="new-tbtn" title="Eraser"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13l-5.5 5.5a2.5 2.5 0 0 1-3.5 0L4.5 14a2.5 2.5 0 0 1 0-3.5L12 3a2.5 2.5 0 0 1 3.5 0l4.5 4.5a2.5 2.5 0 0 1 0 3.5L18 13z"/><path d="M7.5 11.5l5 5"/></svg></span>
+              <span class="new-tbtn" title="Text Tt"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h12M10 6v13"/><path d="M14 12h7M17.5 12v7"/></svg></span>
+              <span class="new-tbtn" title="Shapes"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="8 4 13 12 3 12"/><circle cx="16.5" cy="15.5" r="4.5"/><rect x="4" y="15" width="6" height="6" rx="1"/></svg></span>
+              <span class="new-tbtn" title="Insert"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>
+            </div>
+          </div>
+          <ul class="ba-notes">
+            <li><strong>১০০% সমান হাইট ও বর্ডার:</strong> দুটি পিলই হুবহু <code>48px</code> উচ্চতা, একই <code>24px</code> রেডিয়াস, একই <code>1px</code> বর্ডার ও সমান আইকন গ্যাপ।</li>
+            <li><strong>শূন্য আন্ডারলাইন:</strong> কোনো আইকনের নিচে দাগ/আন্ডারলাইন থাকবে না; অ্যাক্টিভ টুল বোঝাবে সফট পিল ফিল ও বর্ডার গ্লো দিয়ে।</li>
+            <li><strong>নতুন SVG আইকন:</strong> Hand, Lasso, Pen, Highlighter, Laser, Eraser, Text (Tt), Shapes ও Insert সবগুলো কাস্টম ভেক্টর SVG।</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Responsive Phone / Tablet Portrait / Tablet Landscape Layout -->
+    <div style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:14px;padding:16px;margin-bottom:14px;">
+      <strong style="font-size:13.5px;display:block;margin-bottom:10px;">৩টি ডিভাইস মোডে রেসপনসিভ টুলবার বিন্যাস (Phone Portrait vs Tablet Portrait vs Tablet Landscape):</strong>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;font-size:12px;">
+        <div style="background:#fff;border:1px solid #d5e0da;border-radius:12px;padding:12px;">
+          <div style="font-weight:700;color:var(--primary);margin-bottom:6px;">১. Phone Portrait (2-Row Stacked)</div>
+          <div style="background:#eef4f1;border-radius:999px;padding:4px 10px;text-align:center;margin-bottom:6px;">[Back Sidebar AI Search More] | [Undo Redo + &lt;1/19&gt;]</div>
+          <div style="background:#d9f1e4;border-radius:999px;padding:4px 10px;text-align:center;">[Hand Lasso Pen HL Laser Eraser Tt Shape +]</div>
+        </div>
+        <div style="background:#fff;border:1px solid #d5e0da;border-radius:12px;padding:12px;">
+          <div style="font-weight:700;color:var(--primary);margin-bottom:6px;">২. Tablet Portrait (3-Zone / Center Scroll)</div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <span style="background:#eef4f1;border-radius:999px;padding:6px 8px;">[Utils]</span>
+            <span style="flex:1;background:#d9f1e4;border-radius:999px;padding:6px 8px;text-align:center;">[Main Tools — Scrollable if tight]</span>
+            <span style="background:#eef4f1;border-radius:999px;padding:6px 8px;">[Nav]</span>
+          </div>
+        </div>
+        <div style="background:#fff;border:1px solid #d5e0da;border-radius:12px;padding:12px;">
+          <div style="font-weight:700;color:var(--primary);margin-bottom:6px;">৩. Tablet Landscape (Single Row Docked)</div>
+          <div style="display:flex;justify-content:space-between;gap:6px;align-items:center;">
+            <span style="background:#eef4f1;border-radius:999px;padding:6px 10px;">Left Utils</span>
+            <span style="background:#d9f1e4;border-radius:999px;padding:6px 14px;">Centered Drawing Tools</span>
+            <span style="background:#eef4f1;border-radius:999px;padding:6px 10px;">Undo/Redo + Page</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ai-spec">
+      <div class="ai-spec-title">AI Studio Spec</div>
+      Unify top and bottom toolbar pills to exact identical height (<code>48dp</code>), border radius (<code>24dp</code>), <code>1dp</code> border stroke, vertical padding (<code>4dp</code>), and uniform horizontal icon slot spacing (<code>36dp × 36dp</code>). Strip ALL color/grey underline bars underneath toolbar icons. Implement adaptive breakpoint layout: <code>&lt;600dp</code> = 2 symmetrical stacked pills; <code>600–839dp</code> = 3-pill row with horizontal scroll on center drawing pill if needed; <code>&gt;=840dp</code> = single-row Left-Center-Right layout.
+    </div>
+  </article>
+
+  <!-- POINT 10 & 11: Pen Popup & Highlighter Popup -->
+  <article id="pen-highlighter" class="spec-card">
+    <div class="spec-header">
+      <div class="spec-title-wrap">
+        <span class="spec-num">10–11</span>
+        <div>
+          <h3>পেন টুল (৭টি স্বতন্ত্র পেন আইকন + Pencil বাগ ফিক্স) ও হাইলাইটার (Wave/Squiggly স্কেল ফিক্স)</h3>
+          <p class="spec-subtitle">পেন কার্ডের অভিন্ন ঢেউ সরিয়ে নিজস্ব কলম আইকন, লাইভ স্ট্রোক প্রিভিউ এবং লেখার তুলনায় বিশাল ঢেউ ছোট করা</p>
+        </div>
+      </div>
+      <span class="time-chip">Video 1 • 05:44 – 08:48</span>
+    </div>
+
+    <div class="ba-grid">
+      <div class="ba-panel before">
+        <span class="ba-label">বর্তমানে যেমন আছে (Before)</span>
+        <div class="mockup-stage dark">
+          <div class="pen-popup-mock">
+            <div class="pen-preview-box">
+              <svg width="240" height="26" viewBox="0 0 240 26"><path d="M10 15 Q 40 3, 70 15 T 130 15 T 190 15 T 230 15" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>
+            </div>
+            <div class="pen-grid">
+              <div class="pen-card active"><svg width="24" height="14" viewBox="0 0 24 14"><path d="M2 9Q7 3 12 9T22 9" fill="none" stroke="currentColor" stroke-width="2"/></svg>Ballpoint</div>
+              <div class="pen-card"><svg width="24" height="14" viewBox="0 0 24 14"><path d="M2 9Q7 3 12 9T22 9" fill="none" stroke="currentColor" stroke-width="2"/></svg>Hard-Tip</div>
+              <div class="pen-card"><svg width="24" height="14" viewBox="0 0 24 14"><path d="M2 9Q7 3 12 9T22 9" fill="none" stroke="currentColor" stroke-width="2"/></svg>Fountain</div>
+              <div class="pen-card"><svg width="24" height="14" viewBox="0 0 24 14"><path d="M2 9Q7 3 12 9T22 9" fill="none" stroke="currentColor" stroke-width="2"/></svg>Pencil</div>
+              <div class="pen-card"><svg width="24" height="14" viewBox="0 0 24 14"><path d="M2 9Q7 3 12 9T22 9" fill="none" stroke="currentColor" stroke-width="2"/></svg>Marker</div>
+              <div class="pen-card"><svg width="24" height="14" viewBox="0 0 24 14"><path d="M2 9Q7 3 12 9T22 9" fill="none" stroke="currentColor" stroke-width="2"/></svg>Brush</div>
+              <div class="pen-card"><svg width="24" height="14" viewBox="0 0 24 14"><path d="M2 9Q7 3 12 9T22 9" fill="none" stroke="currentColor" stroke-width="2"/></svg>Calligraphy</div>
+            </div>
+            <div style="margin-top:12px;background:#ffffff;border-radius:8px;padding:8px 12px;color:#111;font-size:12px;position:relative;">
+              <div>আমার সোনার বাংলা (Giant Squiggly Bug!)</div>
+              <svg width="210" height="18" viewBox="0 0 210 18" style="display:block;margin-top:-4px;"><path d="M0 9 L12 1 L24 17 L36 1 L48 17 L60 1 L72 17 L84 1 L96 17 L108 1 L120 17" fill="none" stroke="#eab308" stroke-width="3.2"/></svg>
+            </div>
+          </div>
+          <ul class="ba-notes">
+            <li>৭টি পেন বাটনেই একদম <strong>একই ঢেউ খেলানো দাগ (`~~~`)</strong>—কোনটা কোন কলম তা চেনাই যায় না!</li>
+            <li><code>Pencil</code> দিয়ে লিখলে ভেতরে অসংখ্য ভাঙা/ফাঁকা ড্যাশ দাগ চলে আসে।</li>
+            <li>হাইলাইটার <code>Squiggly</code> ও <code>Wave Line</code>-এর ঢেউ সাধারণ লেখার চেয়েও বড় হয়ে যায় এবং ছোট করা যায় না!</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="ba-panel after">
+        <span class="ba-label">আপডেটের পর যেমন হবে (After)</span>
+        <div class="mockup-stage dark">
+          <div class="pen-popup-mock">
+            <!-- Dynamic Authentic Stroke Preview -->
+            <div class="pen-preview-box" style="justify-content:space-between;">
+              <span style="font-size:10px;color:#6ee7b7;font-weight:700;">LIVE BRUSH / NIB PREVIEW</span>
+              <svg width="170" height="26" viewBox="0 0 170 26">
+                <path d="M8 17 C 35 4, 65 24, 98 11 C 122 2, 145 20, 162 12" fill="none" stroke="#34d399" stroke-width="4.2" stroke-linecap="round" stroke-dasharray="180" style="animation: shimmerStroke 3.2s linear infinite;"/>
+              </svg>
+            </div>
+            <!-- 7 Distinct Custom Pen Vector SVG Cards -->
+            <div class="pen-grid">
+              <div class="pen-card">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-11 11-5 1 1-5L17 3z"/><path d="M14 6l4 4"/></svg>
+                Ballpoint
+              </div>
+              <div class="pen-card">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M15 3l6 6-9 9H6v-6l9-9z"/><path d="M6 18l-3 3"/><line x1="12" y1="6" x2="18" y2="12"/></svg>
+                Hard-Tip
+              </div>
+              <div class="pen-card">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.6 7.6"/><circle cx="11" cy="11" r="1.8"/></svg>
+                Fountain
+              </div>
+              <div class="pen-card">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19.5 7.5a2.1 2.1 0 0 0-3-3L5 16l-1 4z"/><path d="M14.5 6.5l3 3"/><path d="M6 16l2 2"/></svg>
+                Pencil
+              </div>
+              <div class="pen-card">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3l8 8-8 8H6l-3-3 10-13z"/><path d="M3 16l5 5"/></svg>
+                Marker
+              </div>
+              <div class="pen-card active">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 15.5L19 6a2.1 2.1 0 0 0-3-3l-9.5 9.5"/><path d="M7 14c-2.2 0-3.5 1.8-3.5 3.8 0 1.4-1 2.2-1.5 2.7 1.8.6 4.5.5 6.2-1.2 1.2-1.2 1.1-3.2-.2-4.3z"/></svg>
+                Brush
+              </div>
+              <div class="pen-card">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4L10 14"/><path d="M5 19l5-1 8-8-4-4-8 8-1 5z"/><path d="M3 21l2-2"/></svg>
+                Calligraphy
+              </div>
+            </div>
+            <!-- Scaled Fine Wave Highlighter Preview -->
+            <div style="margin-top:12px;background:#ffffff;border-radius:8px;padding:8px 12px;color:#111;font-size:12px;">
+              <div>আমার সোনার বাংলা (Fine Proportional Wave)</div>
+              <svg width="160" height="6" viewBox="0 0 160 6" style="display:block;margin-top:1px;"><path d="M0 3 Q 4 0.5, 8 3 T 16 3 T 24 3 T 32 3 T 40 3 T 48 3 T 56 3 T 64 3 T 72 3 T 80 3 T 88 3 T 96 3 T 104 3 T 112 3 T 120 3" fill="none" stroke="#eab308" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </div>
+          </div>
+          <ul class="ba-notes">
+            <li><strong>৭টি স্বতন্ত্র পেন SVG আইকন:</strong> কার্ডগুলোতেই সরাসরি কলমের আসল আইকন থাকবে + ওপরের প্রিভিউ বারে লাইভ টেক্সচার/স্ট্রোক দেখাবে!</li>
+            <li><strong>Pencil Shader ফিক্স:</strong> স্মুথ গ্রাফাইট-গ্রেইন ব্রাশ টেক্সচার, কোনো ভাঙা অভ্যন্তরীণ দাগ নয়; <code>Hard-Tip</code> স্ট্রিক্টলি Settings-এর স্মুথিং অনুযায়ী চলবে।</li>
+            <li><strong>Wave &amp; Squiggly Scale:</strong> ডিফল্ট ঢেউ উচ্চতা `1.5px–3px` করা হবে + আলাদা <code>Wave Height</code> স্লাইডার থাকবে।</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="ai-spec">
+      <div class="ai-spec-title">AI Studio Spec</div>
+      Replace identical squiggle SVGs inside the 7 Pen style buttons with their dedicated Vector Pen Nib SVGs (matching the toolbar icon). Make the top preview canvas render the true stroke algorithm of the active pen (pressure taper for Brush, angled ribbon for Calligraphy, soft stipple shader for Pencil without hollow artifacts). For Highlighter <code>Squiggly</code> and <code>Wave Line</code>, clamp default amplitude to <code>0.4 * strokeWidth</code> (min <code>1.5dp</code>, max <code>4dp</code>) and expose an amplitude slider.
+    </div>
+  </article>
+
+  <!-- POINT 12, 13 & 14: Laser, Eraser & Text Popups -->
+  <article class="spec-card">
+    <div class="spec-header">
+      <div class="spec-title-wrap">
+        <span class="spec-num">12–14</span>
+        <div>
+          <h3>Laser Pointer ("Point Note L" ফিক্স), Pixel Eraser ব্যাসার্ধ ম্যাচিং ও Text Style পপওভার</h3>
+          <p class="spec-subtitle">কাটা টেক্সট ঠিক করা, ইরেজার রিংয়ের সমান এলাকা মোছা ও কমপ্যাক্ট টেক্সট ইনস্পেক্টর</p>
+        </div>
+      </div>
+      <span class="time-chip">Video 1 • 08:48 – 10:15 &amp; 20:30</span>
+    </div>
+
+    <div class="ba-grid">
+      <div class="ba-panel before">
+        <span class="ba-label">বর্তমানে যেমন আছে (Before)</span>
+        <ul class="ba-notes">
+          <li><strong>Laser:</strong> বাটনের লেখা কেটে গিয়ে <code>"Point Note L"</code> হয়ে থাকে; এছাড়া লেজার ট্রেইল বহুভুজের মতো কোণাকোণি ও লম্বা সোজা লাইন তৈরি করে।</li>
+          <li><strong>Pixel Eraser:</strong> স্ক্রিনে বড় বৃত্তাকার কার্সর দেখালেও মুছতে গেলে খুব অল্প একটু অংশ মোছে!</li>
+          <li><strong>Text Style:</strong> পুরো স্ক্রিন জুড়ে বড় মডাল খুলে যায়।</li>
+        </ul>
+      </div>
+      <div class="ba-panel after">
+        <span class="ba-label">আপডেটের পর যেমন হবে (After)</span>
+        <ul class="ba-notes">
+          <li><strong>Laser Label &amp; Curve Engine:</strong> কাটা টেক্সট বদলে স্পষ্ট <code>"Laser Trail"</code> (ON/OFF) ও <code>"Blink"</code> পিল থাকবে। Catmull-Rom Bezier দিয়ে মসৃণ গ্লোয়িং ট্রেইল হবে—কোনো সোজা লাফ বা কোণা নয়।</li>
+          <li><strong>Pixel Eraser 1:1 Sync:</strong> দৃশ্যমান বৃত্তকার কার্সরের ব্যাসার্ধ (`radius = size / 2`) ঠিক যতটুকু, ঠিক ততটুকু জায়গাই নিখুঁতভাবে ইরেজ হবে।</li>
+          <li><strong>Compact Text Popover:</strong> ক্যানভাস ঢেকে না রেখে ভাসমান/বটম ডক করা ক্লিন SVG অ্যালাইনমেন্ট ও ফন্ট ইনস্পেক্টর।</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
+  <!-- POINT 15: Shapes Spec, Straightness HUD & Live Edit Popover -->
+  <article id="shapes-spec" class="spec-card">
+    <div class="spec-header">
+      <div class="spec-title-wrap">
+        <span class="spec-num">15</span>
+        <div>
+          <h3>Shapes Tool — Fixed vs Free রেশিও নিয়ম, লাইন অ্যাঙ্গেল HUD, হ্যান্ডেল স্পেসিং ও লাইভ Edit Popover</h3>
+          <p class="spec-subtitle">কোন শেপ ফিক্সড রেশিওতে আঁকা হবে আর কোনটি ফ্রি ড্র্যাগ হবে, সোজা লাইনের গাইড, অদ্ভুত কার্ভ ফিক্স ও ছোট শেপে ফ্লোটিং বার ওভারল্যাপ সমাধান</p>
+        </div>
+      </div>
+      <span class="time-chip">Video 1 • 10:15 – 16:45</span>
+    </div>
+
+    <div class="ba-grid">
+      <div class="ba-panel before">
+        <span class="ba-label">বর্তমানে যেমন আছে (Before)</span>
+        <div class="mockup-stage dark">
+          <div style="border:1.5px dashed #3b82f6;width:48px;height:48px;position:relative;display:flex;align-items:center;justify-content:center;">
+            <div style="width:26px;height:26px;border-radius:50%;background:#ef4444;"></div>
+            <div style="position:absolute;top:-34px;background:#0f172a;border:1px solid #334155;border-radius:999px;padding:4px 10px;display:flex;gap:8px;font-size:11px;opacity:0.95;box-shadow:0 4px 12px #000;">
+              <span>Edit</span><span>Dup</span><span>Clr</span><span>Lock</span>
+            </div>
+            <span style="position:absolute;top:-22px;width:12px;height:12px;border-radius:50%;background:#3b82f6;border:2px solid #fff;opacity:0.4;" title="Rotation handle blocked!"></span>
+          </div>
+        </div>
+        <ul class="ba-notes">
+          <li><strong>Square / Rounded Square / Rhombus / Parallelogram</strong> স্পষ্টভাবে আলাদা নেই; <code>Oval</code>, <code>Rectangle</code>, <code>Trapezoid</code> অনেক সময় ফিক্সড রেশিওতে আটকে যায় বা উল্টোটা হয়।</li>
+          <li>Line / Arrow আঁকলে তা <strong>0°/90° পুরোপুরি সোজা</strong> হয়েছে কি না তা বোঝার কোনো অ্যাঙ্গেল HUD নেই।</li>
+          <li>রো ৩ কলাম ৫-এর <code>(~)</code> কার্ভ শেপটি আঁকলে বিশাল উল্টাপাল্টা গোল্লা তৈরি হয়।</li>
+          <li>ছোট শেপ সিলেক্ট করলে <strong>Floating Action Bar</strong> সরাসরি <strong>Rotation Handle-এর ওপর উঠে যায়</strong>।</li>
+          <li><code>Edit Shape</code> মডালটি বিশাল বড় হয়ে শেপ ঢেকে দেয় এবং <code>Save</code> না চাপলে বর্ডার উইডথ/ফিল লাইভ দেখা যায় না; অপাসিটির পাশে <code>Eye</code> আইকন নেই।</li>
+        </ul>
+      </div>
+
+      <div class="ba-panel after">
+        <span class="ba-label">আপডেটের পর যেমন হবে (After)</span>
+        <div class="mockup-stage dark">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;">
+            <!-- Live Angle Snap HUD -->
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div style="width:120px;height:2px;background:#22c55e;"></div>
+              <span style="background:#052e16;border:1px solid #22c55e;color:#4ade80;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;">0° SNAP</span>
+            </div>
+            <!-- Clear Non-Overlapping Floating Bar + Live Compact Popover -->
+            <div style="background:#17222d;border:1px solid #354759;border-radius:14px;padding:8px 12px;width:92%;font-size:11px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <span style="font-weight:700;color:#6ee7b7;">Live Shape Style (Auto-Apply, No Blocking Modal!)</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;color:#cbd5e1;">
+                <span>Stroke: 4px</span><span>•</span><span>Fill: 60%</span><span>•</span><span>Dashed</span>
+              </div>
+            </div>
+          </div>
+          <ul class="ba-notes">
+            <li><strong>Line / Arrow Angle HUD + Snap:</strong> ±3° এর ভেতর এলে <code>0° / 45° / 90°</code> গ্রিন হাইলাইট ও ম্যাগনেটিক স্ন্যাপ হবে।</li>
+            <li><strong>Smart Clearance:</strong> ফ্লোটিং বার সর্বদা রোটেশন হ্যান্ডেল থেকে ন্যূনতম <code>26dp</code> নিরাপদ দূরত্বে (ওপরে জায়গা না থাকলে নিচে) ফ্লিপ হবে।</li>
+            <li><strong>Compact Live Inspector:</strong> পেন্সিল বা প্যালেট—উভয় থেকেই কমপ্যাক্ট পপওভার খুলবে, ক্যানভাসে শেপ পরিষ্কার দেখা যাবে এবং স্লাইডার নাড়ালেই সাথে সাথে <strong>Auto-Save/Live Update</strong> হবে (সাথে অপাসিটির পাশে <code>Eye</code> আইকন)।</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Shape Ratio Matrix Table -->
+    <table class="shape-table">
+      <thead>
+        <tr>
+          <th>ড্রয়িং বিহেভিয়ার (Aspect Ratio Mode)</th>
+          <th>নির্ধারিত শেপসমূহ (Shape Set)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="badge-fixed">Fixed 1:1 / Symmetric Ratio</span><br/><small>ড্র্যাগ করলে সর্বদা সমান অনুপাতে বড়-ছোট হবে</small></td>
+          <td><strong>Circle</strong>, <strong>Square</strong> (নতুন), <strong>Rounded Square</strong> (নতুন), <strong>Equilateral Triangle</strong>, <strong>Pentagon</strong>, <strong>Hexagon</strong>, <strong>Octagon</strong>, <strong>Star</strong>, <strong>Heart</strong>, <strong>Diamond</strong>, <strong>Rhombus</strong> (Parallelogram থেকে আলাদা), <strong>Checkmark</strong></td>
+        </tr>
+        <tr>
+          <td><span class="badge-free">Free Width × Height Drag</span><br/><small>ডানে-বামে বা ওপরে-নিচে টানলে ফ্রি-ভাবে লম্বা/প্রশস্ত হবে</small></td>
+          <td><strong>Oval / Ellipse</strong>, <strong>Rectangle</strong>, <strong>Rounded Rectangle</strong>, <strong>Right / Free Triangle</strong>, <strong>Parallelogram</strong>, <strong>Trapezoid</strong>, <strong>Speech Bubble / Callout</strong>, <strong>Bracket / Arc</strong>, <strong>Cross (X)</strong>, <strong>Fixed Smooth S-Curve / Bezier</strong></td>
+        </tr>
+      </tbody>
+    </table>
+  </article>
+
+  <!-- POINT 16 & 17: Display Overlay & Presentation Mode -->
+  <article id="overlay-presentation" class="spec-card">
+    <div class="spec-header">
+      <div class="spec-title-wrap">
+        <span class="spec-num">16–17</span>
+        <div>
+          <h3>Display Overlay &amp; Presentation Mode — ৪-দিকে স্মুথ ডকিং, বটম বাউন্স ফিক্স ও ফুল টুল প্যারিটি</h3>
+          <p class="spec-subtitle">টপ/বটমে আনলে হরাইজন্টাল বার হওয়া, প্রেজেন্টেশন মোডের নিচের লাফানো বাগ ফিক্স এবং পেন/হাইলাইটার/লেজার ফুল ফিচার</p>
+        </div>
+      </div>
+      <span class="time-chip">Video 1 • 19:10 – 23:25</span>
+    </div>
+
+    <div class="ba-grid">
+      <div class="ba-panel before">
+        <span class="ba-label">বর্তমানে যেমন আছে (Before)</span>
+        <ul class="ba-notes">
+          <li><strong>Display Overlay:</strong> শুধু বাম/ডান পাশে খাড়া হয়ে থাকে; <strong>Top বা Bottom</strong> এজে নিলে হরাইজন্টাল হয়ে ডক করে না। পেন/হাইলাইটার অপশন অর্ধেক ও লেজারে সোজা লাইন লাফিয়ে আসে।</li>
+          <li><strong>Presentation Mode:</strong> নিচের এজে ড্র্যাগ করলে <strong>বারবার বাউন্স করে ওপরে লাফিয়ে ওঠে</strong>। এখানে পেন/হাইলাইটার স্টাইল (Calligraphy, Wave ইত্যাদি) বদলানো যায় না।</li>
+        </ul>
+      </div>
+
+      <div class="ba-panel after">
+        <span class="ba-label">আপডেটের পর যেমন হবে (After)</span>
+        <div class="mockup-stage dark">
+          <span style="font-size:10.5px;color:#94a3b8;">Auto-Orienting Horizontal Capsule (Top/Bottom Edge)</span>
+          <div class="dock-bar-h">
+            <span class="dock-pill-toggle">ON</span>
+            <span class="dock-btn active"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span>
+            <span class="dock-btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2"><path d="M15.5 3.5l5 5-9.5 9.5-5.5.5.5-5.5z"/></svg></span>
+            <span class="dock-btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2"><circle cx="12" cy="12" r="3" fill="#f87171"/><circle cx="12" cy="12" r="7"/></svg></span>
+            <span class="dock-btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13l-5.5 5.5a2.5 2.5 0 0 1-3.5 0L4.5 14a2.5 2.5 0 0 1 0-3.5L12 3l8 8z"/></svg></span>
+            <span class="dock-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg></span>
+            <span class="dock-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18l6-6-6-6"/></svg></span>
+            <span style="font-size:10px;background:#243342;padding:4px 9px;border-radius:999px;font-weight:700;">EDIT</span>
+            <span class="dock-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2.2"><path d="M18 6L6 18M6 6l12 12"/></svg></span>
+          </div>
+        </div>
+        <ul class="ba-notes">
+          <li><strong>৪-দিকে অটো-ওরিয়েন্টিং ডকিং:</strong> Left/Right এজে নিলে ভার্টিক্যাল এবং Top/Bottom এজে নিলে <strong>স্মুথ স্প্রিং অ্যানিমেশনে হরাইজন্টাল ক্যাপসুল</strong> হবে।</li>
+          <li><strong>Bottom Bounce ফিক্স:</strong> সঠিক <code>WindowInsets</code> ও সেফ মার্জিন ক্যালকুলেশন করে নিচের এজে নিশ্চলভাবে ডক করবে।</li>
+          <li><strong>Unified Design &amp; Full Tool Parity:</strong> Display Overlay ও Presentation Mode উভয়েই মূল এডিটরের ৭টি পেন, ৭টি হাইলাইটার ও স্মুথ লেজার অপশন কাজ করবে এবং প্রেজেন্টেশন শেষে সব লেখা অটো সেভ থাকবে।</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
+
+  <!-- =========================================================
+       PART 2: VIDEO 2 CHRONOLOGICAL AUDIT (POINTS 18 - 27)
+       ========================================================= -->
+  <section id="part-video-2" class="section-divider">
+    <h2>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+      পর্ব ২: দ্বিতীয় ভিডিওর শুরু থেকে শেষ পর্যন্ত সব পরিবর্তন (Points 18–27)
+    </h2>
+    <span class="tag">VIDEO 2 • 00:00 – 20:13</span>
+  </section>
+
+  <!-- POINT 18: Pro Image Editor (Samsung Gallery Grade) -->
+  <article class="spec-card">
+    <div class="spec-header">
+      <div class="spec-title-wrap">
+        <span class="spec-num">18</span>
+        <div>
+          <h3>ক্যানভাস ইমেজ এডিটর — Samsung Gallery মানের প্রো এডিটিং ও বড় Crop টাচ হ্যান্ডেল</h3>
+          <p class="spec-subtitle">ছোট নীল ডটে হাত না ধরা ফিক্স করা এবং Rotate, Flip, Filters, Brightness/Contrast, Corner Radius যোগ করা</p>
+        </div>
+      </div>
+      <span class="time-chip">Video 2 • 00:22 – 01:40</span>
+    </div>
+
+    <div class="ba-grid">
+      <div class="ba-panel before">
+        <span class="ba-label">বর্তমানে যেমন আছে (Before)</span>
+        <ul class="ba-notes">
+          <li><code>Crop Image</code>-এ কর্নারের নীল ডটগুলো এত ছোট যে আঙুল বা স্টাইলাসে ঠিকমতো ধরা যায় না।</li>
+          <li>Crop ছাড়া আর কোনো ছবি এডিটিং টুল (Rotate, Flip, Filter, Brightness, Contrast, Saturation, Corner Radius) নেই।</li>
+        </ul>
+      </div>
+      <div class="ba-panel after">
+        <span class="ba-label">আপডেটের পর যেমন হবে (After)</span>
+        <ul class="ba-notes">
+          <li><strong>44dp টাচ হিট-বক্স:</strong> ভিজ্যুয়াল কর্নার ব্র্যাকেট সুন্দর-চিকন থাকবে কিন্তু তার চারপাশে <code>44dp</code> টাচ এরিয়া থাকবে, যাতে সহজে ক্রপ করা যায়।</li>
+          <li><strong>Pro Image Studio Suite:</strong> Aspect Crop (`Free, 1:1, 4:3, 16:9, A4`), 90° Rotate + Fine Straighten, Flip H/V, Brightness, Contrast, Saturation, Exposure, Sharpness, Filters (`Vivid`, `B&amp;W`, `Doc Scan`), Corner Radius, Border এবং Opacity।</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
+  <!-- POINT 19: Link Object Selection Circle & Duplicate Color Fix -->
+  <article class="spec-card">
+    <div class="spec-header">
+      <div class="spec-title-wrap">
+        <span class="spec-num">19</span>
+        <div>
+          <h3>Link / Hyperlink অবজেক্ট — পেছনের অদ্ভুত গোল্লা রিমুভ ও ডুপ্লিকেট কালার পিকার ক্লিনআপ</h3>
+          <p class="spec-subtitle">লিংক আইকন সিলেক্ট করলে পেছনে বা ওপরে থাকা অপ্রয়োজনীয় সিলেকশন সার্কেল বাদ দিয়ে সরাসরি ড্র্যাগ-হ্যালো করা</p>
+        </div>
+      </div>
+      <span class="time-chip">Video 2 • 01:42 – 03:20</span>
+    </div>
+
+    <div class="ba-grid">
+      <div class="ba-panel before">
+        <span class="ba-label">বর্তমানে যেমন আছে (Before)</span>
+        <div class="mockup-stage">
+          <div style="position:relative;border:1.5px dashed #3b82f6;padding:12px;border-radius:8px;">
+            <span style="position:absolute;top:-22px;left:50%;transform:translateX(-50%);width:14px;height:14px;border-radius:50%;background:#3b82f6;border:2px solid #fff;" title="Awkward protruding circle!"></span>
+            <div style="width:34px;height:34px;border-radius:50%;background:#1e3a8a;color:#fff;display:flex;align-items:center;justify-content:center;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            </div>
+          </div>
+        </div>
+        <ul class="ba-notes">
+          <li>সিলেক্ট করলে গোল লিংক আইকনের পেছনে বক্স ও একটা প্রসারিত <strong>গোল্লা (Rotation knob)</strong> বেরিয়ে থাকে—যা দেখতে খারাপ।</li>
+          <li>Link মডালের ভেতরেও কালার পিকার আবার ফ্লোটিং বারের Palette-এও কালার পিকার (ডুপ্লিকেট UI)।</li>
+        </ul>
+      </div>
+
+      <div class="ba-panel after">
+        <span class="ba-label">আপডেটের পর যেমন হবে (After)</span>
+        <div class="mockup-stage">
+          <div style="width:44px;height:44px;border-radius:50%;border:2px solid #22a06b;box-shadow:0 0 0 4px rgba(34,160,107,0.18);display:flex;align-items:center;justify-content:center;">
+            <div style="width:34px;height:34px;border-radius:50%;background:#1b6b46;color:#fff;display:flex;align-items:center;justify-content:center;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            </div>
+          </div>
+        </div>
+        <ul class="ba-notes">
+          <li>লিংক অবজেক্টের জন্য রোটেশন হ্যান্ডেল ও চৌকো বক্স বাদ দিয়ে <strong>ক্লিন সার্কুলার গ্লো-হ্যালো</strong> দেওয়া হবে—সরাসরি ড্র্যাগ করা যাবে।</li>
+          <li>একটি মাত্র জায়গা থেকে (Style Popover) Color ও Opacity নিয়ন্ত্রণ; <code>Edit Link</code> মডালে শুধু URL/Target Page/Label থাকবে।</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
+  <!-- POINT 20 & 21: Class & Canvas Recording Engine + Anti-Lag Performance -->
+  <article class="spec-card">
+    <div class="spec-header">
+      <div class="spec-title-wrap">
+        <span class="spec-num">20–21</span>
+        <div>
+          <h3>Class &amp; Canvas Recording (৫টি মেজর বাগ ফিক্স) এবং হাই-পারফরম্যান্স অ্যান্টি-ল্যাগ ইঞ্জিন</h3>
+          <p class="spec-subtitle">ভিডিও ঘোলা হওয়া, স্ট্রোক দেরিতে/একসাথে পপ-ইন হওয়া, অডিও-ভিডিও অমিল, ১৬:৯ ফ্রেম ফিট ও ফাইল নাম ঠিক করা</p>
+        </div>
+      </div>
+      <span class="time-chip">Video 2 • 03:20–03:55, 07:45, 16:10–18:55</span>
+    </div>
+
+    <div class="ba-grid">
+      <div class="ba-panel before">
+        <span class="ba-label">বর্তমানে যেমন আছে (Before)</span>
+        <ul class="ba-notes">
+          <li>১. <strong>অদ্ভুত ফাইল নাম:</strong> রেকর্ডিং শেষে বিধঘুটে নামে ভিডিও সেভ হয়।</li>
+          <li>২. <strong>ঘোলা লেখা (Blurry PDF):</strong> জুম করলে লাইভ স্ক্রিন ক্লিয়ার থাকলেও রেকর্ড করা ভিডিওতে লেখা ফেটে ঘোলা হয়ে যায়।</li>
+          <li>৩. <strong>স্ট্রোক ফ্রিজ ও ব্যাচ পপ-ইন:</strong> লেখার সাথে সাথে অক্ষর দেখা যায় না—পুরো শব্দ লেখা শেষে হঠাৎ একসাথে ভেসে ওঠে!</li>
+          <li>৪. <strong>অডিও-অ্যাকশন অমিল:</strong> মুখের কথার সাথে স্ক্রিনের লেখা ও জুমের সময়ের মিল থাকে না।</li>
+          <li>৫. <strong>16:9 mismatch &amp; Lag:</strong> পেজ পুরো YouTube 16:9 ফ্রেম ভরাট করে না এবং অ্যাপ মাঝে মাঝে হ্যাং/ল্যাগ করে।</li>
+        </ul>
+      </div>
+
+      <div class="ba-panel after">
+        <span class="ba-label">আপডেটের পর যেমন হবে (After)</span>
+        <ul class="ba-notes">
+          <li>১. <strong>অর্থবহ নাম:</strong> <code>Slate_Rec_&lt;DocName&gt;_YYYY-MM-DD_HHmm.mp4</code> + শেষে রিনেম অপশন।</li>
+          <li>২. <strong>1080p/1440p High-DPI ক্রিস্প রেন্ডার:</strong> জুম করলেও ভেক্টর/উচ্চ রেজোলিউশন PDF টাইলে ঝকঝকে টেক্সট রেকর্ড হবে।</li>
+          <li>৩. <strong>রিয়েল-টাইম ৬০fps স্ট্রোক-বাই-স্ট্রোক:</strong> কলম নড়ার প্রতি মিলিসেকেন্ডের আঁচড় সাথে সাথেই ভিডিওতে ড্র হবে।</li>
+          <li>৪. <strong>PTS অডিও-ভিডিও সিঙ্ক:</strong> একক সিস্টেম ক্লকে ভয়েস এবং ক্যানভাস ফ্রেম লকড থাকবে—১০০% কথার সাথে মিল।</li>
+          <li>৫. <strong>অফ-থ্রেড Anti-Lag আর্কিটেকচার:</strong> স্ট্যাটিক PDF ব্যাকগ্রাউন্ড GPU বিটম্যাপ ক্যাশে থাকবে, শুধু অ্যাক্টিভ ইনক রিদ্র হবে।</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="ai-spec">
+      <div class="ai-spec-title">AI Studio Spec</div>
+      Capture Canvas Recording via synchronized offscreen hardware-accelerated <code>Surface</code> / <code>MediaCodec</code> at full <code>1920x1080</code> (16:9) or <code>2560x1440</code> locked to audio PTS timestamps. Redraw active stroke points on every <code>Choreographer</code> frame tick (60fps) instead of waiting for <code>ACTION_UP</code>. Re-rasterize visible PDF vector tiles dynamically upon zoom change.
+    </div>
+  </article>
+
+  <!-- POINT 22 & 23: Cover Photos, Universal File Import & 2x2 Export Grid -->
+  <article class="spec-card">
+    <div class="spec-header">
+      <div class="spec-title-wrap">
+        <span class="spec-num">22–23</span>
+        <div>
+          <h3>ইউনিভার্সাল ইম্পোর্ট (Word/PPTX/PDF/Img), ২×২ সিমেট্রিকাল Export গ্রিড ও কভার ফটো গ্যালারি</h3>
+          <p class="spec-subtitle">৩+১ অসমান এক্সপোর্ট বাটনকে সুন্দর ২×২ গ্রিডে আনা এবং PowerPoint ও Word ফাইল ওপেন/ইম্পোর্ট সাপোর্ট</p>
+        </div>
+      </div>
+      <span class="time-chip">Video 2 • 08:02 – 09:35 &amp; 11:50 – 12:35</span>
+    </div>
+
+    <div class="ba-grid">
+      <div class="ba-panel before">
+        <span class="ba-label">বর্তমানে যেমন আছে (Before)</span>
+        <div class="mockup-stage">
+          <div class="export-grid-old">
+            <span class="exp-chip active">PDF</span>
+            <span class="exp-chip">Word</span>
+            <span class="exp-chip">PowerPoint</span>
+            <span class="exp-chip">Image (PNG)</span>
+          </div>
+          <small style="color:#b42318;font-weight:700;">Row 1 has 3 items, Row 2 has 1 lonely item!</small>
+        </div>
+      </div>
+
+      <div class="ba-panel after">
+        <span class="ba-label">আপডেটের পর যেমন হবে (After)</span>
+        <div class="mockup-stage">
+          <div class="export-grid-new">
+            <span class="exp-chip active"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>PDF</span>
+            <span class="exp-chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M8 13l1.5 4L11 14l1.5 3L14 13"/></svg>Word</span>
+            <span class="exp-chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>PowerPoint</span>
+            <span class="exp-chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>Image</span>
+          </div>
+          <small style="color:var(--primary);font-weight:700;">Balanced 2×2 Export Grid + Two-Way Word/PPTX Open Support!</small>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- POINT 24: CamScanner-Grade Document Scanner -->
+  <article class="spec-card">
+    <div class="spec-header">
+      <div class="spec-title-wrap">
+        <span class="spec-num">24</span>
+        <div>
+          <h3>CamScanner মানের Scan Document to PDF (ওরিয়েন্টেশন বাগ ফিক্স + ৪-কর্নার ক্রপ)</h3>
+          <p class="spec-subtitle">সোজা ছবি তুললে বাঁকা/আড়াআড়ি হয়ে যাওয়া ফিক্স, ক্যামেরা রেশিও (4:3, 16:9, A4) ও ৪-কর্নার পারস্পেক্টিভ ক্রপ</p>
+        </div>
+      </div>
+      <span class="time-chip">Video 2 • 09:35 – 11:55</span>
+    </div>
+
+    <div class="ba-grid">
+      <div class="ba-panel before">
+        <span class="ba-label">বর্তমানে যেমন আছে (Before)</span>
+        <ul class="ba-notes">
+          <li>ক্যামেরায় <code>4:3 / 16:9 / A4</code> রেশিও ও রেজোলিউশন বাছাইয়ের অপশন নেই।</li>
+          <li><strong>সোজা পোর্ট্রেট ছবি তুললে ৯০° ঘুরে বাঁকা (Landscape) হয়ে যায়!</strong></li>
+          <li>শুধু <code>Edge Crop</code> স্লাইডার ও ৩টি ফিল্টার আছে—আঙুল দিয়ে ৪ কোণা ধরে বাঁকা কাগজ সোজা করা যায় না।</li>
+        </ul>
+      </div>
+      <div class="ba-panel after">
+        <span class="ba-label">আপডেটের পর যেমন হবে (After)</span>
+        <ul class="ba-notes">
+          <li><strong>EXIF ও Sensor ওরিয়েন্টেশন ফিক্স:</strong> যে অ্যাঙ্গেলে ধরা হবে ছবি হুবহু সেভাবেই সোজা থাকবে।</li>
+          <li><strong>ক্যামেরা HUD:</strong> ফ্ল্যাশ, গ্রিড লাইন, অ্যাসপেক্ট রেশিও (`4:3`, `16:9`, `A4`, `Auto`) এবং রেজোলিউশন সিলেক্টর।</li>
+          <li><strong>৪-কর্নার পারস্পেক্টিভ ক্রপ + জুম লুপ:</strong> CamScanner-এর মতো ৪ কোণা ও ৪ ধার টেনে নিখুঁত ক্রপ + প্রো ফিল্টার (`Magic Color`, `Lighten`, `B&amp;W`, `Contrast`, `Sharpen`)।</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
+  <!-- POINT 25, 26 & 27: Thumbnail Sidebar, Folder Polish & PDF from Images -->
+  <article class="spec-card">
+    <div class="spec-header">
+      <div class="spec-title-wrap">
+        <span class="spec-num">25–27</span>
+        <div>
+          <h3>থাম্বনেইল সাইডবার (আইকন মেনু, ১টি Rotate, ডাইরেক্ট Bookmark), ফোল্ডার পলিশ ও PDF from Images রেশিও</h3>
+          <p class="spec-subtitle">অস্পষ্ট থ্রি-ডট ও লম্বা টেক্সট মেনু বাদ দেওয়া, স্মুথ ড্র্যাগ রিঅর্ডার এবং ছবি চ্যাপ্টা না হয়ে অরিজিনাল রেশিও রাখা</p>
+        </div>
+      </div>
+      <span class="time-chip">Video 2 • 12:38 – 15:30</span>
+    </div>
+
+    <div class="ba-grid">
+      <div class="ba-panel before">
+        <span class="ba-label">বর্তমানে যেমন আছে (Before)</span>
+        <ul class="ba-notes">
+          <li>থাম্বনেইলের ওপরের কোণার থ্রি-ডট এত হালকা যে দেখা যায় না; ক্লিক করলে বিশাল লেখাভর্তি লম্বা তালিকা (`Rotate 90°`, `180°`, `270°` ৩ বার!) আসে।</li>
+          <li>থাম্বনেইল ধরে ওপরে-নিচে পেজ রিঅর্ডার করতে গেলে ঠিকমতো কাজ করে না।</li>
+          <li><strong>PDF from Images:</strong> অসমান অনুপাতের ছবি নিলে ছবি <strong>চ্যাপ্টা বা স্ট্রেচ</strong> হয়ে যায়!</li>
+        </ul>
+      </div>
+
+      <div class="ba-panel after">
+        <span class="ba-label">আপডেটের পর যেমন হবে (After)</span>
+        <div class="mockup-stage">
+          <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center;">
+            <!-- Redesigned Thumbnail Card -->
+            <div style="width:94px;height:124px;background:#fff;border:2px solid var(--primary);border-radius:10px;position:relative;padding:8px;box-shadow:var(--shadow-sm);">
+              <!-- Direct Bookmark Ribbon Icon -->
+              <span style="position:absolute;top:6px;left:6px;width:22px;height:22px;border-radius:6px;background:var(--primary-soft);display:flex;align-items:center;justify-content:center;" title="1-Tap Bookmark">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="#1b6b46" stroke="#1b6b46" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+              </span>
+              <!-- High Contrast 3-Dot Badge -->
+              <span style="position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:6px;background:#1e293b;display:flex;align-items:center;justify-content:center;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+              </span>
+              <span style="position:absolute;bottom:6px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:800;color:#334155;">Page 1</span>
+            </div>
+            <!-- Compact Icon Action Tiles -->
+            <div style="background:#17222d;color:#f1f5f9;border-radius:12px;padding:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:9.5px;text-align:center;">
+              <div style="background:#243140;padding:6px;border-radius:8px;">+ Before</div>
+              <div style="background:#243140;padding:6px;border-radius:8px;">+ After</div>
+              <div style="background:#243140;padding:6px;border-radius:8px;">Rotate 90°</div>
+              <div style="background:#243140;padding:6px;border-radius:8px;">Duplicate</div>
+              <div style="background:#243140;padding:6px;border-radius:8px;">Copy/Paste</div>
+              <div style="background:#7f1d1d;padding:6px;border-radius:8px;">Delete</div>
+            </div>
+          </div>
+          <ul class="ba-notes">
+            <li><strong>১-ট্যাপ ডাইরেক্ট বুকমার্ক + ১টি Rotate বাটন:</strong> থাম্বনেইলেই বুকমার্ক আইকন, আর ৩টির বদলে একটি <code>Rotate 90°</code> আইকন বাটন।</li>
+            <li><strong>স্মুথ ৬০fps ড্র্যাগ রিঅর্ডার + ফোল্ডার পলিশ:</strong> New Folder আইকন ও কনট্রাস্ট আধুনিক করা।</li>
+            <li><strong>Aspect-Ratio Preserved PDF:</strong> ছবি কখনোই চ্যাপ্টা হবে না—প্রতিটি ছবির মূল প্রস্থ-উচ্চতা অক্ষুণ্ণ রেখে <code>fitCenter</code> বা ম্যাচিং পেজে সেভ হবে।</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+
+  <!-- =========================================================
+       PART 3: MASTER VECTOR SVG ICON ASSET CATALOG FOR AI STUDIO
+       ========================================================= -->
+  <section id="svg-library" class="section-divider">
+    <h2>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+      পর্ব ৩: অ্যাপের জন্য সম্পূর্ণ ভেক্টর SVG আইকন লাইব্রেরি (AI Studio Asset Reference)
+    </h2>
+    <span class="tag">ZERO EMOJI • PRODUCTION VECTOR PATHS</span>
+  </section>
+
+  <article class="spec-card">
+    <p style="font-size:13.5px;color:var(--text-muted);margin-bottom:16px;">
+      নিচের প্রতিটি আইকন স্ট্যান্ডার্ড <code>24×24</code> ভেক্টর গ্রিডে সমান <code>1.9px–2px</code> স্ট্রোকে ডিজাইন করা। Google AI Studio সরাসরি এই SVG পাথগুলোকে অ্যাপের টুলবার, পেন পপআপ, হাইলাইটার, নেভিগেশন ও থাম্বনেইল অ্যাকশনে ব্যবহার করবে।
+    </p>
+    <div class="svg-catalog">
+      <div class="svg-item"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1b6b46" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11.5V6.5a1.5 1.5 0 0 0-3 0v4"/><path d="M15 10V4.5a1.5 1.5 0 0 0-3 0V10"/><path d="M12 10V5.5a1.5 1.5 0 0 0-3 0v5.5"/><path d="M9 11.5V8a1.5 1.5 0 0 0-3 0v6a6 6 0 0 0 6 6h1.5a5.5 5.5 0 0 0 5.5-5.5v-3a1.5 1.5 0 0 0-3 0"/></svg><span>Hand Pan</span><code>tool-hand</code></div>
+
+      <div class="svg-item"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1b6b46" stroke-width="1.9" stroke-linecap="round" stroke-dasharray="3.2 2.4"><ellipse cx="12" cy="10.5" rx="8.5" ry="6"/><circle cx="7.5" cy="17.5" r="2.2" stroke-dasharray="none"/><path d="M7.5 19.7c.2 1.2 1.2 2 2.5 2" stroke-dasharray="none"/></svg><span>Lasso Select</span><code>tool-lasso</code></div>
+
+      <div class="svg-item"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1b6b46" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-11 11-5 1 1-5L17 3z"/><path d="M14 6l4 4"/></svg><span>Ballpoint Pen</span><code>pen-ballpoint</code></div>
+
+      <div class="svg-item"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1b6b46" stroke-width="1.9" stroke-linecap="round"><path d="M15 3l6 6-9 9H6v-6l9-9z"/><path d="M6 18l-3 3"/><line x1="12" y1="6" x2="18" y2="12"/></svg><span>Hard-Tip Pen</span><code>pen-hardtip</code></div>
+
+      <div class="svg-item"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1b6b46" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.6 7.6"/><circle cx="11" cy="11" r="1.8"/></svg><span>Fountain Pen</span><code>pen-fountain</code></div>
+
+      <div class="svg-item"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1b6b46" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19.5 7.5a2.1 2.1 0 0 0-3-3L5 16l-1 4z"/><path d="M14.5 6.5l3 3"/><path d="M6 16l2 2"/></svg><span>Graphite Pencil</span><code>pen-pencil</code></div>
+
+      <div class="svg-item"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1b6b46" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3l8 8-8 8H6l-3-3 10-13z"/><path d="M3 16l5 5"/></svg><span>Chisel Marker</span><code>pen-marker</code></div>
+
+      <div class="svg-item"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1b6b46" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 15.5L19 6a2.1 2.1 0 0 0-3-3l-9.5 9.5"/><path d="M7 14c-2.2 0-3.5 1.8-3.5 3.8 0 1.4-1 2.2-1.5 2.7 1.8.6 4.5.5 6.2-1.2 1.2-1.2 1.1-3.2-.2-4.3z"/></svg><span>Paint Brush</span><code>pen-brush</code></div>
+
+      <div class="svg-item"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1b6b46" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19l5-1 8-8-4-4-8 8-1 5z"/><path d="M3 21l2-2"/><path d="M14 6l4 4"/></svg><span>Calligraphy Nib</span><code>pen-calligraphy</code></div>
+
+      <div class="svg-item"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3.5l5 5-9.5 9.5-5.5.5.5-5.5 9.5-9.5z"/><path d="M4 20h14" stroke="#f59e0b" stroke-width="2.4"/></svg><span>Highlighter</span><code>tool-highlighter</code></div>
+
+      <div class="svg-item"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="2.6" fill="#dc2626"/><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5"/></svg><span>Laser Pointer</span><code>tool-laser</code></div>
+
+      <div class="svg-item"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1b6b46" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13l-5.5 5.5a2.5 2.5 0 0 1-3.5 0L4.5 14a2.5 2.5 0 0 1 0-3.5L12 3a2.5 2.5 0 0 1 3.5 0l4.5 4.5a2.5 2.5 0 0 1 0 3.5L18 13z"/><path d="M7.5 11.5l5 5"/></svg><span>Eraser</span><code>tool-eraser</code></div>
+
+      <div class="svg-item"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1b6b46" stroke-width="2" stroke-linecap="round"><path d="M4 6h12M10 6v13"/><path d="M14 12h7M17.5 12v7"/></svg><span>Text Tool (Tt)</span><code>tool-text</code></div>
+
+      <div class="svg-item"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1b6b46" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="8 4 13 12 3 12"/><circle cx="16.5" cy="15.5" r="4.5"/><rect x="4" y="15" width="6" height="6" rx="1"/></svg><span>Shapes Tool</span><code>tool-shape</code></div>
+
+      <div class="svg-item"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1b6b46" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Insert Media</span><code>tool-insert</code></div>
+
+      <div class="svg-item"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1b6b46" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span>Page Bookmark</span><code>thumb-bookmark</code></div>
+
+      <div class="svg-item"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1b6b46" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span>Rotate 90°</span><code>thumb-rotate</code></div>
+
+      <div class="svg-item"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1b6b46" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><span>Opacity Eye</span><code>shape-eye</code></div>
+    </div>
+  </article>
+
+</main>
+
+<script>
+  // Interactive toggle switch & button feedback for browser preview
+  document.querySelectorAll('.slate-switch').forEach(sw => {
+    sw.addEventListener('click', () => sw.classList.toggle('on'));
+  });
+  document.querySelectorAll('.demo-tool-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.demo-tool-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    });
+  });
+</script>
+
+</body>
+</html>

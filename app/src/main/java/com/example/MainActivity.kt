@@ -1,0 +1,578 @@
+package com.example
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.core.content.IntentCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.navigation.toRoute
+import com.example.core.i18n.LocalAppStrings
+import com.example.data.preferences.SettingsRepository
+import com.example.model.NotebookCoverStyle
+import com.example.model.PageOrientation
+import com.example.model.PageSizeOption
+import com.example.model.PageTemplate
+import com.example.ui.components.CameraScanScreen
+import com.example.ui.screens.FavoritesScreen
+import com.example.ui.screens.GlobalSearchScreen
+import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.LockScreen
+import com.example.ui.screens.PdfEditorScreen
+import com.example.ui.screens.RecentScreen
+import com.example.ui.screens.RecycleBinScreen
+import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.SplashScreen
+import com.example.ui.theme.AppIcons
+import com.example.ui.theme.LocalDesignTheme
+import com.example.ui.theme.LocalSlateTheme
+import com.example.ui.theme.NotePdfTheme
+import com.example.ui.theme.slateThemeBackground
+import com.example.viewmodel.MainViewModel
+import com.example.viewmodel.PdfEditorViewModel
+import kotlinx.serialization.Serializable
+
+@Serializable data object SplashRoute
+@Serializable data object HomeRoute
+@Serializable data object RecentRoute
+@Serializable data object FavoritesRoute
+@Serializable data object SettingsRoute
+@Serializable data object EditorSettingsRoute
+@Serializable data object SearchRoute
+@Serializable data object RecycleBinRoute
+@Serializable data object ScannerRoute
+@Serializable data class EditorRoute(val docId: String, val pageIndex: Int = -1)
+
+sealed interface PendingIntentCommand {
+    data class OpenPdfUri(val uri: Uri) : PendingIntentCommand
+    data class OpenDocId(val docId: String) : PendingIntentCommand
+    data object NewBlankPdf : PendingIntentCommand
+    data object OpenScanner : PendingIntentCommand
+    data object OpenLastFile : PendingIntentCommand
+}
+
+class MainActivity : FragmentActivity() {
+
+    private val mainViewModel: MainViewModel by viewModels()
+    private val pendingIntentState = mutableStateOf<PendingIntentCommand?>(null)
+    @Volatile
+    private var immersiveFullscreenActive: Boolean = false
+
+    fun setImmersiveFullscreen(active: Boolean) {
+        if (immersiveFullscreenActive == active) {
+            if (active) applySystemBarsVisibility()
+            return
+        }
+        immersiveFullscreenActive = active
+        applySystemBarsVisibility()
+    }
+
+    private fun applySystemBarsVisibility() {
+        val decor = window?.decorView ?: return
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val controller = WindowCompat.getInsetsController(window, decor)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (immersiveFullscreenActive) {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, insets ->
+            if (immersiveFullscreenActive && insets.isVisible(WindowInsetsCompat.Type.systemBars())) {
+                v.post {
+                    if (immersiveFullscreenActive) applySystemBarsVisibility()
+                }
+            }
+            ViewCompat.onApplyWindowInsets(v, insets)
+        }
+        parseIncomingIntent(intent)
+
+        setContent {
+            val settings by mainViewModel.settings.collectAsStateWithLifecycle()
+
+            LaunchedEffect(settings.blockScreenshots) {
+                if (settings.blockScreenshots) {
+                    window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
+
+            val activeSlateTheme = remember(settings.selectedPaletteId) {
+                SettingsRepository.resolveActiveSlateTheme(settings)
+            }
+
+            NotePdfTheme(
+                themeMode = settings.themeMode,
+                slateTheme = activeSlateTheme,
+                highContrast = settings.highContrast,
+                language = settings.language,
+                fontScale = settings.fontScale,
+                uiScale = settings.uiScale
+            ) {
+                NotePdfRootApp(
+                    mainViewModel = mainViewModel,
+                    pendingCommand = pendingIntentState.value,
+                    onConsumePendingCommand = { pendingIntentState.value = null }
+                )
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (immersiveFullscreenActive) {
+            applySystemBarsVisibility()
+            window?.decorView?.post {
+                if (immersiveFullscreenActive) applySystemBarsVisibility()
+            }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && immersiveFullscreenActive) {
+            applySystemBarsVisibility()
+            window?.decorView?.post {
+                if (immersiveFullscreenActive) applySystemBarsVisibility()
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        parseIncomingIntent(intent)
+    }
+
+    private fun parseIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        when (intent.action) {
+            Intent.ACTION_VIEW, Intent.ACTION_EDIT -> {
+                val uri = intent.data ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+                if (uri != null) {
+                    pendingIntentState.value = PendingIntentCommand.OpenPdfUri(uri)
+                }
+            }
+            Intent.ACTION_SEND -> {
+                val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+                    ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+                    ?: intent.data
+                if (uri != null) {
+                    pendingIntentState.value = PendingIntentCommand.OpenPdfUri(uri)
+                }
+            }
+            "com.aistudio.notepdf.ACTION_NEW_PDF" -> {
+                pendingIntentState.value = PendingIntentCommand.NewBlankPdf
+            }
+            "com.aistudio.notepdf.ACTION_SCAN" -> {
+                pendingIntentState.value = PendingIntentCommand.OpenScanner
+            }
+            "com.aistudio.notepdf.ACTION_OPEN_LAST" -> {
+                pendingIntentState.value = PendingIntentCommand.OpenLastFile
+            }
+            "com.aistudio.notepdf.ACTION_OPEN_DOC" -> {
+                val docId = intent.getStringExtra("doc_id")
+                if (!docId.isNullOrBlank()) {
+                    pendingIntentState.value = PendingIntentCommand.OpenDocId(docId)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotePdfRootApp(
+    mainViewModel: MainViewModel,
+    pendingCommand: PendingIntentCommand?,
+    onConsumePendingCommand: () -> Unit
+) {
+    val s = LocalAppStrings.current
+    val navController = rememberNavController()
+    val settings by mainViewModel.settings.collectAsStateWithLifecycle()
+    val recentDocs by mainViewModel.recentDocs.collectAsStateWithLifecycle()
+    val pendingDriveResolution by mainViewModel.pendingDriveResolution.collectAsStateWithLifecycle()
+    val appReady by mainViewModel.appReady.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Dismiss splash immediately when background initialization finishes (no artificial timer).
+    val splashGateOpen = appReady
+    var appUnlocked by remember { mutableStateOf(false) }
+    var pendingFolderUnlock by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+
+    val driveResolutionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { res ->
+        if (res.resultCode == android.app.Activity.RESULT_OK) {
+            mainViewModel.setGoogleDriveBackupEnabled(true, null)
+        }
+        mainViewModel.clearPendingDriveResolution()
+    }
+
+    LaunchedEffect(pendingDriveResolution) {
+        pendingDriveResolution?.let { sender ->
+            runCatching {
+                driveResolutionLauncher.launch(IntentSenderRequest.Builder(sender).build())
+            }.onFailure {
+                mainViewModel.clearPendingDriveResolution()
+            }
+        }
+    }
+
+    // §7 & §8: Rescan SAF workspace & cleanup expired cloud transfers on ON_RESUME
+    DisposableEffect(lifecycleOwner, splashGateOpen) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && splashGateOpen) {
+                mainViewModel.onAppResumed()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Execute incoming Open-With / Shortcut / Widget intents cleanly after dual splash gate opens
+    LaunchedEffect(pendingCommand, splashGateOpen) {
+        if (pendingCommand != null && splashGateOpen) {
+            when (pendingCommand) {
+                is PendingIntentCommand.OpenPdfUri -> {
+                    mainViewModel.openExternalPdfUri(pendingCommand.uri) { doc ->
+                        navController.navigate(EditorRoute(doc.id, doc.lastOpenedPage))
+                    }
+                }
+                is PendingIntentCommand.OpenDocId -> {
+                    navController.navigate(EditorRoute(pendingCommand.docId, -1))
+                }
+                PendingIntentCommand.NewBlankPdf -> {
+                    val defTpl = runCatching { PageTemplate.valueOf(settings.defaultPagePattern) }.getOrDefault(PageTemplate.RULED)
+                    mainViewModel.createBlankPdf(
+                        title = "Quick Note",
+                        size = PageSizeOption.A4,
+                        orientation = PageOrientation.PORTRAIT,
+                        template = defTpl,
+                        cover = NotebookCoverStyle.CLASSIC_BLUE
+                    ) { doc ->
+                        navController.navigate(EditorRoute(doc.id, 0))
+                    }
+                }
+                PendingIntentCommand.OpenScanner -> {
+                    navController.navigate(ScannerRoute)
+                }
+                PendingIntentCommand.OpenLastFile -> {
+                    val last = recentDocs.firstOrNull()
+                    if (last != null) {
+                        navController.navigate(EditorRoute(last.id, last.lastOpenedPage))
+                    } else {
+                        navController.navigate(HomeRoute)
+                    }
+                }
+            }
+            onConsumePendingCommand()
+        }
+    }
+
+    if (!splashGateOpen) {
+        SplashScreen()
+        return
+    }
+
+    if (settings.appLockEnabled && !appUnlocked && (settings.pinHash.isNotEmpty() || settings.biometricEnabled)) {
+        LockScreen(
+            expectedPinHash = settings.pinHash,
+            biometricEnabled = settings.biometricEnabled,
+            onUnlocked = { appUnlocked = true }
+        )
+        return
+    }
+
+    pendingFolderUnlock?.let { (folderName, onUnlockAction) ->
+        LockScreen(
+            expectedPinHash = settings.pinHash,
+            biometricEnabled = settings.biometricEnabled,
+            titleOverride = "${s.lockFolder}: $folderName",
+            onUnlocked = {
+                pendingFolderUnlock = null
+                onUnlockAction()
+            },
+            onCancel = { pendingFolderUnlock = null }
+        )
+        return
+    }
+
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDest = navBackStackEntry?.destination
+    val showTopLevelNav = currentDest?.hasRoute<HomeRoute>() == true ||
+        currentDest?.hasRoute<RecentRoute>() == true ||
+        currentDest?.hasRoute<FavoritesRoute>() == true ||
+        currentDest?.hasRoute<SettingsRoute>() == true
+
+    val navItems = listOf(
+        Triple(HomeRoute, s.navHome, AppIcons.NavHomeOutline) to "nav_home",
+        Triple(RecentRoute, s.navRecent, AppIcons.NavRecentClock) to "nav_recent",
+        Triple(FavoritesRoute, s.navFavorites, AppIcons.NavStarOutline) to "nav_favorites",
+        Triple(SettingsRoute, s.navSettings, AppIcons.SettingsSliders) to "nav_settings"
+    )
+
+    fun navigateTopLevel(route: Any) {
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    val designSpec = LocalDesignTheme.current
+    val slateTheme = LocalSlateTheme.current
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().slateThemeBackground()) {
+        val useNavRail = maxWidth >= 600.dp
+
+        Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            containerColor = Color.Transparent,
+            contentColor = slateTheme.text,
+            bottomBar = {
+                if (showTopLevelNav && !useNavRail) {
+                    val navContent: @Composable () -> Unit = {
+                        NavigationBar(
+                            containerColor = Color.Transparent,
+                            tonalElevation = 0.dp,
+                            windowInsets = WindowInsets(0, 0, 0, 0)
+                        ) {
+                            navItems.forEach { (triple, tag) ->
+                                val (route, label, icon) = triple
+                                val selected = currentDest?.hasRoute(route::class) == true
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { navigateTopLevel(route) },
+                                    icon = { Icon(icon, contentDescription = label) },
+                                    label = {
+                                        Text(
+                                            text = label,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1
+                                        )
+                                    },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = slateTheme.accent,
+                                        selectedTextColor = slateTheme.accent,
+                                        unselectedIconColor = slateTheme.muted,
+                                        unselectedTextColor = slateTheme.muted,
+                                        indicatorColor = slateTheme.dockActiveBg
+                                    ),
+                                    modifier = Modifier.testTag(tag)
+                                )
+                            }
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(designSpec.toolbarRadiusDp),
+                            color = slateTheme.solidDockBg,
+                            contentColor = slateTheme.text,
+                            border = BorderStroke(designSpec.cardBorderWidthDp, slateTheme.dockBorder),
+                            shadowElevation = designSpec.popupElevationDp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            navContent()
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding)
+            ) {
+                if (showTopLevelNav && useNavRail) {
+                    Surface(
+                        color = slateTheme.solidDockBg,
+                        contentColor = slateTheme.text,
+                        border = BorderStroke(designSpec.cardBorderWidthDp, slateTheme.dockBorder),
+                        shape = RoundedCornerShape(
+                            topEnd = designSpec.toolbarRadiusDp,
+                            bottomEnd = designSpec.toolbarRadiusDp
+                        ),
+                        modifier = Modifier.fillMaxHeight()
+                    ) {
+                        NavigationRail(
+                            containerColor = Color.Transparent,
+                            modifier = Modifier.fillMaxHeight().navigationBarsPadding()
+                        ) {
+                            navItems.forEach { (triple, tag) ->
+                                val (route, label, icon) = triple
+                                val selected = currentDest?.hasRoute(route::class) == true
+                                NavigationRailItem(
+                                    selected = selected,
+                                    onClick = { navigateTopLevel(route) },
+                                    icon = { Icon(icon, contentDescription = label) },
+                                    label = { Text(label) },
+                                    colors = androidx.compose.material3.NavigationRailItemDefaults.colors(
+                                        selectedIconColor = slateTheme.accent,
+                                        selectedTextColor = slateTheme.accent,
+                                        unselectedIconColor = slateTheme.muted,
+                                        unselectedTextColor = slateTheme.muted,
+                                        indicatorColor = slateTheme.dockActiveBg
+                                    ),
+                                    modifier = Modifier.testTag(tag)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                NavHost(
+                    navController = navController,
+                    startDestination = HomeRoute,
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                ) {
+                    composable<HomeRoute> {
+                        HomeScreen(
+                            viewModel = mainViewModel,
+                            onOpenDocument = { doc -> navController.navigate(EditorRoute(doc.id, doc.lastOpenedPage)) },
+                            onOpenSearch = { navController.navigate(SearchRoute) },
+                            onOpenRecycleBin = { navController.navigate(RecycleBinRoute) },
+                            onOpenScanner = { navController.navigate(ScannerRoute) },
+                            onRequestUnlockFolder = { folder, action ->
+                                pendingFolderUnlock = folder.name to action
+                            }
+                        )
+                    }
+                    composable<RecentRoute> {
+                        RecentScreen(
+                            viewModel = mainViewModel,
+                            onOpenDocument = { doc -> navController.navigate(EditorRoute(doc.id, doc.lastOpenedPage)) }
+                        )
+                    }
+                    composable<FavoritesRoute> {
+                        FavoritesScreen(
+                            viewModel = mainViewModel,
+                            onOpenDocument = { doc -> navController.navigate(EditorRoute(doc.id, doc.lastOpenedPage)) }
+                        )
+                    }
+                    composable<SettingsRoute> {
+                        SettingsScreen(viewModel = mainViewModel)
+                    }
+                    composable<EditorSettingsRoute> {
+                        SettingsScreen(
+                            viewModel = mainViewModel,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+                    composable<SearchRoute> {
+                        GlobalSearchScreen(
+                            viewModel = mainViewModel,
+                            onOpenDocumentAtPage = { doc, pageIdx ->
+                                navController.navigate(EditorRoute(doc.id, pageIdx ?: doc.lastOpenedPage))
+                            },
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+                    composable<RecycleBinRoute> {
+                        RecycleBinScreen(
+                            viewModel = mainViewModel,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+                    composable<ScannerRoute> {
+                        CameraScanScreen(
+                            singlePhotoMode = false,
+                            onDone = { bitmaps ->
+                                mainViewModel.createPdfFromScannedBitmaps(bitmaps, "Scan_${System.currentTimeMillis() % 10000}") { doc ->
+                                    navController.popBackStack()
+                                    navController.navigate(EditorRoute(doc.id, 0))
+                                }
+                            },
+                            onCancel = { navController.popBackStack() }
+                        )
+                    }
+                    composable<EditorRoute> { backStackEntry ->
+                        val route = backStackEntry.toRoute<EditorRoute>()
+                        val editorVm: PdfEditorViewModel = viewModel()
+                        PdfEditorScreen(
+                            docId = route.docId,
+                            initialPage = if (route.pageIndex >= 0) route.pageIndex else null,
+                            editorViewModel = editorVm,
+                            mainViewModel = mainViewModel,
+                            onNavigateToDoc = { targetId, targetPage ->
+                                navController.navigate(EditorRoute(targetId, targetPage))
+                            },
+                            onOpenSettings = { navController.navigate(EditorSettingsRoute) },
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

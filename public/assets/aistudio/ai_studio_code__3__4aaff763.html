@@ -1,0 +1,2330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SLATE App — 18 Cyber Neon & Aurora Design Themes (Light + Dark)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ==========================================================================
+       1. SHOWROOM WORKSPACE SHELL
+       ========================================================================== */
+    :root {
+      --studio-bg: #07090f;
+      --studio-panel: #101420;
+      --studio-border: rgba(255, 255, 255, 0.1);
+      --studio-text: #f1f5f9;
+      --studio-muted: #94a3b8;
+      --studio-accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 15% 0%, #101a35 0%, #07090f 55%);
+      color: var(--studio-text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .studio-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(7, 9, 15, 0.84);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--studio-border);
+      padding: 14px 24px;
+    }
+
+    .studio-header-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #00f0ff, #6366f1, #ff2e93);
+      display: grid;
+      place-items: center;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 800;
+      font-size: 17px;
+      color: #fff;
+      box-shadow: 0 0 20px rgba(0, 240, 255, 0.35);
+    }
+
+    .brand-title h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-title p {
+      font-size: 12px;
+      color: var(--studio-muted);
+    }
+
+    .studio-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pill-group {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--studio-border);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .pill-btn {
+      background: transparent;
+      border: none;
+      color: var(--studio-muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      font-family: inherit;
+    }
+
+    .pill-btn:hover {
+      color: #fff;
+    }
+
+    .pill-btn.active {
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+    }
+
+    .copy-prompt-btn {
+      background: linear-gradient(135deg, #10b981, #06b6d4);
+      color: #031914;
+      border: none;
+      padding: 8px 15px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: inherit;
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.35);
+      transition: transform 0.15s ease;
+    }
+
+    .copy-prompt-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .studio-main {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 1fr 410px;
+      gap: 28px;
+      align-items: start;
+    }
+
+    @media (max-width: 1120px) {
+      .studio-main {
+        grid-template-columns: 1fr;
+      }
+      .preview-column {
+        order: -1;
+        position: static !important;
+      }
+    }
+
+    /* Filter Bar */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .theme-count {
+      font-size: 13px;
+      color: var(--studio-muted);
+      font-weight: 500;
+    }
+
+    /* Themes Grid */
+    .themes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
+      gap: 16px;
+    }
+
+    .gallery-card {
+      background: var(--studio-panel);
+      border: 1.5px solid var(--studio-border);
+      border-radius: 18px;
+      padding: 12px;
+      cursor: pointer;
+      transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      position: relative;
+    }
+
+    .gallery-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .gallery-card.active {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3), 0 12px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .gallery-card.active::after {
+      content: "ACTIVE";
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      color: #fff;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      z-index: 4;
+      box-shadow: 0 2px 10px rgba(14, 165, 233, 0.45);
+    }
+
+    /* Mini Luminous App Wireframe Inside Each Gallery Card */
+    .mini-app-frame {
+      height: 162px;
+      border-radius: 13px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      font-family: var(--font-body);
+      position: relative;
+    }
+
+    .mini-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-heading);
+      font-weight: 700;
+      font-size: 11px;
+    }
+
+    .mini-chips {
+      display: flex;
+      gap: 4px;
+      margin-top: 6px;
+    }
+
+    .mini-chip {
+      height: 13px;
+      padding: 0 7px;
+      border-radius: var(--radius-pill);
+      font-size: 7px;
+      display: flex;
+      align-items: center;
+      font-weight: 600;
+      background: var(--surface-2);
+      color: var(--muted);
+      border: var(--border-w) solid var(--border);
+      backdrop-filter: var(--backdrop);
+    }
+
+    .mini-chip.on {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+      box-shadow: var(--glow-accent);
+    }
+
+    .mini-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .mini-tile {
+      background: var(--surface);
+      border: var(--border-w) solid var(--border);
+      border-radius: calc(var(--radius-card) * 0.65);
+      padding: 6px 7px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 8px;
+      font-weight: 600;
+      backdrop-filter: var(--backdrop);
+    }
+
+    .mini-folder-dot {
+      width: 10px;
+      height: 8px;
+      border-radius: 2px;
+      background: var(--accent);
+      box-shadow: var(--glow-accent);
+      flex-shrink: 0;
+    }
+
+    .mini-doc {
+      background: var(--surface);
+      border: var(--border-w) solid var(--border);
+      border-radius: calc(var(--radius-card) * 0.65);
+      padding: 6px 8px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 6px;
+      backdrop-filter: var(--backdrop);
+    }
+
+    .mini-doc-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      width: 72%;
+    }
+
+    .mini-line {
+      height: 4px;
+      border-radius: 2px;
+      background: var(--text);
+      opacity: 0.78;
+    }
+
+    .mini-line.sub {
+      width: 60%;
+      background: var(--muted);
+      opacity: 0.65;
+    }
+
+    .mini-fab {
+      width: 18px;
+      height: 18px;
+      border-radius: var(--fab-radius);
+      background: var(--accent);
+      color: var(--accent-fg);
+      box-shadow: var(--glow-accent);
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .mini-dock {
+      height: 22px;
+      margin: var(--dock-mini-margin);
+      background: var(--dock-bg);
+      border: var(--dock-border);
+      border-radius: var(--dock-radius);
+      box-shadow: var(--shadow-dock);
+      backdrop-filter: var(--backdrop);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 0 8px;
+    }
+
+    .mini-nav-dot {
+      width: 12px;
+      height: 5px;
+      border-radius: var(--radius-pill);
+      background: var(--muted);
+      opacity: 0.45;
+    }
+
+    .mini-nav-dot.on {
+      width: 18px;
+      background: var(--accent);
+      box-shadow: var(--glow-accent);
+      opacity: 1;
+    }
+
+    .card-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .card-meta-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .card-meta h3 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .card-badge {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+
+    .card-meta p {
+      font-size: 11.5px;
+      color: var(--studio-muted);
+      line-height: 1.35;
+    }
+
+    .card-swatches {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 2px;
+    }
+
+    .swatch-dots {
+      display: flex;
+      gap: 5px;
+    }
+
+    .swatch-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .card-mode-tag {
+      font-size: 10px;
+      color: #94a3b8;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* ==========================================================================
+       2. STICKY LIVE PHONE PREVIEW COLUMN
+       ========================================================================== */
+    .preview-column {
+      position: sticky;
+      top: 84px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .phone-toolbar-controls {
+      width: 100%;
+      background: var(--studio-panel);
+      border: 1px solid var(--studio-border);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .preview-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .preview-theme-name {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .screen-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.04);
+      padding: 4px;
+      border-radius: 10px;
+    }
+
+    .screen-tab {
+      border: none;
+      background: transparent;
+      color: var(--studio-muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 6px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+
+    .screen-tab.active {
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(14, 165, 233, 0.35);
+    }
+
+    /* Realistic Phone Frame */
+    .phone-bezel {
+      width: 372px;
+      max-width: 100%;
+      height: 752px;
+      border-radius: 44px;
+      padding: 10px;
+      background: linear-gradient(145deg, #2b3142, #101219);
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.7), inset 0 0 0 2px rgba(255, 255, 255, 0.14);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-screen {
+      flex: 1;
+      border-radius: 34px;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-body);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transition: background 0.3s ease, color 0.3s ease;
+    }
+
+    .status-bar {
+      height: 30px;
+      padding: 6px 20px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      flex-shrink: 0;
+      z-index: 5;
+    }
+
+    .status-icons {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+    }
+
+    .app-viewport {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      scrollbar-width: none;
+    }
+    .app-viewport::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* SLATE App Home Screen */
+    .slate-topbar {
+      padding: 10px 16px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .slate-topbar h2 {
+      font-family: var(--font-heading);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .icon-btn-sm {
+      width: 30px;
+      height: 30px;
+      border-radius: var(--radius-btn);
+      display: grid;
+      place-items: center;
+      background: var(--surface);
+      border: var(--border-w) solid var(--border);
+      box-shadow: var(--shadow-card);
+      backdrop-filter: var(--backdrop);
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    .filter-pills {
+      display: flex;
+      gap: 7px;
+      padding: 4px 16px 12px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .filter-pill {
+      padding: 5px 12px;
+      border-radius: var(--radius-pill);
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      background: var(--surface);
+      color: var(--muted);
+      border: var(--border-w) solid var(--border);
+      backdrop-filter: var(--backdrop);
+    }
+
+    .filter-pill.active {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+      box-shadow: var(--glow-accent);
+    }
+
+    .section-label {
+      padding: 6px 16px 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      font-family: var(--font-heading);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .folders-grid {
+      padding: 0 16px 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .folder-card {
+      background: var(--surface);
+      border: var(--border-w) solid var(--border);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+      backdrop-filter: var(--backdrop);
+      -webkit-backdrop-filter: var(--backdrop);
+      padding: 11px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      transition: all 0.25s ease;
+    }
+
+    .folder-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .folder-badge {
+      width: 28px;
+      height: 24px;
+      border-radius: calc(var(--radius-btn) * 0.75);
+      background: var(--accent);
+      color: var(--accent-fg);
+      box-shadow: var(--glow-accent);
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .folder-badge.alt {
+      background: var(--secondary);
+      color: var(--secondary-fg);
+      box-shadow: var(--glow-secondary);
+    }
+
+    .folder-name {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dots-icon {
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    /* Document Cards */
+    .docs-grid {
+      padding: 0 16px 80px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .doc-card {
+      background: var(--surface);
+      border: var(--border-w) solid var(--border);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+      backdrop-filter: var(--backdrop);
+      -webkit-backdrop-filter: var(--backdrop);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .doc-thumb {
+      height: 136px;
+      background: #f8fafc;
+      position: relative;
+      padding: 8px;
+      border-bottom: var(--border-w) solid var(--border);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      color: #1e293b;
+    }
+
+    .doc-thumb.tint-scan {
+      background: linear-gradient(155deg, #d9f99d 0%, #bef264 100%);
+      color: #14532d;
+    }
+
+    .doc-star {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.72);
+      color: #facc15;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+    }
+
+    .doc-meta {
+      padding: 10px 10px 11px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .doc-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.25;
+      margin-bottom: 3px;
+    }
+
+    .doc-sub {
+      font-size: 10px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+    }
+
+    /* Floating Action Button */
+    .slate-fab {
+      position: absolute;
+      right: 16px;
+      bottom: 80px;
+      width: 48px;
+      height: 48px;
+      border-radius: var(--fab-radius);
+      background: var(--accent);
+      color: var(--accent-fg);
+      border: var(--border-w) solid var(--border);
+      box-shadow: var(--glow-accent), 0 8px 20px rgba(0, 0, 0, 0.25);
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      font-weight: 600;
+      z-index: 10;
+    }
+
+    /* Floating Luminous Bottom Dock */
+    .slate-dock {
+      margin: var(--dock-margin);
+      background: var(--dock-bg);
+      border: var(--dock-border);
+      border-radius: var(--dock-radius);
+      box-shadow: var(--shadow-dock);
+      backdrop-filter: var(--backdrop);
+      -webkit-backdrop-filter: var(--backdrop);
+      height: 58px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      align-items: center;
+      padding: 4px 8px;
+      flex-shrink: 0;
+      z-index: 15;
+      transition: all 0.25s ease;
+    }
+
+    .dock-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 4px 6px;
+      border-radius: var(--radius-pill);
+      transition: all 0.2s ease;
+    }
+
+    .dock-item.active {
+      color: var(--accent);
+      background: var(--dock-active-bg);
+      text-shadow: var(--text-glow);
+    }
+
+    /* Settings -> Appearance & Colors Screen */
+    .settings-view {
+      padding: 8px 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .settings-box {
+      background: var(--surface);
+      border: var(--border-w) solid var(--border);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+      backdrop-filter: var(--backdrop);
+      -webkit-backdrop-filter: var(--backdrop);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .settings-theme-mini-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .settings-theme-chip {
+      padding: 8px 9px;
+      border-radius: var(--radius-btn);
+      background: var(--surface-2);
+      border: var(--border-w) solid var(--border);
+      font-size: 10.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    .settings-theme-chip.active {
+      border-color: var(--accent);
+      background: var(--dock-active-bg);
+      color: var(--accent);
+      box-shadow: var(--glow-accent);
+    }
+
+    .mode-seg {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .mode-seg-btn {
+      padding: 8px 6px;
+      border-radius: var(--radius-btn);
+      border: var(--border-w) solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .mode-seg-btn.active {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+      box-shadow: var(--glow-accent);
+    }
+
+    .palette-preview-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .palette-swatch-card {
+      padding: 8px;
+      border-radius: var(--radius-btn);
+      background: var(--surface-2);
+      border: var(--border-w) solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      align-items: center;
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .palette-swatch-circle {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255,255,255,0.45);
+    }
+
+    /* Phone Home Indicator */
+    .android-nav-bar {
+      height: 18px;
+      background: transparent;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .android-pill {
+      width: 96px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--muted);
+      opacity: 0.45;
+    }
+
+    /* ==========================================================================
+       3. AI STUDIO BLUEPRINT SECTION
+       ========================================================================== */
+    .blueprint-section {
+      max-width: 1440px;
+      margin: 20px auto 60px;
+      padding: 0 24px;
+    }
+
+    .blueprint-card {
+      background: var(--studio-panel);
+      border: 1px solid var(--studio-border);
+      border-radius: 20px;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 900px) {
+      .blueprint-card {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .blueprint-card h2 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 18px;
+      margin-bottom: 10px;
+      color: #fff;
+    }
+
+    .blueprint-card p, .blueprint-card li {
+      font-size: 13px;
+      color: var(--studio-muted);
+      line-height: 1.6;
+    }
+
+    .blueprint-card ul {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .spec-code {
+      background: #06080d;
+      border: 1px solid var(--studio-border);
+      border-radius: 12px;
+      padding: 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      color: #7dd3fc;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      line-height: 1.5;
+    }
+
+    /* ==========================================================================
+       4. ALL 18 CYBER NEON HUD & MIDNIGHT AURORA THEMES
+          Every theme maintains its glowing aurora gradients, frosted depth,
+          tinted glowing borders, and dual-accent character in BOTH Light & Dark!
+       ========================================================================== */
+
+    [data-theme] {
+      --font-heading: 'Space Grotesk', 'Inter', sans-serif;
+      --font-body: 'Inter', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      --backdrop: blur(16px);
+      --border-w: 1px;
+      --radius-card: 16px;
+      --radius-btn: 10px;
+      --radius-pill: 999px;
+      --fab-radius: 16px;
+      --dock-margin: 0 12px 10px;
+      --dock-radius: 20px;
+      --dock-mini-margin: 0 4px 2px;
+      --text-glow: none;
+    }
+
+    /* 1. CYBER NEON HUD (Electric Cyan + Neon Magenta) */
+    [data-theme="cyber-hud"] {
+      --radius-card: 11px; --radius-btn: 7px; --radius-pill: 8px; --fab-radius: 10px;
+      --dock-margin: 0 12px 10px; --dock-radius: 14px;
+    }
+    [data-theme="cyber-hud"][data-mode="light"] {
+      --bg: radial-gradient(circle at 10% 8%, rgba(0, 174, 255, 0.24) 0%, transparent 48%),
+            radial-gradient(circle at 90% 85%, rgba(255, 46, 147, 0.2) 0%, transparent 50%),
+            #eef6ff;
+      --surface: rgba(255, 255, 255, 0.76); --surface-2: rgba(224, 242, 254, 0.72);
+      --border: rgba(0, 132, 255, 0.36); --dock-border: 1px solid rgba(0, 132, 255, 0.42);
+      --dock-bg: rgba(248, 252, 255, 0.85); --dock-active-bg: rgba(0, 119, 255, 0.14);
+      --text: #07132b; --muted: #3b537d;
+      --accent: #0077ff; --accent-fg: #ffffff;
+      --secondary: #e6007a; --secondary-fg: #ffffff;
+      --shadow-card: 0 6px 20px rgba(0, 119, 255, 0.12), inset 0 1px 0 rgba(255,255,255,0.9);
+      --shadow-dock: 0 8px 26px rgba(0, 119, 255, 0.18);
+      --glow-accent: 0 0 14px rgba(0, 119, 255, 0.38);
+      --glow-secondary: 0 0 12px rgba(230, 0, 122, 0.35);
+    }
+    [data-theme="cyber-hud"][data-mode="dark"] {
+      --bg: radial-gradient(circle at 82% 10%, rgba(255, 46, 147, 0.22) 0%, transparent 45%),
+            radial-gradient(circle at 15% 88%, rgba(0, 240, 255, 0.2) 0%, transparent 50%),
+            #060816;
+      --surface: rgba(13, 18, 40, 0.82); --surface-2: rgba(21, 29, 62, 0.78);
+      --border: rgba(0, 240, 255, 0.35); --dock-border: 1px solid rgba(0, 240, 255, 0.42);
+      --dock-bg: rgba(11, 16, 36, 0.88); --dock-active-bg: rgba(0, 240, 255, 0.16);
+      --text: #e8f8ff; --muted: #7f97c4;
+      --accent: #00f0ff; --accent-fg: #031521;
+      --secondary: #ff2e93; --secondary-fg: #ffffff;
+      --shadow-card: 0 0 18px rgba(0, 240, 255, 0.1), inset 0 1px 0 rgba(0, 240, 255, 0.12);
+      --shadow-dock: 0 0 26px rgba(0, 240, 255, 0.2);
+      --glow-accent: 0 0 16px rgba(0, 240, 255, 0.45);
+      --glow-secondary: 0 0 14px rgba(255, 46, 147, 0.45);
+      --text-glow: 0 0 8px rgba(0, 240, 255, 0.5);
+    }
+
+    /* 2. MIDNIGHT AURORA (Emerald + Cosmos Indigo) */
+    [data-theme="midnight-aurora"] {
+      --radius-card: 18px; --radius-btn: 12px; --radius-pill: 999px; --fab-radius: 999px;
+      --dock-margin: 0 12px 10px; --dock-radius: 24px;
+    }
+    [data-theme="midnight-aurora"][data-mode="light"] {
+      --bg: radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.25) 0%, transparent 48%),
+            radial-gradient(circle at 88% 82%, rgba(99, 102, 241, 0.22) 0%, transparent 50%),
+            #ecfdf7;
+      --surface: rgba(255, 255, 255, 0.78); --surface-2: rgba(209, 250, 229, 0.65);
+      --border: rgba(5, 150, 105, 0.34); --dock-border: 1px solid rgba(5, 150, 105, 0.38);
+      --dock-bg: rgba(246, 255, 251, 0.88); --dock-active-bg: rgba(5, 150, 105, 0.15);
+      --text: #052e22; --muted: #2d6a58;
+      --accent: #059669; --accent-fg: #ffffff;
+      --secondary: #4f46e5; --secondary-fg: #ffffff;
+      --shadow-card: 0 6px 20px rgba(5, 150, 105, 0.12), inset 0 1px 0 rgba(255,255,255,0.9);
+      --shadow-dock: 0 8px 26px rgba(5, 150, 105, 0.18);
+      --glow-accent: 0 0 14px rgba(5, 150, 105, 0.36);
+      --glow-secondary: 0 0 12px rgba(79, 70, 229, 0.32);
+    }
+    [data-theme="midnight-aurora"][data-mode="dark"] {
+      --bg: radial-gradient(circle at 18% 4%, rgba(16, 185, 129, 0.28) 0%, transparent 48%),
+            radial-gradient(circle at 85% 90%, rgba(129, 140, 248, 0.26) 0%, transparent 52%),
+            #060c18;
+      --surface: rgba(14, 24, 44, 0.8); --surface-2: rgba(23, 38, 68, 0.78);
+      --border: rgba(52, 211, 153, 0.3); --dock-border: 1px solid rgba(52, 211, 153, 0.36);
+      --dock-bg: rgba(11, 20, 36, 0.88); --dock-active-bg: rgba(52, 211, 153, 0.18);
+      --text: #ecfdf5; --muted: #86a6bf;
+      --accent: #34d399; --accent-fg: #03261b;
+      --secondary: #818cf8; --secondary-fg: #ffffff;
+      --shadow-card: 0 6px 22px rgba(0, 0, 0, 0.4), 0 0 16px rgba(52, 211, 153, 0.08);
+      --shadow-dock: 0 10px 28px rgba(52, 211, 153, 0.16);
+      --glow-accent: 0 0 16px rgba(52, 211, 153, 0.45);
+      --glow-secondary: 0 0 14px rgba(129, 140, 248, 0.42);
+      --text-glow: 0 0 8px rgba(52, 211, 153, 0.4);
+    }
+
+    /* 3. QUANTUM VIOLET (Ultraviolet + Electric Rose) */
+    [data-theme="quantum-violet"] {
+      --radius-card: 18px; --radius-btn: 12px; --radius-pill: 999px; --fab-radius: 16px;
+      --dock-margin: 0 14px 10px; --dock-radius: 22px;
+    }
+    [data-theme="quantum-violet"][data-mode="light"] {
+      --bg: radial-gradient(circle at 12% 10%, rgba(124, 58, 237, 0.22) 0%, transparent 48%),
+            radial-gradient(circle at 88% 85%, rgba(236, 72, 153, 0.2) 0%, transparent 50%),
+            #f5f1ff;
+      --surface: rgba(255, 255, 255, 0.78); --surface-2: rgba(237, 233, 254, 0.72);
+      --border: rgba(124, 58, 237, 0.34); --dock-border: 1px solid rgba(124, 58, 237, 0.38);
+      --dock-bg: rgba(252, 249, 255, 0.88); --dock-active-bg: rgba(124, 58, 237, 0.15);
+      --text: #1e103c; --muted: #5a4685;
+      --accent: #7c3aed; --accent-fg: #ffffff;
+      --secondary: #ec4899; --secondary-fg: #ffffff;
+      --shadow-card: 0 6px 20px rgba(124, 58, 237, 0.12);
+      --shadow-dock: 0 8px 26px rgba(124, 58, 237, 0.18);
+      --glow-accent: 0 0 14px rgba(124, 58, 237, 0.38);
+      --glow-secondary: 0 0 12px rgba(236, 72, 153, 0.36);
+    }
+    [data-theme="quantum-violet"][data-mode="dark"] {
+      --bg: radial-gradient(circle at 15% 8%, rgba(168, 85, 247, 0.28) 0%, transparent 48%),
+            radial-gradient(circle at 85% 88%, rgba(244, 114, 182, 0.22) 0%, transparent 50%),
+            #0b0718;
+      --surface: rgba(22, 15, 44, 0.82); --surface-2: rgba(36, 24, 68, 0.78);
+      --border: rgba(168, 85, 247, 0.36); --dock-border: 1px solid rgba(168, 85, 247, 0.42);
+      --dock-bg: rgba(18, 12, 36, 0.9); --dock-active-bg: rgba(168, 85, 247, 0.2);
+      --text: #f5f0ff; --muted: #a695cc;
+      --accent: #a855f7; --accent-fg: #ffffff;
+      --secondary: #f472b6; --secondary-fg: #2b091c;
+      --shadow-card: 0 0 18px rgba(168, 85, 247, 0.12);
+      --shadow-dock: 0 0 26px rgba(168, 85, 247, 0.22);
+      --glow-accent: 0 0 16px rgba(168, 85, 247, 0.5);
+      --glow-secondary: 0 0 14px rgba(244, 114, 182, 0.45);
+      --text-glow: 0 0 8px rgba(168, 85, 247, 0.45);
+    }
+
+    /* 4. SOLARIS NOVA (Solar Amber + Crimson Flare) */
+    [data-theme="solaris-nova"] {
+      --radius-card: 14px; --radius-btn: 9px; --radius-pill: 999px; --fab-radius: 12px;
+      --dock-margin: 0 12px 10px; --dock-radius: 16px;
+    }
+    [data-theme="solaris-nova"][data-mode="light"] {
+      --bg: radial-gradient(circle at 12% 8%, rgba(245, 158, 11, 0.26) 0%, transparent 48%),
+            radial-gradient(circle at 88% 86%, rgba(225, 29, 72, 0.18) 0%, transparent 50%),
+            #fff8ed;
+      --surface: rgba(255, 253, 248, 0.8); --surface-2: rgba(254, 243, 199, 0.7);
+      --border: rgba(217, 119, 6, 0.36); --dock-border: 1px solid rgba(217, 119, 6, 0.4);
+      --dock-bg: rgba(255, 251, 242, 0.9); --dock-active-bg: rgba(217, 119, 6, 0.15);
+      --text: #2a1404; --muted: #7c4a21;
+      --accent: #d97706; --accent-fg: #ffffff;
+      --secondary: #e11d48; --secondary-fg: #ffffff;
+      --shadow-card: 0 6px 20px rgba(217, 119, 6, 0.12);
+      --shadow-dock: 0 8px 26px rgba(217, 119, 6, 0.18);
+      --glow-accent: 0 0 14px rgba(217, 119, 6, 0.38);
+      --glow-secondary: 0 0 12px rgba(225, 29, 72, 0.34);
+    }
+    [data-theme="solaris-nova"][data-mode="dark"] {
+      --bg: radial-gradient(circle at 82% 10%, rgba(251, 191, 36, 0.22) 0%, transparent 45%),
+            radial-gradient(circle at 15% 86%, rgba(251, 113, 133, 0.22) 0%, transparent 48%),
+            #120906;
+      --surface: rgba(28, 16, 12, 0.84); --surface-2: rgba(46, 26, 18, 0.78);
+      --border: rgba(251, 191, 36, 0.34); --dock-border: 1px solid rgba(251, 191, 36, 0.4);
+      --dock-bg: rgba(24, 14, 10, 0.9); --dock-active-bg: rgba(251, 191, 36, 0.18);
+      --text: #fff7ed; --muted: #c29c82;
+      --accent: #fbbf24; --accent-fg: #261202;
+      --secondary: #fb7185; --secondary-fg: #2b060e;
+      --shadow-card: 0 0 18px rgba(251, 191, 36, 0.1);
+      --shadow-dock: 0 0 26px rgba(251, 191, 36, 0.18);
+      --glow-accent: 0 0 16px rgba(251, 191, 36, 0.45);
+      --glow-secondary: 0 0 14px rgba(251, 113, 133, 0.42);
+      --text-glow: 0 0 8px rgba(251, 191, 36, 0.4);
+    }
+
+    /* 5. HYPER COBALT (Sapphire Blue + Ice Cyan) */
+    [data-theme="hyper-cobalt"] {
+      --radius-card: 16px; --radius-btn: 10px; --radius-pill: 999px; --fab-radius: 999px;
+      --dock-margin: 0 12px 10px; --dock-radius: 999px;
+    }
+    [data-theme="hyper-cobalt"][data-mode="light"] {
+      --bg: radial-gradient(circle at 15% 10%, rgba(37, 99, 235, 0.22) 0%, transparent 48%),
+            radial-gradient(circle at 85% 88%, rgba(6, 182, 212, 0.22) 0%, transparent 50%),
+            #eef4ff;
+      --surface: rgba(255, 255, 255, 0.8); --surface-2: rgba(219, 234, 254, 0.72);
+      --border: rgba(37, 99, 235, 0.34); --dock-border: 1px solid rgba(37, 99, 235, 0.38);
+      --dock-bg: rgba(245, 249, 255, 0.9); --dock-active-bg: rgba(37, 99, 235, 0.14);
+      --text: #0a1938; --muted: #3d5a8a;
+      --accent: #2563eb; --accent-fg: #ffffff;
+      --secondary: #0891b2; --secondary-fg: #ffffff;
+      --shadow-card: 0 6px 20px rgba(37, 99, 235, 0.12);
+      --shadow-dock: 0 8px 26px rgba(37, 99, 235, 0.18);
+      --glow-accent: 0 0 14px rgba(37, 99, 235, 0.38);
+      --glow-secondary: 0 0 12px rgba(8, 145, 178, 0.34);
+    }
+    [data-theme="hyper-cobalt"][data-mode="dark"] {
+      --bg: radial-gradient(circle at 20% 5%, rgba(59, 130, 246, 0.28) 0%, transparent 48%),
+            radial-gradient(circle at 85% 90%, rgba(34, 211, 238, 0.2) 0%, transparent 50%),
+            #040919;
+      --surface: rgba(11, 21, 48, 0.82); --surface-2: rgba(18, 34, 74, 0.78);
+      --border: rgba(59, 130, 246, 0.38); --dock-border: 1px solid rgba(59, 130, 246, 0.42);
+      --dock-bg: rgba(10, 18, 42, 0.9); --dock-active-bg: rgba(59, 130, 246, 0.2);
+      --text: #eff6ff; --muted: #84a4d4;
+      --accent: #3b82f6; --accent-fg: #ffffff;
+      --secondary: #22d3ee; --secondary-fg: #031e26;
+      --shadow-card: 0 0 18px rgba(59, 130, 246, 0.12);
+      --shadow-dock: 0 0 26px rgba(59, 130, 246, 0.22);
+      --glow-accent: 0 0 16px rgba(59, 130, 246, 0.5);
+      --glow-secondary: 0 0 14px rgba(34, 211, 238, 0.45);
+      --text-glow: 0 0 8px rgba(59, 130, 246, 0.45);
+    }
+
+    /* 6. CRIMSON MATRIX (Laser Red + Amber Orange) */
+    [data-theme="crimson-matrix"] {
+      --radius-card: 9px; --radius-btn: 6px; --radius-pill: 7px; --fab-radius: 8px;
+      --dock-margin: 0 12px 10px; --dock-radius: 12px;
+    }
+    [data-theme="crimson-matrix"][data-mode="light"] {
+      --bg: radial-gradient(circle at 12% 10%, rgba(220, 38, 38, 0.2) 0%, transparent 48%),
+            radial-gradient(circle at 88% 85%, rgba(245, 158, 11, 0.2) 0%, transparent 50%),
+            #fff2f4;
+      --surface: rgba(255, 255, 255, 0.8); --surface-2: rgba(254, 226, 226, 0.72);
+      --border: rgba(220, 38, 38, 0.36); --dock-border: 1px solid rgba(220, 38, 38, 0.4);
+      --dock-bg: rgba(255, 248, 249, 0.9); --dock-active-bg: rgba(220, 38, 38, 0.14);
+      --text: #2a080d; --muted: #7d3f48;
+      --accent: #dc2626; --accent-fg: #ffffff;
+      --secondary: #ea580c; --secondary-fg: #ffffff;
+      --shadow-card: 0 6px 18px rgba(220, 38, 38, 0.12);
+      --shadow-dock: 0 8px 24px rgba(220, 38, 38, 0.18);
+      --glow-accent: 0 0 14px rgba(220, 38, 38, 0.36);
+      --glow-secondary: 0 0 12px rgba(234, 88, 12, 0.32);
+    }
+    [data-theme="crimson-matrix"][data-mode="dark"] {
+      --bg: radial-gradient(circle at 82% 8%, rgba(255, 42, 84, 0.24) 0%, transparent 45%),
+            radial-gradient(circle at 15% 88%, rgba(251, 146, 60, 0.18) 0%, transparent 50%),
+            #110509;
+      --surface: rgba(28, 10, 16, 0.84); --surface-2: rgba(46, 16, 26, 0.78);
+      --border: rgba(255, 42, 84, 0.38); --dock-border: 1px solid rgba(255, 42, 84, 0.42);
+      --dock-bg: rgba(24, 9, 14, 0.9); --dock-active-bg: rgba(255, 42, 84, 0.18);
+      --text: #fff0f3; --muted: #bf8492;
+      --accent: #ff2a54; --accent-fg: #ffffff;
+      --secondary: #fb923c; --secondary-fg: #260e02;
+      --shadow-card: 0 0 18px rgba(255, 42, 84, 0.12);
+      --shadow-dock: 0 0 26px rgba(255, 42, 84, 0.2);
+      --glow-accent: 0 0 16px rgba(255, 42, 84, 0.48);
+      --glow-secondary: 0 0 14px rgba(251, 146, 60, 0.42);
+      --text-glow: 0 0 8px rgba(255, 42, 84, 0.45);
+    }
+
+    /* 7. BIO-LUMINESCENT JADE (Teal Mint + Lime Spark) */
+    [data-theme="bio-jade"] {
+      --radius-card: 20px; --radius-btn: 14px; --radius-pill: 999px; --fab-radius: 999px;
+      --dock-margin: 0 12px 10px; --dock-radius: 26px;
+    }
+    [data-theme="bio-jade"][data-mode="light"] {
+      --bg: radial-gradient(circle at 12% 10%, rgba(13, 148, 136, 0.24) 0%, transparent 48%),
+            radial-gradient(circle at 88% 85%, rgba(101, 163, 13, 0.2) 0%, transparent 50%),
+            #ebfcf9;
+      --surface: rgba(255, 255, 255, 0.78); --surface-2: rgba(204, 251, 241, 0.7);
+      --border: rgba(13, 148, 136, 0.34); --dock-border: 1px solid rgba(13, 148, 136, 0.38);
+      --dock-bg: rgba(244, 255, 253, 0.88); --dock-active-bg: rgba(13, 148, 136, 0.15);
+      --text: #062a28; --muted: #346964;
+      --accent: #0d9488; --accent-fg: #ffffff;
+      --secondary: #65a30d; --secondary-fg: #ffffff;
+      --shadow-card: 0 6px 20px rgba(13, 148, 136, 0.12);
+      --shadow-dock: 0 8px 26px rgba(13, 148, 136, 0.18);
+      --glow-accent: 0 0 14px rgba(13, 148, 136, 0.36);
+      --glow-secondary: 0 0 12px rgba(101, 163, 13, 0.32);
+    }
+    [data-theme="bio-jade"][data-mode="dark"] {
+      --bg: radial-gradient(circle at 18% 8%, rgba(45, 212, 191, 0.24) 0%, transparent 48%),
+            radial-gradient(circle at 85% 88%, rgba(163, 230, 53, 0.18) 0%, transparent 50%),
+            #041212;
+      --surface: rgba(9, 30, 30, 0.82); --surface-2: rgba(16, 48, 48, 0.78);
+      --border: rgba(45, 212, 191, 0.34); --dock-border: 1px solid rgba(45, 212, 191, 0.4);
+      --dock-bg: rgba(8, 25, 25, 0.9); --dock-active-bg: rgba(45, 212, 191, 0.18);
+      --text: #e8fffb; --muted: #7cb3ad;
+      --accent: #2dd4bf; --accent-fg: #03211d;
+      --secondary: #a3e635; --secondary-fg: #142402;
+      --shadow-card: 0 0 18px rgba(45, 212, 191, 0.1);
+      --shadow-dock: 0 0 26px rgba(45, 212, 191, 0.18);
+      --glow-accent: 0 0 16px rgba(45, 212, 191, 0.45);
+      --glow-secondary: 0 0 14px rgba(163, 230, 53, 0.4);
+      --text-glow: 0 0 8px rgba(45, 212, 191, 0.45);
+    }
+
+    /* 8. SYNTHWAVE SUNSET (Sunset Coral + Arcade Purple) */
+    [data-theme="synthwave-sunset"] {
+      --radius-card: 13px; --radius-btn: 9px; --radius-pill: 999px; --fab-radius: 12px;
+      --dock-margin: 0 12px 10px; --dock-radius: 16px;
+    }
+    [data-theme="synthwave-sunset"][data-mode="light"] {
+      --bg: linear-gradient(155deg, #ffe8d6 0%, #fce7f3 50%, #ede9fe 100%);
+      --surface: rgba(255, 255, 255, 0.78); --surface-2: rgba(255, 237, 213, 0.72);
+      --border: rgba(234, 88, 12, 0.34); --dock-border: 1px solid rgba(234, 88, 12, 0.38);
+      --dock-bg: rgba(255, 249, 246, 0.88); --dock-active-bg: rgba(234, 88, 12, 0.14);
+      --text: #290e24; --muted: #78426c;
+      --accent: #ea580c; --accent-fg: #ffffff;
+      --secondary: #9333ea; --secondary-fg: #ffffff;
+      --shadow-card: 0 6px 20px rgba(234, 88, 12, 0.12);
+      --shadow-dock: 0 8px 26px rgba(147, 51, 234, 0.18);
+      --glow-accent: 0 0 14px rgba(234, 88, 12, 0.38);
+      --glow-secondary: 0 0 12px rgba(147, 51, 234, 0.36);
+    }
+    [data-theme="synthwave-sunset"][data-mode="dark"] {
+      --bg: radial-gradient(circle at 80% 10%, rgba(255, 107, 53, 0.24) 0%, transparent 45%),
+            radial-gradient(circle at 18% 88%, rgba(232, 121, 249, 0.24) 0%, transparent 50%),
+            #12081c;
+      --surface: rgba(29, 14, 44, 0.82); --surface-2: rgba(46, 22, 68, 0.78);
+      --border: rgba(255, 107, 53, 0.36); --dock-border: 1px solid rgba(232, 121, 249, 0.4);
+      --dock-bg: rgba(24, 11, 36, 0.9); --dock-active-bg: rgba(255, 107, 53, 0.2);
+      --text: #fdf2ff; --muted: #ba90cc;
+      --accent: #ff6b35; --accent-fg: #ffffff;
+      --secondary: #e879f9; --secondary-fg: #2b0733;
+      --shadow-card: 0 0 18px rgba(232, 121, 249, 0.12);
+      --shadow-dock: 0 0 26px rgba(255, 107, 53, 0.2);
+      --glow-accent: 0 0 16px rgba(255, 107, 53, 0.5);
+      --glow-secondary: 0 0 14px rgba(232, 121, 249, 0.45);
+      --text-glow: 0 0 8px rgba(255, 107, 53, 0.45);
+    }
+
+    /* 9. ARCTIC PRISM (Frost Cyan + Pearl Indigo) */
+    [data-theme="arctic-prism"] {
+      --backdrop: blur(20px);
+      --radius-card: 22px; --radius-btn: 14px; --radius-pill: 999px; --fab-radius: 999px;
+      --dock-margin: 0 12px 10px; --dock-radius: 999px;
+    }
+    [data-theme="arctic-prism"][data-mode="light"] {
+      --bg: linear-gradient(145deg, #dff6ff 0%, #eef2ff 50%, #fae8ff 100%);
+      --surface: rgba(255, 255, 255, 0.68); --surface-2: rgba(255, 255, 255, 0.48);
+      --border: rgba(2, 132, 199, 0.32); --dock-border: 1px solid rgba(255, 255, 255, 0.92);
+      --dock-bg: rgba(255, 255, 255, 0.76); --dock-active-bg: rgba(2, 132, 199, 0.14);
+      --text: #081c36; --muted: #426085;
+      --accent: #0284c7; --accent-fg: #ffffff;
+      --secondary: #6366f1; --secondary-fg: #ffffff;
+      --shadow-card: 0 8px 24px rgba(2, 132, 199, 0.1), inset 0 1px 0 #ffffff;
+      --shadow-dock: 0 10px 28px rgba(2, 132, 199, 0.16);
+      --glow-accent: 0 0 14px rgba(2, 132, 199, 0.35);
+      --glow-secondary: 0 0 12px rgba(99, 102, 241, 0.32);
+    }
+    [data-theme="arctic-prism"][data-mode="dark"] {
+      --bg: radial-gradient(circle at 15% 10%, rgba(56, 189, 248, 0.24) 0%, transparent 48%),
+            radial-gradient(circle at 85% 88%, rgba(129, 140, 248, 0.22) 0%, transparent 50%),
+            #07111e;
+      --surface: rgba(14, 29, 48, 0.68); --surface-2: rgba(25, 48, 78, 0.65);
+      --border: rgba(56, 189, 248, 0.34); --dock-border: 1px solid rgba(56, 189, 248, 0.38);
+      --dock-bg: rgba(12, 24, 42, 0.8); --dock-active-bg: rgba(56, 189, 248, 0.18);
+      --text: #f0f9ff; --muted: #8ab0d4;
+      --accent: #38bdf8; --accent-fg: #041d2e;
+      --secondary: #818cf8; --secondary-fg: #ffffff;
+      --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.1);
+      --shadow-dock: 0 10px 30px rgba(56, 189, 248, 0.18);
+      --glow-accent: 0 0 16px rgba(56, 189, 248, 0.45);
+      --glow-secondary: 0 0 14px rgba(129, 140, 248, 0.42);
+      --text-glow: 0 0 8px rgba(56, 189, 248, 0.45);
+    }
+
+    /* 10. EMERALD CYBERGRID (Matrix Green + Electric Teal) */
+    [data-theme="emerald-cybergrid"] {
+      --font-heading: 'JetBrains Mono', monospace;
+      --radius-card: 8px; --radius-btn: 5px; --radius-pill: 6px; --fab-radius: 8px;
+      --dock-margin: 0 12px 10px; --dock-radius: 10px;
+    }
+    [data-theme="emerald-cybergrid"][data-mode="light"] {
+      --bg: radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.22) 0%, transparent 48%),
+            radial-gradient(circle at 88% 85%, rgba(6, 182, 212, 0.18) 0%, transparent 50%),
+            #ebfbf2;
+      --surface: rgba(255, 255, 255, 0.8); --surface-2: rgba(209, 250, 229, 0.72);
+      --border: rgba(5, 150, 105, 0.38); --dock-border: 1px solid rgba(5, 150, 105, 0.42);
+      --dock-bg: rgba(244, 255, 248, 0.9); --dock-active-bg: rgba(5, 150, 105, 0.15);
+      --text: #042414; --muted: #2d694c;
+      --accent: #059669; --accent-fg: #ffffff;
+      --secondary: #0284c7; --secondary-fg: #ffffff;
+      --shadow-card: 0 5px 18px rgba(5, 150, 105, 0.12);
+      --shadow-dock: 0 8px 24px rgba(5, 150, 105, 0.18);
+      --glow-accent: 0 0 12px rgba(5, 150, 105, 0.36);
+      --glow-secondary: 0 0 10px rgba(2, 132, 199, 0.32);
+    }
+    [data-theme="emerald-cybergrid"][data-mode="dark"] {
+      --bg: radial-gradient(circle at 20% 8%, rgba(16, 185, 129, 0.22) 0%, transparent 48%),
+            radial-gradient(circle at 85% 90%, rgba(34, 211, 238, 0.16) 0%, transparent 50%),
+            #030d08;
+      --surface: rgba(8, 25, 16, 0.84); --surface-2: rgba(14, 42, 27, 0.8);
+      --border: rgba(16, 185, 129, 0.38); --dock-border: 1px solid rgba(16, 185, 129, 0.44);
+      --dock-bg: rgba(7, 21, 14, 0.92); --dock-active-bg: rgba(16, 185, 129, 0.18);
+      --text: #e6ffef; --muted: #6eb38c;
+      --accent: #10b981; --accent-fg: #021f13;
+      --secondary: #22d3ee; --secondary-fg: #031e24;
+      --shadow-card: 0 0 16px rgba(16, 185, 129, 0.12);
+      --shadow-dock: 0 0 24px rgba(16, 185, 129, 0.2);
+      --glow-accent: 0 0 16px rgba(16, 185, 129, 0.45);
+      --glow-secondary: 0 0 14px rgba(34, 211, 238, 0.4);
+      --text-glow: 0 0 8px rgba(16, 185, 129, 0.5);
+    }
+
+    /* 11. SAKURA NEON (Blossom Pink + Sky Cyan) */
+    [data-theme="sakura-neon"] {
+      --radius-card: 20px; --radius-btn: 14px; --radius-pill: 999px; --fab-radius: 999px;
+      --dock-margin: 0 12px 10px; --dock-radius: 24px;
+    }
+    [data-theme="sakura-neon"][data-mode="light"] {
+      --bg: radial-gradient(circle at 15% 10%, rgba(236, 72, 153, 0.22) 0%, transparent 48%),
+            radial-gradient(circle at 85% 88%, rgba(56, 189, 248, 0.22) 0%, transparent 50%),
+            #fff0f7;
+      --surface: rgba(255, 255, 255, 0.78); --surface-2: rgba(252, 231, 243, 0.74);
+      --border: rgba(219, 39, 119, 0.34); --dock-border: 1px solid rgba(219, 39, 119, 0.38);
+      --dock-bg: rgba(255, 246, 251, 0.88); --dock-active-bg: rgba(219, 39, 119, 0.14);
+      --text: #32081f; --muted: #824466;
+      --accent: #db2777; --accent-fg: #ffffff;
+      --secondary: #0284c7; --secondary-fg: #ffffff;
+      --shadow-card: 0 6px 20px rgba(219, 39, 119, 0.12);
+      --shadow-dock: 0 8px 26px rgba(219, 39, 119, 0.18);
+      --glow-accent: 0 0 14px rgba(219, 39, 119, 0.38);
+      --glow-secondary: 0 0 12px rgba(2, 132, 199, 0.34);
+    }
+    [data-theme="sakura-neon"][data-mode="dark"] {
+      --bg: radial-gradient(circle at 18% 8%, rgba(255, 77, 148, 0.24) 0%, transparent 48%),
+            radial-gradient(circle at 85% 88%, rgba(56, 189, 248, 0.22) 0%, transparent 50%),
+            #120814;
+      --surface: rgba(29, 15, 34, 0.82); --surface-2: rgba(46, 24, 54, 0.78);
+      --border: rgba(255, 77, 148, 0.36); --dock-border: 1px solid rgba(255, 77, 148, 0.4);
+      --dock-bg: rgba(24, 12, 28, 0.9); --dock-active-bg: rgba(255, 77, 148, 0.18);
+      --text: #fff0f7; --muted: #c28eb0;
+      --accent: #ff4d94; --accent-fg: #ffffff;
+      --secondary: #38bdf8; --secondary-fg: #031e2c;
+      --shadow-card: 0 0 18px rgba(255, 77, 148, 0.12);
+      --shadow-dock: 0 0 26px rgba(255, 77, 148, 0.2);
+      --glow-accent: 0 0 16px rgba(255, 77, 148, 0.48);
+      --glow-secondary: 0 0 14px rgba(56, 189, 248, 0.42);
+      --text-glow: 0 0 8px rgba(255, 77, 148, 0.45);
+    }
+
+    /* 12. COSMIC INDIGO (Deep Indigo + Starlight Gold) */
+    [data-theme="cosmic-indigo"] {
+      --radius-card: 16px; --radius-btn: 11px; --radius-pill: 999px; --fab-radius: 14px;
+      --dock-margin: 0 12px 10px; --dock-radius: 20px;
+    }
+    [data-theme="cosmic-indigo"][data-mode="light"] {
+      --bg: radial-gradient(circle at 12% 10%, rgba(67, 56, 202, 0.22) 0%, transparent 48%),
+            radial-gradient(circle at 88% 85%, rgba(217, 119, 6, 0.2) 0%, transparent 50%),
+            #f0f2ff;
+      --surface: rgba(255, 255, 255, 0.78); --surface-2: rgba(224, 231, 255, 0.72);
+      --border: rgba(67, 56, 202, 0.34); --dock-border: 1px solid rgba(67, 56, 202, 0.38);
+      --dock-bg: rgba(246, 248, 255, 0.88); --dock-active-bg: rgba(67, 56, 202, 0.14);
+      --text: #111338; --muted: #484c82;
+      --accent: #4338ca; --accent-fg: #ffffff;
+      --secondary: #d97706; --secondary-fg: #ffffff;
+      --shadow-card: 0 6px 20px rgba(67, 56, 202, 0.12);
+      --shadow-dock: 0 8px 26px rgba(67, 56, 202, 0.18);
+      --glow-accent: 0 0 14px rgba(67, 56, 202, 0.36);
+      --glow-secondary: 0 0 12px rgba(217, 119, 6, 0.32);
+    }
+    [data-theme="cosmic-indigo"][data-mode="dark"] {
+      --bg: radial-gradient(circle at 18% 6%, rgba(129, 140, 248, 0.26) 0%, transparent 48%),
+            radial-gradient(circle at 86% 88%, rgba(252, 211, 77, 0.18) 0%, transparent 50%),
+            #060718;
+      --surface: rgba(15, 18, 43, 0.82); --surface-2: rgba(25, 30, 68, 0.78);
+      --border: rgba(129, 140, 248, 0.34); --dock-border: 1px solid rgba(129, 140, 248, 0.4);
+      --dock-bg: rgba(13, 16, 38, 0.9); --dock-active-bg: rgba(129, 140, 248, 0.18);
+      --text: #eef2ff; --muted: #9197c9;
+      --accent: #818cf8; --accent-fg: #0b0e2e;
+      --secondary: #fcd34d; --secondary-fg: #261a02;
+      --shadow-card: 0 0 18px rgba(129, 140, 248, 0.12);
+      --shadow-dock: 0 0 26px rgba(129, 140, 248, 0.2);
+      --glow-accent: 0 0 16px rgba(129, 140, 248, 0.45);
+      --glow-secondary: 0 0 14px rgba(252, 211, 77, 0.42);
+      --text-glow: 0 0 8px rgba(129, 140, 248, 0.45);
+    }
+
+    /* 13. PLASMA LIME (Volt Green + Electric Violet) */
+    [data-theme="plasma-lime"] {
+      --radius-card: 14px; --radius-btn: 9px; --radius-pill: 999px; --fab-radius: 12px;
+      --dock-margin: 0 12px 10px; --dock-radius: 18px;
+    }
+    [data-theme="plasma-lime"][data-mode="light"] {
+      --bg: radial-gradient(circle at 12% 10%, rgba(132, 204, 22, 0.25) 0%, transparent 48%),
+            radial-gradient(circle at 88% 85%, rgba(124, 58, 237, 0.18) 0%, transparent 50%),
+            #f3fce9;
+      --surface: rgba(255, 255, 255, 0.8); --surface-2: rgba(236, 252, 203, 0.74);
+      --border: rgba(77, 124, 15, 0.36); --dock-border: 1px solid rgba(77, 124, 15, 0.4);
+      --dock-bg: rgba(248, 255, 240, 0.9); --dock-active-bg: rgba(101, 163, 13, 0.15);
+      --text: #132404; --muted: #456625;
+      --accent: #4d7c0f; --accent-fg: #ffffff;
+      --secondary: #7c3aed; --secondary-fg: #ffffff;
+      --shadow-card: 0 6px 20px rgba(77, 124, 15, 0.12);
+      --shadow-dock: 0 8px 26px rgba(77, 124, 15, 0.18);
+      --glow-accent: 0 0 14px rgba(101, 163, 13, 0.36);
+      --glow-secondary: 0 0 12px rgba(124, 58, 237, 0.34);
+    }
+    [data-theme="plasma-lime"][data-mode="dark"] {
+      --bg: radial-gradient(circle at 80% 10%, rgba(163, 230, 53, 0.22) 0%, transparent 45%),
+            radial-gradient(circle at 15% 88%, rgba(192, 132, 252, 0.22) 0%, transparent 50%),
+            #080c07;
+      --surface: rgba(16, 24, 14, 0.84); --surface-2: rgba(27, 40, 23, 0.8);
+      --border: rgba(163, 230, 53, 0.36); --dock-border: 1px solid rgba(163, 230, 53, 0.42);
+      --dock-bg: rgba(13, 20, 11, 0.9); --dock-active-bg: rgba(163, 230, 53, 0.18);
+      --text: #f3ffe5; --muted: #8fb376;
+      --accent: #a3e635; --accent-fg: #142402;
+      --secondary: #c084fc; --secondary-fg: #200738;
+      --shadow-card: 0 0 18px rgba(163, 230, 53, 0.1);
+      --shadow-dock: 0 0 26px rgba(163, 230, 53, 0.18);
+      --glow-accent: 0 0 16px rgba(163, 230, 53, 0.45);
+      --glow-secondary: 0 0 14px rgba(192, 132, 252, 0.42);
+      --text-glow: 0 0 8px rgba(163, 230, 53, 0.45);
+    }
+
+    /* 14. OBSIDIAN FROST (Platinum Silver + Ice Blue) */
+    [data-theme="obsidian-frost"] {
+      --radius-card: 15px; --radius-btn: 10px; --radius-pill: 999px; --fab-radius: 14px;
+      --dock-margin: 0 12px 10px; --dock-radius: 18px;
+    }
+    [data-theme="obsidian-frost"][data-mode="light"] {
+      --bg: radial-gradient(circle at 20% 8%, rgba(14, 165, 233, 0.2) 0%, transparent 48%),
+            radial-gradient(circle at 85% 90%, rgba(100, 116, 139, 0.18) 0%, transparent 50%),
+            #f1f5f9;
+      --surface: rgba(255, 255, 255, 0.78); --surface-2: rgba(226, 232, 240, 0.72);
+      --border: rgba(14, 165, 233, 0.3); --dock-border: 1px solid rgba(14, 165, 233, 0.35);
+      --dock-bg: rgba(248, 250, 252, 0.88); --dock-active-bg: rgba(14, 165, 233, 0.14);
+      --text: #0f172a; --muted: #475569;
+      --accent: #0284c7; --accent-fg: #ffffff;
+      --secondary: #334155; --secondary-fg: #ffffff;
+      --shadow-card: 0 6px 20px rgba(15, 23, 42, 0.08), inset 0 1px 0 #ffffff;
+      --shadow-dock: 0 8px 26px rgba(14, 165, 233, 0.15);
+      --glow-accent: 0 0 12px rgba(2, 132, 199, 0.34);
+      --glow-secondary: 0 0 10px rgba(51, 65, 85, 0.25);
+    }
+    [data-theme="obsidian-frost"][data-mode="dark"] {
+      --bg: radial-gradient(circle at 50% 0%, rgba(148, 163, 184, 0.2) 0%, transparent 48%),
+            radial-gradient(circle at 85% 88%, rgba(56, 189, 248, 0.18) 0%, transparent 50%),
+            #07080c;
+      --surface: rgba(17, 19, 26, 0.84); --surface-2: rgba(28, 32, 44, 0.78);
+      --border: rgba(148, 163, 184, 0.28); --dock-border: 1px solid rgba(56, 189, 248, 0.32);
+      --dock-bg: rgba(15, 17, 24, 0.9); --dock-active-bg: rgba(56, 189, 248, 0.16);
+      --text: #f8fafc; --muted: #94a3b8;
+      --accent: #e2e8f0; --accent-fg: #090b10;
+      --secondary: #38bdf8; --secondary-fg: #041d2e;
+      --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255,255,255,0.08);
+      --shadow-dock: 0 0 24px rgba(56, 189, 248, 0.16);
+      --glow-accent: 0 0 14px rgba(226, 232, 240, 0.35);
+      --glow-secondary: 0 0 14px rgba(56, 189, 248, 0.42);
+      --text-glow: 0 0 8px rgba(226, 232, 240, 0.35);
+    }
+
+    /* 15. AMBER REACTOR (Molten Orange + Cyan Core) */
+    [data-theme="amber-reactor"] {
+      --font-heading: 'Space Grotesk', sans-serif;
+      --radius-card: 9px; --radius-btn: 6px; --radius-pill: 7px; --fab-radius: 9px;
+      --dock-margin: 0 12px 10px; --dock-radius: 12px;
+    }
+    [data-theme="amber-reactor"][data-mode="light"] {
+      --bg: radial-gradient(circle at 12% 8%, rgba(234, 88, 12, 0.22) 0%, transparent 48%),
+            radial-gradient(circle at 88% 86%, rgba(8, 145, 178, 0.18) 0%, transparent 50%),
+            #fff5ed;
+      --surface: rgba(255, 255, 255, 0.8); --surface-2: rgba(255, 237, 213, 0.72);
+      --border: rgba(234, 88, 12, 0.36); --dock-border: 1px solid rgba(234, 88, 12, 0.42);
+      --dock-bg: rgba(255, 248, 242, 0.9); --dock-active-bg: rgba(234, 88, 12, 0.15);
+      --text: #291103; --muted: #7c492c;
+      --accent: #ea580c; --accent-fg: #ffffff;
+      --secondary: #0891b2; --secondary-fg: #ffffff;
+      --shadow-card: 0 6px 18px rgba(234, 88, 12, 0.12);
+      --shadow-dock: 0 8px 24px rgba(234, 88, 12, 0.18);
+      --glow-accent: 0 0 14px rgba(234, 88, 12, 0.38);
+      --glow-secondary: 0 0 12px rgba(8, 145, 178, 0.34);
+    }
+    [data-theme="amber-reactor"][data-mode="dark"] {
+      --bg: radial-gradient(circle at 18% 8%, rgba(255, 123, 0, 0.24) 0%, transparent 48%),
+            radial-gradient(circle at 86% 88%, rgba(0, 229, 255, 0.18) 0%, transparent 50%),
+            #100b07;
+      --surface: rgba(27, 19, 12, 0.84); --surface-2: rgba(44, 30, 18, 0.8);
+      --border: rgba(255, 123, 0, 0.38); --dock-border: 1px solid rgba(255, 123, 0, 0.44);
+      --dock-bg: rgba(22, 15, 10, 0.92); --dock-active-bg: rgba(255, 123, 0, 0.18);
+      --text: #fff5eb; --muted: #bd9677;
+      --accent: #ff7b00; --accent-fg: #1f0d00;
+      --secondary: #00e5ff; --secondary-fg: #032126;
+      --shadow-card: 0 0 18px rgba(255, 123, 0, 0.12);
+      --shadow-dock: 0 0 26px rgba(255, 123, 0, 0.2);
+      --glow-accent: 0 0 16px rgba(255, 123, 0, 0.48);
+      --glow-secondary: 0 0 14px rgba(0, 229, 255, 0.42);
+      --text-glow: 0 0 8px rgba(255, 123, 0, 0.45);
+    }
+
+    /* 16. AETHER ROSE (Rose Quartz + Mint Aurora) */
+    [data-theme="aether-rose"] {
+      --radius-card: 22px; --radius-btn: 14px; --radius-pill: 999px; --fab-radius: 999px;
+      --dock-margin: 0 12px 10px; --dock-radius: 26px;
+    }
+    [data-theme="aether-rose"][data-mode="light"] {
+      --bg: radial-gradient(circle at 15% 10%, rgba(225, 29, 72, 0.2) 0%, transparent 48%),
+            radial-gradient(circle at 85% 88%, rgba(13, 148, 136, 0.2) 0%, transparent 50%),
+            #fff1f5;
+      --surface: rgba(255, 255, 255, 0.78); --surface-2: rgba(255, 228, 236, 0.72);
+      --border: rgba(225, 29, 72, 0.32); --dock-border: 1px solid rgba(225, 29, 72, 0.36);
+      --dock-bg: rgba(255, 247, 250, 0.88); --dock-active-bg: rgba(225, 29, 72, 0.14);
+      --text: #300a17; --muted: #7d4557;
+      --accent: #e11d48; --accent-fg: #ffffff;
+      --secondary: #0d9488; --secondary-fg: #ffffff;
+      --shadow-card: 0 6px 20px rgba(225, 29, 72, 0.11);
+      --shadow-dock: 0 8px 26px rgba(225, 29, 72, 0.17);
+      --glow-accent: 0 0 14px rgba(225, 29, 72, 0.36);
+      --glow-secondary: 0 0 12px rgba(13, 148, 136, 0.32);
+    }
+    [data-theme="aether-rose"][data-mode="dark"] {
+      --bg: radial-gradient(circle at 18% 8%, rgba(251, 113, 133, 0.24) 0%, transparent 48%),
+            radial-gradient(circle at 85% 88%, rgba(45, 212, 191, 0.2) 0%, transparent 50%),
+            #140912;
+      --surface: rgba(33, 15, 30, 0.82); --surface-2: rgba(52, 24, 47, 0.78);
+      --border: rgba(251, 113, 133, 0.34); --dock-border: 1px solid rgba(251, 113, 133, 0.38);
+      --dock-bg: rgba(28, 12, 25, 0.9); --dock-active-bg: rgba(251, 113, 133, 0.18);
+      --text: #fff1f5; --muted: #c28da3;
+      --accent: #fb7185; --accent-fg: #2b0611;
+      --secondary: #2dd4bf; --secondary-fg: #03211d;
+      --shadow-card: 0 0 18px rgba(251, 113, 133, 0.12);
+      --shadow-dock: 0 0 26px rgba(251, 113, 133, 0.2);
+      --glow-accent: 0 0 16px rgba(251, 113, 133, 0.45);
+      --glow-secondary: 0 0 14px rgba(45, 212, 191, 0.42);
+      --text-glow: 0 0 8px rgba(251, 113, 133, 0.45);
+    }
+
+    /* 17. ELECTRIC ORCHID (Orchid Magenta + Cobalt Prism) */
+    [data-theme="electric-orchid"] {
+      --radius-card: 18px; --radius-btn: 12px; --radius-pill: 999px; --fab-radius: 16px;
+      --dock-margin: 0 12px 10px; --dock-radius: 22px;
+    }
+    [data-theme="electric-orchid"][data-mode="light"] {
+      --bg: linear-gradient(150deg, #fae8ff 0%, #ede9fe 50%, #dbeafe 100%);
+      --surface: rgba(255, 255, 255, 0.76); --surface-2: rgba(250, 232, 255, 0.72);
+      --border: rgba(192, 38, 211, 0.34); --dock-border: 1px solid rgba(192, 38, 211, 0.38);
+      --dock-bg: rgba(254, 247, 255, 0.88); --dock-active-bg: rgba(192, 38, 211, 0.14);
+      --text: #280933; --muted: #6f4685;
+      --accent: #c026d3; --accent-fg: #ffffff;
+      --secondary: #2563eb; --secondary-fg: #ffffff;
+      --shadow-card: 0 6px 20px rgba(192, 38, 211, 0.12);
+      --shadow-dock: 0 8px 26px rgba(192, 38, 211, 0.18);
+      --glow-accent: 0 0 14px rgba(192, 38, 211, 0.38);
+      --glow-secondary: 0 0 12px rgba(37, 99, 235, 0.34);
+    }
+    [data-theme="electric-orchid"][data-mode="dark"] {
+      --bg: radial-gradient(circle at 18% 8%, rgba(232, 121, 249, 0.24) 0%, transparent 48%),
+            radial-gradient(circle at 85% 88%, rgba(96, 165, 250, 0.22) 0%, transparent 50%),
+            #0f071a;
+      --surface: rgba(26, 14, 44, 0.82); --surface-2: rgba(42, 22, 72, 0.78);
+      --border: rgba(232, 121, 249, 0.36); --dock-border: 1px solid rgba(232, 121, 249, 0.42);
+      --dock-bg: rgba(21, 11, 36, 0.9); --dock-active-bg: rgba(232, 121, 249, 0.18);
+      --text: #fdf4ff; --muted: #b892cc;
+      --accent: #e879f9; --accent-fg: #2b0633;
+      --secondary: #60a5fa; --secondary-fg: #051833;
+      --shadow-card: 0 0 18px rgba(232, 121, 249, 0.12);
+      --shadow-dock: 0 0 26px rgba(232, 121, 249, 0.2);
+      --glow-accent: 0 0 16px rgba(232, 121, 249, 0.48);
+      --glow-secondary: 0 0 14px rgba(96, 165, 250, 0.44);
+      --text-glow: 0 0 8px rgba(232, 121, 249, 0.45);
+    }
+
+    /* 18. DEEP HORIZON (Turquoise Teal + Coral Dawn) */
+    [data-theme="deep-horizon"] {
+      --radius-card: 16px; --radius-btn: 11px; --radius-pill: 999px; --fab-radius: 999px;
+      --dock-margin: 0 12px 10px; --dock-radius: 20px;
+    }
+    [data-theme="deep-horizon"][data-mode="light"] {
+      --bg: radial-gradient(circle at 12% 10%, rgba(8, 145, 178, 0.24) 0%, transparent 48%),
+            radial-gradient(circle at 88% 85%, rgba(244, 63, 94, 0.18) 0%, transparent 50%),
+            #ecfbff;
+      --surface: rgba(255, 255, 255, 0.78); --surface-2: rgba(207, 250, 254, 0.72);
+      --border: rgba(8, 145, 178, 0.34); --dock-border: 1px solid rgba(8, 145, 178, 0.38);
+      --dock-bg: rgba(244, 253, 255, 0.88); --dock-active-bg: rgba(8, 145, 178, 0.15);
+      --text: #062530; --muted: #386878;
+      --accent: #0891b2; --accent-fg: #ffffff;
+      --secondary: #e11d48; --secondary-fg: #ffffff;
+      --shadow-card: 0 6px 20px rgba(8, 145, 178, 0.12);
+      --shadow-dock: 0 8px 26px rgba(8, 145, 178, 0.18);
+      --glow-accent: 0 0 14px rgba(8, 145, 178, 0.38);
+      --glow-secondary: 0 0 12px rgba(225, 29, 72, 0.34);
+    }
+    [data-theme="deep-horizon"][data-mode="dark"] {
+      --bg: radial-gradient(circle at 18% 8%, rgba(34, 211, 238, 0.24) 0%, transparent 48%),
+            radial-gradient(circle at 86% 88%, rgba(251, 113, 133, 0.2) 0%, transparent 50%),
+            #051017;
+      --surface: rgba(11, 28, 38, 0.82); --surface-2: rgba(18, 44, 59, 0.78);
+      --border: rgba(34, 211, 238, 0.34); --dock-border: 1px solid rgba(34, 211, 238, 0.4);
+      --dock-bg: rgba(9, 23, 32, 0.9); --dock-active-bg: rgba(34, 211, 238, 0.18);
+      --text: #ecfeff; --muted: #80afc2;
+      --accent: #22d3ee; --accent-fg: #032129;
+      --secondary: #fb7185; --secondary-fg: #2b0611;
+      --shadow-card: 0 0 18px rgba(34, 211, 238, 0.12);
+      --shadow-dock: 0 0 26px rgba(34, 211, 238, 0.2);
+      --glow-accent: 0 0 16px rgba(34, 211, 238, 0.45);
+      --glow-secondary: 0 0 14px rgba(251, 113, 133, 0.42);
+      --text-glow: 0 0 8px rgba(34, 211, 238, 0.45);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP SHOWROOM HEADER -->
+  <header class="studio-header">
+    <div class="studio-header-inner">
+      <div class="brand-title">
+        <div class="brand-logo">S</div>
+        <div>
+          <h1>SLATE — 18 Cyber Neon &amp; Aurora Themes</h1>
+          <p>Luminous HUD &amp; Aurora Design System • Preserved across Light &amp; Dark Modes</p>
+        </div>
+      </div>
+
+      <div class="studio-controls">
+        <div class="pill-group" id="global-mode-group">
+          <button class="pill-btn active" data-global-mode="dark">🌙 All Dark</button>
+          <button class="pill-btn" data-global-mode="light">☀️ All Light</button>
+        </div>
+
+        <button class="copy-prompt-btn" id="copy-ai-prompt">
+          <span>📋</span> Copy AI Studio Prompt
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="studio-main">
+
+    <!-- LEFT: 18 THEMES GALLERY -->
+    <section>
+      <div class="filter-bar">
+        <div class="pill-group" id="category-filter">
+          <button class="pill-btn active" data-cat="all">All (18)</button>
+          <button class="pill-btn" data-cat="cyber">Cyber &amp; HUD</button>
+          <button class="pill-btn" data-cat="aurora">Aurora &amp; Prism</button>
+          <button class="pill-btn" data-cat="nebula">Nebula &amp; Neon</button>
+          <button class="pill-btn" data-cat="solar">Solar &amp; Reactor</button>
+        </div>
+        <span class="theme-count" id="visible-count">Showing 18 design themes</span>
+      </div>
+
+      <div class="themes-grid" id="themes-grid">
+        <!-- Populated cleanly via JS -->
+      </div>
+    </section>
+
+    <!-- RIGHT: STICKY INTERACTIVE PHONE PREVIEW -->
+    <aside class="preview-column">
+      <div class="phone-toolbar-controls">
+        <div class="preview-title-row">
+          <div>
+            <div style="font-size:11px; color:var(--studio-muted);">Active Live Preview</div>
+            <div class="preview-theme-name" id="active-theme-title">Cyber Neon HUD</div>
+          </div>
+
+          <div class="pill-group" id="phone-mode-toggle">
+            <button class="pill-btn" data-phone-mode="light">☀️ Light</button>
+            <button class="pill-btn active" data-phone-mode="dark">🌙 Dark</button>
+          </div>
+        </div>
+
+        <div class="screen-tabs" id="screen-tabs">
+          <button class="screen-tab active" data-screen="home">Files Home</button>
+          <button class="screen-tab" data-screen="settings">Settings (Themes)</button>
+        </div>
+      </div>
+
+      <!-- PHONE HARDWARE FRAME -->
+      <div class="phone-bezel">
+        <div class="phone-screen" id="live-phone" data-theme="cyber-hud" data-mode="dark">
+          <!-- Status Bar -->
+          <div class="status-bar">
+            <span>12:25</span>
+            <div class="status-icons">
+              <span>5G</span>
+              <span>▲</span>
+              <span>🔋 78%</span>
+            </div>
+          </div>
+
+          <!-- Dynamic Screen Content -->
+          <div class="app-viewport" id="phone-viewport">
+            <!-- Screen rendered by JS -->
+          </div>
+
+          <!-- Android Bottom Indicator -->
+          <div class="android-nav-bar">
+            <div class="android-pill"></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+  </main>
+
+  <!-- AI STUDIO IMPLEMENTATION BLUEPRINT -->
+  <section class="blueprint-section" id="ai-studio-spec">
+    <div class="blueprint-card">
+      <div>
+        <h2>🤖 Technical Spec for Google AI Studio (SLATE App)</h2>
+        <p style="margin-bottom:10px;">
+          All <strong>18 App Design Themes</strong> follow the <strong>Cyber Neon HUD &amp; Midnight Aurora</strong> design language. Crucial rule: <strong>Both Light Mode and Dark Mode must preserve each theme's luminous identity</strong>—never fall back to flat white/gray boxes in Light Mode!
+        </p>
+        <ul>
+          <li><strong>Atmospheric Aura Backdrops:</strong> Every theme uses multi-layered radial/linear gradients (<code>--bg</code>) in both Light and Dark modes (crystal tinted luminous wash in Light; deep cosmic obsidian wash in Dark).</li>
+          <li><strong>Frosted Glass &amp; Tinted Glow Borders:</strong> Cards, filter pills, and the floating navigation dock use translucent surfaces (<code>backdrop-filter: blur(16px)</code>) paired with accent-tinted borders and colored ambient glow shadows (<code>--shadow-card</code>, <code>--glow-accent</code>).</li>
+          <li><strong>Dual-Accent Luminous System:</strong> Folder badges, active navigation indicators, active chips, and the floating <code>+</code> FAB use the theme's Primary + Secondary neon/aurora pair with matching glow shadows.</li>
+          <li><strong>Theme Registry Integration:</strong> Map all 18 themes directly into SLATE's <code>Settings -&gt; Appearance &amp; Colors</code> grid with live Light/Dark/System switching and optional custom swatch overrides.</li>
+        </ul>
+      </div>
+
+      <div>
+        <h2>📦 Exportable Theme Token Schema (Light + Dark)</h2>
+        <pre class="spec-code" id="json-spec-preview"></pre>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    /* ========================================================================
+       18 CYBER NEON HUD & MIDNIGHT AURORA THEME REGISTRY
+       ======================================================================== */
+    const THEMES = [
+      {
+        id: "cyber-hud",
+        name: "Cyber Neon HUD",
+        badge: "Sci-Fi Glow",
+        category: "cyber",
+        desc: "Electric cyan & hot magenta HUD with luminous borders & tech-chamfered dock.",
+        swatches: ["#00f0ff", "#ff2e93", "#060816"]
+      },
+      {
+        id: "midnight-aurora",
+        name: "Midnight Aurora",
+        badge: "Northern Lights",
+        category: "aurora",
+        desc: "Emerald green & cosmos indigo northern lights aura with silky pill dock.",
+        swatches: ["#34d399", "#818cf8", "#060c18"]
+      },
+      {
+        id: "quantum-violet",
+        name: "Quantum Violet",
+        badge: "Plasma Nebula",
+        category: "nebula",
+        desc: "Ultraviolet & electric rose plasma glow with frosted rounded glass cards.",
+        swatches: ["#a855f7", "#f472b6", "#0b0718"]
+      },
+      {
+        id: "solaris-nova",
+        name: "Solaris Nova",
+        badge: "Radiant Flare",
+        category: "solar",
+        desc: "Warm solar amber & crimson flare aura with luminous beveled card depth.",
+        swatches: ["#fbbf24", "#fb7185", "#120906"]
+      },
+      {
+        id: "hyper-cobalt",
+        name: "Hyper Cobalt",
+        badge: "Orbital Deck",
+        category: "cyber",
+        desc: "Sapphire blue & ice cyan orbital glow with floating frosted pill dock.",
+        swatches: ["#3b82f6", "#22d3ee", "#040919"]
+      },
+      {
+        id: "crimson-matrix",
+        name: "Crimson Matrix",
+        badge: "Tactical HUD",
+        category: "cyber",
+        desc: "Laser crimson & amber orange tactical HUD with sharp glowing 9px geometry.",
+        swatches: ["#ff2a54", "#fb923c", "#110509"]
+      },
+      {
+        id: "bio-jade",
+        name: "Bio-Luminescent Jade",
+        badge: "Deep Ocean",
+        category: "aurora",
+        desc: "Glowing seafoam jade & neon lime spark with fluid 20px aurora contours.",
+        swatches: ["#2dd4bf", "#a3e635", "#041212"]
+      },
+      {
+        id: "synthwave-sunset",
+        name: "Synthwave Sunset",
+        badge: "Vapor Glow",
+        category: "nebula",
+        desc: "Sunset coral & arcade purple horizon aura with luminous retro-future cards.",
+        swatches: ["#ff6b35", "#e879f9", "#12081c"]
+      },
+      {
+        id: "arctic-prism",
+        name: "Arctic Prism",
+        badge: "Crystal Glass",
+        category: "aurora",
+        desc: "Diamond-frost cyan & pearl indigo prism glass with 20px frosted blur.",
+        swatches: ["#38bdf8", "#818cf8", "#07111e"]
+      },
+      {
+        id: "emerald-cybergrid",
+        name: "Emerald Cybergrid",
+        badge: "Terminal HUD",
+        category: "cyber",
+        desc: "Matrix emerald & electric teal glow with crisp monospace HUD headers.",
+        swatches: ["#10b981", "#22d3ee", "#030d08"]
+      },
+      {
+        id: "sakura-neon",
+        name: "Sakura Neon",
+        badge: "Tokyo Night",
+        category: "nebula",
+        desc: "Neon cherry blossom pink & sky cyan street-glow with airy rounded curves.",
+        swatches: ["#ff4d94", "#38bdf8", "#120814"]
+      },
+      {
+        id: "cosmic-indigo",
+        name: "Cosmic Indigo",
+        badge: "Celestial",
+        category: "aurora",
+        desc: "Deep starlight indigo & warm golden nebula aura with balanced glow dock.",
+        swatches: ["#818cf8", "#fcd34d", "#060718"]
+      },
+      {
+        id: "plasma-lime",
+        name: "Plasma Lime",
+        badge: "Volt Cyber",
+        category: "cyber",
+        desc: "Electric volt green & ultraviolet dual energy glow with dynamic card bevels.",
+        swatches: ["#a3e635", "#c084fc", "#080c07"]
+      },
+      {
+        id: "obsidian-frost",
+        name: "Obsidian Frost",
+        badge: "Stealth Luxe",
+        category: "aurora",
+        desc: "Platinum silver & ice-blue spotlight aura with sleek metallic glass borders.",
+        swatches: ["#e2e8f0", "#38bdf8", "#07080c"]
+      },
+      {
+        id: "amber-reactor",
+        name: "Amber Reactor",
+        badge: "Mech HUD",
+        category: "solar",
+        desc: "Molten reactor orange & cyan core glow with sharp precision HUD frames.",
+        swatches: ["#ff7b00", "#00e5ff", "#100b07"]
+      },
+      {
+        id: "aether-rose",
+        name: "Aether Rose",
+        badge: "Dreamy Glow",
+        category: "nebula",
+        desc: "Rose quartz & mint aurora luminescence with plush frosted pill navigation.",
+        swatches: ["#fb7185", "#2dd4bf", "#140912"]
+      },
+      {
+        id: "electric-orchid",
+        name: "Electric Orchid",
+        badge: "Holo Prism",
+        category: "nebula",
+        desc: "Holographic orchid magenta & cobalt prism glow with vibrant gradient depth.",
+        swatches: ["#e879f9", "#60a5fa", "#0f071a"]
+      },
+      {
+        id: "deep-horizon",
+        name: "Deep Horizon",
+        badge: "Dual Aurora",
+        category: "solar",
+        desc: "Luminous turquoise teal & coral dawn horizon glow for crystal clarity.",
+        swatches: ["#22d3ee", "#fb7185", "#051017"]
+      }
+    ];
+
+    /* ========================================================================
+       APP STATE
+       ======================================================================== */
+    let activeThemeId = "cyber-hud";
+    let phoneMode = "dark";
+    let globalGalleryMode = "dark"; // 'dark' | 'light'
+    let activeCategory = "all";
+    let activeScreen = "home"; // 'home' | 'settings'
+
+    const themesGridEl = document.getElementById("themes-grid");
+    const livePhoneEl = document.getElementById("live-phone");
+    const phoneViewportEl = document.getElementById("phone-viewport");
+    const activeThemeTitleEl = document.getElementById("active-theme-title");
+    const visibleCountEl = document.getElementById("visible-count");
+
+    /* ========================================================================
+       RENDER 18 GALLERY CARDS
+       ======================================================================== */
+    function renderGallery() {
+      const filtered = THEMES.filter(t => activeCategory === "all" || t.category === activeCategory);
+      visibleCountEl.textContent = `Showing ${filtered.length} luminous theme${filtered.length > 1 ? 's' : ''}`;
+
+      themesGridEl.innerHTML = filtered.map(theme => {
+        const isActive = theme.id === activeThemeId;
+
+        return `
+          <article class="gallery-card ${isActive ? 'active' : ''}" onclick="selectTheme('${theme.id}')">
+            <div class="mini-app-frame" data-theme="${theme.id}" data-mode="${globalGalleryMode}">
+              <div>
+                <div class="mini-top">
+                  <span>Files</span>
+                  <span style="font-size:9px; opacity:0.8;">⌕ ⊞ ⇅</span>
+                </div>
+                <div class="mini-chips">
+                  <span class="mini-chip on">All</span>
+                  <span class="mini-chip">Recent</span>
+                  <span class="mini-chip">Starred</span>
+                </div>
+                <div class="mini-grid">
+                  <div class="mini-tile"><span class="mini-folder-dot"></span>chemistry</div>
+                  <div class="mini-tile"><span class="mini-folder-dot" style="background:var(--secondary); box-shadow:var(--glow-secondary);"></span>physics</div>
+                </div>
+                <div class="mini-doc">
+                  <div class="mini-doc-lines">
+                    <div class="mini-line"></div>
+                    <div class="mini-line sub"></div>
+                  </div>
+                  <div class="mini-fab">+</div>
+                </div>
+              </div>
+              <div class="mini-dock">
+                <span class="mini-nav-dot on"></span>
+                <span class="mini-nav-dot"></span>
+                <span class="mini-nav-dot"></span>
+                <span class="mini-nav-dot"></span>
+              </div>
+            </div>
+
+            <div class="card-meta">
+              <div class="card-meta-top">
+                <h3>${theme.name}</h3>
+                <span class="card-badge">${theme.badge}</span>
+              </div>
+              <p>${theme.desc}</p>
+              <div class="card-swatches">
+                <div class="swatch-dots">
+                  ${theme.swatches.map(c => `<span class="swatch-dot" style="background:${c}"></span>`).join("")}
+                </div>
+                <span class="card-mode-tag">${globalGalleryMode.toUpperCase()}</span>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    /* ========================================================================
+       RENDER LIVE PHONE SCREENS (Files Home & Settings)
+       ======================================================================== */
+    function renderPhoneScreen() {
+      const themeObj = THEMES.find(t => t.id === activeThemeId);
+      activeThemeTitleEl.textContent = `${themeObj.name} (${themeObj.badge})`;
+      livePhoneEl.setAttribute("data-theme", activeThemeId);
+      livePhoneEl.setAttribute("data-mode", phoneMode);
+
+      if (activeScreen === "home") {
+        phoneViewportEl.innerHTML = `
+          <div style="flex:1; overflow-y:auto; position:relative;">
+            <div class="slate-topbar">
+              <h2>Files</h2>
+              <div class="topbar-actions">
+                <span class="icon-btn-sm">🔍</span>
+                <span class="icon-btn-sm">☰</span>
+                <span class="icon-btn-sm">⇅</span>
+                <span class="icon-btn-sm">☑</span>
+              </div>
+            </div>
+
+            <div class="filter-pills">
+              <span class="filter-pill active">All</span>
+              <span class="filter-pill">Opened This Week</span>
+              <span class="filter-pill">Favorites</span>
+              <span class="filter-pill">Large Files</span>
+            </div>
+
+            <div class="section-label"><span>Folders (4)</span></div>
+            <div class="folders-grid">
+              <div class="folder-card">
+                <div class="folder-left"><span class="folder-badge">📁</span><span class="folder-name">1</span></div>
+                <span class="dots-icon">⋮</span>
+              </div>
+              <div class="folder-card">
+                <div class="folder-left"><span class="folder-badge alt">📁</span><span class="folder-name">chemistry</span></div>
+                <span class="dots-icon">⋮</span>
+              </div>
+              <div class="folder-card">
+                <div class="folder-left"><span class="folder-badge">📁</span><span class="folder-name">hello</span></div>
+                <span class="dots-icon">⋮</span>
+              </div>
+              <div class="folder-card">
+                <div class="folder-left"><span class="folder-badge alt">📁</span><span class="folder-name">physics</span></div>
+                <span class="dots-icon">⋮</span>
+              </div>
+            </div>
+
+            <div class="section-label"><span>Documents (2)</span></div>
+            <div class="docs-grid">
+              <div class="doc-card">
+                <div class="doc-thumb">
+                  <span class="doc-star">★</span>
+                  <div style="font-weight:800; font-size:8px; color:#0f172a;">অধ্যায় ৮ • জীববিজ্ঞান</div>
+                  <div style="font-size:6.5px; color:#475569;">টিস্যু ও টিস্যুতন্ত্র (ভাজক ও স্থায়ী টিস্যু)</div>
+                  <div style="height:1px; background:#cbd5e1; margin:3px 0;"></div>
+                  <div style="font-size:6px; line-height:1.4; color:#334155;">
+                    উৎপত্তি ও গঠনের দিক থেকে একই ধরনের কোষগুচ্ছকে টিস্যু বলে। ভাজক টিস্যুর কোষগুলো সর্বদা বিভাজনক্ষম...
+                  </div>
+                  <div style="margin-top:auto; font-size:6px; background:#e2e8f0; padding:2px 4px; border-radius:3px;">
+                    ✓ বোর্ড স্পেশাল নোটস
+                  </div>
+                </div>
+                <div class="doc-meta">
+                  <div>
+                    <div class="doc-title">Biology_Ch8_Tissue</div>
+                    <div class="doc-sub">587 pages • 164.3 MB</div>
+                  </div>
+                  <span class="dots-icon">⋮</span>
+                </div>
+              </div>
+
+              <div class="doc-card">
+                <div class="doc-thumb tint-scan">
+                  <span class="doc-star">★</span>
+                  <div style="font-weight:800; font-size:7.5px;">SCAN NOTE 04</div>
+                  <div style="font-size:6px; opacity:0.85;">Organic Chemistry Reactions</div>
+                  <div style="margin-top:8px; border:1px dashed rgba(20,83,45,0.45); padding:4px; border-radius:4px; font-size:6px;">
+                    R-CH=CH₂ + HBr → R-CH(Br)-CH₃
+                  </div>
+                </div>
+                <div class="doc-meta">
+                  <div>
+                    <div class="doc-title">DOC-20251016</div>
+                    <div class="doc-sub">585 pages • 142.1 MB</div>
+                  </div>
+                  <span class="dots-icon">⋮</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="slate-fab">+</div>
+
+          <nav class="slate-dock">
+            <div class="dock-item active"><span>⌂</span><span>Home</span></div>
+            <div class="dock-item"><span>◷</span><span>Recent</span></div>
+            <div class="dock-item"><span>☆</span><span>Favorites</span></div>
+            <div class="dock-item" onclick="switchScreen('settings')" style="cursor:pointer;"><span>⚙</span><span>Settings</span></div>
+          </nav>
+        `;
+      } else {
+        phoneViewportEl.innerHTML = `
+          <div style="flex:1; overflow-y:auto;">
+            <div class="slate-topbar">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span class="icon-btn-sm" onclick="switchScreen('home')" style="cursor:pointer;">←</span>
+                <h2 style="font-size:18px;">Appearance &amp; Colors</h2>
+              </div>
+            </div>
+
+            <div class="settings-view">
+              <div class="settings-box">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <span style="font-size:12px; font-weight:700;">App Design Theme</span>
+                  <span style="font-size:10px; color:var(--accent); font-weight:700;">18 Styles</span>
+                </div>
+                <div class="settings-theme-mini-grid">
+                  ${THEMES.slice(0, 8).map(t => `
+                    <div class="settings-theme-chip ${t.id === activeThemeId ? 'active' : ''}" onclick="selectTheme('${t.id}')">
+                      <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${t.name}</span>
+                      <span style="width:10px; height:10px; border-radius:50%; background:${t.swatches[0]}; flex-shrink:0;"></span>
+                    </div>
+                  `).join("")}
+                </div>
+                <div style="font-size:10px; color:var(--muted); text-align:center;">
+                  Select any of the 18 themes from the left gallery ←
+                </div>
+              </div>
+
+              <div class="settings-box">
+                <div style="font-size:12px; font-weight:700;">Theme Mode (Preserves Theme Glow)</div>
+                <div class="mode-seg">
+                  <div class="mode-seg-btn ${phoneMode === 'light' ? 'active' : ''}" onclick="setPhoneMode('light')">☀️ Light</div>
+                  <div class="mode-seg-btn ${phoneMode === 'dark' ? 'active' : ''}" onclick="setPhoneMode('dark')">🌙 Dark</div>
+                  <div class="mode-seg-btn" onclick="setPhoneMode(phoneMode === 'dark' ? 'light' : 'dark')">⇄ Flip</div>
+                </div>
+              </div>
+
+              <div class="settings-box">
+                <div style="font-size:12px; font-weight:700;">Active Dual-Glow Palette</div>
+                <div class="palette-preview-row">
+                  <div class="palette-swatch-card">
+                    <span class="palette-swatch-circle" style="background:var(--accent); box-shadow:var(--glow-accent);"></span>
+                    <span>Primary</span>
+                  </div>
+                  <div class="palette-swatch-card">
+                    <span class="palette-swatch-circle" style="background:var(--secondary); box-shadow:var(--glow-secondary);"></span>
+                    <span>Secondary</span>
+                  </div>
+                  <div class="palette-swatch-card">
+                    <span class="palette-swatch-circle" style="background:var(--bg);"></span>
+                    <span>Aura Base</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <nav class="slate-dock">
+            <div class="dock-item" onclick="switchScreen('home')" style="cursor:pointer;"><span>⌂</span><span>Home</span></div>
+            <div class="dock-item"><span>◷</span><span>Recent</span></div>
+            <div class="dock-item"><span>☆</span><span>Favorites</span></div>
+            <div class="dock-item active"><span>⚙</span><span>Settings</span></div>
+          </nav>
+        `;
+      }
+    }
+
+    /* ========================================================================
+       INTERACTIVE HANDLERS
+       ======================================================================== */
+    window.selectTheme = function(id) {
+      activeThemeId = id;
+      renderGallery();
+      renderPhoneScreen();
+      updateJsonPreview();
+    };
+
+    window.setPhoneMode = function(mode, rerender = true) {
+      phoneMode = mode;
+      document.querySelectorAll("#phone-mode-toggle .pill-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.phoneMode === mode);
+      });
+      if (rerender) {
+        renderPhoneScreen();
+        updateJsonPreview();
+      }
+    };
+
+    window.switchScreen = function(screen) {
+      activeScreen = screen;
+      document.querySelectorAll("#screen-tabs .screen-tab").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.screen === screen);
+      });
+      renderPhoneScreen();
+    };
+
+    // Global Gallery Mode Buttons
+    document.querySelectorAll("#global-mode-group .pill-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        globalGalleryMode = btn.dataset.globalMode;
+        document.querySelectorAll("#global-mode-group .pill-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        setPhoneMode(globalGalleryMode, false);
+        renderGallery();
+        renderPhoneScreen();
+        updateJsonPreview();
+      });
+    });
+
+    // Category Filter Buttons
+    document.querySelectorAll("#category-filter .pill-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeCategory = btn.dataset.cat;
+        document.querySelectorAll("#category-filter .pill-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderGallery();
+      });
+    });
+
+    // Phone Mode Toggle
+    document.querySelectorAll("#phone-mode-toggle .pill-btn").forEach(btn => {
+      btn.addEventListener("click", () => setPhoneMode(btn.dataset.phoneMode));
+    });
+
+    // Phone Screen Tabs
+    document.querySelectorAll("#screen-tabs .screen-tab").forEach(btn => {
+      btn.addEventListener("click", () => switchScreen(btn.dataset.screen));
+    });
+
+    // Exportable Token JSON Preview (Reads Live CSS Vars for Active Mode)
+    function updateJsonPreview() {
+      const el = document.getElementById("live-phone");
+      const cs = getComputedStyle(el);
+      const t = THEMES.find(x => x.id === activeThemeId);
+      const sample = {
+        themeId: t.id,
+        name: t.name,
+        category: t.category,
+        previewingMode: phoneMode,
+        geometryTokens: {
+          cardRadius: cs.getPropertyValue("--radius-card").trim(),
+          buttonRadius: cs.getPropertyValue("--radius-btn").trim(),
+          pillRadius: cs.getPropertyValue("--radius-pill").trim(),
+          fabRadius: cs.getPropertyValue("--fab-radius").trim(),
+          dockRadius: cs.getPropertyValue("--dock-radius").trim(),
+          dockMargin: cs.getPropertyValue("--dock-margin").trim(),
+          backdropBlur: cs.getPropertyValue("--backdrop").trim()
+        },
+        luminousTokens: {
+          surface: cs.getPropertyValue("--surface").trim(),
+          surface2: cs.getPropertyValue("--surface-2").trim(),
+          border: cs.getPropertyValue("--border").trim(),
+          text: cs.getPropertyValue("--text").trim(),
+          accent: cs.getPropertyValue("--accent").trim(),
+          secondary: cs.getPropertyValue("--secondary").trim(),
+          glowAccent: cs.getPropertyValue("--glow-accent").trim(),
+          shadowCard: cs.getPropertyValue("--shadow-card").trim()
+        }
+      };
+      document.getElementById("json-spec-preview").textContent = JSON.stringify(sample, null, 2);
+    }
+
+    // Copy AI Studio Prompt Button
+    document.getElementById("copy-ai-prompt").addEventListener("click", () => {
+      const promptText = `Using the attached slate-cyber-aurora-themes.html file, upgrade the SLATE app's Settings -> Appearance & Colors system to include all 18 Cyber Neon HUD & Midnight Aurora style App Design Themes (cyber-hud, midnight-aurora, quantum-violet, solaris-nova, hyper-cobalt, crimson-matrix, bio-jade, synthwave-sunset, arctic-prism, emerald-cybergrid, sakura-neon, cosmic-indigo, plasma-lime, obsidian-frost, amber-reactor, aether-rose, electric-orchid, deep-horizon). Ensure BOTH Light Mode and Dark Mode preserve each theme's luminous aurora radial gradients, frosted glass surfaces, accent-tinted glowing borders, dual-accent glow shadows, and floating dock geometry exactly as defined in the CSS custom properties.`;
+
+      navigator.clipboard.writeText(promptText).then(() => {
+        const btn = document.getElementById("copy-ai-prompt");
+        const old = btn.innerHTML;
+        btn.innerHTML = "✅ Prompt Copied!";
+        setTimeout(() => { btn.innerHTML = old; }, 2200);
+      });
+    });
+
+    // Initial Render
+    renderGallery();
+    renderPhoneScreen();
+    updateJsonPreview();
+  </script>
+</body>
+</html>
