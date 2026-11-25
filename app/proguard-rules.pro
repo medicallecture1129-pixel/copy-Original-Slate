@@ -4,6 +4,7 @@
 -keep class com.example.NotePdfApp { *; }
 -keep class com.example.widget.NotePdfWidgetProvider { *; }
 -keep class com.example.overlay.** { *; }
+-keep class com.example.recording.** { *; }
 -keep class com.example.model.** { *; }
 -keep class com.example.sync.** { *; }
 -keep class com.example.data.local.** { *; }

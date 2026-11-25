@@ -316,6 +316,24 @@ interface AppStrings {
     val recordNoiseCancelledAudioLabel: String
     val startRecordingLabel: String
     val savingProgressTitle: String
+    val recTabVideoLabel: String
+    val recTabCameraSyncLabel: String
+    val recTabExtrasLabel: String
+    val recFpsQualityLabel: String
+    val recFollowZoomLabel: String
+    val recCountdownLabel: String
+    val recLaserSpotlightLabel: String
+    val recFacecamSourceLabel: String
+    val recAudioSourceLabel: String
+    val recWatermarkLabel: String
+    val recIntroCardLabel: String
+    val recAutoChaptersLabel: String
+    val recSyncOffsetLabel: String
+    val recSenderModeBtn: String
+    val recMyRecordingsBtn: String
+    val recAddChapterLabel: String
+    val recMuteMicLabel: String
+    val recUnmuteMicLabel: String
     val waveHeightLabel: String
     val customSizeLabel: String
     val openPowerPointWord: String
@@ -634,6 +652,24 @@ object BanglaStrings : AppStrings {
     override val recordNoiseCancelledAudioLabel = "নয়েজ-মুক্ত অডিও রেকর্ড করুন"
     override val startRecordingLabel = "রেকর্ডিং শুরু করুন"
     override val savingProgressTitle = "ফাইল সেভ হচ্ছে"
+    override val recTabVideoLabel = "ভিডিও"
+    override val recTabCameraSyncLabel = "ক্যামেরা ও সিঙ্ক"
+    override val recTabExtrasLabel = "ব্র্যান্ডিং ও চ্যাপ্টার"
+    override val recFpsQualityLabel = "ফ্রেম রেট ও কোয়ালিটি"
+    override val recFollowZoomLabel = "Zoom-Follow ক্যামেরা (জুম করলে ভিডিওতেও জুম হবে)"
+    override val recCountdownLabel = "৩-২-১ কাউন্টডাউন"
+    override val recLaserSpotlightLabel = "লেজার ও স্পটলাইট রেকর্ড করুন"
+    override val recFacecamSourceLabel = "ফেসক্যাম / এক্সটার্নাল ক্যামেরা (PiP)"
+    override val recAudioSourceLabel = "অডিও / মাইক সোর্স"
+    override val recWatermarkLabel = "ওয়াটারমার্ক (শিক্ষক/চ্যানেলের নাম)"
+    override val recIntroCardLabel = "শুরুতে ২ সেকেন্ডের ইন্ট্রো কার্ড"
+    override val recAutoChaptersLabel = "অটো পেজ চ্যাপ্টার ও টাইমস্ট্যাম্প (.txt/.srt)"
+    override val recSyncOffsetLabel = "০ms সিঙ্ক ক্যালিব্রেশন (Pen-to-AV Offset)"
+    override val recSenderModeBtn = "এই ডিভাইস Webcam/Mic বানান"
+    override val recMyRecordingsBtn = "আমার রেকর্ডিংসমূহ"
+    override val recAddChapterLabel = "চ্যাপ্টার"
+    override val recMuteMicLabel = "মিউট"
+    override val recUnmuteMicLabel = "আনমিউট"
     override val waveHeightLabel = "ঢেউয়ের উচ্চতা"
     override val customSizeLabel = "কাস্টম সাইজ"
     override val openPowerPointWord = "PowerPoint / Word খুলুন (.pptx, .ppt, .docx, .doc)"
@@ -951,6 +987,24 @@ object EnglishStrings : AppStrings {
     override val recordNoiseCancelledAudioLabel = "Record Noise-Cancelled Audio"
     override val startRecordingLabel = "Start Recording"
     override val savingProgressTitle = "Saving Document"
+    override val recTabVideoLabel = "Video"
+    override val recTabCameraSyncLabel = "Cam & Sync"
+    override val recTabExtrasLabel = "Extras"
+    override val recFpsQualityLabel = "Frame Rate & Quality"
+    override val recFollowZoomLabel = "Follow Viewport Zoom (Pan & Zoom in video)"
+    override val recCountdownLabel = "3-2-1 Pre-Roll Countdown"
+    override val recLaserSpotlightLabel = "Capture Laser Pointer & Spotlight"
+    override val recFacecamSourceLabel = "Facecam / External Camera (PiP)"
+    override val recAudioSourceLabel = "Audio / Mic Source"
+    override val recWatermarkLabel = "Corner Watermark (Name / Channel)"
+    override val recIntroCardLabel = "2s Intro Title Card"
+    override val recAutoChaptersLabel = "Auto Page Chapters & Captions (.txt/.srt)"
+    override val recSyncOffsetLabel = "0ms Sync Calibration (Pen-to-AV Offset)"
+    override val recSenderModeBtn = "Use Device as Webcam & Mic"
+    override val recMyRecordingsBtn = "My Recordings"
+    override val recAddChapterLabel = "Chapter"
+    override val recMuteMicLabel = "Mute"
+    override val recUnmuteMicLabel = "Unmute"
     override val waveHeightLabel = "Wave Height"
     override val customSizeLabel = "Custom Size"
     override val openPowerPointWord = "Open PowerPoint / Word (.pptx, .ppt, .docx, .doc)"

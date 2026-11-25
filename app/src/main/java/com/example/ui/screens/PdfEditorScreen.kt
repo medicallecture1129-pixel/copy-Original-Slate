@@ -34,6 +34,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -124,20 +125,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -165,12 +171,23 @@ import com.example.recording.CanvasClassRecorder
 import com.example.recording.ClassCanvasSnapshot
 import com.example.recording.ClassRecordingOutput
 import com.example.recording.ClassSplitPaneSnapshot
+import com.example.recording.FacecamSourceOption
+import com.example.recording.LocalFacecamCapturer
+import com.example.recording.PipCorner
+import com.example.recording.PipShape
 import com.example.recording.RecordingAspectRatio
+import com.example.recording.RecordingAudioSourceOption
+import com.example.recording.RecordingConfig
+import com.example.recording.RecordingLaserStroke
+import com.example.recording.RemoteCamMicReceiver
+import com.example.recording.SLATE_REMOTE_AV_PORT
 import com.example.ui.components.AnchoredToolOptionsPopup
 import com.example.ui.components.CamScannerFilesEditorDialog
 import com.example.ui.components.CameraScanScreen
 import com.example.ui.components.ClassRecordingSetupDialog
 import com.example.ui.components.ClassroomMiniToolsOverlay
+import com.example.ui.components.RecordingsLibraryDialog
+import com.example.ui.components.RemoteCamSenderDialog
 import com.example.ui.components.ColorPickerDialog
 import com.example.ui.components.ColorSwatchDot
 import com.example.ui.components.EditorCenterToolBar
@@ -989,17 +1006,60 @@ fun PdfEditorScreen(
     var showSearchBar by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
 
+    // Selection bounds + viewport tracking (declared ahead of recording snapshot for Zoom-Follow)
+    var currentSelectionBounds by remember { mutableStateOf<Rect?>(null) }
+    var canvasRootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var currentPageCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var floatingBarSize by remember { mutableStateOf(IntSize.Zero) }
+
+    // Per-pane Zoom & Pan state
+    var leftZoomScale by remember { mutableFloatStateOf(1f) }
+    var leftPanOffset by remember { mutableStateOf(Offset.Zero) }
+    var rightZoomScale by remember { mutableFloatStateOf(1f) }
+    var rightPanOffset by remember { mutableStateOf(Offset.Zero) }
+
+    val activeZoomScale = if (splitDoc != null && activeSplitPane == 1) rightZoomScale else leftZoomScale
+    fun resetActiveZoom() {
+        if (splitDoc != null && activeSplitPane == 1) {
+            rightZoomScale = 1f
+            rightPanOffset = Offset.Zero
+        } else {
+            leftZoomScale = 1f
+            leftPanOffset = Offset.Zero
+        }
+    }
+
     // Class & Canvas Video Recording State
     var showRecordingSetupDialog by remember { mutableStateOf(false) }
+    var showSenderModeDialog by remember { mutableStateOf(false) }
+    var showRecordingsLibraryDialog by remember { mutableStateOf(false) }
     var isClassRecording by remember { mutableStateOf(false) }
     var isClassRecordingPaused by remember { mutableStateOf(false) }
+    var isRecordingMicMuted by remember { mutableStateOf(false) }
+    var recordingMicLevelNorm by remember { mutableFloatStateOf(0f) }
+    var recordingCountdownSec by remember { mutableIntStateOf(0) }
     var recordingElapsedSec by remember { mutableLongStateOf(0L) }
-    var pendingRecordingRatio by remember { mutableStateOf(RecordingAspectRatio.RATIO_16_9) }
-    var pendingRecordingWithAudio by remember { mutableStateOf(true) }
+    var pendingRecordingConfig by remember { mutableStateOf(RecordingConfig()) }
     var activeLiveRecordingStroke by remember { mutableStateOf<Pair<Int, PageAnnotation>?>(null) }
     var activeLiveRecordingPane by remember { mutableIntStateOf(0) }
+    var activeRecordingLaserStrokes by remember { mutableStateOf<List<RecordingLaserStroke>>(emptyList()) }
+    var recordingSpotlightShadeFrac by remember { mutableStateOf<Float?>(null) }
     var finishedRecordingPrompt by remember { mutableStateOf<ClassRecordingOutput.Success?>(null) }
-    val classRecorder = remember(activeVm) { CanvasClassRecorder(context, activeVm.renderCache) }
+    var recordingCountdownJob by remember { mutableStateOf<Job?>(null) }
+
+    val classRecorder = remember(editorViewModel) { CanvasClassRecorder(context, editorViewModel.renderCache) }
+    val localFacecam = remember { LocalFacecamCapturer(context) }
+    val remoteCamReceiver = remember { RemoteCamMicReceiver() }
+    val remoteRttMs by remoteCamReceiver.measuredRttMs.collectAsStateWithLifecycle()
+    val remoteConnected by remoteCamReceiver.isConnected.collectAsStateWithLifecycle()
+    val remoteRecommendedSync by remoteCamReceiver.recommendedSyncOffsetMs.collectAsStateWithLifecycle()
+
+    LaunchedEffect(isClassRecording, remoteConnected, remoteRecommendedSync) {
+        if (isClassRecording && remoteConnected && pendingRecordingConfig.syncOffsetMs == 0L) {
+            classRecorder.setSyncOffsetMs(remoteRecommendedSync)
+        }
+    }
+
     val splitSecondSnapshot = if (splitDoc != null && secondaryVm != null) {
         collectSplitPaneSnapshot(
             vm = secondaryVm,
@@ -1020,6 +1080,8 @@ fun PdfEditorScreen(
     LaunchedEffect(primaryExplicitJumpTickRec, primaryPageIdxRec) {
         activeRecordingPageIndex = primaryPageIdxRec
     }
+    val recRootW = (canvasRootCoords?.size?.width?.toFloat() ?: 1080f).coerceAtLeast(100f)
+    val recRootH = (canvasRootCoords?.size?.height?.toFloat() ?: 1920f).coerceAtLeast(100f)
     val latestRecordingSnapshot by rememberUpdatedState(
         primaryDocRec?.let { d ->
             val src = primaryCleanRec?.takeIf { it.exists() } ?: File(d.filePath)
@@ -1032,42 +1094,125 @@ fun PdfEditorScreen(
                 nightMode = primaryNightRec,
                 pageAspectRatio = primaryRatiosRec.getOrNull(pIdx) ?: 0.707f,
                 activeStroke = if (activeLiveRecordingPane == 0) activeLiveRecordingStroke?.takeIf { it.first == pIdx }?.second else null,
-                splitSecondPane = splitSecondSnapshot
+                splitSecondPane = splitSecondSnapshot,
+                zoomScale = leftZoomScale,
+                panNormX = (leftPanOffset.x / recRootW).coerceIn(-1.5f, 1.5f),
+                panNormY = (leftPanOffset.y / recRootH).coerceIn(-1.5f, 1.5f),
+                laserStrokes = activeRecordingLaserStrokes,
+                laserColorArgb = laserColorArgb,
+                laserWidth = laserWidth,
+                laserPointOnly = laserPointOnly,
+                laserBlink = laserBlink,
+                spotlightShadeFrac = recordingSpotlightShadeFrac
             )
         }
     )
-    fun launchClassRecorder(ratio: RecordingAspectRatio, withAudio: Boolean) {
-        val started = classRecorder.start(
-            ratio = ratio,
-            withAudio = withAudio,
-            docName = doc?.name ?: "SLATE_Class",
-            snapshotProvider = { latestRecordingSnapshot }
-        )
-        if (started) {
-            recordingElapsedSec = 0L
-            isClassRecordingPaused = false
-            isClassRecording = true
-        } else {
-            scope.launch { snackbarHostState.showSnackbar("Unable to start class recording") }
+
+    fun startRecorderNow(cfg: RecordingConfig) {
+        if (isClassRecording || recordingCountdownJob?.isActive == true) return
+        pendingRecordingConfig = cfg
+        recordingCountdownJob = scope.launch {
+            try {
+                if (cfg.countdownSec > 0) {
+                    for (c in cfg.countdownSec downTo 1) {
+                        recordingCountdownSec = c
+                        delay(1000L)
+                    }
+                    recordingCountdownSec = 0
+                }
+
+                if (cfg.facecamSource == FacecamSourceOption.FRONT ||
+                    cfg.facecamSource == FacecamSourceOption.BACK ||
+                    cfg.facecamSource == FacecamSourceOption.USB_EXTERNAL
+                ) {
+                    localFacecam.start(lifecycleOwner, cfg.facecamSource) { errMsg ->
+                        scope.launch { snackbarHostState.showSnackbar(errMsg) }
+                    }
+                }
+                if ((cfg.facecamSource == FacecamSourceOption.REMOTE_DEVICE ||
+                        cfg.audioSource == RecordingAudioSourceOption.REMOTE_DEVICE_MIC) &&
+                    cfg.remoteHostIp.isNotBlank() && !remoteCamReceiver.isConnected.value
+                ) {
+                    remoteCamReceiver.connect(cfg.remoteHostIp, SLATE_REMOTE_AV_PORT)
+                }
+
+                val pipProvider: (() -> Bitmap?)? = when (cfg.facecamSource) {
+                    FacecamSourceOption.NONE -> null
+                    FacecamSourceOption.REMOTE_DEVICE -> ({ remoteCamReceiver.getLatestBitmapUnsafe() })
+                    else -> ({ localFacecam.getLatestBitmapUnsafe() })
+                }
+
+                val started = classRecorder.startWithConfig(
+                    config = cfg,
+                    docName = doc?.name ?: "SLATE_Class",
+                    snapshotProvider = { latestRecordingSnapshot },
+                    pipBitmapProvider = pipProvider,
+                    remoteReceiver = remoteCamReceiver
+                )
+                if (started) {
+                    recordingElapsedSec = 0L
+                    isClassRecordingPaused = false
+                    isRecordingMicMuted = false
+                    isClassRecording = true
+                } else {
+                    localFacecam.stop()
+                    snackbarHostState.showSnackbar("Unable to start class recording")
+                }
+            } finally {
+                recordingCountdownSec = 0
+                recordingCountdownJob = null
+            }
         }
     }
-    val recordAudioPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        launchClassRecorder(pendingRecordingRatio, pendingRecordingWithAudio && granted)
+
+    val recordPermsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        var cfg = pendingRecordingConfig
+        if (cfg.withAudio && cfg.audioSource != RecordingAudioSourceOption.REMOTE_DEVICE_MIC &&
+            grants[Manifest.permission.RECORD_AUDIO] != true
+        ) {
+            cfg = cfg.copy(audioSource = RecordingAudioSourceOption.NONE)
+        }
+        val needsCam = cfg.facecamSource == FacecamSourceOption.FRONT ||
+            cfg.facecamSource == FacecamSourceOption.BACK ||
+            cfg.facecamSource == FacecamSourceOption.USB_EXTERNAL
+        if (needsCam && grants[Manifest.permission.CAMERA] != true) {
+            cfg = cfg.copy(facecamSource = FacecamSourceOption.NONE)
+        }
+        startRecorderNow(cfg)
     }
-    fun startClassRecordingWithPermission(ratio: RecordingAspectRatio, withAudio: Boolean) {
-        pendingRecordingRatio = ratio
-        pendingRecordingWithAudio = withAudio
-        if (withAudio && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            recordAudioPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+
+    fun startClassRecordingWithPermission(cfg: RecordingConfig) {
+        pendingRecordingConfig = cfg
+        val missing = mutableListOf<String>()
+        val needsMic = cfg.audioSource == RecordingAudioSourceOption.INTERNAL_MIC ||
+            cfg.audioSource == RecordingAudioSourceOption.USB_WIRED_MIC
+        val needsCam = cfg.facecamSource == FacecamSourceOption.FRONT ||
+            cfg.facecamSource == FacecamSourceOption.BACK ||
+            cfg.facecamSource == FacecamSourceOption.USB_EXTERNAL
+        if (needsMic && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            missing.add(Manifest.permission.RECORD_AUDIO)
+        }
+        if (needsCam && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            missing.add(Manifest.permission.CAMERA)
+        }
+        if (missing.isNotEmpty()) {
+            recordPermsLauncher.launch(missing.toTypedArray())
         } else {
-            launchClassRecorder(ratio, withAudio)
+            startRecorderNow(cfg)
         }
     }
+
     fun stopAndSaveClassRecording() {
         val docName = doc?.name ?: "SLATE_Class"
         isClassRecording = false
         isClassRecordingPaused = false
+        isRecordingMicMuted = false
+        recordingMicLevelNorm = 0f
         activeLiveRecordingStroke = null
+        activeRecordingLaserStrokes = emptyList()
+        localFacecam.stop()
         scope.launch {
             when (val out = classRecorder.stopAndSave(docName)) {
                 is ClassRecordingOutput.Success -> {
@@ -1079,21 +1224,35 @@ fun PdfEditorScreen(
             }
         }
     }
+
     LaunchedEffect(isClassRecording, isClassRecordingPaused) {
+        var tick = 0
         while (isClassRecording) {
-            delay(1000L)
-            if (!isClassRecordingPaused) {
-                recordingElapsedSec += 1L
+            delay(100L)
+            recordingMicLevelNorm = classRecorder.currentMicLevelNorm
+            tick++
+            if (tick >= 10) {
+                tick = 0
+                if (!isClassRecordingPaused) {
+                    recordingElapsedSec += 1L
+                }
             }
         }
     }
-    DisposableEffect(classRecorder) {
+
+    DisposableEffect(editorViewModel) {
         onDispose {
+            recordingCountdownJob?.cancel()
+            recordingCountdownJob = null
+            recordingCountdownSec = 0
             if (isClassRecording) {
                 classRecorder.cancelDiscard()
             }
+            localFacecam.stop()
+            remoteCamReceiver.disconnect()
         }
     }
+
     var showColorPicker by remember { mutableStateOf(false) }
     var showImageSourceDialog by remember { mutableStateOf(false) }
     var showSignaturePicker by remember { mutableStateOf(false) }
@@ -1131,29 +1290,6 @@ fun PdfEditorScreen(
             editorViewModel.hasUnsavedChanges.value ||
             (secondaryVm?.hasUnsavedChanges?.value == true)
         if (anyUnsaved) pendingExitAction = action else action()
-    }
-
-    // Selection bounds + viewport tracking
-    var currentSelectionBounds by remember { mutableStateOf<Rect?>(null) }
-    var canvasRootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    var currentPageCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    var floatingBarSize by remember { mutableStateOf(IntSize.Zero) }
-
-    // Per-pane Zoom & Pan state
-    var leftZoomScale by remember { mutableFloatStateOf(1f) }
-    var leftPanOffset by remember { mutableStateOf(Offset.Zero) }
-    var rightZoomScale by remember { mutableFloatStateOf(1f) }
-    var rightPanOffset by remember { mutableStateOf(Offset.Zero) }
-
-    val activeZoomScale = if (splitDoc != null && activeSplitPane == 1) rightZoomScale else leftZoomScale
-    fun resetActiveZoom() {
-        if (splitDoc != null && activeSplitPane == 1) {
-            rightZoomScale = 1f
-            rightPanOffset = Offset.Zero
-        } else {
-            leftZoomScale = 1f
-            leftPanOffset = Offset.Zero
-        }
     }
 
     BackHandler {
@@ -1755,6 +1891,7 @@ fun PdfEditorScreen(
                                 },
                                 onTouchDownCanvas = { if (presentationMode) presentationDismissSubmenuTick++ },
                                 trackLiveStroke = isClassRecording,
+                                onLaserStrokesChanged = { activeRecordingLaserStrokes = it },
                                 onCloseSplitPane = null,
                                 modifier = Modifier.weight(leftWeight).fillMaxHeight()
                             )
@@ -2179,7 +2316,8 @@ fun PdfEditorScreen(
                                 showCalculator = toolCalculator,
                                 onCloseSpotlight = { toolSpotlight = false },
                                 onCloseTimer = { toolTimer = false },
-                                onCloseCalculator = { toolCalculator = false }
+                                onCloseCalculator = { toolCalculator = false },
+                                onSpotlightShadeChanged = { recordingSpotlightShadeFrac = it }
                             )
                         }
 
@@ -2200,6 +2338,102 @@ fun PdfEditorScreen(
                             modifier = Modifier.align(Alignment.TopCenter).then(statusBarMod).padding(top = 12.dp)
                         )
 
+                        // Live Facecam / External Camera / Remote Device PiP Preview during Recording
+                        if (isClassRecording && pendingRecordingConfig.facecamSource != FacecamSourceOption.NONE) {
+                            val localTick by localFacecam.previewTick.collectAsStateWithLifecycle()
+                            val remoteTick by remoteCamReceiver.previewTick.collectAsStateWithLifecycle()
+                            val pipBmp = remember(localTick, remoteTick, pendingRecordingConfig.facecamSource) {
+                                if (pendingRecordingConfig.facecamSource == FacecamSourceOption.REMOTE_DEVICE) {
+                                    remoteCamReceiver.getLatestBitmapUnsafe()
+                                } else {
+                                    localFacecam.getLatestBitmapUnsafe()
+                                }
+                            }
+                            val pipAlign = when (pendingRecordingConfig.pipCorner) {
+                                PipCorner.BOTTOM_RIGHT -> Alignment.BottomEnd
+                                PipCorner.BOTTOM_LEFT -> Alignment.BottomStart
+                                PipCorner.TOP_RIGHT -> Alignment.TopEnd
+                                PipCorner.TOP_LEFT -> Alignment.TopStart
+                            }
+                            val pipShapeClip = if (pendingRecordingConfig.pipShape == PipShape.CIRCLE) {
+                                CircleShape
+                            } else {
+                                RoundedCornerShape(14.dp)
+                            }
+                            Surface(
+                                shape = pipShapeClip,
+                                color = Color(0xFF0F172A),
+                                border = BorderStroke(2.dp, Color.White.copy(alpha = 0.9f)),
+                                shadowElevation = 10.dp,
+                                modifier = Modifier
+                                    .align(pipAlign)
+                                    .padding(16.dp)
+                                    .size(
+                                        width = 96.dp,
+                                        height = if (pendingRecordingConfig.pipShape == PipShape.CIRCLE) 96.dp else 74.dp
+                                    )
+                            ) {
+                                if (pipBmp != null && !pipBmp.isRecycled) {
+                                    Image(
+                                        bitmap = pipBmp.asImageBitmap(),
+                                        contentDescription = "Facecam PiP",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize().clip(pipShapeClip)
+                                    )
+                                } else {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Icon(AppIcons.Videocam, contentDescription = null, tint = Color.White.copy(alpha = 0.6f))
+                                    }
+                                }
+                            }
+                        }
+
+                        // 3-2-1 Countdown Overlay
+                        if (recordingCountdownSec > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color(0x88000000))
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) {},
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = slateTheme.accent,
+                                        shadowElevation = 16.dp,
+                                        modifier = Modifier.size(110.dp)
+                                    ) {
+                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = "$recordingCountdownSec",
+                                                color = Color.White,
+                                                fontSize = 48.sp,
+                                                fontWeight = FontWeight.ExtraBold
+                                            )
+                                        }
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            recordingCountdownJob?.cancel()
+                                            recordingCountdownJob = null
+                                            recordingCountdownSec = 0
+                                        },
+                                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)),
+                                        shape = RoundedCornerShape(20.dp)
+                                    ) {
+                                        Text("Cancel", color = Color.White)
+                                    }
+                                }
+                            }
+                        }
+
                         if (isClassRecording) {
                             val mins = recordingElapsedSec / 60L
                             val secs = recordingElapsedSec % 60L
@@ -2216,7 +2450,9 @@ fun PdfEditorScreen(
                                     .padding(top = if (importProgressMessage != null) 72.dp else 10.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .horizontalScroll(rememberScrollState())
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
@@ -2232,6 +2468,79 @@ fun PdfEditorScreen(
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold
                                     )
+
+                                    if (pendingRecordingConfig.withAudio) {
+                                        // Live VU Level Bar
+                                        Box(
+                                            modifier = Modifier
+                                                .width(30.dp)
+                                                .height(6.dp)
+                                                .clip(RoundedCornerShape(3.dp))
+                                                .background(slateTheme.solidSurface2)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxHeight()
+                                                    .fillMaxWidth(
+                                                        if (isRecordingMicMuted || isClassRecordingPaused) 0f
+                                                        else recordingMicLevelNorm.coerceIn(0.08f, 1f)
+                                                    )
+                                                    .background(
+                                                        if (recordingMicLevelNorm > 0.72f) Color(0xFFEF4444) else Color(0xFF22C55E)
+                                                    )
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                val nextMuted = !isRecordingMicMuted
+                                                isRecordingMicMuted = nextMuted
+                                                classRecorder.setMicMuted(nextMuted)
+                                            },
+                                            modifier = Modifier.size(28.dp)
+                                        ) {
+                                            Icon(
+                                                if (isRecordingMicMuted) AppIcons.MicOff else AppIcons.Mic,
+                                                contentDescription = if (isRecordingMicMuted) s.recUnmuteMicLabel else s.recMuteMicLabel,
+                                                tint = if (isRecordingMicMuted) Color(0xFFEF4444) else slateTheme.text,
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                        }
+                                    }
+
+                                    if (remoteConnected) {
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = Color(0x2216A34A)
+                                        ) {
+                                            Text(
+                                                "0ms Sync (${remoteRttMs}ms)",
+                                                color = Color(0xFF16A34A),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+
+                                    if (pendingRecordingConfig.autoChaptersEnabled) {
+                                        Surface(
+                                            onClick = {
+                                                classRecorder.addChapterMarker("Bookmark (Page ${activeRecordingPageIndex + 1})")
+                                                scope.launch { snackbarHostState.showSnackbar("Chapter marker added at $timeStr") }
+                                            },
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = slateTheme.solidSurface2
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                            ) {
+                                                Icon(AppIcons.BookmarkAdd, contentDescription = null, tint = slateTheme.accent, modifier = Modifier.size(14.dp))
+                                                Text(s.recAddChapterLabel, style = MaterialTheme.typography.labelSmall, color = slateTheme.text)
+                                            }
+                                        }
+                                    }
+
                                     IconButton(
                                         onClick = {
                                             if (isClassRecordingPaused) {
@@ -2782,6 +3091,7 @@ fun PdfEditorScreen(
     // --- Dialog Wiring ---
     finishedRecordingPrompt?.let { recOut ->
         var recName by remember(recOut.displayName) { mutableStateOf("") }
+        val clipboard = LocalClipboardManager.current
         SlateAlertDialog(
             onDismissRequest = {
                 finishedRecordingPrompt = null
@@ -2790,7 +3100,7 @@ fun PdfEditorScreen(
             properties = DialogProperties(decorFitsSystemWindows = !isFullscreen),
             title = {
                 EnforceImmersiveStickyIfFullscreen(isFullscreen)
-                Text("Recording Saved")
+                Text("Recording Saved (${recOut.durationSec}s)")
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2803,6 +3113,44 @@ fun PdfEditorScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (recOut.chaptersText.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = slateTheme.solidSurface2,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Chapters (.txt & .srt saved)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                    TextButton(onClick = {
+                                        clipboard.setText(AnnotatedString(recOut.chaptersText))
+                                        scope.launch { snackbarHostState.showSnackbar("Chapters copied") }
+                                    }) { Text("Copy", style = MaterialTheme.typography.labelSmall) }
+                                }
+                                Text(
+                                    recOut.chaptersText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 4,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            finishedRecordingPrompt = null
+                            showRecordingsLibraryDialog = true
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(AppIcons.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Preview / Trim / Share in Library")
+                    }
                 }
             },
             confirmButton = {
@@ -2915,13 +3263,29 @@ fun PdfEditorScreen(
 
     if (showRecordingSetupDialog) {
         ClassRecordingSetupDialog(
-            initialRatio = pendingRecordingRatio,
-            initialWithAudio = pendingRecordingWithAudio,
+            initialConfig = pendingRecordingConfig,
+            remoteReceiver = remoteCamReceiver,
             isFullscreen = isFullscreen,
-            onStartRecording = { ratio, withAudio ->
-                startClassRecordingWithPermission(ratio, withAudio)
+            onStartRecording = { cfg ->
+                startClassRecordingWithPermission(cfg)
             },
+            onOpenSenderMode = { showSenderModeDialog = true },
+            onOpenRecordingsLibrary = { showRecordingsLibraryDialog = true },
             onDismiss = { showRecordingSetupDialog = false }
+        )
+    }
+
+    if (showSenderModeDialog) {
+        RemoteCamSenderDialog(
+            isFullscreen = isFullscreen,
+            onDismiss = { showSenderModeDialog = false }
+        )
+    }
+
+    if (showRecordingsLibraryDialog) {
+        RecordingsLibraryDialog(
+            isFullscreen = isFullscreen,
+            onDismiss = { showRecordingsLibraryDialog = false }
         )
     }
 
@@ -3603,6 +3967,7 @@ private fun EditorDocumentPane(
     onPageInteraction: (Int) -> Unit = {},
     onTouchDownCanvas: () -> Unit = {},
     trackLiveStroke: Boolean = false,
+    onLaserStrokesChanged: ((List<RecordingLaserStroke>) -> Unit)? = null,
     onCloseSplitPane: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
@@ -3926,6 +4291,7 @@ private fun EditorDocumentPane(
                     onSelectionBoundsChanged = onSelectionBoundsChanged,
                     onLiveStrokeChanged = onLiveStrokeChanged,
                     trackLiveStroke = trackLiveStroke,
+                    onLaserStrokesChanged = onLaserStrokesChanged,
                     onEraseByIds = { ids ->
                         onActivatePane()
                         onClearPopups()

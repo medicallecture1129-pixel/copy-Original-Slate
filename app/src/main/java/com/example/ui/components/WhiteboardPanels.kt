@@ -79,6 +79,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -953,6 +954,7 @@ fun ClassroomMiniToolsOverlay(
     onCloseSpotlight: () -> Unit,
     onCloseTimer: () -> Unit,
     onCloseCalculator: () -> Unit,
+    onSpotlightShadeChanged: ((Float?) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -963,6 +965,12 @@ fun ClassroomMiniToolsOverlay(
         // Spotlight Curtain / Reveal Shade
         if (showSpotlight) {
             var shadeYFrac by remember { mutableFloatStateOf(0.5f) }
+            LaunchedEffect(showSpotlight, shadeYFrac) {
+                onSpotlightShadeChanged?.invoke(shadeYFrac)
+            }
+            DisposableEffect(Unit) {
+                onDispose { onSpotlightShadeChanged?.invoke(null) }
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

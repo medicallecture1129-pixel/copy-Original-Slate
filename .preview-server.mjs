@@ -9,6 +9,7 @@ const PORT = Number(process.env.DEFAULT_APP_PORT || 3000);
 const HOST = '0.0.0.0';
 
 const APK_CANDIDATES = [
+  path.join(__dirname, '0_NotePDF.apk'),
   path.join(__dirname, 'SLATE.apk'),
   path.join(__dirname, '00_SLATE-NotePDF.apk'),
   path.join(__dirname, '00_APK', 'SLATE-NotePDF.apk'),
@@ -388,6 +389,7 @@ const server = http.createServer((req, res) => {
   }
 
   if (
+    urlPath === '/0_NotePDF.apk' ||
     urlPath === '/SLATE.apk' ||
     urlPath === '/SLATE-NotePDF.apk' ||
     urlPath === '/00_SLATE-NotePDF.apk' ||

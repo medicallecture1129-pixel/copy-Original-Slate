@@ -1428,4 +1428,45 @@ object AppIcons {
             }
         }
     }
+
+    val MicOff: ImageVector by lazy {
+        strokeVec("MicOff") {
+            strokePath(1.9f) {
+                moveTo(9f, 9f); verticalLineTo(12f)
+                arcTo(3f, 3f, 0f, false, false, 15f, 12f)
+                moveTo(9.5f, 5.2f); arcTo(3f, 3f, 0f, false, true, 15f, 6f); verticalLineTo(9.5f)
+                moveTo(5f, 12f); arcTo(7f, 7f, 0f, false, false, 16.5f, 17.3f)
+                moveTo(19f, 12f); arcTo(7f, 7f, 0f, false, true, 18.2f, 15.2f)
+                moveTo(12f, 19f); verticalLineTo(22f)
+                moveTo(8.5f, 22f); horizontalLineTo(15.5f)
+                moveTo(3f, 3f); lineTo(21f, 21f)
+            }
+        }
+    }
+
+    val Devices: ImageVector by lazy {
+        strokeVec("Devices") {
+            strokePath(1.9f) {
+                moveTo(4f, 6f); horizontalLineTo(18f); verticalLineTo(8f)
+                moveTo(4f, 6f); verticalLineTo(17f); horizontalLineTo(12f)
+                moveTo(2f, 17f); horizontalLineTo(12f)
+                moveTo(15f, 9f); horizontalLineTo(21f); verticalLineTo(20f); horizontalLineTo(15f); close()
+                moveTo(17.5f, 17.5f); horizontalLineTo(18.5f)
+            }
+        }
+    }
+
+    val Share: ImageVector by lazy {
+        strokeVec("Share") {
+            strokePath(1.9f) {
+                moveTo(8.6f, 13.5f); lineTo(15.4f, 17.5f)
+                moveTo(15.4f, 6.5f); lineTo(8.6f, 10.5f)
+            }
+            fillPath {
+                circleSubpath(18f, 5f, 2.5f)
+                circleSubpath(6f, 12f, 2.5f)
+                circleSubpath(18f, 19f, 2.5f)
+            }
+        }
+    }
 }

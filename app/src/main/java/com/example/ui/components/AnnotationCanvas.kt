@@ -255,6 +255,7 @@ fun InteractivePdfPageCanvas(
     onPageInteraction: ((Int) -> Unit)? = null,
     onTouchDownCanvas: (() -> Unit)? = null,
     trackLiveStroke: Boolean = false,
+    onLaserStrokesChanged: ((List<com.example.recording.RecordingLaserStroke>) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val textMeasurer = rememberTextMeasurer()
@@ -359,6 +360,8 @@ fun InteractivePdfPageCanvas(
     var laserFrameNowMs by remember { mutableLongStateOf(0L) }
     val curLaserFadeSec by rememberUpdatedState(laserFadeSec)
     val curLaserBlink by rememberUpdatedState(laserBlink)
+    val curOnLaserStrokesChanged by rememberUpdatedState(onLaserStrokesChanged)
+    val curTrackLiveStrokeForLaser by rememberUpdatedState(trackLiveStroke)
     LaunchedEffect(laserHasActive) {
         while (laserHasActive) {
             val now = System.currentTimeMillis()
@@ -368,11 +371,24 @@ fun InteractivePdfPageCanvas(
                 stroke.points.removeAll { now - it.timeMs > fadeMs }
             }
             laserStrokes.removeAll { it.points.isEmpty() }
+            if (curTrackLiveStrokeForLaser) {
+                curOnLaserStrokesChanged?.invoke(
+                    laserStrokes.map { st ->
+                        com.example.recording.RecordingLaserStroke(
+                            st.points.map { p -> com.example.recording.RecordingLaserPoint(p.pos.x, p.pos.y, p.timeMs) }
+                        )
+                    }
+                )
+            }
             if (laserStrokes.isEmpty()) {
                 laserHasActive = false
+                if (curTrackLiveStrokeForLaser) curOnLaserStrokesChanged?.invoke(emptyList())
                 break
             }
             delay(16L)
+        }
+        if (curTrackLiveStrokeForLaser && laserStrokes.isEmpty()) {
+            curOnLaserStrokesChanged?.invoke(emptyList())
         }
     }
 

@@ -128,6 +128,8 @@ import com.example.pdf.PdfRenderCache
 import com.example.ui.components.CreateBlankPdfDialog
 import com.example.ui.components.CreateOrEditFolderDialog
 import com.example.ui.components.ImageCropQueueDialog
+import com.example.ui.components.RecordingsLibraryDialog
+import com.example.ui.components.RemoteCamSenderDialog
 import com.example.ui.components.SetFolderLockPinDialog
 import com.example.ui.components.SmartImportOptionsDialog
 import com.example.ui.components.folderIconVector
@@ -259,6 +261,9 @@ fun HomeScreen(
     var showCreateFolder by remember { mutableStateOf(false) }
     var showCreateBlankPdf by remember { mutableStateOf(false) }
     var showSortMenu by remember { mutableStateOf(false) }
+    var showRecordingStudioMenu by remember { mutableStateOf(false) }
+    var showHomeSenderMode by remember { mutableStateOf(false) }
+    var showHomeRecordingsLibrary by remember { mutableStateOf(false) }
     var editingFolder by remember { mutableStateOf<FolderEntity?>(null) }
     var movingFolder by remember { mutableStateOf<FolderEntity?>(null) }
     var renamingDoc by remember { mutableStateOf<DocumentEntity?>(null) }
@@ -402,6 +407,29 @@ fun HomeScreen(
                                         val docs = allDocs
                                         duplicateGroups = docs.groupBy { "${it.sizeBytes}_${it.pageCount}" }.values.filter { it.size > 1 && it.first().sizeBytes > 0 }
                                     })
+                                }
+                            }
+                            Box {
+                                IconButton(onClick = { showRecordingStudioMenu = true }) {
+                                    Icon(AppIcons.Videocam, contentDescription = s.classRecordingLabel)
+                                }
+                                SlateDropdownMenu(expanded = showRecordingStudioMenu, onDismissRequest = { showRecordingStudioMenu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(s.recMyRecordingsBtn) },
+                                        leadingIcon = { Icon(AppIcons.Videocam, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                        onClick = {
+                                            showRecordingStudioMenu = false
+                                            showHomeRecordingsLibrary = true
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(s.recSenderModeBtn) },
+                                        leadingIcon = { Icon(AppIcons.Devices, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                        onClick = {
+                                            showRecordingStudioMenu = false
+                                            showHomeSenderMode = true
+                                        }
+                                    )
                                 }
                             }
                             IconButton(onClick = onOpenRecycleBin, modifier = Modifier.testTag("home_recycle_btn")) {
@@ -829,6 +857,20 @@ fun HomeScreen(
     }
 
     // Dialogs
+    if (showHomeSenderMode) {
+        RemoteCamSenderDialog(
+            isFullscreen = false,
+            onDismiss = { showHomeSenderMode = false }
+        )
+    }
+
+    if (showHomeRecordingsLibrary) {
+        RecordingsLibraryDialog(
+            isFullscreen = false,
+            onDismiss = { showHomeRecordingsLibrary = false }
+        )
+    }
+
     if (showCreateFolder) {
         CreateOrEditFolderDialog(
             title = s.newFolder,
