@@ -8,6 +8,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 
+import com.example.data.preferences.SlateUiFont
+
 val NotoSansBengaliFamily = FontFamily(
     Font(R.font.noto_sans_bengali, FontWeight.Normal),
     Font(R.font.noto_sans_bengali, FontWeight.Medium),
@@ -36,9 +38,22 @@ val JetBrainsMonoFamily = FontFamily(
 val NotePdfDisplayFamily = NotoSansBengaliFamily
 val NotePdfBodyFamily = NotoSansBengaliFamily
 
-fun buildNotePdfTypography(fontScale: Float = 1.0f, headingMono: Boolean = false): Typography {
+fun SlateUiFont.toFontFamily(): FontFamily = when (this) {
+    SlateUiFont.SYSTEM_BENGALI -> NotoSansBengaliFamily
+    SlateUiFont.HIND_SILIGURI -> HindSiliguriFamily
+    SlateUiFont.PLUS_JAKARTA -> PlusJakartaSansFamily
+    SlateUiFont.JETBRAINS_MONO -> JetBrainsMonoFamily
+    SlateUiFont.EDITORIAL_SERIF -> FontFamily.Serif
+}
+
+fun buildNotePdfTypography(
+    fontScale: Float = 1.0f,
+    headingMono: Boolean = false,
+    uiFont: SlateUiFont = SlateUiFont.SYSTEM_BENGALI
+): Typography {
     fun s(base: Float) = (base * fontScale).sp
-    val displayFamily = if (headingMono) JetBrainsMonoFamily else NotePdfDisplayFamily
+    val bodyFamily = uiFont.toFontFamily()
+    val displayFamily = if (headingMono || uiFont == SlateUiFont.JETBRAINS_MONO) JetBrainsMonoFamily else bodyFamily
     return Typography(
         headlineLarge = TextStyle(
             fontFamily = displayFamily,
@@ -71,37 +86,37 @@ fun buildNotePdfTypography(fontScale: Float = 1.0f, headingMono: Boolean = false
             lineHeight = s(20f)
         ),
         bodyLarge = TextStyle(
-            fontFamily = NotePdfBodyFamily,
+            fontFamily = bodyFamily,
             fontWeight = FontWeight.Normal,
             fontSize = s(15.5f),
             lineHeight = s(22f)
         ),
         bodyMedium = TextStyle(
-            fontFamily = NotePdfBodyFamily,
+            fontFamily = bodyFamily,
             fontWeight = FontWeight.Normal,
             fontSize = s(14f),
             lineHeight = s(20f)
         ),
         bodySmall = TextStyle(
-            fontFamily = NotePdfBodyFamily,
+            fontFamily = bodyFamily,
             fontWeight = FontWeight.Normal,
             fontSize = s(12.5f),
             lineHeight = s(17f)
         ),
         labelLarge = TextStyle(
-            fontFamily = NotePdfBodyFamily,
+            fontFamily = bodyFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = s(13.5f),
             lineHeight = s(18f)
         ),
         labelMedium = TextStyle(
-            fontFamily = NotePdfBodyFamily,
+            fontFamily = bodyFamily,
             fontWeight = FontWeight.Medium,
             fontSize = s(12f),
             lineHeight = s(16f)
         ),
         labelSmall = TextStyle(
-            fontFamily = JetBrainsMonoFamily,
+            fontFamily = if (uiFont == SlateUiFont.EDITORIAL_SERIF) FontFamily.Serif else JetBrainsMonoFamily,
             fontWeight = FontWeight.Medium,
             fontSize = s(11f),
             lineHeight = s(14f),

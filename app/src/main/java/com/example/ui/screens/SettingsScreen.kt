@@ -126,7 +126,8 @@ import kotlin.math.sin
 @Composable
 fun SettingsScreen(
     viewModel: MainViewModel,
-    onBack: (() -> Unit)? = null
+    onBack: (() -> Unit)? = null,
+    onOpenThemeStore: () -> Unit = {}
 ) {
     val s = LocalAppStrings.current
     val context = LocalContext.current
@@ -153,9 +154,12 @@ fun SettingsScreen(
     var selectedThemeCategory by remember { mutableStateOf(SlateThemeCategory.ALL) }
     var biometricErrorMsg by remember { mutableStateOf<String?>(null) }
 
-    val filteredThemes = remember(selectedThemeCategory) {
-        if (selectedThemeCategory == SlateThemeCategory.ALL) PresetSlateThemes
-        else PresetSlateThemes.filter { it.category == selectedThemeCategory }
+    val allThemes = remember(settings.customThemesJson) {
+        SettingsRepository.resolveAllSlateThemes(settings)
+    }
+    val filteredThemes = remember(selectedThemeCategory, allThemes) {
+        if (selectedThemeCategory == SlateThemeCategory.ALL) allThemes
+        else allThemes.filter { it.category == selectedThemeCategory }
     }
 
     val biometricStatus = remember(context) {
@@ -217,6 +221,39 @@ fun SettingsScreen(
             item {
                 val designSpec = LocalDesignTheme.current
                 SettingsCard("Appearance & Theme Studio") {
+                    Surface(
+                        onClick = onOpenThemeStore,
+                        shape = RoundedCornerShape(designSpec.cardRadiusDp),
+                        color = slateTheme.dockActiveBg,
+                        border = BorderStroke(1.5.dp, slateTheme.accent),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    "SLATE Theme & Icon Store",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = slateTheme.accent
+                                )
+                                Text(
+                                    "24+ Packs • ${settings.iconPack.label} • ${settings.uiFont.label} • ${settings.surfaceStyle.label}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = slateTheme.text,
+                                    maxLines = 2
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Button(onClick = onOpenThemeStore) {
+                                Text("Open Store")
+                            }
+                        }
+                    }
+
                     Text("Theme Mode", style = MaterialTheme.typography.labelMedium, color = slateTheme.text)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -280,10 +317,14 @@ fun SettingsScreen(
                     ) {
                         listOf(
                             SlateThemeCategory.ALL to s.themeCatAll,
+                            SlateThemeCategory.MINIMAL to "Minimal",
+                            SlateThemeCategory.AMOLED to "AMOLED",
+                            SlateThemeCategory.PAPER to "Paper",
                             SlateThemeCategory.CYBER to s.themeCatCyber,
                             SlateThemeCategory.AURORA to s.themeCatAurora,
                             SlateThemeCategory.NEBULA to s.themeCatNebula,
-                            SlateThemeCategory.SOLAR to s.themeCatSolar
+                            SlateThemeCategory.SOLAR to s.themeCatSolar,
+                            SlateThemeCategory.CUSTOM to "Custom"
                         ).forEach { (cat, label) ->
                             val active = selectedThemeCategory == cat
                             Surface(

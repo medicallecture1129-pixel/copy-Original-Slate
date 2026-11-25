@@ -258,6 +258,7 @@ fun PdfEditorScreen(
     mainViewModel: MainViewModel,
     onNavigateToDoc: (String, Int) -> Unit,
     onOpenSettings: () -> Unit = {},
+    onOpenThemeStore: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val s = LocalAppStrings.current
@@ -1591,6 +1592,11 @@ fun PdfEditorScreen(
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Theme & Icon Store") },
+                                            leadingIcon = { Icon(AppIcons.ColorLens, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                            onClick = { showMoreMenu = false; onOpenThemeStore() }
                                         )
                                         DropdownMenuItem(
                                             text = { Text(s.classRecordingLabel) },

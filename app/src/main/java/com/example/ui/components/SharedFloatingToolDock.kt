@@ -67,6 +67,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -76,13 +77,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.i18n.LocalAppStrings
 import com.example.data.preferences.SettingsRepository
+import com.example.data.preferences.SlateDockStyle
 import com.example.model.HighlighterMode
 import com.example.model.PenStyle
 import com.example.ui.theme.AppIcons
 import com.example.ui.theme.LocalDesignTheme
 import com.example.ui.theme.LocalSlateTheme
+import com.example.ui.theme.LocalThemeCustomization
 import com.example.ui.theme.SlateToolIconKind
 import com.example.ui.theme.SlateToolSvgIcon
+import com.example.ui.theme.ThemeSoundHapticEngine
+import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.toSlateToolIconKind
 import com.example.viewmodel.EditorTool
 import kotlin.math.hypot
@@ -214,13 +219,24 @@ fun SharedDockBarContent(
     contentPaddingDp: Dp = 6.dp
 ) {
     val slateTheme = LocalSlateTheme.current
+    val custom = LocalThemeCustomization.current
+    val view = LocalView.current
     val themeAccent = slateTheme.accent
     val themeOnAccent = slateTheme.accentFg
     val iconTint = slateTheme.text
     val mutedTint = slateTheme.muted
     val dangerTint = if (slateTheme.isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626)
-    val iconSize = (buttonSizeDp * 0.65f).coerceIn(15.dp, 22.dp)
-    val dotSize = (buttonSizeDp * 0.26f).coerceIn(7.dp, 9.dp)
+    val effectivePadDp = when (custom.dockStyle) {
+        SlateDockStyle.SLIM_RAIL -> (contentPaddingDp * 0.7f).coerceAtLeast(3.dp)
+        else -> contentPaddingDp
+    }
+    val effectiveBtnDp = when (custom.dockStyle) {
+        SlateDockStyle.SLIM_RAIL -> (buttonSizeDp - 2.dp).coerceAtLeast(24.dp)
+        else -> buttonSizeDp
+    }
+    val iconSize = (effectiveBtnDp * 0.65f).coerceIn(14.dp, 22.dp)
+    val dotSize = (effectiveBtnDp * 0.26f).coerceIn(7.dp, 9.dp)
+    fun tap() = ThemeSoundHapticEngine.playTap(view, custom.soundHaptic)
 
     @Composable
     fun Items() {
@@ -234,8 +250,8 @@ fun SharedDockBarContent(
         )
 
         IconButton(
-            onClick = onToggleOrientation,
-            modifier = Modifier.size(buttonSizeDp)
+            onClick = { tap(); onToggleOrientation() },
+            modifier = Modifier.size(effectiveBtnDp)
         ) {
             DockOrientationToggleGlyph(
                 isHorizontal = isHorizontal,
@@ -247,11 +263,11 @@ fun SharedDockBarContent(
         val penActive = editingEnabled && activeTool == EditorTool.PEN
         Box(contentAlignment = Alignment.BottomEnd) {
             Surface(
-                onClick = { onSelectOrToggleTool(EditorTool.PEN) },
+                onClick = { tap(); onSelectOrToggleTool(EditorTool.PEN) },
                 shape = RoundedCornerShape(9.dp),
                 color = if (penActive) slateTheme.dockActiveBg else Color.Transparent,
                 border = if (penActive) BorderStroke(1.8.dp, themeAccent) else null,
-                modifier = Modifier.size(buttonSizeDp)
+                modifier = Modifier.size(effectiveBtnDp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     SlateToolSvgIcon(
@@ -274,11 +290,11 @@ fun SharedDockBarContent(
         val hlActive = editingEnabled && activeTool == EditorTool.HIGHLIGHTER
         Box(contentAlignment = Alignment.BottomEnd) {
             Surface(
-                onClick = { onSelectOrToggleTool(EditorTool.HIGHLIGHTER) },
+                onClick = { tap(); onSelectOrToggleTool(EditorTool.HIGHLIGHTER) },
                 shape = RoundedCornerShape(9.dp),
                 color = if (hlActive) slateTheme.dockActiveBg else Color.Transparent,
                 border = if (hlActive) BorderStroke(1.8.dp, themeAccent) else null,
-                modifier = Modifier.size(buttonSizeDp)
+                modifier = Modifier.size(effectiveBtnDp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     SlateToolSvgIcon(
@@ -302,11 +318,11 @@ fun SharedDockBarContent(
             activeTool == EditorTool.ERASER_STROKE ||
             activeTool == EditorTool.ERASER_PIXEL
         Surface(
-            onClick = { onSelectOrToggleTool(EditorTool.ERASER) },
+            onClick = { tap(); onSelectOrToggleTool(EditorTool.ERASER) },
             shape = RoundedCornerShape(9.dp),
             color = if (editingEnabled && isEraserActive) slateTheme.dockActiveBg else Color.Transparent,
             border = if (editingEnabled && isEraserActive) BorderStroke(1.8.dp, themeAccent) else null,
-            modifier = Modifier.size(buttonSizeDp)
+            modifier = Modifier.size(effectiveBtnDp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 SlateToolSvgIcon(
@@ -321,11 +337,11 @@ fun SharedDockBarContent(
         val laserActive = editingEnabled && activeTool == EditorTool.LASER_POINTER
         Box(contentAlignment = Alignment.BottomEnd) {
             Surface(
-                onClick = { onSelectOrToggleTool(EditorTool.LASER_POINTER) },
+                onClick = { tap(); onSelectOrToggleTool(EditorTool.LASER_POINTER) },
                 shape = RoundedCornerShape(9.dp),
                 color = if (laserActive) slateTheme.dockActiveBg else Color.Transparent,
                 border = if (laserActive) BorderStroke(1.8.dp, themeAccent) else null,
-                modifier = Modifier.size(buttonSizeDp)
+                modifier = Modifier.size(effectiveBtnDp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     SlateToolSvgIcon(
@@ -357,35 +373,35 @@ fun SharedDockBarContent(
         }
 
         IconButton(
-            onClick = onUndo,
+            onClick = { tap(); onUndo() },
             enabled = canUndo,
-            modifier = Modifier.size(buttonSizeDp).alpha(if (canUndo) 1f else 0.45f)
+            modifier = Modifier.size(effectiveBtnDp).alpha(if (canUndo) 1f else 0.45f)
         ) {
-            Icon(AppIcons.Undo, contentDescription = "Undo", tint = iconTint, modifier = Modifier.size(iconSize * 0.85f))
+            ThemedIcon(AppIcons.Undo, contentDescription = "Undo", tint = iconTint, modifier = Modifier.size(iconSize * 0.85f))
         }
         IconButton(
-            onClick = onRedo,
+            onClick = { tap(); onRedo() },
             enabled = canRedo,
-            modifier = Modifier.size(buttonSizeDp).alpha(if (canRedo) 1f else 0.45f)
+            modifier = Modifier.size(effectiveBtnDp).alpha(if (canRedo) 1f else 0.45f)
         ) {
-            Icon(AppIcons.Redo, contentDescription = "Redo", tint = iconTint, modifier = Modifier.size(iconSize * 0.85f))
+            ThemedIcon(AppIcons.Redo, contentDescription = "Redo", tint = iconTint, modifier = Modifier.size(iconSize * 0.85f))
         }
         IconButton(
-            onClick = onClear,
-            modifier = Modifier.size(buttonSizeDp)
+            onClick = { tap(); onClear() },
+            modifier = Modifier.size(effectiveBtnDp)
         ) {
-            Icon(Icons.Default.Delete, contentDescription = "Clear", tint = dangerTint, modifier = Modifier.size(iconSize * 0.82f))
+            ThemedIcon(Icons.Default.Delete, contentDescription = "Clear", tint = dangerTint, modifier = Modifier.size(iconSize * 0.82f))
         }
 
         if (showPageArrows) {
             val canPrev = currentPageIndex > 0
             val canNext = currentPageIndex < pageCount - 1
             IconButton(
-                onClick = onPrevPage,
+                onClick = { tap(); onPrevPage() },
                 enabled = canPrev,
-                modifier = Modifier.size(buttonSizeDp).alpha(if (canPrev) 1f else 0.45f)
+                modifier = Modifier.size(effectiveBtnDp).alpha(if (canPrev) 1f else 0.45f)
             ) {
-                Icon(
+                ThemedIcon(
                     AppIcons.KeyboardArrowLeft,
                     contentDescription = "Prev Page",
                     tint = iconTint,
@@ -393,11 +409,11 @@ fun SharedDockBarContent(
                 )
             }
             IconButton(
-                onClick = onNextPage,
+                onClick = { tap(); onNextPage() },
                 enabled = canNext,
-                modifier = Modifier.size(buttonSizeDp).alpha(if (canNext) 1f else 0.45f)
+                modifier = Modifier.size(effectiveBtnDp).alpha(if (canNext) 1f else 0.45f)
             ) {
-                Icon(
+                ThemedIcon(
                     AppIcons.KeyboardArrowRight,
                     contentDescription = "Next Page",
                     tint = iconTint,
@@ -407,7 +423,7 @@ fun SharedDockBarContent(
         }
 
         Surface(
-            onClick = onToggleEditing,
+            onClick = { tap(); onToggleEditing() },
             shape = RoundedCornerShape(9.dp),
             color = if (editingEnabled) themeAccent else slateTheme.solidSurface2,
             border = BorderStroke(1.dp, if (editingEnabled) themeAccent else slateTheme.border)
@@ -415,17 +431,17 @@ fun SharedDockBarContent(
             Text(
                 text = if (editingEnabled) "ON" else "OFF",
                 color = if (editingEnabled) themeOnAccent else iconTint,
-                fontSize = if (buttonSizeDp < 28.dp) 9.sp else 10.sp,
+                fontSize = if (effectiveBtnDp < 28.dp) 9.sp else 10.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 softWrap = false,
-                modifier = Modifier.padding(horizontal = if (buttonSizeDp < 28.dp) 5.dp else 7.dp, vertical = 4.dp)
+                modifier = Modifier.padding(horizontal = if (effectiveBtnDp < 28.dp) 5.dp else 7.dp, vertical = 4.dp)
             )
         }
 
         IconButton(
-            onClick = onClose,
-            modifier = Modifier.size(buttonSizeDp)
+            onClick = { tap(); onClose() },
+            modifier = Modifier.size(effectiveBtnDp)
         ) {
             Icon(Icons.Default.Close, contentDescription = "Close", tint = dangerTint, modifier = Modifier.size(iconSize * 0.85f))
         }
@@ -433,7 +449,7 @@ fun SharedDockBarContent(
 
     if (isHorizontal) {
         Row(
-            modifier = Modifier.padding(horizontal = contentPaddingDp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = effectivePadDp, vertical = if (custom.dockStyle == SlateDockStyle.SLIM_RAIL) 3.dp else 5.dp),
             horizontalArrangement = Arrangement.spacedBy(spacingDp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -441,7 +457,7 @@ fun SharedDockBarContent(
         }
     } else {
         Column(
-            modifier = Modifier.padding(contentPaddingDp),
+            modifier = Modifier.padding(effectivePadDp),
             verticalArrangement = Arrangement.spacedBy(spacingDp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

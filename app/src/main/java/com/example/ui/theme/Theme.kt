@@ -89,9 +89,29 @@ import com.example.data.preferences.SlateThemePaletteColors
 import com.example.data.preferences.SlateThemePreset
 import com.example.data.preferences.SlateThemeRadii
 import com.example.data.preferences.ThemeMode
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.border
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.IntSize
+import com.example.data.preferences.SlateBgPattern
+import com.example.data.preferences.SlateDockStyle
+import com.example.data.preferences.SlateIconPack
+import com.example.data.preferences.SlateSoundHapticProfile
+import com.example.data.preferences.SlateSurfaceStyle
+import com.example.data.preferences.SlateToolIconStyle
+import com.example.data.preferences.SlateUiFont
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 @Immutable
@@ -111,26 +131,58 @@ data class DesignThemeSpec(
     val crispGridLines: Boolean = false
 )
 
-fun designThemeSpecFor(preset: SlateThemePreset): DesignThemeSpec {
-    val cardR = preset.radii.cardDp.coerceAtMost(24f)
-    val btnR = preset.radii.btnDp.coerceAtMost(18f)
-    val fabR = preset.radii.fabDp.coerceAtMost(28f)
-    val dockR = preset.radii.dockDp.coerceAtMost(28f)
-    val pillR = preset.radii.pillDp.coerceAtMost(999f)
+@Immutable
+data class ThemeCustomizationSpec(
+    val iconPack: SlateIconPack = SlateIconPack.MODERN_DUOTONE,
+    val toolIconStyle: SlateToolIconStyle = SlateToolIconStyle.REALISTIC_STUDIO,
+    val uiFont: SlateUiFont = SlateUiFont.SYSTEM_BENGALI,
+    val surfaceStyle: SlateSurfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
+    val bgPattern: SlateBgPattern = SlateBgPattern.NONE,
+    val dockStyle: SlateDockStyle = SlateDockStyle.FLOATING_PILL,
+    val soundHaptic: SlateSoundHapticProfile = SlateSoundHapticProfile.CRISP_TAP,
+    val cornerScale: Float = 1.0f,
+    val glassOpacity: Float = 0.84f,
+    val customWallpaperPath: String? = null,
+    val wallpaperDimAlpha: Float = 0.45f
+)
+
+val LocalThemeCustomization = staticCompositionLocalOf { ThemeCustomizationSpec() }
+
+fun designThemeSpecFor(
+    preset: SlateThemePreset,
+    cornerScale: Float = 1.0f,
+    dockStyle: SlateDockStyle = SlateDockStyle.FLOATING_PILL,
+    surfaceStyle: SlateSurfaceStyle = SlateSurfaceStyle.FROSTED_GLASS
+): DesignThemeSpec {
+    val scale = cornerScale.coerceIn(0.4f, 1.6f)
+    val cardR = (preset.radii.cardDp * scale).coerceIn(4f, 28f)
+    val btnR = (preset.radii.btnDp * scale).coerceIn(3f, 22f)
+    val fabR = (preset.radii.fabDp * scale).coerceIn(6f, 30f)
+    val baseDockR = when (dockStyle) {
+        SlateDockStyle.FLOATING_PILL -> (preset.radii.dockDp * scale).coerceIn(14f, 32f)
+        SlateDockStyle.SLIM_RAIL -> (preset.radii.dockDp * 0.72f * scale).coerceIn(8f, 20f)
+        SlateDockStyle.CLASSIC_BAR -> (8f * scale).coerceIn(4f, 14f)
+    }
+    val pillR = (preset.radii.pillDp * if (preset.radii.pillDp >= 900f) 1f else scale).coerceAtMost(999f)
+    val borderWidth = when (surfaceStyle) {
+        SlateSurfaceStyle.NEON_BORDER -> 1.5.dp
+        SlateSurfaceStyle.AMOLED_PURE -> 1.1.dp
+        else -> 1.dp
+    }
     return DesignThemeSpec(
         themeId = preset.id,
         cardRadiusDp = cardR.dp,
         smallRadiusDp = btnR.dp,
-        popupRadiusDp = (cardR + 2f).coerceAtMost(26f).dp,
-        toolbarRadiusDp = dockR.dp,
+        popupRadiusDp = (cardR + 2f).coerceAtMost(28f).dp,
+        toolbarRadiusDp = baseDockR.dp,
         fabRadiusDp = fabR.dp,
         pillRadiusDp = pillR.dp,
-        cardBorderWidthDp = 1.dp,
-        cardElevationDp = 1.dp,
-        popupElevationDp = 10.dp,
-        floatingBottomNav = true,
-        useTonalCards = false,
-        crispGridLines = preset.radii.cardDp <= 10f
+        cardBorderWidthDp = borderWidth,
+        cardElevationDp = if (surfaceStyle == SlateSurfaceStyle.AMOLED_PURE) 0.dp else 1.dp,
+        popupElevationDp = if (surfaceStyle == SlateSurfaceStyle.AMOLED_PURE) 4.dp else 10.dp,
+        floatingBottomNav = dockStyle != SlateDockStyle.CLASSIC_BAR,
+        useTonalCards = surfaceStyle == SlateSurfaceStyle.SOLID_CRISP,
+        crispGridLines = cardR <= 10f
     )
 }
 
@@ -169,7 +221,9 @@ private fun compositeOver(fgInt: Int, fgAlpha: Float, bgInt: Int): Color {
 fun resolveSlateTheme(
     preset: SlateThemePreset,
     isDark: Boolean,
-    highContrast: Boolean
+    highContrast: Boolean,
+    surfaceStyle: SlateSurfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
+    glassOpacity: Float = 0.84f
 ): ResolvedSlateTheme {
     if (highContrast) {
         val hcPal = preset.dark
@@ -201,10 +255,69 @@ fun resolveSlateTheme(
     }
 
     val p = if (isDark) preset.dark else preset.light
-    val solidSurface = compositeOver(p.surface, p.surfaceAlpha.coerceAtLeast(0.86f), p.bgBase)
-    val solidSurface2 = compositeOver(p.surface2, p.surface2Alpha.coerceAtLeast(0.84f), p.bgBase)
-    val solidDockBg = compositeOver(p.dockBg, p.dockBgAlpha.coerceAtLeast(0.90f), p.bgBase)
-    val solidPopupBg = compositeOver(p.dockBg, 0.96f, p.bgBase)
+    val clampedGlass = glassOpacity.coerceIn(0.45f, 1.0f)
+
+    if (surfaceStyle == SlateSurfaceStyle.AMOLED_PURE) {
+        val pureBg = if (isDark) Color(0xFF000000) else Color(0xFFFFFFFF)
+        val pureSurf = if (isDark) Color(0xFF07080B) else Color(0xFFFAFAFC)
+        val pureSurf2 = if (isDark) Color(0xFF111319) else Color(0xFFF1F4F9)
+        val pureDock = if (isDark) Color(0xFF050608) else Color(0xFFFFFFFF)
+        val purePopup = if (isDark) Color(0xFF0C0E14) else Color(0xFFFFFFFF)
+        return ResolvedSlateTheme(
+            preset = preset,
+            isDark = isDark,
+            highContrast = false,
+            palette = p.copy(bgBase = pureBg.toArgb()),
+            bgBase = pureBg,
+            surface = pureSurf,
+            solidSurface = pureSurf,
+            surface2 = pureSurf2,
+            solidSurface2 = pureSurf2,
+            border = Color(p.border).copy(alpha = if (isDark) 0.42f else p.borderAlpha),
+            dockBg = pureDock,
+            solidDockBg = pureDock,
+            dockBorder = Color(p.dockBorder).copy(alpha = if (isDark) 0.50f else p.dockBorderAlpha),
+            dockActiveBg = Color(p.dockActiveBg).copy(alpha = p.dockActiveAlpha),
+            solidPopupBg = purePopup,
+            text = Color(p.text),
+            muted = Color(p.muted),
+            accent = Color(p.accent),
+            accentFg = Color(p.accentFg),
+            secondary = Color(p.secondary),
+            secondaryFg = Color(p.secondaryFg),
+            radii = preset.radii,
+            headingMono = preset.headingMono
+        )
+    }
+
+    val surfAlpha = when (surfaceStyle) {
+        SlateSurfaceStyle.SOLID_CRISP -> 0.98f
+        SlateSurfaceStyle.FROSTED_GLASS -> (p.surfaceAlpha * clampedGlass).coerceIn(0.45f, 0.96f)
+        SlateSurfaceStyle.NEON_BORDER -> (p.surfaceAlpha * clampedGlass).coerceIn(0.55f, 0.94f)
+        SlateSurfaceStyle.AMOLED_PURE -> 0.98f
+    }
+    val surf2Alpha = when (surfaceStyle) {
+        SlateSurfaceStyle.SOLID_CRISP -> 0.96f
+        else -> (p.surface2Alpha * clampedGlass).coerceIn(0.45f, 0.94f)
+    }
+    val dockAlpha = when (surfaceStyle) {
+        SlateSurfaceStyle.SOLID_CRISP -> 0.98f
+        else -> (p.dockBgAlpha * (clampedGlass + 0.08f)).coerceIn(0.62f, 0.98f)
+    }
+    val borderAlpha = when (surfaceStyle) {
+        SlateSurfaceStyle.NEON_BORDER -> 0.72f
+        SlateSurfaceStyle.SOLID_CRISP -> (p.borderAlpha * 1.1f).coerceIn(0.22f, 0.75f)
+        else -> p.borderAlpha
+    }
+    val dockBorderAlpha = when (surfaceStyle) {
+        SlateSurfaceStyle.NEON_BORDER -> 0.85f
+        else -> p.dockBorderAlpha
+    }
+
+    val solidSurface = compositeOver(p.surface, surfAlpha.coerceAtLeast(0.88f), p.bgBase)
+    val solidSurface2 = compositeOver(p.surface2, surf2Alpha.coerceAtLeast(0.86f), p.bgBase)
+    val solidDockBg = compositeOver(p.dockBg, dockAlpha.coerceAtLeast(0.92f), p.bgBase)
+    val solidPopupBg = compositeOver(p.dockBg, 0.97f, p.bgBase)
 
     return ResolvedSlateTheme(
         preset = preset,
@@ -212,14 +325,14 @@ fun resolveSlateTheme(
         highContrast = false,
         palette = p,
         bgBase = Color(p.bgBase),
-        surface = Color(p.surface).copy(alpha = p.surfaceAlpha),
+        surface = Color(p.surface).copy(alpha = surfAlpha),
         solidSurface = solidSurface,
-        surface2 = Color(p.surface2).copy(alpha = p.surface2Alpha),
+        surface2 = Color(p.surface2).copy(alpha = surf2Alpha),
         solidSurface2 = solidSurface2,
-        border = Color(p.border).copy(alpha = p.borderAlpha),
-        dockBg = Color(p.dockBg).copy(alpha = p.dockBgAlpha),
+        border = Color(p.border).copy(alpha = borderAlpha),
+        dockBg = Color(p.dockBg).copy(alpha = dockAlpha),
         solidDockBg = solidDockBg,
-        dockBorder = Color(p.dockBorder).copy(alpha = p.dockBorderAlpha),
+        dockBorder = Color(p.dockBorder).copy(alpha = dockBorderAlpha),
         dockActiveBg = Color(p.dockActiveBg).copy(alpha = p.dockActiveAlpha),
         solidPopupBg = solidPopupBg,
         text = Color(p.text),
@@ -248,6 +361,14 @@ val LocalDesignTheme = staticCompositionLocalOf {
 
 fun Modifier.slateThemeBackground(overrideBgColor: Color? = null): Modifier = composed {
     val slateTheme = LocalSlateTheme.current
+    val custom = LocalThemeCustomization.current
+    val wallpaperImg by produceState<ImageBitmap?>(initialValue = null, key1 = custom.customWallpaperPath) {
+        value = if (!custom.customWallpaperPath.isNullOrBlank()) {
+            withContext(Dispatchers.IO) {
+                ThemeWallpaperHelper.loadScaledBitmap(custom.customWallpaperPath)?.asImageBitmap()
+            }
+        } else null
+    }
     this.drawBehind {
         if (overrideBgColor != null) {
             drawRect(color = overrideBgColor)
@@ -264,7 +385,26 @@ fun Modifier.slateThemeBackground(overrideBgColor: Color? = null): Modifier = co
             drawRect(color = slateTheme.bgBase)
             return@drawBehind
         }
-        if (p.bgType == SlateBgType.LINEAR) {
+
+        val wp = wallpaperImg
+        if (wp != null) {
+            // Center-crop draw wallpaper + theme readability scrim
+            val srcW = wp.width.toFloat().coerceAtLeast(1f)
+            val srcH = wp.height.toFloat().coerceAtLeast(1f)
+            val scale = max(w / srcW, h / srcH)
+            val dstW = (srcW * scale).roundToInt()
+            val dstH = (srcH * scale).roundToInt()
+            val offX = ((w - dstW) * 0.5f).roundToInt()
+            val offY = ((h - dstH) * 0.5f).roundToInt()
+            drawImage(
+                image = wp,
+                dstOffset = IntOffset(offX, offY),
+                dstSize = IntSize(dstW, dstH)
+            )
+            drawRect(color = slateTheme.bgBase.copy(alpha = custom.wallpaperDimAlpha.coerceIn(0.15f, 0.85f)))
+        } else if (custom.surfaceStyle == SlateSurfaceStyle.AMOLED_PURE && slateTheme.isDark) {
+            drawRect(color = Color.Black)
+        } else if (p.bgType == SlateBgType.LINEAR) {
             val rad = (p.linearAngleDeg - 90f) * (PI / 180.0)
             val dx = cos(rad).toFloat() * w * 0.55f
             val dy = sin(rad).toFloat() * h * 0.55f
@@ -308,6 +448,193 @@ fun Modifier.slateThemeBackground(overrideBgColor: Color? = null): Modifier = co
                     radius = radius * 1.05f
                 )
             )
+        }
+
+        // Subtle Pattern Overlay
+        when (custom.bgPattern) {
+            SlateBgPattern.NONE -> Unit
+            SlateBgPattern.DOT_MATRIX -> {
+                val step = 28.dp.toPx().coerceAtLeast(16f)
+                val dotColor = slateTheme.accent.copy(alpha = if (slateTheme.isDark) 0.16f else 0.13f)
+                var x = step * 0.5f
+                while (x < w) {
+                    var y = step * 0.5f
+                    while (y < h) {
+                        drawCircle(color = dotColor, radius = 1.4.dp.toPx(), center = Offset(x, y))
+                        y += step
+                    }
+                    x += step
+                }
+            }
+            SlateBgPattern.BLUEPRINT_GRID -> {
+                val step = 32.dp.toPx().coerceAtLeast(20f)
+                val gridCol = slateTheme.accent.copy(alpha = if (slateTheme.isDark) 0.12f else 0.09f)
+                var x = 0f
+                while (x < w) {
+                    drawLine(gridCol, Offset(x, 0f), Offset(x, h), strokeWidth = 0.8f)
+                    x += step
+                }
+                var y = 0f
+                while (y < h) {
+                    drawLine(gridCol, Offset(0f, y), Offset(w, y), strokeWidth = 0.8f)
+                    y += step
+                }
+            }
+            SlateBgPattern.SOFT_PAPER -> {
+                val step = 18.dp.toPx().coerceAtLeast(12f)
+                val grainCol = slateTheme.text.copy(alpha = 0.035f)
+                var y = 0f
+                while (y < h) {
+                    drawLine(grainCol, Offset(0f, y), Offset(w, y), strokeWidth = 1f)
+                    y += step
+                }
+            }
+            SlateBgPattern.AURORA_MESH -> {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(slateTheme.secondary.copy(alpha = 0.14f), Color.Transparent),
+                        center = Offset(w * 0.78f, h * 0.28f),
+                        radius = max(w, h) * 0.35f
+                    ),
+                    radius = max(w, h) * 0.35f,
+                    center = Offset(w * 0.78f, h * 0.28f)
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(slateTheme.accent.copy(alpha = 0.11f), Color.Transparent),
+                        center = Offset(w * 0.22f, h * 0.72f),
+                        radius = max(w, h) * 0.32f
+                    ),
+                    radius = max(w, h) * 0.32f,
+                    center = Offset(w * 0.22f, h * 0.72f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ThemedIcon(
+    imageVector: ImageVector,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    tint: Color = LocalContentColor.current,
+    accentOverride: Color? = null,
+    selected: Boolean = false
+) {
+    val slateTheme = LocalSlateTheme.current
+    val custom = LocalThemeCustomization.current
+    val pack = custom.iconPack
+    val accent = accentOverride ?: slateTheme.accent
+    when (pack) {
+        SlateIconPack.MINIMAL_LINE -> {
+            Icon(
+                imageVector = imageVector,
+                contentDescription = contentDescription,
+                tint = tint.copy(alpha = if (selected) 1f else 0.85f),
+                modifier = modifier
+            )
+        }
+        SlateIconPack.MODERN_DUOTONE -> {
+            Box(contentAlignment = Alignment.Center, modifier = modifier) {
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clip(CircleShape)
+                            .background(accent.copy(alpha = 0.16f))
+                    )
+                }
+                Icon(
+                    imageVector = imageVector,
+                    contentDescription = contentDescription,
+                    tint = if (selected) accent else tint,
+                    modifier = Modifier.matchParentSize()
+                )
+            }
+        }
+        SlateIconPack.FILLED_SOLID -> {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (selected) accent else accent.copy(alpha = 0.14f))
+                    .padding(2.dp)
+            ) {
+                Icon(
+                    imageVector = imageVector,
+                    contentDescription = contentDescription,
+                    tint = if (selected) slateTheme.accentFg else accent,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+        SlateIconPack.NEON_GLOW -> {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = modifier.drawBehind {
+                    val glowCol = if (selected) accent else slateTheme.secondary
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(glowCol.copy(alpha = if (selected) 0.42f else 0.22f), Color.Transparent),
+                            radius = size.maxDimension * 0.78f
+                        ),
+                        radius = size.maxDimension * 0.78f
+                    )
+                }
+            ) {
+                Icon(
+                    imageVector = imageVector,
+                    contentDescription = contentDescription,
+                    tint = if (selected) accent else tint,
+                    modifier = Modifier.matchParentSize()
+                )
+            }
+        }
+        SlateIconPack.SOFT_CLAY -> {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = modifier
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(if (selected) accent.copy(alpha = 0.22f) else slateTheme.surface2.copy(alpha = 0.78f))
+                    .border(
+                        width = 0.8.dp,
+                        color = if (selected) accent else slateTheme.border.copy(alpha = 0.55f),
+                        shape = RoundedCornerShape(9.dp)
+                    )
+                    .padding(2.dp)
+            ) {
+                Icon(
+                    imageVector = imageVector,
+                    contentDescription = contentDescription,
+                    tint = if (selected) accent else tint,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+        SlateIconPack.SKETCH_INK -> {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = modifier.drawBehind {
+                    if (selected || pack == SlateIconPack.SKETCH_INK) {
+                        drawRoundRect(
+                            color = if (selected) accent else slateTheme.muted.copy(alpha = 0.35f),
+                            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                            style = Stroke(
+                                width = 1.dp.toPx(),
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f))
+                            )
+                        )
+                    }
+                }.padding(1.5.dp)
+            ) {
+                Icon(
+                    imageVector = imageVector,
+                    contentDescription = contentDescription,
+                    tint = if (selected) accent else tint,
+                    modifier = Modifier.matchParentSize()
+                )
+            }
         }
     }
 }
@@ -756,6 +1083,18 @@ fun NotePdfTheme(
     language: AppLanguage = AppLanguage.ENGLISH,
     fontScale: Float = 1.0f,
     uiScale: Float = 1.0f,
+    iconPack: SlateIconPack = SlateIconPack.MODERN_DUOTONE,
+    toolIconStyle: SlateToolIconStyle = SlateToolIconStyle.REALISTIC_STUDIO,
+    uiFont: SlateUiFont = SlateUiFont.SYSTEM_BENGALI,
+    surfaceStyle: SlateSurfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
+    bgPattern: SlateBgPattern = SlateBgPattern.NONE,
+    dockStyle: SlateDockStyle = SlateDockStyle.FLOATING_PILL,
+    soundHaptic: SlateSoundHapticProfile = SlateSoundHapticProfile.CRISP_TAP,
+    dynamicMaterialYou: Boolean = false,
+    cornerRadiusScale: Float = 1.0f,
+    glassOpacity: Float = 0.84f,
+    customWallpaperPath: String? = null,
+    wallpaperDimAlpha: Float = 0.45f,
     content: @Composable () -> Unit
 ) {
     val isDark = when (themeMode) {
@@ -764,35 +1103,65 @@ fun NotePdfTheme(
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
 
+    val view = LocalView.current
+    val context = LocalContext.current
+
+    val effectivePreset = remember(slateTheme, dynamicMaterialYou, isDark) {
+        if (dynamicMaterialYou && !view.isInEditMode) {
+            MaterialYouThemeHelper.applyDynamicColors(context, slateTheme)
+        } else {
+            slateTheme
+        }
+    }
+
     val resolvedSlateTheme = resolveSlateTheme(
-        preset = slateTheme,
+        preset = effectivePreset,
         isDark = isDark,
-        highContrast = highContrast
+        highContrast = highContrast,
+        surfaceStyle = surfaceStyle,
+        glassOpacity = glassOpacity
     )
 
     val colorScheme = buildDynamicColorScheme(
-        preset = slateTheme,
+        preset = effectivePreset,
         isDark = isDark,
         highContrast = highContrast
     )
 
-    val designSpec = designThemeSpecFor(slateTheme)
+    val designSpec = designThemeSpecFor(
+        preset = effectivePreset,
+        cornerScale = cornerRadiusScale,
+        dockStyle = dockStyle,
+        surfaceStyle = surfaceStyle
+    )
     val dynamicShapes = Shapes(
         small = RoundedCornerShape(designSpec.smallRadiusDp),
         medium = RoundedCornerShape(designSpec.cardRadiusDp),
         large = RoundedCornerShape((designSpec.popupRadiusDp + 4.dp))
     )
 
-    val view = LocalView.current
-    val context = LocalContext.current
+    val customizationSpec = ThemeCustomizationSpec(
+        iconPack = iconPack,
+        toolIconStyle = toolIconStyle,
+        uiFont = uiFont,
+        surfaceStyle = surfaceStyle,
+        bgPattern = bgPattern,
+        dockStyle = dockStyle,
+        soundHaptic = soundHaptic,
+        cornerScale = cornerRadiusScale,
+        glassOpacity = glassOpacity,
+        customWallpaperPath = customWallpaperPath,
+        wallpaperDimAlpha = wallpaperDimAlpha
+    )
+
     val primaryArgb = resolvedSlateTheme.accent.toArgb()
-    LaunchedEffect(slateTheme.id, isDark, highContrast, primaryArgb) {
+    LaunchedEffect(effectivePreset.id, isDark, highContrast, primaryArgb) {
         if (!view.isInEditMode) {
             runCatching {
                 context.getSharedPreferences(SettingsRepository.OVERLAY_PREFS_NAME, android.content.Context.MODE_PRIVATE)
                     .edit()
                     .putInt("theme_accent_argb", primaryArgb)
-                    .putString("theme_preset_id", slateTheme.id)
+                    .putString("theme_preset_id", effectivePreset.id)
                     .putBoolean("theme_is_dark", isDark)
                     .putBoolean("theme_high_contrast", highContrast)
                     .apply()
@@ -825,11 +1194,12 @@ fun NotePdfTheme(
         LocalDensity provides scaledDensity,
         LocalDesignTheme provides designSpec,
         LocalSlateTheme provides resolvedSlateTheme,
+        LocalThemeCustomization provides customizationSpec,
         LocalContentColor provides resolvedSlateTheme.text
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = buildNotePdfTypography(fontScale, headingMono = slateTheme.headingMono),
+            typography = buildNotePdfTypography(fontScale, headingMono = effectivePreset.headingMono, uiFont = uiFont),
             shapes = dynamicShapes
         ) {
             CompositionLocalProvider(LocalContentColor provides resolvedSlateTheme.text) {

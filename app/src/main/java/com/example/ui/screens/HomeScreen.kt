@@ -142,6 +142,7 @@ import com.example.ui.theme.LocalImmersiveFullscreen
 import com.example.ui.theme.LocalSlateTheme
 import com.example.ui.theme.SlateAlertDialog
 import com.example.ui.theme.SlateDropdownMenu
+import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.contrastContentColorFor
 import com.example.ui.theme.slateSpringPress
 import com.example.viewmodel.MainViewModel
@@ -163,6 +164,7 @@ fun HomeScreen(
     onOpenSearch: () -> Unit,
     onOpenRecycleBin: () -> Unit,
     onOpenScanner: () -> Unit,
+    onOpenThemeStore: () -> Unit = {},
     onRequestUnlockFolder: (FolderEntity, () -> Unit) -> Unit
 ) {
     val s = LocalAppStrings.current
@@ -387,14 +389,17 @@ fun HomeScreen(
                         title = { Text(s.homeTitle, style = MaterialTheme.typography.titleLarge) },
                         actions = {
                             IconButton(onClick = onOpenSearch, modifier = Modifier.testTag("home_search_btn")) {
-                                Icon(Icons.Default.Search, contentDescription = s.searchPlaceholder)
+                                ThemedIcon(Icons.Default.Search, contentDescription = s.searchPlaceholder)
+                            }
+                            IconButton(onClick = onOpenThemeStore, modifier = Modifier.testTag("home_theme_store_btn")) {
+                                ThemedIcon(AppIcons.ColorLens, contentDescription = "Theme Store", accentOverride = slateTheme.accent)
                             }
                             IconButton(onClick = { viewModel.toggleGridView() }, modifier = Modifier.testTag("home_view_toggle")) {
-                                Icon(if (isGridView) AppIcons.ViewList else AppIcons.GridView, contentDescription = if (isGridView) s.listView else s.gridView)
+                                ThemedIcon(if (isGridView) AppIcons.ViewList else AppIcons.GridView, contentDescription = if (isGridView) s.listView else s.gridView)
                             }
                             Box {
                                 IconButton(onClick = { showSortMenu = true }, modifier = Modifier.testTag("home_sort_btn")) {
-                                    Icon(AppIcons.Sort, contentDescription = "Sort")
+                                    ThemedIcon(AppIcons.Sort, contentDescription = "Sort")
                                 }
                                 SlateDropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
                                     DropdownMenuItem(text = { Text("${s.sortName} (A-Z)") }, onClick = { showSortMenu = false; viewModel.setSort(SortField.NAME, SortOrder.ASC) })
@@ -411,7 +416,7 @@ fun HomeScreen(
                             }
                             Box {
                                 IconButton(onClick = { showRecordingStudioMenu = true }) {
-                                    Icon(AppIcons.Videocam, contentDescription = s.classRecordingLabel)
+                                    ThemedIcon(AppIcons.Videocam, contentDescription = s.classRecordingLabel)
                                 }
                                 SlateDropdownMenu(expanded = showRecordingStudioMenu, onDismissRequest = { showRecordingStudioMenu = false }) {
                                     DropdownMenuItem(
@@ -433,7 +438,7 @@ fun HomeScreen(
                                 }
                             }
                             IconButton(onClick = onOpenRecycleBin, modifier = Modifier.testTag("home_recycle_btn")) {
-                                Icon(AppIcons.DeleteSweep, contentDescription = s.recycleBin)
+                                ThemedIcon(AppIcons.DeleteSweep, contentDescription = s.recycleBin)
                             }
                         }
                     )

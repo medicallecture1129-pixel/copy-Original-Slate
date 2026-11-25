@@ -110,6 +110,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -147,6 +148,7 @@ import com.example.ui.theme.AppIcons
 import com.example.ui.theme.EnforceImmersiveStickyIfFullscreen
 import com.example.ui.theme.LocalDesignTheme
 import com.example.ui.theme.LocalSlateTheme
+import com.example.ui.theme.LocalThemeCustomization
 import com.example.ui.theme.PresetHighlighterPalette
 import com.example.ui.theme.PresetInkPalette
 import com.example.ui.theme.PresetShapeFillPalette
@@ -155,6 +157,8 @@ import com.example.ui.theme.SlateMotion
 import com.example.ui.theme.SlateToggleChip
 import com.example.ui.theme.SlateToolIconKind
 import com.example.ui.theme.SlateToolSvgIcon
+import com.example.ui.theme.ThemeSoundHapticEngine
+import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.toSlateToolIconKind
 import com.example.viewmodel.EditorTool
 import java.io.File
@@ -219,6 +223,9 @@ fun TooltipIconButton(
     onClick: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    val view = LocalView.current
+    val custom = LocalThemeCustomization.current
+    val designSpec = LocalDesignTheme.current
     val slateTheme = LocalSlateTheme.current
     val resolvedTint = when {
         !enabled -> slateTheme.muted.copy(alpha = 0.35f)
@@ -226,6 +233,7 @@ fun TooltipIconButton(
         selected -> slateTheme.accent
         else -> slateTheme.text
     }
+    val btnRadius = designSpec.smallRadiusDp.coerceIn(6.dp, 18.dp)
     val scaleAnim by animateFloatAsState(
         targetValue = if (selected) 1.06f else 1f,
         animationSpec = SlateMotion.toolbarSpringSpec(),
@@ -237,15 +245,19 @@ fun TooltipIconButton(
         state = rememberTooltipState()
     ) {
         Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(btnRadius),
             color = if (selected) slateTheme.dockActiveBg else Color.Transparent,
             border = if (selected) BorderStroke(1.8.dp, slateTheme.accent) else null,
             modifier = Modifier
                 .size(buttonSize)
                 .scale(scaleAnim)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(btnRadius))
                 .clickable(enabled = enabled) {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (custom.soundHaptic == com.example.data.preferences.SlateSoundHapticProfile.SILENT) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    } else {
+                        ThemeSoundHapticEngine.playTap(view, custom.soundHaptic)
+                    }
                     onClick()
                 }
                 .let { m -> if (testTagName != null) m.testTag(testTagName) else m }
@@ -260,10 +272,11 @@ fun TooltipIconButton(
                         customContent()
                     }
                 } else if (icon != null) {
-                    Icon(
+                    ThemedIcon(
                         imageVector = icon,
                         contentDescription = tooltip,
                         tint = resolvedTint,
+                        selected = selected,
                         modifier = Modifier.size(iconDp)
                     )
                 }

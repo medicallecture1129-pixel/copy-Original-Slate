@@ -25,7 +25,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 
 enum class ThemeMode { LIGHT, DARK, SYSTEM }
 
-enum class SlateThemeCategory { ALL, CYBER, AURORA, NEBULA, SOLAR }
+enum class SlateThemeCategory { ALL, MINIMAL, CYBER, AURORA, NEBULA, SOLAR, PAPER, AMOLED, CUSTOM }
 
 enum class SlateBgType { RADIAL_DUAL, LINEAR }
 
@@ -716,7 +716,7 @@ val PresetSlateThemes: List<SlateThemePreset> = listOf(
             secondary = 0xFFFB7185.toInt(), secondaryFg = 0xFF2B0611.toInt()
         )
     )
-)
+) + ExtraStoreSlateThemes
 
 enum class SaveMode { EDITABLE, FLATTEN }
 enum class StylusButtonAction { ERASER, LASSO, NEXT_TOOL }
@@ -857,7 +857,22 @@ data class AppSettings(
     val deviceName: String = "",
     val googleDriveBackupEnabled: Boolean = false,
     val googleDriveEmail: String? = null,
-    val verticalScrollMode: Boolean = true
+    val verticalScrollMode: Boolean = true,
+    // SLATE Theme Store & Full Customization
+    val iconPack: SlateIconPack = SlateIconPack.MODERN_DUOTONE,
+    val toolIconStyle: SlateToolIconStyle = SlateToolIconStyle.REALISTIC_STUDIO,
+    val uiFont: SlateUiFont = SlateUiFont.SYSTEM_BENGALI,
+    val surfaceStyle: SlateSurfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
+    val bgPattern: SlateBgPattern = SlateBgPattern.NONE,
+    val dockStyle: SlateDockStyle = SlateDockStyle.FLOATING_PILL,
+    val soundHapticProfile: SlateSoundHapticProfile = SlateSoundHapticProfile.CRISP_TAP,
+    val launcherIconStyle: SlateLauncherIconStyle = SlateLauncherIconStyle.DEFAULT_SLATE,
+    val dynamicMaterialYou: Boolean = false,
+    val customWallpaperPath: String? = null,
+    val wallpaperDimAlpha: Float = 0.45f,
+    val cornerRadiusScale: Float = 1.0f,
+    val glassOpacity: Float = 0.84f,
+    val customThemesJson: String = ""
 )
 
 class SettingsRepository(private val context: Context) {
@@ -994,11 +1009,25 @@ class SettingsRepository(private val context: Context) {
         val GOOGLE_DRIVE_BACKUP_ENABLED = booleanPreferencesKey("google_drive_backup_enabled")
         val GOOGLE_DRIVE_EMAIL = stringPreferencesKey("google_drive_email")
         val VERTICAL_SCROLL_MODE = booleanPreferencesKey("vertical_scroll_mode")
+        // SLATE Theme Store keys
+        val THEME_ICON_PACK = stringPreferencesKey("theme_icon_pack")
+        val THEME_TOOL_ICON_STYLE = stringPreferencesKey("theme_tool_icon_style")
+        val THEME_UI_FONT = stringPreferencesKey("theme_ui_font")
+        val THEME_SURFACE_STYLE = stringPreferencesKey("theme_surface_style")
+        val THEME_BG_PATTERN = stringPreferencesKey("theme_bg_pattern")
+        val THEME_DOCK_STYLE = stringPreferencesKey("theme_dock_style")
+        val THEME_SOUND_HAPTIC = stringPreferencesKey("theme_sound_haptic")
+        val THEME_LAUNCHER_ICON = stringPreferencesKey("theme_launcher_icon")
+        val THEME_DYNAMIC_MATERIAL_YOU = booleanPreferencesKey("theme_dynamic_material_you")
+        val THEME_WALLPAPER_PATH = stringPreferencesKey("theme_wallpaper_path")
+        val THEME_WALLPAPER_DIM = floatPreferencesKey("theme_wallpaper_dim")
+        val THEME_CORNER_SCALE = floatPreferencesKey("theme_corner_scale")
+        val THEME_GLASS_OPACITY = floatPreferencesKey("theme_glass_opacity")
     }
 
-    private fun migrateThemeId(rawId: String?): String {
+    private fun migrateThemeId(rawId: String?, customThemes: List<SlateCustomThemeBundle> = emptyList()): String {
         val id = rawId?.trim().orEmpty()
-        if (PresetSlateThemes.any { it.id == id }) return id
+        if (PresetSlateThemes.any { it.id == id } || customThemes.any { it.id == id }) return id
         return when (id) {
             "cobalt_slate", "COBALT_SLATE" -> "hyper-cobalt"
             "emerald_noir", "EMERALD_NOIR", "cyber_mint" -> "emerald-cybergrid"
@@ -1014,7 +1043,9 @@ class SettingsRepository(private val context: Context) {
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { p ->
-        val resolvedThemeId = migrateThemeId(p[Keys.SELECTED_PALETTE_ID])
+        val customThemesRaw = p[Keys.CUSTOM_PALETTES_JSON] ?: ""
+        val customThemes = SlateCustomThemeBundle.decodeList(customThemesRaw)
+        val resolvedThemeId = migrateThemeId(p[Keys.SELECTED_PALETTE_ID], customThemes)
         val built = AppSettings(
             themeMode = runCatching { ThemeMode.valueOf(p[Keys.THEME_MODE] ?: "LIGHT") }.getOrDefault(ThemeMode.LIGHT),
             selectedPaletteId = resolvedThemeId,
@@ -1133,15 +1164,114 @@ class SettingsRepository(private val context: Context) {
             deviceName = p[Keys.DEVICE_NAME] ?: "",
             googleDriveBackupEnabled = false,
             googleDriveEmail = null,
-            verticalScrollMode = p[Keys.VERTICAL_SCROLL_MODE] ?: true
+            verticalScrollMode = p[Keys.VERTICAL_SCROLL_MODE] ?: true,
+            iconPack = runCatching { SlateIconPack.valueOf(p[Keys.THEME_ICON_PACK] ?: "") }.getOrDefault(SlateIconPack.MODERN_DUOTONE),
+            toolIconStyle = runCatching { SlateToolIconStyle.valueOf(p[Keys.THEME_TOOL_ICON_STYLE] ?: "") }.getOrDefault(SlateToolIconStyle.REALISTIC_STUDIO),
+            uiFont = runCatching { SlateUiFont.valueOf(p[Keys.THEME_UI_FONT] ?: "") }.getOrDefault(SlateUiFont.SYSTEM_BENGALI),
+            surfaceStyle = runCatching { SlateSurfaceStyle.valueOf(p[Keys.THEME_SURFACE_STYLE] ?: "") }.getOrDefault(SlateSurfaceStyle.FROSTED_GLASS),
+            bgPattern = runCatching { SlateBgPattern.valueOf(p[Keys.THEME_BG_PATTERN] ?: "") }.getOrDefault(SlateBgPattern.NONE),
+            dockStyle = runCatching { SlateDockStyle.valueOf(p[Keys.THEME_DOCK_STYLE] ?: "") }.getOrDefault(SlateDockStyle.FLOATING_PILL),
+            soundHapticProfile = runCatching { SlateSoundHapticProfile.valueOf(p[Keys.THEME_SOUND_HAPTIC] ?: "") }.getOrDefault(SlateSoundHapticProfile.CRISP_TAP),
+            launcherIconStyle = runCatching { SlateLauncherIconStyle.valueOf(p[Keys.THEME_LAUNCHER_ICON] ?: "") }.getOrDefault(SlateLauncherIconStyle.DEFAULT_SLATE),
+            dynamicMaterialYou = p[Keys.THEME_DYNAMIC_MATERIAL_YOU] ?: false,
+            customWallpaperPath = p[Keys.THEME_WALLPAPER_PATH]?.takeIf { it.isNotBlank() },
+            wallpaperDimAlpha = (p[Keys.THEME_WALLPAPER_DIM] ?: 0.45f).coerceIn(0.15f, 0.85f),
+            cornerRadiusScale = (p[Keys.THEME_CORNER_SCALE] ?: 1.0f).coerceIn(0.4f, 1.6f),
+            glassOpacity = (p[Keys.THEME_GLASS_OPACITY] ?: 0.84f).coerceIn(0.45f, 1.0f),
+            customThemesJson = customThemesRaw
         )
         built
     }
 
     suspend fun setThemeMode(mode: ThemeMode) = context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
-    suspend fun selectSlateTheme(id: String) = context.dataStore.edit {
-        val valid = PresetSlateThemes.find { t -> t.id == id }?.id ?: PresetSlateThemes.first().id
-        it[Keys.SELECTED_PALETTE_ID] = valid
+    suspend fun selectSlateTheme(id: String) = context.dataStore.edit { prefs ->
+        val customThemes = SlateCustomThemeBundle.decodeList(prefs[Keys.CUSTOM_PALETTES_JSON] ?: "")
+        val valid = when {
+            PresetSlateThemes.any { t -> t.id == id } -> id
+            customThemes.any { t -> t.id == id } -> id
+            else -> PresetSlateThemes.first().id
+        }
+        prefs[Keys.SELECTED_PALETTE_ID] = valid
+    }
+    suspend fun setIconPack(pack: SlateIconPack) = context.dataStore.edit { it[Keys.THEME_ICON_PACK] = pack.name }
+    suspend fun setToolIconStyle(style: SlateToolIconStyle) = context.dataStore.edit { it[Keys.THEME_TOOL_ICON_STYLE] = style.name }
+    suspend fun setUiFont(font: SlateUiFont) = context.dataStore.edit { it[Keys.THEME_UI_FONT] = font.name }
+    suspend fun setSurfaceStyle(style: SlateSurfaceStyle) = context.dataStore.edit { it[Keys.THEME_SURFACE_STYLE] = style.name }
+    suspend fun setBgPattern(pattern: SlateBgPattern) = context.dataStore.edit { it[Keys.THEME_BG_PATTERN] = pattern.name }
+    suspend fun setDockStyle(style: SlateDockStyle) = context.dataStore.edit { it[Keys.THEME_DOCK_STYLE] = style.name }
+    suspend fun setSoundHapticProfile(profile: SlateSoundHapticProfile) = context.dataStore.edit { it[Keys.THEME_SOUND_HAPTIC] = profile.name }
+    suspend fun setLauncherIconStyle(style: SlateLauncherIconStyle) = context.dataStore.edit { it[Keys.THEME_LAUNCHER_ICON] = style.name }
+    suspend fun setDynamicMaterialYou(enabled: Boolean) = context.dataStore.edit { it[Keys.THEME_DYNAMIC_MATERIAL_YOU] = enabled }
+    suspend fun setCustomWallpaper(path: String?, dimAlpha: Float? = null) = context.dataStore.edit {
+        it[Keys.THEME_WALLPAPER_PATH] = path.orEmpty()
+        if (dimAlpha != null) it[Keys.THEME_WALLPAPER_DIM] = dimAlpha.coerceIn(0.15f, 0.85f)
+    }
+    suspend fun setWallpaperDimAlpha(alpha: Float) = context.dataStore.edit {
+        it[Keys.THEME_WALLPAPER_DIM] = alpha.coerceIn(0.15f, 0.85f)
+    }
+    suspend fun setCornerRadiusScale(scale: Float) = context.dataStore.edit {
+        it[Keys.THEME_CORNER_SCALE] = scale.coerceIn(0.4f, 1.6f)
+    }
+    suspend fun setGlassOpacity(opacity: Float) = context.dataStore.edit {
+        it[Keys.THEME_GLASS_OPACITY] = opacity.coerceIn(0.45f, 1.0f)
+    }
+
+    suspend fun applyThemeStorePack(pack: SlateStorePack) = context.dataStore.edit { prefs ->
+        val customThemes = SlateCustomThemeBundle.decodeList(prefs[Keys.CUSTOM_PALETTES_JSON] ?: "")
+        if (PresetSlateThemes.any { it.id == pack.themeId } || customThemes.any { it.id == pack.themeId }) {
+            prefs[Keys.SELECTED_PALETTE_ID] = pack.themeId
+        }
+        prefs[Keys.THEME_ICON_PACK] = pack.iconPack.name
+        prefs[Keys.THEME_TOOL_ICON_STYLE] = pack.toolIconStyle.name
+        prefs[Keys.THEME_UI_FONT] = pack.uiFont.name
+        prefs[Keys.THEME_SURFACE_STYLE] = pack.surfaceStyle.name
+        prefs[Keys.THEME_BG_PATTERN] = pack.bgPattern.name
+        prefs[Keys.THEME_DOCK_STYLE] = pack.dockStyle.name
+    }
+
+    suspend fun saveCustomThemeBundle(bundle: SlateCustomThemeBundle, applyNow: Boolean = true) = context.dataStore.edit { prefs ->
+        val existing = SlateCustomThemeBundle.decodeList(prefs[Keys.CUSTOM_PALETTES_JSON] ?: "")
+            .filterNot { it.id == bundle.id }
+        val updated = (listOf(bundle) + existing).take(32)
+        prefs[Keys.CUSTOM_PALETTES_JSON] = SlateCustomThemeBundle.encodeList(updated)
+        if (applyNow) {
+            prefs[Keys.SELECTED_PALETTE_ID] = bundle.id
+            prefs[Keys.THEME_ICON_PACK] = bundle.iconPack.name
+            prefs[Keys.THEME_TOOL_ICON_STYLE] = bundle.toolIconStyle.name
+            prefs[Keys.THEME_UI_FONT] = bundle.uiFont.name
+            prefs[Keys.THEME_SURFACE_STYLE] = bundle.surfaceStyle.name
+            prefs[Keys.THEME_BG_PATTERN] = bundle.bgPattern.name
+            prefs[Keys.THEME_DOCK_STYLE] = bundle.dockStyle.name
+        }
+    }
+
+    suspend fun deleteCustomThemeBundle(id: String) = context.dataStore.edit { prefs ->
+        val existing = SlateCustomThemeBundle.decodeList(prefs[Keys.CUSTOM_PALETTES_JSON] ?: "")
+            .filterNot { it.id == id }
+        prefs[Keys.CUSTOM_PALETTES_JSON] = SlateCustomThemeBundle.encodeList(existing)
+        if (prefs[Keys.SELECTED_PALETTE_ID] == id) {
+            prefs[Keys.SELECTED_PALETTE_ID] = PresetSlateThemes.first().id
+        }
+    }
+
+    suspend fun resetThemeStoreDefaults() = context.dataStore.edit { prefs ->
+        prefs[Keys.THEME_MODE] = ThemeMode.LIGHT.name
+        prefs[Keys.SELECTED_PALETTE_ID] = PresetSlateThemes.first().id
+        prefs[Keys.HIGH_CONTRAST] = false
+        prefs[Keys.THEME_ICON_PACK] = SlateIconPack.MODERN_DUOTONE.name
+        prefs[Keys.THEME_TOOL_ICON_STYLE] = SlateToolIconStyle.REALISTIC_STUDIO.name
+        prefs[Keys.THEME_UI_FONT] = SlateUiFont.SYSTEM_BENGALI.name
+        prefs[Keys.THEME_SURFACE_STYLE] = SlateSurfaceStyle.FROSTED_GLASS.name
+        prefs[Keys.THEME_BG_PATTERN] = SlateBgPattern.NONE.name
+        prefs[Keys.THEME_DOCK_STYLE] = SlateDockStyle.FLOATING_PILL.name
+        prefs[Keys.THEME_SOUND_HAPTIC] = SlateSoundHapticProfile.CRISP_TAP.name
+        prefs[Keys.THEME_DYNAMIC_MATERIAL_YOU] = false
+        prefs[Keys.THEME_WALLPAPER_PATH] = ""
+        prefs[Keys.THEME_WALLPAPER_DIM] = 0.45f
+        prefs[Keys.THEME_CORNER_SCALE] = 1.0f
+        prefs[Keys.THEME_GLASS_OPACITY] = 0.84f
+        prefs[Keys.CANVAS_BG_SET] = false
+        prefs[Keys.HOME_BG_SET] = false
     }
     suspend fun setHighContrast(v: Boolean) = context.dataStore.edit { it[Keys.HIGH_CONTRAST] = v }
     suspend fun setLanguage(lang: AppLanguage) = context.dataStore.edit { it[Keys.LANGUAGE] = lang.name }
@@ -1631,10 +1761,16 @@ class SettingsRepository(private val context: Context) {
         fun resolveLaserQuickPalette(settings: AppSettings): List<Int> =
             (DefaultLaserQuickPalette + parseColorCsv(settings.laserPaletteCsv)).distinct()
 
-        fun resolveAllSlateThemes(): List<SlateThemePreset> = PresetSlateThemes
+        fun resolveAllSlateThemes(settings: AppSettings? = null): List<SlateThemePreset> {
+            val custom = settings?.let {
+                SlateCustomThemeBundle.decodeList(it.customThemesJson).map { b -> b.toSlateThemePreset() }
+            }.orEmpty()
+            return PresetSlateThemes + custom
+        }
 
         fun resolveActiveSlateTheme(settings: AppSettings): SlateThemePreset {
-            return PresetSlateThemes.find { it.id == settings.selectedPaletteId } ?: PresetSlateThemes.first()
+            val all = resolveAllSlateThemes(settings)
+            return all.find { it.id == settings.selectedPaletteId } ?: PresetSlateThemes.first()
         }
 
         fun syncOverlayPrefs(context: Context, settings: AppSettings) {

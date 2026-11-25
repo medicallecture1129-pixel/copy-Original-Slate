@@ -1,0 +1,32 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Matte Obsidian Rounded Tile -->
+    <path
+        android:fillColor="#0B0E14"
+        android:pathData="M24,10 L84,10 A14,14 0 0,1 98,24 L98,84 A14,14 0 0,1 84,98 L24,98 A14,14 0 0,1 10,84 L10,24 A14,14 0 0,1 24,10 Z" />
+    <!-- Subtle Champagne Border -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="2.2"
+        android:strokeAlpha="0.55"
+        android:pathData="M24,11.5 L84,11.5 A12.5,12.5 0 0,1 96.5,24 L96.5,84 A12.5,12.5 0 0,1 84,96.5 L24,96.5 A12.5,12.5 0 0,1 11.5,84 L11.5,24 A12.5,12.5 0 0,1 24,11.5 Z" />
+    <!-- Gold Stylus Nib & S Curve -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F5C451"
+        android:strokeWidth="7.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M67,33 C52,27 36,33 36,44 C36,55 72,53 72,65 C72,76 54,81 39,75" />
+    <!-- Precision Pen Tip -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M68,28 L76,20 L80,24 L72,32 Z" />
+    <path
+        android:fillColor="#F5C451"
+        android:pathData="M65,35 L68,28 L72,32 Z" />
+</vector>

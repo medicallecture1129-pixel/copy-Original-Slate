@@ -311,10 +311,10 @@ class NotePdfSpecTest {
     }
 
     @Test
-    fun `18 slate preset themes have unique ids distinct light dark modes and build dynamic color schemes`() {
+    fun `24 slate preset themes have unique ids distinct light dark modes and build dynamic color schemes`() {
         val all = SettingsRepository.resolveAllSlateThemes()
-        assertEquals(18, all.size)
-        assertEquals(18, all.map { it.id }.distinct().size)
+        assertEquals(24, all.size)
+        assertEquals(24, all.map { it.id }.distinct().size)
 
         // Unknown / legacy palette ID safely falls back to first preset ("cyber-hud")
         val fallback = SettingsRepository.resolveActiveSlateTheme(AppSettings(selectedPaletteId = "legacy_deleted_theme"))

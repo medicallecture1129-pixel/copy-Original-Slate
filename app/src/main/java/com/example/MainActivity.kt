@@ -45,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -82,10 +83,13 @@ import com.example.ui.screens.RecentScreen
 import com.example.ui.screens.RecycleBinScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SplashScreen
+import com.example.ui.screens.ThemeStoreScreen
 import com.example.ui.theme.AppIcons
 import com.example.ui.theme.LocalDesignTheme
 import com.example.ui.theme.LocalSlateTheme
 import com.example.ui.theme.NotePdfTheme
+import com.example.ui.theme.ThemeSoundHapticEngine
+import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.slateThemeBackground
 import com.example.viewmodel.MainViewModel
 import com.example.viewmodel.PdfEditorViewModel
@@ -97,6 +101,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object FavoritesRoute
 @Serializable data object SettingsRoute
 @Serializable data object EditorSettingsRoute
+@Serializable data object ThemeStoreRoute
 @Serializable data object SearchRoute
 @Serializable data object RecycleBinRoute
 @Serializable data object ScannerRoute
@@ -163,7 +168,7 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
-            val activeSlateTheme = remember(settings.selectedPaletteId) {
+            val activeSlateTheme = remember(settings.selectedPaletteId, settings.customThemesJson) {
                 SettingsRepository.resolveActiveSlateTheme(settings)
             }
 
@@ -173,7 +178,19 @@ class MainActivity : FragmentActivity() {
                 highContrast = settings.highContrast,
                 language = settings.language,
                 fontScale = settings.fontScale,
-                uiScale = settings.uiScale
+                uiScale = settings.uiScale,
+                iconPack = settings.iconPack,
+                toolIconStyle = settings.toolIconStyle,
+                uiFont = settings.uiFont,
+                surfaceStyle = settings.surfaceStyle,
+                bgPattern = settings.bgPattern,
+                dockStyle = settings.dockStyle,
+                soundHaptic = settings.soundHapticProfile,
+                dynamicMaterialYou = settings.dynamicMaterialYou,
+                cornerRadiusScale = settings.cornerRadiusScale,
+                glassOpacity = settings.glassOpacity,
+                customWallpaperPath = settings.customWallpaperPath,
+                wallpaperDimAlpha = settings.wallpaperDimAlpha
             ) {
                 NotePdfRootApp(
                     mainViewModel = mainViewModel,
@@ -387,6 +404,7 @@ private fun NotePdfRootApp(
 
     val designSpec = LocalDesignTheme.current
     val slateTheme = LocalSlateTheme.current
+    val view = LocalView.current
     BoxWithConstraints(modifier = Modifier.fillMaxSize().slateThemeBackground()) {
         val useNavRail = maxWidth >= 600.dp
 
@@ -407,8 +425,11 @@ private fun NotePdfRootApp(
                                 val selected = currentDest?.hasRoute(route::class) == true
                                 NavigationBarItem(
                                     selected = selected,
-                                    onClick = { navigateTopLevel(route) },
-                                    icon = { Icon(icon, contentDescription = label) },
+                                    onClick = {
+                                        ThemeSoundHapticEngine.playTap(view, settings.soundHapticProfile)
+                                        navigateTopLevel(route)
+                                    },
+                                    icon = { ThemedIcon(icon, contentDescription = label, selected = selected) },
                                     label = {
                                         Text(
                                             text = label,
@@ -474,8 +495,11 @@ private fun NotePdfRootApp(
                                 val selected = currentDest?.hasRoute(route::class) == true
                                 NavigationRailItem(
                                     selected = selected,
-                                    onClick = { navigateTopLevel(route) },
-                                    icon = { Icon(icon, contentDescription = label) },
+                                    onClick = {
+                                        ThemeSoundHapticEngine.playTap(view, settings.soundHapticProfile)
+                                        navigateTopLevel(route)
+                                    },
+                                    icon = { ThemedIcon(icon, contentDescription = label, selected = selected) },
                                     label = { Text(label) },
                                     colors = androidx.compose.material3.NavigationRailItemDefaults.colors(
                                         selectedIconColor = slateTheme.accent,
@@ -503,6 +527,7 @@ private fun NotePdfRootApp(
                             onOpenSearch = { navController.navigate(SearchRoute) },
                             onOpenRecycleBin = { navController.navigate(RecycleBinRoute) },
                             onOpenScanner = { navController.navigate(ScannerRoute) },
+                            onOpenThemeStore = { navController.navigate(ThemeStoreRoute) },
                             onRequestUnlockFolder = { folder, action ->
                                 pendingFolderUnlock = folder.name to action
                             }
@@ -521,10 +546,20 @@ private fun NotePdfRootApp(
                         )
                     }
                     composable<SettingsRoute> {
-                        SettingsScreen(viewModel = mainViewModel)
+                        SettingsScreen(
+                            viewModel = mainViewModel,
+                            onOpenThemeStore = { navController.navigate(ThemeStoreRoute) }
+                        )
                     }
                     composable<EditorSettingsRoute> {
                         SettingsScreen(
+                            viewModel = mainViewModel,
+                            onBack = { navController.popBackStack() },
+                            onOpenThemeStore = { navController.navigate(ThemeStoreRoute) }
+                        )
+                    }
+                    composable<ThemeStoreRoute> {
+                        ThemeStoreScreen(
                             viewModel = mainViewModel,
                             onBack = { navController.popBackStack() }
                         )
@@ -568,6 +603,7 @@ private fun NotePdfRootApp(
                                 navController.navigate(EditorRoute(targetId, targetPage))
                             },
                             onOpenSettings = { navController.navigate(EditorSettingsRoute) },
+                            onOpenThemeStore = { navController.navigate(ThemeStoreRoute) },
                             onBack = { navController.popBackStack() }
                         )
                     }

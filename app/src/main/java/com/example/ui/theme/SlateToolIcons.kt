@@ -101,6 +101,8 @@ fun SlateToolSvgIcon(
     textGlyphSize: TextUnit = 15.sp
 ) {
     val slateTheme = LocalSlateTheme.current
+    val custom = LocalThemeCustomization.current
+    val toolStyle = custom.toolIconStyle
     val isDarkSurface = slateTheme.solidDockBg.luminance() < 0.45f
     val selectAnim by animateFloatAsState(
         targetValue = if (isSelected) 1f else 0f,
@@ -110,12 +112,16 @@ fun SlateToolSvgIcon(
 
     if (kind == SlateToolIconKind.TEXT_STYLE) {
         val safeInk = when {
-            dynamicColor == Color.Unspecified -> slateTheme.text
+            dynamicColor == Color.Unspecified -> if (toolStyle == com.example.data.preferences.SlateToolIconStyle.NEON_CYBER) slateTheme.accent else slateTheme.text
             !isDarkSurface && dynamicColor.luminance() > 0.88f -> slateTheme.text
             isDarkSurface && dynamicColor.luminance() < 0.12f -> Color(0xFFF1F5F9)
             else -> dynamicColor
         }
-        val frameColor = if (isSelected) slateTheme.accent else slateTheme.muted.copy(alpha = 0.72f)
+        val frameColor = when {
+            toolStyle == com.example.data.preferences.SlateToolIconStyle.NEON_CYBER -> slateTheme.accent
+            isSelected -> slateTheme.accent
+            else -> slateTheme.muted.copy(alpha = 0.72f)
+        }
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
             Canvas(modifier = Modifier.matchParentSize()) {
                 val u = minOf(size.width, size.height) / 48f
@@ -123,10 +129,20 @@ fun SlateToolSvgIcon(
                 val oy = (size.height - 48f * u) * 0.5f
                 fun px(v: Float) = ox + v * u
                 fun py(v: Float) = oy + v * u
-                val sw = (1.7f * u).coerceAtLeast(1.2f)
+                val sw = (1.7f * u * if (toolStyle == com.example.data.preferences.SlateToolIconStyle.SKETCH_NOTE) 1.2f else 1f).coerceAtLeast(1.2f)
+                if (toolStyle == com.example.data.preferences.SlateToolIconStyle.NEON_CYBER) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(frameColor.copy(alpha = if (isSelected) 0.42f else 0.22f), Color.Transparent),
+                            radius = 23f * u
+                        ),
+                        radius = 23f * u,
+                        center = Offset(px(24f), py(24f))
+                    )
+                }
                 // Clean editorial text frame with 4 corner bounding handles
                 drawRoundRect(
-                    color = frameColor.copy(alpha = if (isSelected) 0.14f else 0.06f),
+                    color = frameColor.copy(alpha = if (isSelected) 0.16f else 0.07f),
                     topLeft = Offset(px(8.5f), py(8.5f)),
                     size = Size(31f * u, 31f * u),
                     cornerRadius = CornerRadius(4f * u, 4f * u)
@@ -138,18 +154,20 @@ fun SlateToolSvgIcon(
                     cornerRadius = CornerRadius(4f * u, 4f * u),
                     style = Stroke(
                         width = sw,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.5f * u, 2.5f * u))
+                        pathEffect = if (toolStyle == com.example.data.preferences.SlateToolIconStyle.FLAT_MINIMAL) null else PathEffect.dashPathEffect(floatArrayOf(3.5f * u, 2.5f * u))
                     )
                 )
-                val dotR = 2.0f * u
-                listOf(
-                    Offset(px(8.5f), py(8.5f)),
-                    Offset(px(39.5f), py(8.5f)),
-                    Offset(px(8.5f), py(39.5f)),
-                    Offset(px(39.5f), py(39.5f))
-                ).forEach { c ->
-                    drawCircle(color = if (isDarkSurface) Color(0xFF0F172A) else Color.White, radius = dotR, center = c)
-                    drawCircle(color = frameColor, radius = dotR, center = c, style = Stroke(sw * 0.85f))
+                if (toolStyle != com.example.data.preferences.SlateToolIconStyle.FLAT_MINIMAL) {
+                    val dotR = 2.0f * u
+                    listOf(
+                        Offset(px(8.5f), py(8.5f)),
+                        Offset(px(39.5f), py(8.5f)),
+                        Offset(px(8.5f), py(39.5f)),
+                        Offset(px(39.5f), py(39.5f))
+                    ).forEach { c ->
+                        drawCircle(color = if (isDarkSurface) Color(0xFF0F172A) else Color.White, radius = dotR, center = c)
+                        drawCircle(color = frameColor, radius = dotR, center = c, style = Stroke(sw * 0.85f))
+                    }
                 }
             }
             Column(
@@ -187,18 +205,61 @@ fun SlateToolSvgIcon(
         fun px(v: Float) = ox + v * u
         fun py(v: Float) = oy + v * u
         fun pt(x: Float, y: Float) = Offset(px(x), py(y))
-        fun sw(w: Float) = (w * u).coerceAtLeast(1.3f)
+        val strokeMul = when (toolStyle) {
+            com.example.data.preferences.SlateToolIconStyle.FLAT_MINIMAL -> 0.82f
+            com.example.data.preferences.SlateToolIconStyle.SKETCH_NOTE -> 1.18f
+            else -> 1.0f
+        }
+        fun sw(w: Float) = (w * u * strokeMul).coerceAtLeast(1.1f)
 
-        val outline = if (isDarkSurface) Color(0xFFF1F5F9) else Color(0xFF0F172A)
-        val barrelLight = if (isDarkSurface) Color(0xFF1E293B) else Color(0xFFFFFFFF)
+        val outline = when (toolStyle) {
+            com.example.data.preferences.SlateToolIconStyle.NEON_CYBER ->
+                if (isSelected) slateTheme.accent else slateTheme.accent.copy(alpha = 0.86f)
+            com.example.data.preferences.SlateToolIconStyle.SKETCH_NOTE ->
+                if (isDarkSurface) Color(0xFFFDE68A) else Color(0xFF1E1B4B)
+            com.example.data.preferences.SlateToolIconStyle.FLAT_MINIMAL ->
+                if (isDarkSurface) Color(0xFFE2E8F0) else Color(0xFF334155)
+            com.example.data.preferences.SlateToolIconStyle.REALISTIC_STUDIO ->
+                if (isDarkSurface) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+        }
+        val barrelLight = when (toolStyle) {
+            com.example.data.preferences.SlateToolIconStyle.NEON_CYBER -> Color(0xFF0D1322)
+            com.example.data.preferences.SlateToolIconStyle.SKETCH_NOTE ->
+                if (isDarkSurface) Color(0xFF1F2430) else Color(0xFFFFFBF0)
+            else -> if (isDarkSurface) Color(0xFF1E293B) else Color(0xFFFFFFFF)
+        }
         val barrelMid = if (isDarkSurface) Color(0xFF475569) else Color(0xFFE2E8F0)
-        val metallicSilver = if (isDarkSurface) Color(0xFFE2E8F0) else Color(0xFFDCE4EF)
+        val metallicSilver = when (toolStyle) {
+            com.example.data.preferences.SlateToolIconStyle.NEON_CYBER -> slateTheme.secondary.copy(alpha = 0.72f)
+            com.example.data.preferences.SlateToolIconStyle.FLAT_MINIMAL ->
+                if (isDarkSurface) Color(0xFF64748B) else Color(0xFFCBD5E1)
+            else -> if (isDarkSurface) Color(0xFFE2E8F0) else Color(0xFFDCE4EF)
+        }
         val themeAccent = slateTheme.accent
         val inkColor = when {
             dynamicColor == Color.Unspecified -> themeAccent
             isDarkSurface && dynamicColor.luminance() < 0.08f -> Color(0xFF334155)
             !isDarkSurface && dynamicColor.luminance() > 0.90f -> Color(0xFFF8FAFC)
             else -> dynamicColor
+        }
+
+        if (toolStyle == com.example.data.preferences.SlateToolIconStyle.NEON_CYBER) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(inkColor.copy(alpha = if (isSelected) 0.42f else 0.22f), Color.Transparent),
+                    center = pt(24f, 24f),
+                    radius = 22f * u
+                ),
+                radius = 22f * u,
+                center = pt(24f, 24f)
+            )
+        } else if (toolStyle == com.example.data.preferences.SlateToolIconStyle.SKETCH_NOTE && isSelected) {
+            drawCircle(
+                color = themeAccent.copy(alpha = 0.35f),
+                radius = 21.5f * u,
+                center = pt(24f, 24f),
+                style = Stroke(width = 1.3f * u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f * u, 3f * u)))
+            )
         }
 
         val isWritingTool = kind in setOf(
