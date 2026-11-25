@@ -1,6 +1,9 @@
 package com.example.data.preferences
 
 import androidx.core.graphics.ColorUtils
+import com.example.core.i18n.AppLanguage
+import com.example.core.i18n.AppStrings
+import com.example.core.i18n.BanglaStrings
 import com.example.model.NotebookCoverStyle
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -75,6 +78,108 @@ enum class SlateLauncherIconStyle(
     DARK_OBSIDIAN("Dark Obsidian", "Matte black & champagne gold", "com.example.LauncherObsidian"),
     NEON_CYBER("Neon Pulse", "Midnight cyber cyan & magenta", "com.example.LauncherNeon"),
     MINIMAL_WHITE("Minimal Paper", "Clean ivory & ink nib", "com.example.LauncherMinimal")
+}
+
+private fun isBn(s: AppStrings): Boolean = s === BanglaStrings
+
+fun SlateIconPack.localizedLabel(s: AppStrings): String = if (!isBn(s)) label else when (this) {
+    SlateIconPack.MODERN_DUOTONE -> "মডার্ন ডুওটোন"
+    SlateIconPack.MINIMAL_LINE -> "মিনিমাল লাইন"
+    SlateIconPack.FILLED_SOLID -> "বোল্ড সলিড"
+    SlateIconPack.NEON_GLOW -> "নিয়ন সাইবার"
+    SlateIconPack.SOFT_CLAY -> "সফট ৩ডি ক্লে"
+    SlateIconPack.SKETCH_INK -> "স্কেচ ইঙ্ক"
+}
+
+fun SlateIconPack.localizedSubtitle(s: AppStrings): String = if (!isBn(s)) subtitle else when (this) {
+    SlateIconPack.MODERN_DUOTONE -> "ঝকঝকে অ্যাকসেন্ট UI আইকন"
+    SlateIconPack.MINIMAL_LINE -> "হালকা পরিচ্ছন্ন আউটলাইন স্ট্রোক"
+    SlateIconPack.FILLED_SOLID -> "ভরাট ব্যাজ আইকন কন্টেইনার"
+    SlateIconPack.NEON_GLOW -> "উজ্জ্বল হ্যালো নিয়ন গ্লো"
+    SlateIconPack.SOFT_CLAY -> "কোমল রাউন্ডেড স্কোয়ার্কল পিল"
+    SlateIconPack.SKETCH_INK -> "নোটবুক স্টাইলের ড্যাশড রিং"
+}
+
+fun SlateToolIconStyle.localizedLabel(s: AppStrings): String = if (!isBn(s)) label else when (this) {
+    SlateToolIconStyle.REALISTIC_STUDIO -> "স্টুডিও ৩ডি"
+    SlateToolIconStyle.FLAT_MINIMAL -> "ফ্ল্যাট ভেক্টর"
+    SlateToolIconStyle.NEON_CYBER -> "নিয়ন গ্লো"
+    SlateToolIconStyle.SKETCH_NOTE -> "স্কেচ ইঙ্ক"
+}
+
+fun SlateToolIconStyle.localizedSubtitle(s: AppStrings): String = if (!isBn(s)) subtitle else when (this) {
+    SlateToolIconStyle.REALISTIC_STUDIO -> "বাস্তবসম্মত লেয়ার্ড কলম ও ব্রাশ"
+    SlateToolIconStyle.FLAT_MINIMAL -> "স্লিক মিনিমাল জ্যামিতিক টুলস"
+    SlateToolIconStyle.NEON_CYBER -> "ডার্ক কোর ও নিয়ন রিম গ্লো"
+    SlateToolIconStyle.SKETCH_NOTE -> "হাতে আঁকা শিল্পসম্মত স্ট্রোক"
+}
+
+fun SlateUiFont.localizedLabel(s: AppStrings): String = if (!isBn(s)) label else when (this) {
+    SlateUiFont.SYSTEM_BENGALI -> "নোটো স্যান্স (Noto Sans)"
+    SlateUiFont.HIND_SILIGURI -> "হিন্দ শিলিগুড়ি (Hind Siliguri)"
+    SlateUiFont.PLUS_JAKARTA -> "প্লাস জাকার্তা (Plus Jakarta)"
+    SlateUiFont.JETBRAINS_MONO -> "জেটব্রেইনস মনো (Mono)"
+    SlateUiFont.EDITORIAL_SERIF -> "এডিটোরিয়াল সেরিফ (Serif)"
+}
+
+fun SlateSurfaceStyle.localizedLabel(s: AppStrings): String = if (!isBn(s)) label else when (this) {
+    SlateSurfaceStyle.FROSTED_GLASS -> "ফ্রস্টেড গ্লাস"
+    SlateSurfaceStyle.SOLID_CRISP -> "সলিড ক্রিস্প"
+    SlateSurfaceStyle.AMOLED_PURE -> "পিওর AMOLED"
+    SlateSurfaceStyle.NEON_BORDER -> "নিয়ন রিম"
+}
+
+fun SlateSurfaceStyle.localizedSubtitle(s: AppStrings): String = if (!isBn(s)) subtitle else when (this) {
+    SlateSurfaceStyle.FROSTED_GLASS -> "স্বচ্ছ লেয়ার্ড গ্লাস ফিনিশ"
+    SlateSurfaceStyle.SOLID_CRISP -> "স্পষ্ট ওপেক কার্ড ব্যাকগ্রাউন্ড"
+    SlateSurfaceStyle.AMOLED_PURE -> "ব্যাটারি-সাশ্রয়ী পিওর #000000 ডার্ক"
+    SlateSurfaceStyle.NEON_BORDER -> "কার্ডের কিনারায় উজ্জ্বল অ্যাকসেন্ট বর্ডার"
+}
+
+fun SlateBgPattern.localizedLabel(s: AppStrings): String = if (!isBn(s)) label else when (this) {
+    SlateBgPattern.NONE -> "পরিষ্কার"
+    SlateBgPattern.DOT_MATRIX -> "ডট গ্রিড"
+    SlateBgPattern.BLUEPRINT_GRID -> "ব্লুপ্রিন্ট"
+    SlateBgPattern.SOFT_PAPER -> "পেপার গ্রেইন"
+    SlateBgPattern.AURORA_MESH -> "বোকেহ অর্বস"
+}
+
+fun SlateDockStyle.localizedLabel(s: AppStrings): String = if (!isBn(s)) label else when (this) {
+    SlateDockStyle.FLOATING_PILL -> "ফ্লোটিং পিল"
+    SlateDockStyle.SLIM_RAIL -> "স্লিম রেল"
+    SlateDockStyle.CLASSIC_BAR -> "ক্লাসিক প্রো"
+}
+
+fun SlateDockStyle.localizedSubtitle(s: AppStrings): String = if (!isBn(s)) subtitle else when (this) {
+    SlateDockStyle.FLOATING_PILL -> "ভাসমান রাউন্ডেড স্টুডিও বার"
+    SlateDockStyle.SLIM_RAIL -> "কম্প্যাক্ট চিকন রেল লেআউট"
+    SlateDockStyle.CLASSIC_BAR -> "পূর্ণ-প্রস্থের ক্লাসিক টুলবার"
+}
+
+fun SlateSoundHapticProfile.localizedLabel(s: AppStrings): String = if (!isBn(s)) label else when (this) {
+    SlateSoundHapticProfile.SILENT -> "সাইলেন্ট"
+    SlateSoundHapticProfile.CRISP_TAP -> "ক্রিস্প ট্যাপ"
+    SlateSoundHapticProfile.SOFT_PAPER -> "সফট পেপার"
+}
+
+fun SlateSoundHapticProfile.localizedSubtitle(s: AppStrings): String = if (!isBn(s)) subtitle else when (this) {
+    SlateSoundHapticProfile.SILENT -> "শুধু ভিজ্যুয়াল ফিডব্যাক"
+    SlateSoundHapticProfile.CRISP_TAP -> "মেকানিক্যাল ক্লিক ও হ্যাপটিক"
+    SlateSoundHapticProfile.SOFT_PAPER -> "নরম কাগজের স্পর্শ অনুভূতি"
+}
+
+fun SlateLauncherIconStyle.localizedLabel(s: AppStrings): String = if (!isBn(s)) label else when (this) {
+    SlateLauncherIconStyle.DEFAULT_SLATE -> "SLATE ক্লাসিক"
+    SlateLauncherIconStyle.DARK_OBSIDIAN -> "ডার্ক অবসিডিয়ান"
+    SlateLauncherIconStyle.NEON_CYBER -> "নিয়ন পালস"
+    SlateLauncherIconStyle.MINIMAL_WHITE -> "মিনিমাল পেপার"
+}
+
+fun SlateLauncherIconStyle.localizedSubtitle(s: AppStrings): String = if (!isBn(s)) subtitle else when (this) {
+    SlateLauncherIconStyle.DEFAULT_SLATE -> "সিগনেচার নীল স্টুডিও আইকন"
+    SlateLauncherIconStyle.DARK_OBSIDIAN -> "ম্যাট ব্ল্যাক ও শ্যাম্পেন গোল্ড"
+    SlateLauncherIconStyle.NEON_CYBER -> "মিডনাইট সায়ান ও ম্যাজেন্টা"
+    SlateLauncherIconStyle.MINIMAL_WHITE -> "আইভরি পেপার ও কালি নিব"
 }
 
 @Serializable
@@ -200,17 +305,27 @@ data class SlateCustomThemeBundle(
     }
 
     companion object {
+        const val MAX_CUSTOM_BUNDLES = 32
         private val bundleJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+        fun sanitizeFileName(rawName: String): String {
+            val cleaned = rawName.trim()
+                .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                .replace(Regex("_+"), "_")
+                .trim('_', '.')
+            val base = cleaned.ifBlank { "slate_custom_theme" }.take(48)
+            return "$base.slatetheme"
+        }
 
         fun decodeList(json: String): List<SlateCustomThemeBundle> {
             if (json.isBlank()) return emptyList()
             return runCatching {
-                bundleJson.decodeFromString<List<SlateCustomThemeBundle>>(json).take(32)
+                bundleJson.decodeFromString<List<SlateCustomThemeBundle>>(json).take(MAX_CUSTOM_BUNDLES)
             }.getOrDefault(emptyList())
         }
 
         fun encodeList(list: List<SlateCustomThemeBundle>): String =
-            if (list.isEmpty()) "" else runCatching { bundleJson.encodeToString(list.take(32)) }.getOrDefault("")
+            if (list.isEmpty()) "" else runCatching { bundleJson.encodeToString(list.take(MAX_CUSTOM_BUNDLES)) }.getOrDefault("")
 
         fun encodeSingle(bundle: SlateCustomThemeBundle): String =
             runCatching { bundleJson.encodeToString(bundle) }.getOrDefault("")

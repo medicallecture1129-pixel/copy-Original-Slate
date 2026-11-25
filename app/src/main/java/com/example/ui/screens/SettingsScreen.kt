@@ -77,6 +77,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,17 +87,21 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.i18n.AppLanguage
+import com.example.core.i18n.BanglaStrings
 import com.example.core.i18n.LocalAppStrings
 import com.example.data.preferences.AppLockType
 import com.example.data.preferences.PaletteTarget
 import com.example.data.preferences.PresetSlateThemes
 import com.example.data.preferences.SaveMode
 import com.example.data.preferences.SettingsRepository
+import com.example.data.preferences.SlateBgPattern
 import com.example.data.preferences.SlateBgType
+import com.example.data.preferences.SlateSurfaceStyle
 import com.example.data.preferences.SlateThemeCategory
 import com.example.data.preferences.SlateThemePreset
 import com.example.data.preferences.StylusButtonAction
 import com.example.data.preferences.ThemeMode
+import com.example.data.preferences.localizedLabel
 import com.example.model.NotebookCoverStyle
 import com.example.model.PageLayoutConfig
 import com.example.model.PageOrientation
@@ -112,7 +117,10 @@ import com.example.ui.theme.EnforceImmersiveStickyIfFullscreen
 import com.example.ui.theme.LocalDesignTheme
 import com.example.ui.theme.LocalImmersiveFullscreen
 import com.example.ui.theme.LocalSlateTheme
+import com.example.ui.theme.LocalThemeCustomization
 import com.example.ui.theme.SlateAlertDialog
+import com.example.ui.theme.ThemeSoundHapticEngine
+import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.designThemeSpecFor
 import com.example.ui.theme.resolveSlateTheme
 import com.example.ui.theme.slateThemeBackground
@@ -131,10 +139,12 @@ fun SettingsScreen(
 ) {
     val s = LocalAppStrings.current
     val context = LocalContext.current
+    val view = LocalView.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val storageUsage by viewModel.storageUsage.collectAsStateWithLifecycle()
     val isSyncingWorkspace by viewModel.isSyncingWorkspace.collectAsStateWithLifecycle()
     val slateTheme = LocalSlateTheme.current
+    val customSpec = LocalThemeCustomization.current
 
     LaunchedEffect(Unit) { viewModel.refreshStorageStats() }
 
@@ -195,8 +205,11 @@ fun SettingsScreen(
                     title = { Text(s.settingsTitle, color = slateTheme.text) },
                     navigationIcon = {
                         if (onBack != null) {
-                            IconButton(onClick = onBack) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = slateTheme.text)
+                            IconButton(onClick = {
+                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                onBack()
+                            }) {
+                                ThemedIcon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = slateTheme.text)
                             }
                         }
                     },
@@ -220,9 +233,16 @@ fun SettingsScreen(
             // 1. Unified Appearance & 18 Themes Card
             item {
                 val designSpec = LocalDesignTheme.current
-                SettingsCard("Appearance & Theme Studio") {
+                val isBn = s === BanglaStrings
+                val customCount = remember(settings.customThemesJson) {
+                    com.example.data.preferences.SlateCustomThemeBundle.decodeList(settings.customThemesJson).size
+                }
+                SettingsCard(s.themeSection) {
                     Surface(
-                        onClick = onOpenThemeStore,
+                        onClick = {
+                            ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                            onOpenThemeStore()
+                        },
                         shape = RoundedCornerShape(designSpec.cardRadiusDp),
                         color = slateTheme.dockActiveBg,
                         border = BorderStroke(1.5.dp, slateTheme.accent),
@@ -235,26 +255,37 @@ fun SettingsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    "SLATE Theme & Icon Store",
+                                    s.themeStoreTitle,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = slateTheme.accent
                                 )
                                 Text(
-                                    "24+ Packs • ${settings.iconPack.label} • ${settings.uiFont.label} • ${settings.surfaceStyle.label}",
+                                    "${allThemes.size}+ • ${settings.iconPack.localizedLabel(s)} • ${settings.uiFont.localizedLabel(s)} • ${settings.surfaceStyle.localizedLabel(s)}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = slateTheme.text,
                                     maxLines = 2
                                 )
+                                if (settings.highContrast || settings.dynamicMaterialYou) {
+                                    Text(
+                                        text = if (settings.highContrast) s.themeHighContrastWarning else s.themeMaterialYouActiveNote,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = slateTheme.accent,
+                                        maxLines = 2
+                                    )
+                                }
                             }
                             Spacer(Modifier.width(8.dp))
-                            Button(onClick = onOpenThemeStore) {
-                                Text("Open Store")
+                            Button(onClick = {
+                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                onOpenThemeStore()
+                            }) {
+                                Text(s.themeStoreOpenBtn)
                             }
                         }
                     }
 
-                    Text("Theme Mode", style = MaterialTheme.typography.labelMedium, color = slateTheme.text)
+                    Text(if (isBn) "থিম মোড" else "Theme Mode", style = MaterialTheme.typography.labelMedium, color = slateTheme.text)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -276,7 +307,10 @@ fun SettingsScreen(
                                 label = "themeModeBg"
                             )
                             Surface(
-                                onClick = { viewModel.setThemeMode(mode) },
+                                onClick = {
+                                    ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                    viewModel.setThemeMode(mode)
+                                },
                                 shape = RoundedCornerShape(designSpec.smallRadiusDp),
                                 color = containerColor,
                                 border = BorderStroke(if (isSel) 2.dp else designSpec.cardBorderWidthDp, borderColor),
@@ -287,10 +321,11 @@ fun SettingsScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center
                                 ) {
-                                    Icon(
+                                    ThemedIcon(
                                         imageVector = icon,
                                         contentDescription = label,
                                         tint = if (isSel) slateTheme.accent else slateTheme.muted,
+                                        selected = isSel,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(Modifier.width(6.dp))
@@ -315,20 +350,24 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        val allCatLabel = if (isBn) "সব (${com.example.core.i18n.toBanglaDigits(allThemes.size)})" else "All (${allThemes.size})"
                         listOf(
-                            SlateThemeCategory.ALL to s.themeCatAll,
-                            SlateThemeCategory.MINIMAL to "Minimal",
-                            SlateThemeCategory.AMOLED to "AMOLED",
-                            SlateThemeCategory.PAPER to "Paper",
+                            SlateThemeCategory.ALL to allCatLabel,
+                            SlateThemeCategory.MINIMAL to s.themeCatMinimal,
+                            SlateThemeCategory.AMOLED to s.themeCatAmoled,
+                            SlateThemeCategory.PAPER to s.themeCatPaper,
                             SlateThemeCategory.CYBER to s.themeCatCyber,
                             SlateThemeCategory.AURORA to s.themeCatAurora,
                             SlateThemeCategory.NEBULA to s.themeCatNebula,
                             SlateThemeCategory.SOLAR to s.themeCatSolar,
-                            SlateThemeCategory.CUSTOM to "Custom"
+                            SlateThemeCategory.CUSTOM to s.themeCatMyStudio(customCount)
                         ).forEach { (cat, label) ->
                             val active = selectedThemeCategory == cat
                             Surface(
-                                onClick = { selectedThemeCategory = cat },
+                                onClick = {
+                                    ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                    selectedThemeCategory = cat
+                                },
                                 shape = RoundedCornerShape(designSpec.pillRadiusDp),
                                 color = if (active) slateTheme.accent else slateTheme.surface2,
                                 border = BorderStroke(1.dp, if (active) slateTheme.accent else slateTheme.border)
@@ -354,9 +393,16 @@ fun SettingsScreen(
                                     SlateThemePreviewCard(
                                         preset = preset,
                                         previewDark = slateTheme.isDark,
+                                        surfaceStyle = settings.surfaceStyle,
+                                        bgPattern = settings.bgPattern,
+                                        glassOpacity = settings.glassOpacity,
+                                        cornerRadiusScale = settings.cornerRadiusScale,
                                         activeLabel = s.activeThemeBadge,
                                         selected = settings.selectedPaletteId == preset.id,
-                                        onClick = { viewModel.selectSlateTheme(preset.id) },
+                                        onClick = {
+                                            ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                            viewModel.selectSlateTheme(preset.id)
+                                        },
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
@@ -920,15 +966,27 @@ private fun ColorSwatchChip(
 private fun SlateThemePreviewCard(
     preset: SlateThemePreset,
     previewDark: Boolean,
+    surfaceStyle: SlateSurfaceStyle,
+    bgPattern: SlateBgPattern,
+    glassOpacity: Float,
+    cornerRadiusScale: Float,
     activeLabel: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val previewResolved = remember(preset.id, previewDark) {
-        resolveSlateTheme(preset, isDark = previewDark, highContrast = false)
+    val previewResolved = remember(preset.id, previewDark, surfaceStyle, glassOpacity) {
+        resolveSlateTheme(
+            preset = preset,
+            isDark = previewDark,
+            highContrast = false,
+            surfaceStyle = surfaceStyle,
+            glassOpacity = glassOpacity
+        )
     }
-    val previewSpec = remember(preset.id) { designThemeSpecFor(preset) }
+    val previewSpec = remember(preset.id, cornerRadiusScale, surfaceStyle) {
+        designThemeSpecFor(preset, cornerScale = cornerRadiusScale, surfaceStyle = surfaceStyle)
+    }
     val p = previewResolved.palette
     val cardBorder = if (selected) previewResolved.accent else previewResolved.border
 
@@ -957,7 +1015,9 @@ private fun SlateThemePreviewCard(
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val w = size.width
                     val h = size.height
-                    if (p.bgType == SlateBgType.LINEAR) {
+                    if (surfaceStyle == SlateSurfaceStyle.AMOLED_PURE && previewDark) {
+                        drawRect(color = Color.Black)
+                    } else if (p.bgType == SlateBgType.LINEAR) {
                         val rad = (p.linearAngleDeg - 90f) * (PI / 180.0)
                         val dx = cos(rad).toFloat() * w * 0.55f
                         val dy = sin(rad).toFloat() * h * 0.55f
@@ -992,10 +1052,29 @@ private fun SlateThemePreviewCard(
                             )
                         )
                     }
+                    if (bgPattern == SlateBgPattern.DOT_MATRIX) {
+                        val step = 14.dp.toPx()
+                        var x = step * 0.5f
+                        while (x < w) {
+                            var y = step * 0.5f
+                            while (y < h) {
+                                drawCircle(previewResolved.accent.copy(alpha = 0.22f), 1.dp.toPx(), Offset(x, y))
+                                y += step
+                            }
+                            x += step
+                        }
+                    } else if (bgPattern == SlateBgPattern.BLUEPRINT_GRID) {
+                        val step = 16.dp.toPx()
+                        val col = previewResolved.accent.copy(alpha = 0.16f)
+                        var x = 0f
+                        while (x < w) { drawLine(col, Offset(x, 0f), Offset(x, h), 0.7f); x += step }
+                        var y = 0f
+                        while (y < h) { drawLine(col, Offset(0f, y), Offset(w, y), 0.7f); y += step }
+                    }
 
                     // Mini wireframe inside preview: top bar + two folder tiles + floating dock
                     val pad = 6.dp.toPx()
-                    val cornerPx = (preset.radii.cardDp * 0.42f).coerceIn(2f, 10f).dp.toPx()
+                    val cornerPx = (preset.radii.cardDp * cornerRadiusScale * 0.42f).coerceIn(2f, 12f).dp.toPx()
                     val tileW = (w - pad * 3f) / 2f
                     val tileH = 19.dp.toPx()
                     val topY = 14.dp.toPx()

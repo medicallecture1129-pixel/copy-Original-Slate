@@ -20,6 +20,7 @@ val NotoSansBengaliFamily = FontFamily(
 val HindSiliguriFamily = FontFamily(
     Font(R.font.hind_siliguri, FontWeight.Normal),
     Font(R.font.hind_siliguri, FontWeight.Medium),
+    Font(R.font.hind_siliguri, FontWeight.SemiBold),
     Font(R.font.hind_siliguri, FontWeight.Bold)
 )
 
@@ -32,7 +33,9 @@ val PlusJakartaSansFamily = FontFamily(
 
 val JetBrainsMonoFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Normal),
-    Font(R.font.jetbrains_mono, FontWeight.Medium)
+    Font(R.font.jetbrains_mono, FontWeight.Medium),
+    Font(R.font.jetbrains_mono, FontWeight.SemiBold),
+    Font(R.font.jetbrains_mono, FontWeight.Bold)
 )
 
 val NotePdfDisplayFamily = NotoSansBengaliFamily
@@ -116,7 +119,7 @@ fun buildNotePdfTypography(
             lineHeight = s(16f)
         ),
         labelSmall = TextStyle(
-            fontFamily = if (uiFont == SlateUiFont.EDITORIAL_SERIF) FontFamily.Serif else JetBrainsMonoFamily,
+            fontFamily = bodyFamily,
             fontWeight = FontWeight.Medium,
             fontSize = s(11f),
             lineHeight = s(14f),

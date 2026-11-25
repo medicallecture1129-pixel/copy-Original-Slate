@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.i18n.LocalAppStrings
@@ -44,6 +45,9 @@ import com.example.data.local.entity.DocumentEntity
 import com.example.ui.theme.AppCard
 import com.example.ui.theme.AppIcons
 import com.example.ui.theme.LocalSlateTheme
+import com.example.ui.theme.LocalThemeCustomization
+import com.example.ui.theme.ThemeSoundHapticEngine
+import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.slateThemeBackground
 import com.example.viewmodel.MainViewModel
 import java.text.SimpleDateFormat
@@ -68,6 +72,8 @@ fun GlobalSearchScreen(
 
     val designSpec = com.example.ui.theme.LocalDesignTheme.current
     val slateTheme = LocalSlateTheme.current
+    val view = LocalView.current
+    val customSpec = LocalThemeCustomization.current
     Scaffold(
         modifier = Modifier.fillMaxSize().slateThemeBackground(),
         containerColor = Color.Transparent,
@@ -84,8 +90,11 @@ fun GlobalSearchScreen(
                         actionIconContentColor = slateTheme.text
                     ),
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        IconButton(onClick = {
+                            ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                            onBack()
+                        }) {
+                            ThemedIcon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = slateTheme.text)
                         }
                     }
                 )
@@ -104,7 +113,7 @@ fun GlobalSearchScreen(
                     viewModel.runGlobalSearch(it)
                 },
                 placeholder = { Text(s.searchPlaceholder) },
-                leadingIcon = { Icon(Icons.Default.Search, null) },
+                leadingIcon = { ThemedIcon(Icons.Default.Search, contentDescription = null, tint = slateTheme.muted) },
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(designSpec.smallRadiusDp),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -113,7 +122,10 @@ fun GlobalSearchScreen(
                 listOf(null to "All", "TITLE" to "Name", "OCR" to "PDF/OCR", "COMMENT" to "Comments", "TAG" to "Tags", "NOTE" to "Notes").forEach { (src, lbl) ->
                     FilterChip(
                         selected = filterSource == src,
-                        onClick = { filterSource = src },
+                        onClick = {
+                            ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                            filterSource = src
+                        },
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(designSpec.smallRadiusDp),
                         label = { Text(lbl) }
                     )
@@ -154,6 +166,8 @@ fun RecycleBinScreen(
 
     val recycleDesign = com.example.ui.theme.LocalDesignTheme.current
     val slateTheme = LocalSlateTheme.current
+    val view = LocalView.current
+    val customSpec = LocalThemeCustomization.current
     Scaffold(
         modifier = Modifier.fillMaxSize().slateThemeBackground(),
         containerColor = Color.Transparent,
@@ -170,11 +184,17 @@ fun RecycleBinScreen(
                         actionIconContentColor = slateTheme.text
                     ),
                     navigationIcon = {
-                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) }
+                        IconButton(onClick = {
+                            ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                            onBack()
+                        }) { ThemedIcon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = slateTheme.text) }
                     },
                     actions = {
                         if (deleted.isNotEmpty()) {
-                            TextButton(onClick = { viewModel.emptyRecycleBin() }) { Text(s.emptyRecycleBin) }
+                            TextButton(onClick = {
+                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                viewModel.emptyRecycleBin()
+                            }) { Text(s.emptyRecycleBin) }
                         }
                     }
                 )
@@ -206,12 +226,18 @@ fun RecycleBinScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            IconButton(onClick = { viewModel.restoreDocument(doc) }) {
-                                Icon(AppIcons.RestoreFromTrash, contentDescription = s.restore, tint = MaterialTheme.colorScheme.primary)
+                            IconButton(onClick = {
+                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                viewModel.restoreDocument(doc)
+                            }) {
+                                ThemedIcon(AppIcons.RestoreFromTrash, contentDescription = s.restore, tint = MaterialTheme.colorScheme.primary)
                             }
                             Spacer(Modifier.width(4.dp))
-                            IconButton(onClick = { viewModel.hardDeleteDocument(doc) }) {
-                                Icon(AppIcons.DeleteForever, contentDescription = s.deleteForever, tint = MaterialTheme.colorScheme.error)
+                            IconButton(onClick = {
+                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                viewModel.hardDeleteDocument(doc)
+                            }) {
+                                ThemedIcon(AppIcons.DeleteForever, contentDescription = s.deleteForever, tint = MaterialTheme.colorScheme.error)
                             }
                         }
                     }

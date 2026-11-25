@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -110,6 +111,7 @@ fun SlateToolSvgIcon(
         label = "slate_tool_icon_select"
     )
 
+    val safeModifier = modifier.defaultMinSize(minWidth = 24.dp, minHeight = 24.dp)
     if (kind == SlateToolIconKind.TEXT_STYLE) {
         val safeInk = when {
             dynamicColor == Color.Unspecified -> if (toolStyle == com.example.data.preferences.SlateToolIconStyle.NEON_CYBER) slateTheme.accent else slateTheme.text
@@ -122,7 +124,7 @@ fun SlateToolSvgIcon(
             isSelected -> slateTheme.accent
             else -> slateTheme.muted.copy(alpha = 0.72f)
         }
-        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Box(modifier = safeModifier, contentAlignment = Alignment.Center) {
             Canvas(modifier = Modifier.matchParentSize()) {
                 val u = minOf(size.width, size.height) / 48f
                 val ox = (size.width - 48f * u) * 0.5f
@@ -195,7 +197,7 @@ fun SlateToolSvgIcon(
         return
     }
 
-    Canvas(modifier = modifier) {
+    Canvas(modifier = safeModifier) {
         val sx = size.width / 48f
         val sy = size.height / 48f
         val u = minOf(sx, sy)

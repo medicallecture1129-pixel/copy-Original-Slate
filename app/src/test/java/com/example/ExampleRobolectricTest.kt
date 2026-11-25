@@ -4,10 +4,19 @@ import android.app.Application
 import android.content.Context
 import android.net.Uri
 import android.os.Looper
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.height
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.entity.DocumentEntity
 import com.example.data.preferences.SaveMode
+import com.example.data.preferences.SlateDockStyle
+import com.example.data.preferences.SlateIconPack
 import com.example.model.AnnotationType
 import com.example.model.PageAnnotation
 import com.example.model.ShapeKind
@@ -55,6 +64,44 @@ class ExampleRobolectricTest {
     assertNotNull(composeRule.activity)
     composeRule.mainClock.advanceTimeBy(1200)
     composeRule.waitForIdle()
+  }
+
+  @Test
+  fun `bottom navigation stays compact across all icon packs and dock styles and theme store tabs open without crash`() {
+    val app = ApplicationProvider.getApplicationContext<NotePdfApp>()
+    composeRule.waitUntil(timeoutMillis = 5000L) {
+      composeRule.onAllNodesWithText("Settings").fetchSemanticsNodes().isNotEmpty()
+    }
+
+    // Exercise SOFT_CLAY & FILLED_SOLID (previously broke BottomNavigation height to ~80% of screen)
+    runBlocking {
+      app.settingsRepository.setIconPack(SlateIconPack.SOFT_CLAY)
+      app.settingsRepository.setDockStyle(SlateDockStyle.FLOATING_PILL)
+    }
+    composeRule.waitForIdle()
+
+    val softClayBounds = composeRule.onNodeWithTag("bottom_nav_bar").getUnclippedBoundsInRoot()
+    assertTrue("Bottom nav bar too tall under SOFT_CLAY: ${softClayBounds.height}", softClayBounds.height.value in 48f..120f)
+
+    runBlocking {
+      app.settingsRepository.setIconPack(SlateIconPack.FILLED_SOLID)
+      app.settingsRepository.setDockStyle(SlateDockStyle.CLASSIC_BAR)
+    }
+    composeRule.waitForIdle()
+    val filledSolidBounds = composeRule.onNodeWithTag("bottom_nav_bar").getUnclippedBoundsInRoot()
+    assertTrue("Bottom nav bar too tall under FILLED_SOLID: ${filledSolidBounds.height}", filledSolidBounds.height.value in 48f..120f)
+
+    // Navigate to Settings -> SLATE Theme Store and visit all 4 tabs including ICONS
+    composeRule.onNodeWithTag("nav_settings").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithText("Open Store").performClick()
+    composeRule.waitForIdle()
+
+    listOf("THEMES", "ICONS", "LOOK_AND_FONTS", "STUDIO").forEach { tabName ->
+      composeRule.onNodeWithTag("theme_store_tab_$tabName").performClick()
+      composeRule.waitForIdle()
+    }
+    composeRule.onNodeWithTag("theme_store_tab_ICONS").assertIsDisplayed()
   }
 
   @Test

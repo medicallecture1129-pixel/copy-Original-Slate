@@ -351,6 +351,83 @@ interface AppStrings {
     val voicePauseBtn: String
     val voiceResumeBtn: String
     val voiceStopBtn: String
+    // Theme Store i18n
+    val themeStoreTitle: String
+    val themeStoreOpenBtn: String
+    val themeTabThemes: String
+    val themeTabIcons: String
+    val themeTabLookFonts: String
+    val themeTabStudio: String
+    val themeSearchPlaceholder: String
+    val themeCatMinimal: String
+    val themeCatAmoled: String
+    val themeCatPaper: String
+    val themeCatMyStudio: (Int) -> String
+    val themeNoMatch: String
+    val themeCreateInStudio: String
+    val themeApplyFullPack: String
+    val themeReapplyFullPack: String
+    val themeColorsOnly: String
+    val themeActivePack: String
+    val themeModeAuto: String
+    val themeMaterialYouTitle: String
+    val themeMaterialYouDesc: String
+    val themeMaterialYouActiveNote: String
+    val themeHighContrastWarning: String
+    val themeHighContrastTurnOff: String
+    val themeUiIconPacksTitle: String
+    val themeUiIconPacksDesc: String
+    val themeToolIconsTitle: String
+    val themeToolIconsDesc: String
+    val themeLauncherIconTitle: String
+    val themeLauncherIconDesc: String
+    val themeUiFontTitle: String
+    val themeSurfaceSectionTitle: String
+    val themeGlassOpacityLabel: String
+    val themeCornerScaleLabel: String
+    val themeWallpaperSectionTitle: String
+    val themePickWallpaper: String
+    val themeChangeWallpaper: String
+    val themeRemoveWallpaper: String
+    val themeWallpaperDimLabel: String
+    val themeDockAudioTitle: String
+    val themeSoundProfileLabel: String
+    val themeTestTap: String
+    val themeStudioTitle: String
+    val themeStudioEditTitle: String
+    val themeStudioImportBtn: String
+    val themeStudioNameLabel: String
+    val themeStudioBadgeLabel: String
+    val themeStudioPaletteLabel: String
+    val themeStudioLinearBg: String
+    val themeStudioCardRadius: String
+    val themeStudioDockRadius: String
+    val themeStudioLivePreview: String
+    val themeStudioBundledStyles: String
+    val themeStudioSaveApply: String
+    val themeStudioUpdateApply: String
+    val themeStudioExport: String
+    val themeStudioCancelEdit: String
+    val themeStudioSavedPacks: (Int, Int) -> String
+    val themeStudioLimitWarning: String
+    val themeStudioApplyBtn: String
+    val themeResetTitle: String
+    val themeResetMsg: String
+    val themeResetConfirm: String
+    val themePackAppliedMsg: String
+    val themePaletteAppliedMsg: String
+    val themeCustomSavedMsg: (String) -> String
+    val themeCustomDeletedMsg: String
+    val themeResetDoneMsg: String
+    val themeWallpaperAppliedMsg: String
+    val themeWallpaperFailedMsg: String
+    val themeWallpaperRemovedMsg: String
+    val themeExportedMsg: (String) -> String
+    val themeExportFailedMsg: String
+    val themeImportedMsg: (String) -> String
+    val themeImportInvalidMsg: String
+    val themeLauncherChangedMsg: (String) -> String
+    val themeLauncherFailedMsg: String
 }
 
 object BanglaStrings : AppStrings {
@@ -686,6 +763,82 @@ object BanglaStrings : AppStrings {
     override val voicePauseBtn = "বিরতি"
     override val voiceResumeBtn = "চালু করুন"
     override val voiceStopBtn = "শেষ"
+    override val themeStoreTitle = "SLATE থিম ও আইকন স্টোর"
+    override val themeStoreOpenBtn = "স্টোর খুলুন"
+    override val themeTabThemes = "থিমসমূহ"
+    override val themeTabIcons = "আইকন"
+    override val themeTabLookFonts = "লুক ও ফন্ট"
+    override val themeTabStudio = "স্টুডিও"
+    override val themeSearchPlaceholder = "থিম খুঁজুন (OLED, Glass, Cyber, Paper...)"
+    override val themeCatMinimal = "মিনিমাল ও One UI"
+    override val themeCatAmoled = "অ্যামোলেড (AMOLED)"
+    override val themeCatPaper = "পেপার স্টাডি"
+    override val themeCatMyStudio: (Int) -> String = { n -> "আমার স্টুডিও (${toBanglaDigits(n)})" }
+    override val themeNoMatch = "কোনো থিম পাওয়া যায়নি"
+    override val themeCreateInStudio = "স্টুডিওতে কাস্টম থিম বানান"
+    override val themeApplyFullPack = "সম্পূর্ণ প্যাক প্রয়োগ"
+    override val themeReapplyFullPack = "পুনরায় প্রয়োগ করুন"
+    override val themeColorsOnly = "শুধু রঙ"
+    override val themeActivePack = "সক্রিয় প্যাক"
+    override val themeModeAuto = "অটো"
+    override val themeMaterialYouTitle = "Material You ওয়ালপেপার রঙ"
+    override val themeMaterialYouDesc = "সিস্টেম ওয়ালপেপারের রঙের সাথে স্বয়ংক্রিয়ভাবে মিলিয়ে নেবে"
+    override val themeMaterialYouActiveNote = "Material You চালু থাকায় প্রিসেটের মূল রঙ ওভাররাইড হচ্ছে। নতুন থিম বাছলে এটি অটো বন্ধ হবে।"
+    override val themeHighContrastWarning = "হাই-কন্ট্রাস্ট মোড চালু আছে — এটি সব থিমের রঙ, সারফেস, প্যাটার্ন এবং ওয়ালপেপার ওভাররাইট করে রেখেছে।"
+    override val themeHighContrastTurnOff = "হাই-কন্ট্রাস্ট বন্ধ করুন"
+    override val themeUiIconPacksTitle = "১. অ্যাপ UI আইকন প্যাক"
+    override val themeUiIconPacksDesc = "নেভিগেশন বার, ফোল্ডার, সেটিংস ও এডিটর বাটনের আইকন স্টাইল বদলায়।"
+    override val themeToolIconsTitle = "২. ক্যানভাস পেন ও টুল আইকন"
+    override val themeToolIconsDesc = "ফ্লোটিং ডকের পেন, হাইলাইটার, ইরেজার, শেপ ও টেক্সট টুলের আইকন বদলায়।"
+    override val themeLauncherIconTitle = "৩. হোম স্ক্রিন অ্যাপ আইকন"
+    override val themeLauncherIconDesc = "অ্যান্ড্রয়েড হোম স্ক্রিনে SLATE অ্যাপের লঞ্চার আইকন পরিবর্তন করুন।"
+    override val themeUiFontTitle = "UI ফন্ট ফ্যামিলি (বাংলা ও ইংরেজি)"
+    override val themeSurfaceSectionTitle = "সারফেস ফিনিশ, গ্লাস ও কর্নার"
+    override val themeGlassOpacityLabel = "কার্ড স্বচ্ছতা / গ্লাস"
+    override val themeCornerScaleLabel = "কর্নার রাউন্ডনেস স্কেল"
+    override val themeWallpaperSectionTitle = "ওয়ালপেপার ও ব্যাকগ্রাউন্ড প্যাটার্ন"
+    override val themePickWallpaper = "গ্যালারি থেকে ওয়ালপেপার"
+    override val themeChangeWallpaper = "ওয়ালপেপার পরিবর্তন"
+    override val themeRemoveWallpaper = "সরান"
+    override val themeWallpaperDimLabel = "ওয়ালপেপার ডার্ক/ডিম ওভারলে"
+    override val themeDockAudioTitle = "টুলবার ডক ও ট্যাপ সাউন্ড/হ্যাপটিক"
+    override val themeSoundProfileLabel = "ট্যাপ সাউন্ড ও হ্যাপটিক প্রোফাইল"
+    override val themeTestTap = "টেস্ট ট্যাপ"
+    override val themeStudioTitle = "কাস্টম থিম স্টুডিও"
+    override val themeStudioEditTitle = "কাস্টম থিম এডিট করুন"
+    override val themeStudioImportBtn = "ইমপোর্ট"
+    override val themeStudioNameLabel = "থিমের নাম"
+    override val themeStudioBadgeLabel = "ট্যাগলাইন / ব্যাজ"
+    override val themeStudioPaletteLabel = "রঙের প্যালেট"
+    override val themeStudioLinearBg = "লিনিয়ার গ্রেডিয়েন্ট ক্যানভাস"
+    override val themeStudioCardRadius = "কার্ড কর্নার রেডিয়াস"
+    override val themeStudioDockRadius = "ডক কর্নার রেডিয়াস"
+    override val themeStudioLivePreview = "লাইভ প্রিভিউ"
+    override val themeStudioBundledStyles = "সংযুক্ত স্টাইল প্যাক"
+    override val themeStudioSaveApply = "সেভ ও প্রয়োগ"
+    override val themeStudioUpdateApply = "আপডেট ও প্রয়োগ"
+    override val themeStudioExport = "এক্সপোর্ট"
+    override val themeStudioCancelEdit = "এডিটিং বাতিল"
+    override val themeStudioSavedPacks: (Int, Int) -> String = { cur, max -> "সেভ করা কাস্টম প্যাক (${toBanglaDigits(cur)}/${toBanglaDigits(max)})" }
+    override val themeStudioLimitWarning = "সর্বোচ্চ ৩২টি কাস্টম থিম রাখা যায় — নতুন সেভ করলে সবচেয়ে পুরোনো প্যাকটি সরে যাবে।"
+    override val themeStudioApplyBtn = "প্রয়োগ"
+    override val themeResetTitle = "থিম স্টোর রিসেট করবেন?"
+    override val themeResetMsg = "ডিফল্ট থিমের রঙ, আইকন প্যাক, টুল আইকন, ফন্ট, সারফেস, ওয়ালপেপার ও লঞ্চার আইকন ফিরিয়ে আনা হবে।"
+    override val themeResetConfirm = "সব রিসেট করুন"
+    override val themePackAppliedMsg = "সম্পূর্ণ থিম প্যাক প্রয়োগ হয়েছে"
+    override val themePaletteAppliedMsg = "থিমের রঙ প্রয়োগ হয়েছে"
+    override val themeCustomSavedMsg: (String) -> String = { name -> "কাস্টম থিম \"$name\" সেভ হয়েছে" }
+    override val themeCustomDeletedMsg = "কাস্টম থিম ডিলিট হয়েছে"
+    override val themeResetDoneMsg = "থিম ও আইকন ডিফল্টে রিসেট হয়েছে"
+    override val themeWallpaperAppliedMsg = "কাস্টম থিম ওয়ালপেপার প্রয়োগ হয়েছে"
+    override val themeWallpaperFailedMsg = "নির্বাচিত ছবি লোড করা যায়নি"
+    override val themeWallpaperRemovedMsg = "ওয়ালপেপার সরানো হয়েছে"
+    override val themeExportedMsg: (String) -> String = { name -> "থিম এক্সপোর্ট হয়েছে ($name)" }
+    override val themeExportFailedMsg = "থিম এক্সপোর্ট ব্যর্থ হয়েছে"
+    override val themeImportedMsg: (String) -> String = { name -> "\"$name\" ইমপোর্ট ও প্রয়োগ হয়েছে" }
+    override val themeImportInvalidMsg = "সঠিক .slatetheme ফাইল নয়"
+    override val themeLauncherChangedMsg: (String) -> String = { label -> "অ্যাপ আইকন \"$label\"-এ পরিবর্তন হয়েছে।" }
+    override val themeLauncherFailedMsg = "এই ডিভাইসে লঞ্চার আইকন পরিবর্তন করা যায়নি"
 }
 
 object EnglishStrings : AppStrings {
@@ -1021,6 +1174,82 @@ object EnglishStrings : AppStrings {
     override val voicePauseBtn = "Pause"
     override val voiceResumeBtn = "Resume"
     override val voiceStopBtn = "Done"
+    override val themeStoreTitle = "SLATE Theme Store"
+    override val themeStoreOpenBtn = "Open Store"
+    override val themeTabThemes = "Themes"
+    override val themeTabIcons = "Icons"
+    override val themeTabLookFonts = "Look & Fonts"
+    override val themeTabStudio = "Studio"
+    override val themeSearchPlaceholder = "Search themes (OLED, Glass, Cyber, Paper...)"
+    override val themeCatMinimal = "One UI & Minimal"
+    override val themeCatAmoled = "AMOLED"
+    override val themeCatPaper = "Paper Study"
+    override val themeCatMyStudio: (Int) -> String = { n -> "My Studio ($n)" }
+    override val themeNoMatch = "No themes matched"
+    override val themeCreateInStudio = "Create Custom Theme in Studio"
+    override val themeApplyFullPack = "Apply Full Pack"
+    override val themeReapplyFullPack = "Re-Apply Full Pack"
+    override val themeColorsOnly = "Colors Only"
+    override val themeActivePack = "ACTIVE PACK"
+    override val themeModeAuto = "Auto"
+    override val themeMaterialYouTitle = "Material You Wallpaper Colors"
+    override val themeMaterialYouDesc = "Auto-sync palette with Android system wallpaper"
+    override val themeMaterialYouActiveNote = "Material You is active and tinting theme colors. Applying a pack will switch it off."
+    override val themeHighContrastWarning = "High Contrast mode is enabled — it overrides theme colors, surfaces, patterns, and wallpapers."
+    override val themeHighContrastTurnOff = "Turn Off"
+    override val themeUiIconPacksTitle = "1. App UI Icon Packs"
+    override val themeUiIconPacksDesc = "Changes navigation bar, folder, settings, and editor button icon styles everywhere."
+    override val themeToolIconsTitle = "2. PDF Editor Canvas Tool Icons"
+    override val themeToolIconsDesc = "Customizes Pens, Highlighter, Eraser, Shapes, and Text tools on the floating dock."
+    override val themeLauncherIconTitle = "3. Home Screen App Icon"
+    override val themeLauncherIconDesc = "Switch the SLATE launcher icon on your Android home screen (Samsung / Pixel / OneUI style)."
+    override val themeUiFontTitle = "UI Font Family (Bangla & English)"
+    override val themeSurfaceSectionTitle = "Surface Finish, Glass & Corners"
+    override val themeGlassOpacityLabel = "Card Transparency / Glass"
+    override val themeCornerScaleLabel = "Corner Roundness Scale"
+    override val themeWallpaperSectionTitle = "Wallpaper & Background Pattern"
+    override val themePickWallpaper = "Pick Gallery Wallpaper"
+    override val themeChangeWallpaper = "Change Wallpaper"
+    override val themeRemoveWallpaper = "Remove"
+    override val themeWallpaperDimLabel = "Wallpaper Dimming Overlay"
+    override val themeDockAudioTitle = "Toolbar Dock & Tactile Audio"
+    override val themeSoundProfileLabel = "Tap Sound & Haptic Profile"
+    override val themeTestTap = "Test Tap"
+    override val themeStudioTitle = "Custom Theme Studio"
+    override val themeStudioEditTitle = "Edit Custom Theme"
+    override val themeStudioImportBtn = "Import"
+    override val themeStudioNameLabel = "Theme Name"
+    override val themeStudioBadgeLabel = "Tagline / Badge"
+    override val themeStudioPaletteLabel = "Color Palette"
+    override val themeStudioLinearBg = "Linear Gradient Canvas"
+    override val themeStudioCardRadius = "Card Corner Radius"
+    override val themeStudioDockRadius = "Dock Corner Radius"
+    override val themeStudioLivePreview = "Live Preview"
+    override val themeStudioBundledStyles = "Bundled Pack Styles"
+    override val themeStudioSaveApply = "Save & Apply"
+    override val themeStudioUpdateApply = "Update & Apply"
+    override val themeStudioExport = "Export"
+    override val themeStudioCancelEdit = "Cancel Editing"
+    override val themeStudioSavedPacks: (Int, Int) -> String = { cur, max -> "Saved Custom Packs ($cur/$max)" }
+    override val themeStudioLimitWarning = "Max 32 custom packs supported — saving a new one removes the oldest pack."
+    override val themeStudioApplyBtn = "Apply"
+    override val themeResetTitle = "Reset Theme Store?"
+    override val themeResetMsg = "Restore default theme colors, icon pack, tool icons, font, surface, wallpaper, and launcher icon?"
+    override val themeResetConfirm = "Reset All"
+    override val themePackAppliedMsg = "Applied full theme pack"
+    override val themePaletteAppliedMsg = "Applied theme colors"
+    override val themeCustomSavedMsg: (String) -> String = { name -> "Saved custom theme \"$name\"" }
+    override val themeCustomDeletedMsg = "Deleted custom theme"
+    override val themeResetDoneMsg = "Reset theme & icons to default"
+    override val themeWallpaperAppliedMsg = "Custom theme wallpaper applied"
+    override val themeWallpaperFailedMsg = "Failed to load selected image"
+    override val themeWallpaperRemovedMsg = "Wallpaper removed"
+    override val themeExportedMsg: (String) -> String = { name -> "Theme exported ($name)" }
+    override val themeExportFailedMsg = "Theme export failed"
+    override val themeImportedMsg: (String) -> String = { name -> "Imported & applied \"$name\"" }
+    override val themeImportInvalidMsg = "Invalid .slatetheme file"
+    override val themeLauncherChangedMsg: (String) -> String = { label -> "App icon changed to $label. Launcher updates in a moment." }
+    override val themeLauncherFailedMsg = "Could not switch launcher icon on this device"
 }
 
 fun toBanglaDigits(number: Int): String = toBanglaDigits(number.toString())

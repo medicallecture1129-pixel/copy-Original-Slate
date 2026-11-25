@@ -229,10 +229,13 @@ import com.example.ui.theme.EnforceImmersiveStickyIfFullscreen
 import com.example.ui.theme.LocalDesignTheme
 import com.example.ui.theme.LocalImmersiveFullscreen
 import com.example.ui.theme.LocalSlateTheme
+import com.example.ui.theme.LocalThemeCustomization
 import com.example.ui.theme.PresetInkPalette
 import com.example.ui.theme.contrastContentColorFor
 import com.example.ui.theme.SlateAlertDialog
 import com.example.ui.theme.SlateToggleChip
+import com.example.ui.theme.ThemeSoundHapticEngine
+import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.slateThemeBackground
 import com.example.viewmodel.EditorTool
 import com.example.viewmodel.MainViewModel
@@ -1521,6 +1524,7 @@ fun PdfEditorScreen(
                                     moreMenuExpanded = showMoreMenu,
                                     onDismissMoreMenu = { showMoreMenu = false },
                                     moreMenuContent = {
+                                        val editorThemeCustom = LocalThemeCustomization.current
                                         Text(
                                             "View & Layout",
                                             style = MaterialTheme.typography.labelSmall,
@@ -1531,59 +1535,84 @@ fun PdfEditorScreen(
                                         DropdownMenuItem(
                                             text = { Text(if (verticalScroll) "Horizontal Page Flip" else "Vertical Scroll") },
                                             leadingIcon = {
-                                                Icon(
+                                                ThemedIcon(
                                                     if (verticalScroll) AppIcons.SwapHoriz else AppIcons.ViewList,
                                                     contentDescription = null,
                                                     modifier = Modifier.size(18.dp)
                                                 )
                                             },
-                                            onClick = { showMoreMenu = false; activeVm.toggleVerticalScroll() }
+                                            onClick = {
+                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
+                                                showMoreMenu = false
+                                                activeVm.toggleVerticalScroll()
+                                            }
                                         )
                                         DropdownMenuItem(
                                             text = { Text(s.nightMode) },
-                                            leadingIcon = { Icon(AppIcons.FilterBAndW, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                            leadingIcon = { ThemedIcon(AppIcons.FilterBAndW, contentDescription = null, selected = nightMode, modifier = Modifier.size(18.dp)) },
                                             trailingIcon = {
                                                 if (nightMode) {
-                                                    Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                                                    ThemedIcon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, selected = true, modifier = Modifier.size(16.dp))
                                                 }
                                             },
-                                            onClick = { showMoreMenu = false; activeVm.toggleNightMode() }
+                                            onClick = {
+                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
+                                                showMoreMenu = false
+                                                activeVm.toggleNightMode()
+                                            }
                                         )
                                         DropdownMenuItem(
                                             text = { Text(s.readOnlyMode) },
                                             leadingIcon = {
-                                                Icon(
+                                                ThemedIcon(
                                                     if (readOnly) Icons.Default.Lock else AppIcons.LockOpen,
                                                     contentDescription = null,
+                                                    selected = readOnly,
                                                     modifier = Modifier.size(18.dp)
                                                 )
                                             },
                                             trailingIcon = {
                                                 if (readOnly) {
-                                                    Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                                                    ThemedIcon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, selected = true, modifier = Modifier.size(16.dp))
                                                 }
                                             },
-                                            onClick = { showMoreMenu = false; activeVm.toggleReadOnly() }
+                                            onClick = {
+                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
+                                                showMoreMenu = false
+                                                activeVm.toggleReadOnly()
+                                            }
                                         )
                                         DropdownMenuItem(
                                             text = { Text("Orientation Lock") },
-                                            leadingIcon = { Icon(AppIcons.RotateRight, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                            leadingIcon = { ThemedIcon(AppIcons.RotateRight, contentDescription = null, selected = orientationLocked, modifier = Modifier.size(18.dp)) },
                                             trailingIcon = {
                                                 if (orientationLocked) {
-                                                    Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                                                    ThemedIcon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, selected = true, modifier = Modifier.size(16.dp))
                                                 }
                                             },
-                                            onClick = { showMoreMenu = false; activeVm.toggleOrientationLock() }
+                                            onClick = {
+                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
+                                                showMoreMenu = false
+                                                activeVm.toggleOrientationLock()
+                                            }
                                         )
                                         DropdownMenuItem(
                                             text = { Text(s.presentationMode) },
-                                            leadingIcon = { Icon(AppIcons.Fullscreen, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                            onClick = { showMoreMenu = false; activeVm.togglePresentationMode() }
+                                            leadingIcon = { ThemedIcon(AppIcons.Fullscreen, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                            onClick = {
+                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
+                                                showMoreMenu = false
+                                                activeVm.togglePresentationMode()
+                                            }
                                         )
                                         DropdownMenuItem(
                                             text = { Text(s.splitScreenMode) },
-                                            leadingIcon = { Icon(AppIcons.LaptopWindows, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                            onClick = { showMoreMenu = false; showSplitPickerDialog = true }
+                                            leadingIcon = { ThemedIcon(AppIcons.LaptopWindows, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                            onClick = {
+                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
+                                                showMoreMenu = false
+                                                showSplitPickerDialog = true
+                                            }
                                         )
                                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                         Text(
@@ -1594,31 +1623,47 @@ fun PdfEditorScreen(
                                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("Theme & Icon Store") },
-                                            leadingIcon = { Icon(AppIcons.ColorLens, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                            onClick = { showMoreMenu = false; onOpenThemeStore() }
+                                            text = { Text(s.themeStoreTitle) },
+                                            leadingIcon = { ThemedIcon(AppIcons.ColorLens, contentDescription = null, selected = true, modifier = Modifier.size(18.dp)) },
+                                            onClick = {
+                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
+                                                showMoreMenu = false
+                                                onOpenThemeStore()
+                                            }
                                         )
                                         DropdownMenuItem(
                                             text = { Text(s.classRecordingLabel) },
-                                            leadingIcon = { Icon(AppIcons.Videocam, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                            onClick = { showMoreMenu = false; showRecordingSetupDialog = true }
+                                            leadingIcon = { ThemedIcon(AppIcons.Videocam, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                            onClick = {
+                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
+                                                showMoreMenu = false
+                                                showRecordingSetupDialog = true
+                                            }
                                         )
                                         DropdownMenuItem(
                                             text = { Text(s.versionHistory) },
-                                            leadingIcon = { Icon(AppIcons.History, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                            onClick = { showMoreMenu = false; showVersionsDialog = true }
+                                            leadingIcon = { ThemedIcon(AppIcons.History, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                            onClick = {
+                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
+                                                showMoreMenu = false
+                                                showVersionsDialog = true
+                                            }
                                         )
                                         DropdownMenuItem(
                                             text = { Text(s.clearDocument, color = MaterialTheme.colorScheme.error) },
                                             leadingIcon = {
-                                                Icon(
+                                                ThemedIcon(
                                                     Icons.Default.Delete,
                                                     contentDescription = null,
                                                     tint = MaterialTheme.colorScheme.error,
                                                     modifier = Modifier.size(18.dp)
                                                 )
                                             },
-                                            onClick = { showMoreMenu = false; showClearMenuConfirm = true }
+                                            onClick = {
+                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
+                                                showMoreMenu = false
+                                                showClearMenuConfirm = true
+                                            }
                                         )
                                     },
                                     modifier = barMod

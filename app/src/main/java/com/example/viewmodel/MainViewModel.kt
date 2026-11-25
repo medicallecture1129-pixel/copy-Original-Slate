@@ -13,6 +13,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.NotePdfApp
 import com.example.core.i18n.AppLanguage
+import com.example.core.i18n.AppStrings
+import com.example.core.i18n.BanglaStrings
+import com.example.core.i18n.EnglishStrings
 import com.example.data.local.GlobalSearchHit
 import com.example.data.local.entity.DocumentEntity
 import com.example.data.local.entity.DocumentOrigin
@@ -38,6 +41,7 @@ import com.example.data.preferences.SlateToolIconStyle
 import com.example.data.preferences.SlateUiFont
 import com.example.data.preferences.StylusButtonAction
 import com.example.data.preferences.ThemeMode
+import com.example.data.preferences.localizedLabel
 import com.example.ui.theme.LauncherIconManager
 import com.example.ui.theme.ThemeWallpaperHelper
 import com.example.model.CustomPageSizeSpec
@@ -1352,9 +1356,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun activeStrings(): AppStrings =
+        if (settings.value.language == AppLanguage.BANGLA) BanglaStrings else EnglishStrings
+
     // Settings & Theme Store mutations
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { settingsRepository.setThemeMode(mode) }
-    fun selectSlateTheme(id: String) = viewModelScope.launch { settingsRepository.selectSlateTheme(id) }
+    fun selectSlateTheme(id: String) = viewModelScope.launch {
+        if (settings.value.dynamicMaterialYou) settingsRepository.setDynamicMaterialYou(false)
+        settingsRepository.selectSlateTheme(id)
+        _statusBanner.value = activeStrings().themePaletteAppliedMsg
+    }
     fun setHighContrast(v: Boolean) = viewModelScope.launch { settingsRepository.setHighContrast(v) }
     fun setIconPack(pack: SlateIconPack) = viewModelScope.launch { settingsRepository.setIconPack(pack) }
     fun setToolIconStyle(style: SlateToolIconStyle) = viewModelScope.launch { settingsRepository.setToolIconStyle(style) }
@@ -1364,12 +1375,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setDockStyle(style: SlateDockStyle) = viewModelScope.launch { settingsRepository.setDockStyle(style) }
     fun setSoundHapticProfile(profile: SlateSoundHapticProfile) = viewModelScope.launch { settingsRepository.setSoundHapticProfile(profile) }
     fun setLauncherIconStyle(style: SlateLauncherIconStyle) = viewModelScope.launch {
+        val st = activeStrings()
         settingsRepository.setLauncherIconStyle(style)
         val ok = LauncherIconManager.apply(app, style)
         _statusBanner.value = if (ok) {
-            "App icon changed to ${style.label}. Launcher updates in a moment."
+            st.themeLauncherChangedMsg(style.localizedLabel(st))
         } else {
-            "Could not switch launcher icon on this device"
+            st.themeLauncherFailedMsg
         }
     }
     fun setDynamicMaterialYou(enabled: Boolean) = viewModelScope.launch { settingsRepository.setDynamicMaterialYou(enabled) }
@@ -1377,35 +1389,48 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setCornerRadiusScale(scale: Float) = viewModelScope.launch { settingsRepository.setCornerRadiusScale(scale) }
     fun setGlassOpacity(opacity: Float) = viewModelScope.launch { settingsRepository.setGlassOpacity(opacity) }
     fun applyThemeStorePack(pack: SlateStorePack) = viewModelScope.launch {
+        if (settings.value.dynamicMaterialYou) settingsRepository.setDynamicMaterialYou(false)
         settingsRepository.applyThemeStorePack(pack)
-        _statusBanner.value = "Applied full theme pack"
+        _statusBanner.value = activeStrings().themePackAppliedMsg
+    }
+    fun applyCustomThemeBundle(bundle: SlateCustomThemeBundle) = viewModelScope.launch {
+        if (settings.value.dynamicMaterialYou) settingsRepository.setDynamicMaterialYou(false)
+        settingsRepository.applyCustomThemeBundle(bundle)
+        _statusBanner.value = activeStrings().themePackAppliedMsg
     }
     fun saveCustomThemeBundle(bundle: SlateCustomThemeBundle, applyNow: Boolean = true) = viewModelScope.launch {
+        if (applyNow && settings.value.dynamicMaterialYou) settingsRepository.setDynamicMaterialYou(false)
         settingsRepository.saveCustomThemeBundle(bundle, applyNow)
-        _statusBanner.value = "Saved custom theme \"${bundle.name}\""
+        _statusBanner.value = activeStrings().themeCustomSavedMsg(bundle.name)
     }
     fun deleteCustomThemeBundle(id: String) = viewModelScope.launch {
         settingsRepository.deleteCustomThemeBundle(id)
-        _statusBanner.value = "Deleted custom theme"
+        _statusBanner.value = activeStrings().themeCustomDeletedMsg
     }
     fun resetThemeStoreDefaults() = viewModelScope.launch {
         val prevWallpaper = settings.value.customWallpaperPath
+        val prevIcon = settings.value.launcherIconStyle
         settingsRepository.resetThemeStoreDefaults()
         ThemeWallpaperHelper.clearWallpaper(prevWallpaper)
-        LauncherIconManager.apply(app, SlateLauncherIconStyle.DEFAULT_SLATE)
+        if (prevIcon != SlateLauncherIconStyle.DEFAULT_SLATE) {
+            LauncherIconManager.apply(app, SlateLauncherIconStyle.DEFAULT_SLATE)
+        }
         settingsRepository.setLauncherIconStyle(SlateLauncherIconStyle.DEFAULT_SLATE)
-        _statusBanner.value = "Reset theme & icons to default"
+        _statusBanner.value = activeStrings().themeResetDoneMsg
     }
     fun importWallpaperFromUri(uri: Uri) {
         viewModelScope.launch {
+            val st = activeStrings()
             val prevWallpaper = settings.value.customWallpaperPath
             val path = ThemeWallpaperHelper.importFromUri(app, uri)
             if (path != null) {
-                ThemeWallpaperHelper.clearWallpaper(prevWallpaper)
+                if (prevWallpaper != null && prevWallpaper != path) {
+                    ThemeWallpaperHelper.clearWallpaper(prevWallpaper)
+                }
                 settingsRepository.setCustomWallpaper(path)
-                _statusBanner.value = "Custom theme wallpaper applied"
+                _statusBanner.value = st.themeWallpaperAppliedMsg
             } else {
-                _statusBanner.value = "Failed to load selected image"
+                _statusBanner.value = st.themeWallpaperFailedMsg
             }
         }
     }
@@ -1414,11 +1439,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val prev = settings.value.customWallpaperPath
             settingsRepository.setCustomWallpaper(null)
             ThemeWallpaperHelper.clearWallpaper(prev)
-            _statusBanner.value = "Wallpaper removed"
+            _statusBanner.value = activeStrings().themeWallpaperRemovedMsg
         }
     }
     fun exportThemeBundleToUri(uri: Uri, bundle: SlateCustomThemeBundle) {
         viewModelScope.launch {
+            val st = activeStrings()
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
                     val json = SlateCustomThemeBundle.encodeSingle(bundle)
@@ -1429,11 +1455,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     true
                 }.getOrDefault(false)
             }
-            _statusBanner.value = if (ok) "Theme exported (${bundle.name}.slatetheme)" else "Theme export failed"
+            val safeName = SlateCustomThemeBundle.sanitizeFileName(bundle.name)
+            _statusBanner.value = if (ok) st.themeExportedMsg(safeName) else st.themeExportFailedMsg
         }
     }
     fun importThemeBundleFromUri(uri: Uri) {
         viewModelScope.launch {
+            val st = activeStrings()
             val imported = withContext(Dispatchers.IO) {
                 runCatching {
                     app.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { reader ->
@@ -1443,11 +1471,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }.getOrNull()
             }
             if (imported != null) {
+                if (settings.value.dynamicMaterialYou) settingsRepository.setDynamicMaterialYou(false)
                 val unique = imported.copy(id = "custom-${System.currentTimeMillis()}")
                 settingsRepository.saveCustomThemeBundle(unique, applyNow = true)
-                _statusBanner.value = "Imported & applied \"${unique.name}\""
+                _statusBanner.value = st.themeImportedMsg(unique.name)
             } else {
-                _statusBanner.value = "Invalid .slatetheme file"
+                _statusBanner.value = st.themeImportInvalidMsg
             }
         }
     }

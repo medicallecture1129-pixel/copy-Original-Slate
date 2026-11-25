@@ -228,11 +228,17 @@ fun SharedDockBarContent(
     val dangerTint = if (slateTheme.isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626)
     val effectivePadDp = when (custom.dockStyle) {
         SlateDockStyle.SLIM_RAIL -> (contentPaddingDp * 0.7f).coerceAtLeast(3.dp)
-        else -> contentPaddingDp
+        SlateDockStyle.CLASSIC_BAR -> contentPaddingDp + 1.dp
+        SlateDockStyle.FLOATING_PILL -> contentPaddingDp
     }
     val effectiveBtnDp = when (custom.dockStyle) {
         SlateDockStyle.SLIM_RAIL -> (buttonSizeDp - 2.dp).coerceAtLeast(24.dp)
         else -> buttonSizeDp
+    }
+    val toolBtnShape = when (custom.dockStyle) {
+        SlateDockStyle.FLOATING_PILL -> RoundedCornerShape(10.dp)
+        SlateDockStyle.SLIM_RAIL -> RoundedCornerShape(8.dp)
+        SlateDockStyle.CLASSIC_BAR -> RoundedCornerShape(5.dp)
     }
     val iconSize = (effectiveBtnDp * 0.65f).coerceIn(14.dp, 22.dp)
     val dotSize = (effectiveBtnDp * 0.26f).coerceIn(7.dp, 9.dp)
@@ -264,7 +270,7 @@ fun SharedDockBarContent(
         Box(contentAlignment = Alignment.BottomEnd) {
             Surface(
                 onClick = { tap(); onSelectOrToggleTool(EditorTool.PEN) },
-                shape = RoundedCornerShape(9.dp),
+                shape = toolBtnShape,
                 color = if (penActive) slateTheme.dockActiveBg else Color.Transparent,
                 border = if (penActive) BorderStroke(1.8.dp, themeAccent) else null,
                 modifier = Modifier.size(effectiveBtnDp)
@@ -291,7 +297,7 @@ fun SharedDockBarContent(
         Box(contentAlignment = Alignment.BottomEnd) {
             Surface(
                 onClick = { tap(); onSelectOrToggleTool(EditorTool.HIGHLIGHTER) },
-                shape = RoundedCornerShape(9.dp),
+                shape = toolBtnShape,
                 color = if (hlActive) slateTheme.dockActiveBg else Color.Transparent,
                 border = if (hlActive) BorderStroke(1.8.dp, themeAccent) else null,
                 modifier = Modifier.size(effectiveBtnDp)
@@ -319,7 +325,7 @@ fun SharedDockBarContent(
             activeTool == EditorTool.ERASER_PIXEL
         Surface(
             onClick = { tap(); onSelectOrToggleTool(EditorTool.ERASER) },
-            shape = RoundedCornerShape(9.dp),
+            shape = toolBtnShape,
             color = if (editingEnabled && isEraserActive) slateTheme.dockActiveBg else Color.Transparent,
             border = if (editingEnabled && isEraserActive) BorderStroke(1.8.dp, themeAccent) else null,
             modifier = Modifier.size(effectiveBtnDp)
@@ -338,7 +344,7 @@ fun SharedDockBarContent(
         Box(contentAlignment = Alignment.BottomEnd) {
             Surface(
                 onClick = { tap(); onSelectOrToggleTool(EditorTool.LASER_POINTER) },
-                shape = RoundedCornerShape(9.dp),
+                shape = toolBtnShape,
                 color = if (laserActive) slateTheme.dockActiveBg else Color.Transparent,
                 border = if (laserActive) BorderStroke(1.8.dp, themeAccent) else null,
                 modifier = Modifier.size(effectiveBtnDp)
@@ -424,7 +430,7 @@ fun SharedDockBarContent(
 
         Surface(
             onClick = { tap(); onToggleEditing() },
-            shape = RoundedCornerShape(9.dp),
+            shape = toolBtnShape,
             color = if (editingEnabled) themeAccent else slateTheme.solidSurface2,
             border = BorderStroke(1.dp, if (editingEnabled) themeAccent else slateTheme.border)
         ) {
@@ -443,7 +449,7 @@ fun SharedDockBarContent(
             onClick = { tap(); onClose() },
             modifier = Modifier.size(effectiveBtnDp)
         ) {
-            Icon(Icons.Default.Close, contentDescription = "Close", tint = dangerTint, modifier = Modifier.size(iconSize * 0.85f))
+            ThemedIcon(Icons.Default.Close, contentDescription = "Close", tint = dangerTint, modifier = Modifier.size(iconSize * 0.85f))
         }
     }
 
@@ -553,7 +559,7 @@ fun SharedToolOptionsPopup(
                     onClick = onClosePopup,
                     modifier = Modifier.size(22.dp)
                 ) {
-                    Icon(Icons.Default.Close, contentDescription = "Close", tint = slateTheme.muted, modifier = Modifier.size(14.dp))
+                    ThemedIcon(Icons.Default.Close, contentDescription = "Close", tint = slateTheme.muted, modifier = Modifier.size(14.dp))
                 }
             }
 
@@ -1068,12 +1074,23 @@ fun SharedFloatingToolDock(
         val clampedDockX = posX.coerceIn(marginPx, maxDockX)
         val clampedDockY = posY.coerceIn(minYBound, maxDockY)
 
+        val dockCustom = LocalThemeCustomization.current
+        val dockShape = when (dockCustom.dockStyle) {
+            SlateDockStyle.FLOATING_PILL -> RoundedCornerShape(designSpec.toolbarRadiusDp.coerceAtLeast(22.dp))
+            SlateDockStyle.SLIM_RAIL -> RoundedCornerShape(designSpec.toolbarRadiusDp)
+            SlateDockStyle.CLASSIC_BAR -> RoundedCornerShape(designSpec.toolbarRadiusDp.coerceAtMost(8.dp))
+        }
+        val dockBorderWidth = when (dockCustom.dockStyle) {
+            SlateDockStyle.SLIM_RAIL -> 0.85.dp
+            SlateDockStyle.CLASSIC_BAR -> 1.25.dp
+            SlateDockStyle.FLOATING_PILL -> 1.dp
+        }
         Surface(
-            shape = RoundedCornerShape(designSpec.toolbarRadiusDp),
+            shape = dockShape,
             color = slateTheme.solidDockBg,
             contentColor = slateTheme.text,
-            border = BorderStroke(1.dp, slateTheme.dockBorder),
-            shadowElevation = 10.dp,
+            border = BorderStroke(dockBorderWidth, slateTheme.dockBorder),
+            shadowElevation = if (dockCustom.dockStyle == SlateDockStyle.CLASSIC_BAR) 6.dp else 10.dp,
             modifier = Modifier
                 .offset { IntOffset(clampedDockX.roundToInt(), clampedDockY.roundToInt()) }
                 .onSizeChanged { dockSize = it }

@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.media.AudioManager
 import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
@@ -29,30 +30,39 @@ object LauncherIconManager {
     fun apply(context: Context, style: SlateLauncherIconStyle): Boolean {
         val pm = context.packageManager
         val pkg = context.packageName
-        var targetEnabled = false
+        // Enable the target alias FIRST so launchers never see zero active launcher components
+        val targetEnabled = runCatching {
+            pm.setComponentEnabledSetting(
+                ComponentName(pkg, style.aliasClassName),
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                PackageManager.DONT_KILL_APP
+            )
+            true
+        }.getOrDefault(false)
+        if (!targetEnabled) return false
+
         SlateLauncherIconStyle.entries.forEach { entry ->
-            val state = if (entry == style) {
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            } else {
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            if (entry != style) {
+                runCatching {
+                    pm.setComponentEnabledSetting(
+                        ComponentName(pkg, entry.aliasClassName),
+                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                        PackageManager.DONT_KILL_APP
+                    )
+                }
             }
-            val res = runCatching {
-                pm.setComponentEnabledSetting(
-                    ComponentName(pkg, entry.aliasClassName),
-                    state,
-                    PackageManager.DONT_KILL_APP
-                )
-                true
-            }.getOrDefault(false)
-            if (entry == style && res) targetEnabled = true
         }
-        return targetEnabled
+        return true
     }
 }
 
 object ThemeSoundHapticEngine {
     fun playTap(view: View?, profile: SlateSoundHapticProfile) {
         if (view == null || profile == SlateSoundHapticProfile.SILENT) return
+        val audio = runCatching {
+            view.context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        }.getOrNull()
+        val ringerNormal = audio == null || audio.ringerMode == AudioManager.RINGER_MODE_NORMAL
         when (profile) {
             SlateSoundHapticProfile.SILENT -> Unit
             SlateSoundHapticProfile.CRISP_TAP -> {
@@ -61,8 +71,13 @@ object ThemeSoundHapticEngine {
                 } else {
                     HapticFeedbackConstants.KEYBOARD_TAP
                 }
-                view.performHapticFeedback(hCode)
-                view.playSoundEffect(SoundEffectConstants.CLICK)
+                runCatching { view.performHapticFeedback(hCode) }
+                if (ringerNormal) {
+                    runCatching {
+                        view.playSoundEffect(SoundEffectConstants.CLICK)
+                        audio?.playSoundEffect(AudioManager.FX_KEY_CLICK, 0.35f)
+                    }
+                }
             }
             SlateSoundHapticProfile.SOFT_PAPER -> {
                 val hCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -70,7 +85,12 @@ object ThemeSoundHapticEngine {
                 } else {
                     HapticFeedbackConstants.CLOCK_TICK
                 }
-                view.performHapticFeedback(hCode)
+                runCatching { view.performHapticFeedback(hCode) }
+                if (ringerNormal) {
+                    runCatching {
+                        audio?.playSoundEffect(AudioManager.FX_KEYPRESS_SPACEBAR, 0.18f)
+                    }
+                }
             }
         }
     }
@@ -81,10 +101,6 @@ object ThemeWallpaperHelper {
 
     fun importFromUri(context: Context, uri: Uri): String? {
         return runCatching {
-            val dir = File(context.filesDir, WALLPAPER_DIR).apply { mkdirs() }
-            // Clean previous saved wallpaper files so storage doesn't accumulate
-            dir.listFiles()?.forEach { old -> runCatching { old.delete() } }
-
             val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             context.contentResolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, boundsOpts)
@@ -95,10 +111,11 @@ object ThemeWallpaperHelper {
                 sample *= 2
             }
             val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
-            var bmp = context.contentResolver.openInputStream(uri)?.use {
+            val decoded = context.contentResolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, decodeOpts)
             } ?: return null
 
+            var bmp = decoded
             val rotation = runCatching {
                 context.contentResolver.openInputStream(uri)?.use { inp ->
                     val exif = ExifInterface(inp)
@@ -114,12 +131,31 @@ object ThemeWallpaperHelper {
             if (rotation != 0f) {
                 val m = Matrix().apply { postRotate(rotation) }
                 val rotated = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
-                if (rotated != bmp) bmp = rotated
+                if (rotated != bmp) {
+                    bmp.recycle()
+                    bmp = rotated
+                }
             }
 
-            val outFile = File(dir, "wallpaper_${System.currentTimeMillis()}.jpg")
+            val mime = context.contentResolver.getType(uri).orEmpty().lowercase()
+            val keepPng = mime.contains("png") || bmp.hasAlpha()
+            val ext = if (keepPng) "png" else "jpg"
+            val dir = File(context.filesDir, WALLPAPER_DIR).apply { mkdirs() }
+            val outFile = File(dir, "wallpaper_${System.currentTimeMillis()}.$ext")
             FileOutputStream(outFile).use { fos ->
-                bmp.compress(Bitmap.CompressFormat.JPEG, 88, fos)
+                if (keepPng) {
+                    bmp.compress(Bitmap.CompressFormat.PNG, 100, fos)
+                } else {
+                    bmp.compress(Bitmap.CompressFormat.JPEG, 90, fos)
+                }
+            }
+            bmp.recycle()
+
+            // Only clean previous saved wallpaper files AFTER the new wallpaper is safely written
+            dir.listFiles()?.forEach { old ->
+                if (old.name != outFile.name) {
+                    runCatching { old.delete() }
+                }
             }
             outFile.absolutePath
         }.getOrNull()

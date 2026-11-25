@@ -25,7 +25,7 @@ android {
 
   androidResources {
     localeFilters += listOf("en", "bn")
-    ignoreAssetsPattern = "!*.svn:!.git:*.scc:<dir>_*:Uni*:Adobe-*:B5*:CNS*:ETen*:GB*:KSC*:RKSJ*:90*:83pv*:78*:EUC*:NWP*:Add*:Ext*:Hankaku:Hiragana:Katakana:WP-Symbol"
+    ignoreAssetsPattern = "!*.svn:!.git:*.scc:<dir>_*:Uni*-*:Adobe-*:B5*:CNS*:ETen*:GB*:KSC*:RKSJ*:90*:83pv*:78*:EUC*:NWP*:Add-*:Ext*:Hankaku:Hiragana:Katakana:WP-Symbol"
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,

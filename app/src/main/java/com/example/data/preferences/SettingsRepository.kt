@@ -1229,10 +1229,23 @@ class SettingsRepository(private val context: Context) {
         prefs[Keys.THEME_DOCK_STYLE] = pack.dockStyle.name
     }
 
+    suspend fun applyCustomThemeBundle(bundle: SlateCustomThemeBundle) = context.dataStore.edit { prefs ->
+        val customThemes = SlateCustomThemeBundle.decodeList(prefs[Keys.CUSTOM_PALETTES_JSON] ?: "")
+        if (customThemes.any { it.id == bundle.id }) {
+            prefs[Keys.SELECTED_PALETTE_ID] = bundle.id
+        }
+        prefs[Keys.THEME_ICON_PACK] = bundle.iconPack.name
+        prefs[Keys.THEME_TOOL_ICON_STYLE] = bundle.toolIconStyle.name
+        prefs[Keys.THEME_UI_FONT] = bundle.uiFont.name
+        prefs[Keys.THEME_SURFACE_STYLE] = bundle.surfaceStyle.name
+        prefs[Keys.THEME_BG_PATTERN] = bundle.bgPattern.name
+        prefs[Keys.THEME_DOCK_STYLE] = bundle.dockStyle.name
+    }
+
     suspend fun saveCustomThemeBundle(bundle: SlateCustomThemeBundle, applyNow: Boolean = true) = context.dataStore.edit { prefs ->
         val existing = SlateCustomThemeBundle.decodeList(prefs[Keys.CUSTOM_PALETTES_JSON] ?: "")
             .filterNot { it.id == bundle.id }
-        val updated = (listOf(bundle) + existing).take(32)
+        val updated = (listOf(bundle) + existing).take(SlateCustomThemeBundle.MAX_CUSTOM_BUNDLES)
         prefs[Keys.CUSTOM_PALETTES_JSON] = SlateCustomThemeBundle.encodeList(updated)
         if (applyNow) {
             prefs[Keys.SELECTED_PALETTE_ID] = bundle.id

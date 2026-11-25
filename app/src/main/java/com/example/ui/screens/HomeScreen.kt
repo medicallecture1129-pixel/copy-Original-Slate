@@ -105,6 +105,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -140,8 +141,10 @@ import com.example.ui.theme.FolderColorPalette
 import com.example.ui.theme.LocalDesignTheme
 import com.example.ui.theme.LocalImmersiveFullscreen
 import com.example.ui.theme.LocalSlateTheme
+import com.example.ui.theme.LocalThemeCustomization
 import com.example.ui.theme.SlateAlertDialog
 import com.example.ui.theme.SlateDropdownMenu
+import com.example.ui.theme.ThemeSoundHapticEngine
 import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.contrastContentColorFor
 import com.example.ui.theme.slateSpringPress
@@ -169,6 +172,8 @@ fun HomeScreen(
 ) {
     val s = LocalAppStrings.current
     val context = LocalContext.current
+    val view = LocalView.current
+    val customSpec = LocalThemeCustomization.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val allFolders by viewModel.allFolders.collectAsStateWithLifecycle()
     val allDocs by viewModel.allActiveDocs.collectAsStateWithLifecycle()
@@ -388,17 +393,29 @@ fun HomeScreen(
                         ),
                         title = { Text(s.homeTitle, style = MaterialTheme.typography.titleLarge) },
                         actions = {
-                            IconButton(onClick = onOpenSearch, modifier = Modifier.testTag("home_search_btn")) {
+                            IconButton(onClick = {
+                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                onOpenSearch()
+                            }, modifier = Modifier.testTag("home_search_btn")) {
                                 ThemedIcon(Icons.Default.Search, contentDescription = s.searchPlaceholder)
                             }
-                            IconButton(onClick = onOpenThemeStore, modifier = Modifier.testTag("home_theme_store_btn")) {
+                            IconButton(onClick = {
+                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                onOpenThemeStore()
+                            }, modifier = Modifier.testTag("home_theme_store_btn")) {
                                 ThemedIcon(AppIcons.ColorLens, contentDescription = "Theme Store", accentOverride = slateTheme.accent)
                             }
-                            IconButton(onClick = { viewModel.toggleGridView() }, modifier = Modifier.testTag("home_view_toggle")) {
+                            IconButton(onClick = {
+                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                viewModel.toggleGridView()
+                            }, modifier = Modifier.testTag("home_view_toggle")) {
                                 ThemedIcon(if (isGridView) AppIcons.ViewList else AppIcons.GridView, contentDescription = if (isGridView) s.listView else s.gridView)
                             }
                             Box {
-                                IconButton(onClick = { showSortMenu = true }, modifier = Modifier.testTag("home_sort_btn")) {
+                                IconButton(onClick = {
+                                    ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                    showSortMenu = true
+                                }, modifier = Modifier.testTag("home_sort_btn")) {
                                     ThemedIcon(AppIcons.Sort, contentDescription = "Sort")
                                 }
                                 SlateDropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
@@ -415,13 +432,16 @@ fun HomeScreen(
                                 }
                             }
                             Box {
-                                IconButton(onClick = { showRecordingStudioMenu = true }) {
+                                IconButton(onClick = {
+                                    ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                    showRecordingStudioMenu = true
+                                }) {
                                     ThemedIcon(AppIcons.Videocam, contentDescription = s.classRecordingLabel)
                                 }
                                 SlateDropdownMenu(expanded = showRecordingStudioMenu, onDismissRequest = { showRecordingStudioMenu = false }) {
                                     DropdownMenuItem(
                                         text = { Text(s.recMyRecordingsBtn) },
-                                        leadingIcon = { Icon(AppIcons.Videocam, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                        leadingIcon = { ThemedIcon(AppIcons.Videocam, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                         onClick = {
                                             showRecordingStudioMenu = false
                                             showHomeRecordingsLibrary = true
@@ -429,7 +449,7 @@ fun HomeScreen(
                                     )
                                     DropdownMenuItem(
                                         text = { Text(s.recSenderModeBtn) },
-                                        leadingIcon = { Icon(AppIcons.Devices, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                        leadingIcon = { ThemedIcon(AppIcons.Devices, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                         onClick = {
                                             showRecordingStudioMenu = false
                                             showHomeSenderMode = true
@@ -437,7 +457,10 @@ fun HomeScreen(
                                     )
                                 }
                             }
-                            IconButton(onClick = onOpenRecycleBin, modifier = Modifier.testTag("home_recycle_btn")) {
+                            IconButton(onClick = {
+                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                onOpenRecycleBin()
+                            }, modifier = Modifier.testTag("home_recycle_btn")) {
                                 ThemedIcon(AppIcons.DeleteSweep, contentDescription = s.recycleBin)
                             }
                         }
@@ -454,7 +477,10 @@ fun HomeScreen(
             val safeScale = settings.uiScale.coerceIn(0.85f, 1.25f)
             val designSpec = LocalDesignTheme.current
             Surface(
-                onClick = { showAddSheet = true },
+                onClick = {
+                    ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                    showAddSheet = true
+                },
                 interactionSource = fabInteraction,
                 shape = RoundedCornerShape(designSpec.fabRadiusDp),
                 color = slateTheme.accent,
@@ -1354,6 +1380,8 @@ private fun FolderGridCard(
     onDelete: () -> Unit
 ) {
     val s = LocalAppStrings.current
+    val view = LocalView.current
+    val customSpec = LocalThemeCustomization.current
     val designSpec = LocalDesignTheme.current
     var menu by remember { mutableStateOf(false) }
     val folderColor = runCatching { Color(AndroidColor.parseColor(folder.colorHex)) }.getOrDefault(MaterialTheme.colorScheme.primary)
@@ -1364,7 +1392,10 @@ private fun FolderGridCard(
         innerPadding = 12.dp,
         containerColor = slateTheme.surface,
         borderColor = slateTheme.border,
-        onClick = onClick,
+        onClick = {
+            ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+            onClick()
+        },
         modifier = Modifier.fillMaxWidth().testTag("folder_card_${folder.id}")
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1374,10 +1405,12 @@ private fun FolderGridCard(
                 modifier = Modifier.size(38.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        folderIconVector(folder.iconName),
+                    ThemedIcon(
+                        imageVector = folderIconVector(folder.iconName),
                         contentDescription = null,
                         tint = iconColor,
+                        accentOverride = iconColor,
+                        selected = true,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -1386,13 +1419,16 @@ private fun FolderGridCard(
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(folder.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (folder.isPinned) Icon(AppIcons.PushPin, null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.tertiary)
-                    if (folder.isLocked) Icon(Icons.Default.Lock, null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.error)
+                    if (folder.isPinned) ThemedIcon(AppIcons.PushPin, null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.tertiary)
+                    if (folder.isLocked) ThemedIcon(Icons.Default.Lock, null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.error)
                 }
             }
             Box {
-                IconButton(onClick = { menu = true }, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "Folder Menu")
+                IconButton(onClick = {
+                    ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                    menu = true
+                }, modifier = Modifier.size(30.dp)) {
+                    ThemedIcon(Icons.Default.MoreVert, contentDescription = "Folder Menu")
                 }
                 SlateDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text("Edit Folder") }, onClick = { menu = false; onRename() })
@@ -1531,14 +1567,20 @@ fun DocumentCardItem(
                         shape = CircleShape,
                         modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
                     ) {
+                        val favView = LocalView.current
+                        val favSpec = LocalThemeCustomization.current
                         IconButton(
-                            onClick = onFavorite,
+                            onClick = {
+                                ThemeSoundHapticEngine.playTap(favView, favSpec.soundHaptic)
+                                onFavorite()
+                            },
                             modifier = Modifier.size(30.dp)
                         ) {
-                            Icon(
+                            ThemedIcon(
                                 if (doc.isFavorite) Icons.Default.Star else AppIcons.StarBorder,
                                 contentDescription = s.favorite,
                                 tint = if (doc.isFavorite) Color(0xFFD97706) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                selected = doc.isFavorite,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -1603,8 +1645,18 @@ fun DocumentCardItem(
                         }
                     }
                 }
-                IconButton(onClick = onFavorite) {
-                    Icon(if (doc.isFavorite) Icons.Default.Star else AppIcons.StarBorder, null, tint = if (doc.isFavorite) Color(0xFFD97706) else MaterialTheme.colorScheme.onSurfaceVariant)
+                val listFavView = LocalView.current
+                val listFavSpec = LocalThemeCustomization.current
+                IconButton(onClick = {
+                    ThemeSoundHapticEngine.playTap(listFavView, listFavSpec.soundHaptic)
+                    onFavorite()
+                }) {
+                    ThemedIcon(
+                        if (doc.isFavorite) Icons.Default.Star else AppIcons.StarBorder,
+                        contentDescription = s.favorite,
+                        tint = if (doc.isFavorite) Color(0xFFD97706) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        selected = doc.isFavorite
+                    )
                 }
                 DocumentMenuBox(menu, { menu = it }, doc, onRename, onDuplicate, onMove, onShare, onSplit, onCompress, onProtect, onUnlock, onTagsNotes, onReminder, onPrint, onDelete, onSendToDevice)
             }
@@ -1634,7 +1686,7 @@ private fun DocumentMenuBox(
     val s = LocalAppStrings.current
     Box {
         IconButton(onClick = { onToggle(true) }, modifier = Modifier.size(32.dp)) {
-            Icon(Icons.Default.MoreVert, contentDescription = "More")
+            ThemedIcon(Icons.Default.MoreVert, contentDescription = "More")
         }
         SlateDropdownMenu(expanded = expanded, onDismissRequest = { onToggle(false) }) {
             DropdownMenuItem(text = { Text(s.rename) }, onClick = { onToggle(false); onRename() })
