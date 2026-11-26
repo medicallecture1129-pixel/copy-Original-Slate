@@ -41,6 +41,7 @@ import com.example.model.PdfSearchHit
 import com.example.model.PdfTextSpan
 import com.example.model.PdfTocEntry
 import com.example.model.PenStyle
+import com.example.model.SelectionMode
 import com.example.model.ShapeKind
 import com.example.model.StrokeDashStyle
 import com.example.model.TextAlignChoice
@@ -90,6 +91,7 @@ enum class EditorTool {
     SHAPE,
     LASSO_SELECT,
     RECT_SELECT,
+    STROKE_SELECT,
     EYEDROPPER,
     IMAGE,
     SIGNATURE,
@@ -280,6 +282,9 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _selectIsLasso = MutableStateFlow(false)
     val selectIsLasso: StateFlow<Boolean> = _selectIsLasso.asStateFlow()
+
+    private val _selectionMode = MutableStateFlow(SelectionMode.BOX)
+    val selectionMode: StateFlow<SelectionMode> = _selectionMode.asStateFlow()
 
     private val _textFontChoice = MutableStateFlow(TextFontChoice.NOTO_SANS_BENGALI)
     val textFontChoice: StateFlow<TextFontChoice> = _textFontChoice.asStateFlow()
@@ -577,7 +582,11 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
             _textBoxBgOpacity.value = s.textBoxBgOpacity
             _textBoxBorderColorArgb.value = s.textBoxBorderColorArgb
             _textBoxBorderWidth.value = s.textBoxBorderWidth
-            _selectIsLasso.value = s.selectIsLasso
+            val loadedSelMode = runCatching { SelectionMode.valueOf(s.selectionModeName) }.getOrDefault(
+                if (s.selectIsLasso) SelectionMode.LASSO else SelectionMode.BOX
+            )
+            _selectionMode.value = loadedSelMode
+            _selectIsLasso.value = (loadedSelMode == SelectionMode.LASSO)
 
             val restoredTool = runCatching { EditorTool.valueOf(s.lastToolName) }.getOrDefault(EditorTool.PEN)
             applyToolValuesFor(restoredTool)
@@ -781,8 +790,18 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 if (tool == EditorTool.ERASER_STROKE) _eraserIsPixel.value = false
                 _strokeWidth.value = _eraserSize.value
             }
-            EditorTool.LASSO_SELECT -> _selectIsLasso.value = true
-            EditorTool.RECT_SELECT -> _selectIsLasso.value = false
+            EditorTool.LASSO_SELECT -> {
+                _selectionMode.value = SelectionMode.LASSO
+                _selectIsLasso.value = true
+            }
+            EditorTool.RECT_SELECT -> {
+                _selectionMode.value = SelectionMode.BOX
+                _selectIsLasso.value = false
+            }
+            EditorTool.STROKE_SELECT -> {
+                _selectionMode.value = SelectionMode.STROKE
+                _selectIsLasso.value = false
+            }
             else -> Unit
         }
     }
@@ -799,10 +818,17 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 EditorTool.ERASER
             }
             EditorTool.LASSO_SELECT -> {
+                _selectionMode.value = SelectionMode.LASSO
                 _selectIsLasso.value = true
                 EditorTool.SELECT
             }
             EditorTool.RECT_SELECT -> {
+                _selectionMode.value = SelectionMode.BOX
+                _selectIsLasso.value = false
+                EditorTool.SELECT
+            }
+            EditorTool.STROKE_SELECT -> {
+                _selectionMode.value = SelectionMode.STROKE
                 _selectIsLasso.value = false
                 EditorTool.SELECT
             }
@@ -1030,12 +1056,18 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun setSelectLassoMode(isLasso: Boolean) {
-        _selectIsLasso.value = isLasso
+    fun setSelectionMode(mode: SelectionMode) {
+        _selectionMode.value = mode
+        _selectIsLasso.value = (mode == SelectionMode.LASSO)
         _activeTool.value = EditorTool.SELECT
         viewModelScope.launch {
-            settingsRepository.setSelectIsLasso(isLasso)
+            settingsRepository.setSelectionMode(mode)
+            settingsRepository.setLastToolName(EditorTool.SELECT.name)
         }
+    }
+
+    fun setSelectLassoMode(isLasso: Boolean) {
+        setSelectionMode(if (isLasso) SelectionMode.LASSO else SelectionMode.BOX)
     }
 
     fun setShapeKind(kind: ShapeKind) {
@@ -1456,6 +1488,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         _shapeShowCircumcircle.value = other._shapeShowCircumcircle.value
         _shapeAutoMode.value = other._shapeAutoMode.value
         _selectIsLasso.value = other._selectIsLasso.value
+        _selectionMode.value = other._selectionMode.value
 
         _textFontChoice.value = other._textFontChoice.value
         _textSizeSp.value = other._textSizeSp.value

@@ -93,6 +93,7 @@ import com.example.ui.theme.LocalImmersiveFullscreen
 import com.example.ui.theme.LocalSlateTheme
 import com.example.ui.theme.LocalThemeCustomization
 import com.example.ui.theme.SlateAlertDialog
+import com.example.ui.theme.SlateNavigationBarScrim
 import com.example.ui.theme.ThemeSoundHapticEngine
 import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.slateBorderEffect
@@ -186,6 +187,11 @@ fun SettingsScreen(
                     )
                 )
                 HorizontalDivider(color = slateTheme.border)
+            }
+        },
+        bottomBar = {
+            if (onBack != null) {
+                SlateNavigationBarScrim()
             }
         }
     ) { padding ->
@@ -338,12 +344,24 @@ fun SettingsScreen(
                 val curTpl = runCatching { PageTemplate.valueOf(settings.defaultPagePattern) }.getOrDefault(PageTemplate.RULED)
                 val (sizeTitle, sizeDims, _) = pageSizeSpec(curSize)
                 SettingsCard(s.pageLayoutTitle) {
+                    val layoutDesign = LocalDesignTheme.current
+                    val layoutShape = RoundedCornerShape(layoutDesign.cardRadiusDp)
                     Surface(
                         onClick = { showPageLayoutDialog = true },
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.fillMaxWidth()
+                        shape = layoutShape,
+                        color = Color.Transparent,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .slateStyledSurface(
+                                shape = layoutShape,
+                                baseColor = slateTheme.surface2,
+                                accentColor = slateTheme.accent
+                            )
+                            .slateBorderEffect(
+                                cornerRadiusDp = layoutDesign.cardRadiusDp,
+                                borderColor = slateTheme.border,
+                                glowColor = slateTheme.accent
+                            )
                     ) {
                         Column(
                             modifier = Modifier.padding(12.dp),

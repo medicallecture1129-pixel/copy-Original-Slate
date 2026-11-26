@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -47,6 +48,7 @@ import com.example.ui.theme.AppCard
 import com.example.ui.theme.AppIcons
 import com.example.ui.theme.LocalSlateTheme
 import com.example.ui.theme.LocalThemeCustomization
+import com.example.ui.theme.SlateNavigationBarScrim
 import com.example.ui.theme.ThemeSoundHapticEngine
 import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.slateThemeBackground
@@ -76,6 +78,7 @@ fun GlobalSearchScreen(
     val view = LocalView.current
     val customSpec = LocalThemeCustomization.current
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         modifier = Modifier.fillMaxSize().slateThemeBackground(),
         containerColor = Color.Transparent,
         contentColor = slateTheme.text,
@@ -104,7 +107,8 @@ fun GlobalSearchScreen(
                     color = slateTheme.border
                 )
             }
-        }
+        },
+        bottomBar = { SlateNavigationBarScrim() }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(
@@ -170,6 +174,7 @@ fun RecycleBinScreen(
     val view = LocalView.current
     val customSpec = LocalThemeCustomization.current
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         modifier = Modifier.fillMaxSize().slateThemeBackground(),
         containerColor = Color.Transparent,
         contentColor = slateTheme.text,
@@ -204,7 +209,8 @@ fun RecycleBinScreen(
                     color = slateTheme.border
                 )
             }
-        }
+        },
+        bottomBar = { SlateNavigationBarScrim() }
     ) { padding ->
         if (deleted.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {

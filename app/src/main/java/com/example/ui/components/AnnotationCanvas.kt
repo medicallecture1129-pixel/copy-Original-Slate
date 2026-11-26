@@ -103,6 +103,7 @@ import com.example.model.PageBackgroundSpec
 import com.example.model.PdfSearchHit
 import com.example.model.PdfTextSpan
 import com.example.model.PenStyle
+import com.example.model.SelectionMode
 import com.example.model.ShapeGeometryRules
 import com.example.model.ShapeKind
 import com.example.model.StampKind
@@ -140,7 +141,7 @@ private enum class SelectDragMode {
     NONE, MOVE,
     RESIZE_TL, RESIZE_TR, RESIZE_BL, RESIZE_BR,
     RESIZE_T, RESIZE_B, RESIZE_L, RESIZE_R,
-    ROTATE, LASSO_DRAW, RECT_DRAW
+    ROTATE, LASSO_DRAW, RECT_DRAW, STROKE_DRAW
 }
 
 private data class LaserPoint(val pos: Offset, val timeMs: Long)
@@ -212,6 +213,7 @@ fun InteractivePdfPageCanvas(
     eraseSignature: Boolean = true,
     zoomScale: Float = 1f,
     selectIsLasso: Boolean = false,
+    selectionMode: SelectionMode = if (selectIsLasso) SelectionMode.LASSO else SelectionMode.BOX,
     shapeFillOpacity: Float = 0.55f,
     shapeShowCenterPoint: Boolean = false,
     shapeShowIncircle: Boolean = false,
@@ -285,6 +287,7 @@ fun InteractivePdfPageCanvas(
     // Selection states
     var selectDragMode by remember { mutableStateOf(SelectDragMode.NONE) }
     var lassoPoints by remember { mutableStateOf<List<Offset>>(emptyList()) }
+    var strokeSelectPoints by remember { mutableStateOf<List<Offset>>(emptyList()) }
     var rectSelectStart by remember { mutableStateOf<Offset?>(null) }
     var rectSelectEnd by remember { mutableStateOf<Offset?>(null) }
     var gestureStartNorm by remember { mutableStateOf(Offset.Zero) }
@@ -340,6 +343,7 @@ fun InteractivePdfPageCanvas(
             shapeEnd = null
             selectDragMode = SelectDragMode.NONE
             lassoPoints = emptyList()
+            strokeSelectPoints = emptyList()
             rectSelectStart = null
             rectSelectEnd = null
             blockedUntilAllUp = true
@@ -506,6 +510,7 @@ fun InteractivePdfPageCanvas(
     val curEraseSignature by rememberUpdatedState(eraseSignature)
     val curZoomScale by rememberUpdatedState(zoomScale)
     val curSelectIsLasso by rememberUpdatedState(selectIsLasso)
+    val curSelectionMode by rememberUpdatedState(selectionMode)
     val curPageAspect by rememberUpdatedState(pageAspect)
     val curPageBitmap by rememberUpdatedState(pageBitmap)
     val curTrackLiveStroke by rememberUpdatedState(trackLiveStroke)
@@ -993,6 +998,35 @@ fun InteractivePdfPageCanvas(
                 )
             }
 
+            // Stroke selection trail
+            if (strokeSelectPoints.size >= 2) {
+                val sp = Path().apply {
+                    moveTo(strokeSelectPoints.first().x * w, strokeSelectPoints.first().y * h)
+                    for (i in 1 until strokeSelectPoints.size) {
+                        lineTo(strokeSelectPoints[i].x * w, strokeSelectPoints[i].y * h)
+                    }
+                }
+                drawPath(
+                    sp,
+                    color = Color(0x380EA5E9),
+                    style = Stroke(width = 14f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
+                drawPath(
+                    sp,
+                    color = Color(0xFF0284C7),
+                    style = Stroke(
+                        width = 4.2f,
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 8f))
+                    )
+                )
+                val firstPt = strokeSelectPoints.first()
+                val lastPt = strokeSelectPoints.last()
+                drawCircle(color = Color(0xFF0284C7), radius = 5.5f, center = Offset(firstPt.x * w, firstPt.y * h))
+                drawCircle(color = Color(0xFF0284C7), radius = 5.5f, center = Offset(lastPt.x * w, lastPt.y * h))
+            }
+
             // Rectangular selection box
             if (rectSelectStart != null && rectSelectEnd != null) {
                 val l = min(rectSelectStart!!.x, rectSelectEnd!!.x) * w
@@ -1347,6 +1381,7 @@ fun InteractivePdfPageCanvas(
                                 lastSnapCenterX = false
                                 lastSnapCenterY = false
                                 lassoPoints = emptyList()
+                                strokeSelectPoints = emptyList()
                                 rectSelectStart = null
                                 rectSelectEnd = null
                                 initialSelectionSnapshot = emptyMap()
@@ -1369,6 +1404,7 @@ fun InteractivePdfPageCanvas(
                                 EditorTool.SELECT,
                                 EditorTool.LASSO_SELECT,
                                 EditorTool.RECT_SELECT,
+                                EditorTool.STROKE_SELECT,
                                 EditorTool.LASER_POINTER
                             )
 
@@ -1380,7 +1416,7 @@ fun InteractivePdfPageCanvas(
                             val downPressure = firstDown.pressure.coerceIn(0.15f, 1f)
 
                             val isEraserTool = toolNow == EditorTool.ERASER || toolNow == EditorTool.ERASER_STROKE || toolNow == EditorTool.ERASER_PIXEL
-                            val isSelectionTool = toolNow == EditorTool.SELECT || toolNow == EditorTool.LASSO_SELECT || toolNow == EditorTool.RECT_SELECT
+                            val isSelectionTool = toolNow == EditorTool.SELECT || toolNow == EditorTool.LASSO_SELECT || toolNow == EditorTool.RECT_SELECT || toolNow == EditorTool.STROKE_SELECT
                             val isPinPlacementTool = toolNow == EditorTool.STICKY_NOTE || toolNow == EditorTool.INTERNAL_LINK || toolNow == EditorTool.VOICE_NOTE
                             val zoomScaledStep = (1.15f / (cWidth.coerceAtLeast(1f) * curZoomScale.coerceAtLeast(1f))).coerceIn(0.00018f, 0.0032f)
                             val fingerCommitSlopPx = 4f * hostDensity
@@ -1441,8 +1477,12 @@ fun InteractivePdfPageCanvas(
                                     (toolNow == EditorTool.ERASER && curEraserIsPixel)
                                 val eraserRadiusNorm = ((curEraserSize / 420f) / curZoomScale.coerceAtLeast(1f)).coerceIn(0.004f, 0.14f)
 
-                                val useLassoSelect = toolNow == EditorTool.LASSO_SELECT ||
-                                    (toolNow == EditorTool.SELECT && curSelectIsLasso)
+                                val effectiveSelectionMode = when (toolNow) {
+                                    EditorTool.LASSO_SELECT -> SelectionMode.LASSO
+                                    EditorTool.RECT_SELECT -> SelectionMode.BOX
+                                    EditorTool.STROKE_SELECT -> SelectionMode.STROKE
+                                    else -> if (curSelectionMode == SelectionMode.BOX && curSelectIsLasso) SelectionMode.LASSO else curSelectionMode
+                                }
                                 val invZoom = 1f / curZoomScale.coerceAtLeast(1f)
                                 val handleThresholdX = (28f * invZoom) / cWidth
                                 val handleThresholdY = (28f * invZoom) / cHeight
@@ -1513,7 +1553,7 @@ fun InteractivePdfPageCanvas(
                                                 shapeEnd = Offset(nxDown, nyDown)
                                             }
                                         }
-                                        EditorTool.SELECT, EditorTool.LASSO_SELECT, EditorTool.RECT_SELECT -> {
+                                        EditorTool.SELECT, EditorTool.LASSO_SELECT, EditorTool.RECT_SELECT, EditorTool.STROKE_SELECT -> {
                                             val curPage = curPageAnns
                                             val curSel = curSelectedIds
                                             val selectedList = curPage.filter { it.id in curSel }
@@ -1648,13 +1688,20 @@ fun InteractivePdfPageCanvas(
                                                     onSelectAnnotations(emptySet())
                                                     initialSelectionSnapshot = emptyMap()
                                                     initialCombinedBounds = null
-                                                    if (useLassoSelect) {
-                                                        selectDragMode = SelectDragMode.LASSO_DRAW
-                                                        lassoPoints = listOf(Offset(nxDown, nyDown))
-                                                    } else {
-                                                        selectDragMode = SelectDragMode.RECT_DRAW
-                                                        rectSelectStart = Offset(nxDown, nyDown)
-                                                        rectSelectEnd = Offset(nxDown, nyDown)
+                                                    when (effectiveSelectionMode) {
+                                                        SelectionMode.LASSO -> {
+                                                            selectDragMode = SelectDragMode.LASSO_DRAW
+                                                            lassoPoints = listOf(Offset(nxDown, nyDown))
+                                                        }
+                                                        SelectionMode.STROKE -> {
+                                                            selectDragMode = SelectDragMode.STROKE_DRAW
+                                                            strokeSelectPoints = listOf(Offset(nxDown, nyDown))
+                                                        }
+                                                        SelectionMode.BOX -> {
+                                                            selectDragMode = SelectDragMode.RECT_DRAW
+                                                            rectSelectStart = Offset(nxDown, nyDown)
+                                                            rectSelectEnd = Offset(nxDown, nyDown)
+                                                        }
                                                     }
                                                 }
                                             }
@@ -1944,7 +1991,7 @@ fun InteractivePdfPageCanvas(
                                             }
                                         }
 
-                                        EditorTool.SELECT, EditorTool.LASSO_SELECT, EditorTool.RECT_SELECT -> {
+                                        EditorTool.SELECT, EditorTool.LASSO_SELECT, EditorTool.RECT_SELECT, EditorTool.STROKE_SELECT -> {
                                             if (hypot(nx - gestureStartNorm.x, ny - gestureStartNorm.y) > 0.008f) {
                                                 selectPointerMoved = true
                                             }
@@ -2034,6 +2081,12 @@ fun InteractivePdfPageCanvas(
                                                     val last = lassoPoints.lastOrNull()
                                                     if (last == null || hypot(nx - last.x, ny - last.y) > (0.004f / curZoomScale.coerceAtLeast(1f))) {
                                                         lassoPoints = lassoPoints + Offset(nx, ny)
+                                                    }
+                                                }
+                                                SelectDragMode.STROKE_DRAW -> {
+                                                    val last = strokeSelectPoints.lastOrNull()
+                                                    if (last == null || hypot(nx - last.x, ny - last.y) > (0.003f / curZoomScale.coerceAtLeast(1f))) {
+                                                        strokeSelectPoints = strokeSelectPoints + Offset(nx, ny)
                                                     }
                                                 }
                                                 SelectDragMode.RECT_DRAW -> {
@@ -2218,7 +2271,7 @@ fun InteractivePdfPageCanvas(
                                                 }
                                             }
 
-                                            EditorTool.SELECT, EditorTool.LASSO_SELECT, EditorTool.RECT_SELECT -> {
+                                            EditorTool.SELECT, EditorTool.LASSO_SELECT, EditorTool.RECT_SELECT, EditorTool.STROKE_SELECT -> {
                                                 val curPage = curPageAnns
                                                 when (selectDragMode) {
                                                     SelectDragMode.MOVE -> {
@@ -2240,6 +2293,14 @@ fun InteractivePdfPageCanvas(
                                                         lassoPoints = emptyList()
                                                         if (pts.size >= 3) {
                                                             val hits = curPage.filter { doesLassoIntersectAnnotation(it, pts) }.map { it.id }.toSet()
+                                                            onSelectAnnotations(expandGroups(curPage, hits))
+                                                        }
+                                                    }
+                                                    SelectDragMode.STROKE_DRAW -> {
+                                                        val pts = strokeSelectPoints
+                                                        strokeSelectPoints = emptyList()
+                                                        if (pts.size >= 2) {
+                                                            val hits = findStrokeSelectMatches(curPage, pts, 0.018f / curZoomScale.coerceAtLeast(1f))
                                                             onSelectAnnotations(expandGroups(curPage, hits))
                                                         }
                                                     }
@@ -4384,6 +4445,55 @@ private fun findIntersectingAnnotations(anns: List<PageAnnotation>, scribble: Li
         if (ann.isLocked) return@filter false
         val b = annotationBounds(ann)
         b.right >= sMinX && b.left <= sMaxX && b.bottom >= sMinY && b.top <= sMaxY
+    }.map { it.id }.toSet()
+}
+
+private fun findStrokeSelectMatches(
+    anns: List<PageAnnotation>,
+    stroke: List<Offset>,
+    hitTolerance: Float
+): Set<String> {
+    if (stroke.isEmpty()) return emptySet()
+    val sMinX = stroke.minOf { it.x } - hitTolerance
+    val sMaxX = stroke.maxOf { it.x } + hitTolerance
+    val sMinY = stroke.minOf { it.y } - hitTolerance
+    val sMaxY = stroke.maxOf { it.y } + hitTolerance
+    return anns.filter { ann ->
+        val b = annotationBounds(ann)
+        if (b.right < sMinX || b.left > sMaxX || b.bottom < sMinY || b.top > sMaxY) return@filter false
+        if (ann.points.size >= 2) {
+            val annHitDist = hitTolerance + (ann.strokeWidth / 900f).coerceIn(0.002f, 0.02f)
+            var matched = false
+            for (sIdx in 0 until (stroke.size - 1).coerceAtLeast(1)) {
+                val p = stroke[sIdx]
+                for (aIdx in 0 until ann.points.size - 1) {
+                    val a1 = ann.points[aIdx]
+                    val a2 = ann.points[aIdx + 1]
+                    if (pointToSegmentDist(p.x, p.y, a1.x, a1.y, a2.x, a2.y) <= annHitDist) {
+                        matched = true
+                        break
+                    }
+                }
+                if (matched) break
+            }
+            if (!matched && stroke.size >= 2) {
+                val lastP = stroke.last()
+                for (aIdx in 0 until ann.points.size - 1) {
+                    val a1 = ann.points[aIdx]
+                    val a2 = ann.points[aIdx + 1]
+                    if (pointToSegmentDist(lastP.x, lastP.y, a1.x, a1.y, a2.x, a2.y) <= annHitDist) {
+                        matched = true
+                        break
+                    }
+                }
+            }
+            matched
+        } else {
+            stroke.any { pt ->
+                pt.x in (b.left - hitTolerance)..(b.right + hitTolerance) &&
+                    pt.y in (b.top - hitTolerance)..(b.bottom + hitTolerance)
+            }
+        }
     }.map { it.id }.toSet()
 }
 

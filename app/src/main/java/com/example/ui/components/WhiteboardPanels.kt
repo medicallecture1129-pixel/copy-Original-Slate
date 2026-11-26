@@ -124,6 +124,8 @@ import com.example.ui.theme.SlateAlertDialog
 import com.example.ui.theme.SlateToggleChip
 import com.example.ui.theme.SlateToolIconKind
 import com.example.ui.theme.SlateToolSvgIcon
+import com.example.ui.theme.slateBorderEffect
+import com.example.ui.theme.slateStyledSurface
 import com.example.ui.theme.toSlateToolIconKind
 import com.example.viewmodel.EditorTool
 import kotlinx.coroutines.delay
@@ -204,14 +206,17 @@ fun BackgroundPanel(
     }
 
     val slateTheme = LocalSlateTheme.current
+    val bgPanelRadius = slateTheme.radii.cardDp.coerceAtMost(22f).dp
+    val bgPanelShape = RoundedCornerShape(bgPanelRadius)
     Surface(
-        shape = RoundedCornerShape(slateTheme.radii.cardDp.coerceAtMost(22f).dp),
-        color = slateTheme.solidPopupBg,
+        shape = bgPanelShape,
+        color = Color.Transparent,
         contentColor = slateTheme.text,
-        border = BorderStroke(1.dp, slateTheme.dockBorder),
         shadowElevation = 12.dp,
         modifier = modifier
             .widthIn(min = 280.dp, max = 380.dp)
+            .slateStyledSurface(shape = bgPanelShape, baseColor = slateTheme.popupBg, accentColor = slateTheme.accent, isPopupOrDock = true)
+            .slateBorderEffect(cornerRadiusDp = bgPanelRadius, borderColor = slateTheme.dockBorder, glowColor = slateTheme.accent)
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
@@ -375,16 +380,19 @@ fun TreasureBoxPanel(
     var search by remember { mutableStateOf("") }
 
     val slateTheme = LocalSlateTheme.current
+    val tbRadius = slateTheme.radii.cardDp.coerceAtMost(22f).dp
+    val tbShape = RoundedCornerShape(tbRadius)
     Surface(
-        shape = RoundedCornerShape(slateTheme.radii.cardDp.coerceAtMost(22f).dp),
-        color = slateTheme.solidPopupBg,
+        shape = tbShape,
+        color = Color.Transparent,
         contentColor = slateTheme.text,
-        border = BorderStroke(1.dp, slateTheme.dockBorder),
-        tonalElevation = 1.dp,
+        tonalElevation = 0.dp,
         shadowElevation = 8.dp,
         modifier = modifier
             .widthIn(min = 290.dp, max = 380.dp)
             .fillMaxHeight(0.76f)
+            .slateStyledSurface(shape = tbShape, baseColor = slateTheme.popupBg, accentColor = slateTheme.accent, isPopupOrDock = true)
+            .slateBorderEffect(cornerRadiusDp = tbRadius, borderColor = slateTheme.dockBorder, glowColor = slateTheme.accent)
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
@@ -555,15 +563,18 @@ fun FileExplorerSidePanel(
     }
 
     val slateTheme = LocalSlateTheme.current
+    val explorerRadius = slateTheme.radii.cardDp.coerceAtMost(22f).dp
+    val explorerShape = RoundedCornerShape(explorerRadius)
     Surface(
-        shape = RoundedCornerShape(slateTheme.radii.cardDp.coerceAtMost(22f).dp),
-        color = slateTheme.solidPopupBg,
+        shape = explorerShape,
+        color = Color.Transparent,
         contentColor = slateTheme.text,
-        border = BorderStroke(1.dp, slateTheme.dockBorder),
         shadowElevation = 12.dp,
         modifier = modifier
             .widthIn(min = 270.dp, max = 350.dp)
             .fillMaxHeight(0.84f)
+            .slateStyledSurface(shape = explorerShape, baseColor = slateTheme.popupBg, accentColor = slateTheme.accent, isPopupOrDock = true)
+            .slateBorderEffect(cornerRadiusDp = explorerRadius, borderColor = slateTheme.dockBorder, glowColor = slateTheme.accent)
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
@@ -680,14 +691,18 @@ fun MozaMainMenuPopup(
     var section by remember(initialSection) { mutableStateOf(initialSection) }
 
     val slateTheme = LocalSlateTheme.current
+    val menuRadius = slateTheme.radii.cardDp.coerceAtMost(22f).dp
+    val menuShape = RoundedCornerShape(menuRadius)
     Surface(
-        shape = RoundedCornerShape(slateTheme.radii.cardDp.coerceAtMost(22f).dp),
-        color = slateTheme.solidPopupBg,
+        shape = menuShape,
+        color = Color.Transparent,
         contentColor = slateTheme.text,
-        border = BorderStroke(1.dp, slateTheme.dockBorder),
-        tonalElevation = 1.dp,
+        tonalElevation = 0.dp,
         shadowElevation = 8.dp,
-        modifier = modifier.width(244.dp)
+        modifier = modifier
+            .width(244.dp)
+            .slateStyledSurface(shape = menuShape, baseColor = slateTheme.popupBg, accentColor = slateTheme.accent, isPopupOrDock = true)
+            .slateBorderEffect(cornerRadiusDp = menuRadius, borderColor = slateTheme.dockBorder, glowColor = slateTheme.accent)
     ) {
         Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (section != "ROOT") {
@@ -1444,15 +1459,17 @@ private fun MovableResizableToolWindow(
 
     val slateTheme = LocalSlateTheme.current
     if (isMinimized) {
+        val pillShape = RoundedCornerShape(50)
         Surface(
-            shape = RoundedCornerShape(50),
-            color = slateTheme.solidPopupBg,
+            shape = pillShape,
+            color = Color.Transparent,
             contentColor = slateTheme.text,
-            border = BorderStroke(1.5.dp, accentColor),
             shadowElevation = 8.dp,
             modifier = Modifier
                 .offset { IntOffset(clampedX.roundToInt(), clampedY.roundToInt()) }
                 .onSizeChanged { cardSize = it }
+                .slateStyledSurface(shape = pillShape, baseColor = slateTheme.popupBg, accentColor = accentColor, isPopupOrDock = true)
+                .slateBorderEffect(cornerRadiusDp = 24.dp, borderColor = accentColor, glowColor = accentColor, isHighlighted = true)
                 .pointerInput(containerW, containerH) {
                     detectDragGestures { change, drag ->
                         change.consume()
@@ -1489,16 +1506,19 @@ private fun MovableResizableToolWindow(
         return
     }
 
+    val floatCardRadius = slateTheme.radii.cardDp.coerceAtMost(22f).dp
+    val floatCardShape = RoundedCornerShape(floatCardRadius)
     Surface(
-        shape = RoundedCornerShape(slateTheme.radii.cardDp.coerceAtMost(22f).dp),
-        color = slateTheme.solidPopupBg,
+        shape = floatCardShape,
+        color = Color.Transparent,
         contentColor = slateTheme.text,
-        border = BorderStroke(1.dp, accentColor),
         shadowElevation = 10.dp,
         modifier = Modifier
             .offset { IntOffset(clampedX.roundToInt(), clampedY.roundToInt()) }
             .width((baseWidthDp * uiScale).dp)
             .onSizeChanged { cardSize = it }
+            .slateStyledSurface(shape = floatCardShape, baseColor = slateTheme.popupBg, accentColor = accentColor, isPopupOrDock = true)
+            .slateBorderEffect(cornerRadiusDp = floatCardRadius, borderColor = accentColor, glowColor = accentColor)
     ) {
         Box {
             Column(
@@ -1742,13 +1762,17 @@ fun ImportProgressOverlay(
 ) {
     if (message != null) {
         val slateTheme = LocalSlateTheme.current
+        val progRadius = slateTheme.radii.cardDp.coerceAtMost(18f).dp
+        val progShape = RoundedCornerShape(progRadius)
         Surface(
-            shape = RoundedCornerShape(slateTheme.radii.cardDp.coerceAtMost(18f).dp),
-            color = slateTheme.solidPopupBg,
+            shape = progShape,
+            color = Color.Transparent,
             contentColor = slateTheme.text,
-            border = BorderStroke(1.dp, slateTheme.accent),
             shadowElevation = 10.dp,
-            modifier = modifier.widthIn(min = 210.dp, max = 340.dp)
+            modifier = modifier
+                .widthIn(min = 210.dp, max = 340.dp)
+                .slateStyledSurface(shape = progShape, baseColor = slateTheme.popupBg, accentColor = slateTheme.accent, isPopupOrDock = true)
+                .slateBorderEffect(cornerRadiusDp = progRadius, borderColor = slateTheme.accent, glowColor = slateTheme.accent, isHighlighted = true)
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),

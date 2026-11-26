@@ -119,6 +119,8 @@ import com.example.ui.theme.AppIcons
 import com.example.ui.theme.EnforceImmersiveStickyIfFullscreen
 import com.example.ui.theme.LocalSlateTheme
 import com.example.ui.theme.SlateAlertDialog
+import com.example.ui.theme.slateBorderEffect
+import com.example.ui.theme.slateStyledSurface
 import com.example.ui.theme.slateThemeBackground
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -2103,12 +2105,17 @@ private fun QuickSignaturePadDialog(
 
     val slateTheme = LocalSlateTheme.current
     Dialog(onDismissRequest = onDismiss) {
+        val sigRadius = slateTheme.radii.cardDp.coerceAtMost(22f).dp
+        val sigShape = RoundedCornerShape(sigRadius)
         Surface(
-            shape = RoundedCornerShape(slateTheme.radii.cardDp.coerceAtMost(22f).dp),
-            color = slateTheme.solidPopupBg,
+            shape = sigShape,
+            color = Color.Transparent,
             contentColor = slateTheme.text,
-            border = BorderStroke(1.dp, slateTheme.dockBorder),
-            modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 460.dp)
+                .slateStyledSurface(shape = sigShape, baseColor = slateTheme.popupBg, accentColor = slateTheme.accent, isPopupOrDock = true)
+                .slateBorderEffect(cornerRadiusDp = sigRadius, borderColor = slateTheme.dockBorder, glowColor = slateTheme.accent)
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(

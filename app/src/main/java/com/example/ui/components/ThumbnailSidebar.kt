@@ -109,6 +109,7 @@ import com.example.ui.theme.LocalSlateTheme
 import com.example.ui.theme.SlateAlertDialog
 import com.example.ui.theme.SlateDropdownMenu
 import com.example.ui.theme.SlateMotion
+import com.example.ui.theme.slateStyledSurface
 import java.io.File
 import kotlin.math.abs
 
@@ -252,10 +253,17 @@ fun PowerPointThumbnailSidebar(
     val thumbCardRadius = (designSpec.cardRadiusDp * 0.55f).coerceIn(4.dp, 12.dp)
 
     Surface(
-        modifier = modifier.fillMaxHeight(),
-        color = slateTheme.solidDockBg,
+        modifier = modifier
+            .fillMaxHeight()
+            .slateStyledSurface(
+                shape = RoundedCornerShape(0.dp),
+                baseColor = slateTheme.dockBg,
+                accentColor = slateTheme.accent,
+                isPopupOrDock = true
+            ),
+        color = Color.Transparent,
         contentColor = slateTheme.text,
-        tonalElevation = designSpec.cardElevationDp
+        tonalElevation = 0.dp
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Header: Title + Multi-Select + Dock Side + Close

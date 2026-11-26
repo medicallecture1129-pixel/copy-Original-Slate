@@ -185,6 +185,90 @@ object ThemeWallpaperHelper {
             BitmapFactory.decodeFile(file.absolutePath, opts)
         }.getOrNull()
     }
+
+    data class WallpaperPaletteExtraction(
+        val accent: Int,
+        val secondary: Int,
+        val swatches: List<Int>
+    )
+
+    fun extractPaletteColors(path: String?): WallpaperPaletteExtraction? {
+        val bmp = loadScaledBitmap(path, maxSidePx = 96) ?: return null
+        return runCatching {
+            val w = bmp.width
+            val h = bmp.height
+            val stepX = (w / 24).coerceAtLeast(1)
+            val stepY = (h / 24).coerceAtLeast(1)
+            val buckets = HashMap<Int, IntArray>(64) // quantized key -> [count, rSum, gSum, bSum, scoreSum]
+            val hsl = FloatArray(3)
+            var y = 0
+            while (y < h) {
+                var x = 0
+                while (x < w) {
+                    val px = bmp.getPixel(x, y)
+                    val a = android.graphics.Color.alpha(px)
+                    if (a >= 180) {
+                        ColorUtils.colorToHSL(px, hsl)
+                        val hueBucket = ((hsl[0] / 15f).toInt()).coerceIn(0, 23)
+                        val satBucket = ((hsl[1] * 3f).toInt()).coerceIn(0, 2)
+                        val lumBucket = ((hsl[2] * 3f).toInt()).coerceIn(0, 2)
+                        val key = (hueBucket shl 6) or (satBucket shl 3) or lumBucket
+                        val vibrantBonus = ((hsl[1] * 100f) * (1f - kotlin.math.abs(hsl[2] - 0.5f))).toInt().coerceAtLeast(5)
+                        val acc = buckets.getOrPut(key) { IntArray(5) }
+                        acc[0] += 1
+                        acc[1] += android.graphics.Color.red(px)
+                        acc[2] += android.graphics.Color.green(px)
+                        acc[3] += android.graphics.Color.blue(px)
+                        acc[4] += vibrantBonus
+                    }
+                    x += stepX
+                }
+                y += stepY
+            }
+            bmp.recycle()
+            if (buckets.isEmpty()) return null
+            val sorted = buckets.values
+                .sortedByDescending { it[0] * 2 + it[4] }
+                .map { arr ->
+                    val c = arr[0].coerceAtLeast(1)
+                    android.graphics.Color.rgb(
+                        (arr[1] / c).coerceIn(0, 255),
+                        (arr[2] / c).coerceIn(0, 255),
+                        (arr[3] / c).coerceIn(0, 255)
+                    )
+                }
+            val distinct = mutableListOf<Int>()
+            val h1 = FloatArray(3)
+            val h2 = FloatArray(3)
+            for (cand in sorted) {
+                ColorUtils.colorToHSL(cand, h1)
+                if (distinct.none { existing ->
+                        ColorUtils.colorToHSL(existing, h2)
+                        val dh = kotlin.math.min(kotlin.math.abs(h1[0] - h2[0]), 360f - kotlin.math.abs(h1[0] - h2[0]))
+                        dh < 26f && kotlin.math.abs(h1[2] - h2[2]) < 0.22f
+                    }
+                ) {
+                    distinct.add(cand)
+                    if (distinct.size >= 6) break
+                }
+            }
+            val accent = distinct.firstOrNull { col ->
+                ColorUtils.colorToHSL(col, h1)
+                h1[1] > 0.22f && h1[2] in 0.22f..0.78f
+            } ?: distinct.firstOrNull() ?: 0xFF2563EB.toInt()
+            val secondary = distinct.firstOrNull { col ->
+                col != accent && run {
+                    ColorUtils.colorToHSL(col, h1)
+                    h1[1] > 0.18f && h1[2] in 0.22f..0.80f
+                }
+            } ?: distinct.getOrNull(1) ?: ColorUtils.blendARGB(accent, 0xFF10B981.toInt(), 0.45f)
+            WallpaperPaletteExtraction(
+                accent = accent,
+                secondary = secondary,
+                swatches = distinct.ifEmpty { listOf(accent, secondary) }
+            )
+        }.getOrNull()
+    }
 }
 
 object MaterialYouThemeHelper {

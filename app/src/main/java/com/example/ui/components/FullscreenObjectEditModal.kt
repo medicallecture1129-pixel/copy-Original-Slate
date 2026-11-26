@@ -98,6 +98,8 @@ import com.example.ui.theme.SlateAlertDialog
 import com.example.ui.theme.SlateToggleChip
 import com.example.ui.theme.SlateToolIconKind
 import com.example.ui.theme.SlateToolSvgIcon
+import com.example.ui.theme.slateBorderEffect
+import com.example.ui.theme.slateStyledSurface
 import com.example.ui.theme.toSlateToolIconKind
 import kotlin.math.max
 import kotlin.math.min
@@ -447,13 +449,16 @@ fun FullscreenObjectEditModal(
                             }
                         }
 
+                        val badgeRadius = slateTheme.radii.btnDp.coerceAtMost(14f).dp
+                        val badgeShape = RoundedCornerShape(badgeRadius)
                         Surface(
-                            shape = RoundedCornerShape(slateTheme.radii.btnDp.coerceAtMost(14f).dp),
-                            color = slateTheme.solidPopupBg.copy(alpha = 0.92f),
-                            border = BorderStroke(1.dp, slateTheme.dockBorder),
+                            shape = badgeShape,
+                            color = Color.Transparent,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .padding(bottom = 8.dp)
+                                .slateStyledSurface(shape = badgeShape, baseColor = slateTheme.popupBg, accentColor = slateTheme.accent, isPopupOrDock = true)
+                                .slateBorderEffect(cornerRadiusDp = badgeRadius, borderColor = slateTheme.dockBorder, glowColor = slateTheme.accent)
                         ) {
                             Text(
                                 text = "Live Preview • Tap to save & close",
@@ -470,16 +475,20 @@ fun FullscreenObjectEditModal(
 
             @Composable
             fun ControlsSheet(sheetModifier: Modifier, body: @Composable ColumnScope.() -> Unit) {
+                val sheetRadius = slateTheme.radii.cardDp.coerceAtMost(24f).dp
+                val sheetShape = RoundedCornerShape(sheetRadius)
                 Surface(
-                    shape = RoundedCornerShape(slateTheme.radii.cardDp.coerceAtMost(24f).dp),
-                    color = slateTheme.solidPopupBg,
+                    shape = sheetShape,
+                    color = Color.Transparent,
                     contentColor = slateTheme.text,
-                    border = BorderStroke(1.dp, slateTheme.dockBorder),
                     shadowElevation = 12.dp,
-                    modifier = sheetModifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {}
+                    modifier = sheetModifier
+                        .slateStyledSurface(shape = sheetShape, baseColor = slateTheme.popupBg, accentColor = slateTheme.accent, isPopupOrDock = true)
+                        .slateBorderEffect(cornerRadiusDp = sheetRadius, borderColor = slateTheme.dockBorder, glowColor = slateTheme.accent)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) {}
                 ) {
                     Column(modifier = Modifier.fillMaxSize()) {
                         Row(

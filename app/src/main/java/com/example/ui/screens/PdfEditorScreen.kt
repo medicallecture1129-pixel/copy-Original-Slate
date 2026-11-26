@@ -167,6 +167,7 @@ import com.example.model.NotebookCoverStyle
 import com.example.model.PageAnnotation
 import com.example.model.PageBackgroundKind
 import com.example.model.PenStyle
+import com.example.model.SelectionMode
 import com.example.model.StampKind
 import com.example.model.StrokeDashStyle
 import com.example.model.TextVerticalAlign
@@ -321,6 +322,7 @@ fun PdfEditorScreen(
     val eraserIsPixel by activeVm.eraserIsPixel.collectAsStateWithLifecycle()
     val eraserSize by activeVm.eraserSize.collectAsStateWithLifecycle()
     val selectIsLasso by activeVm.selectIsLasso.collectAsStateWithLifecycle()
+    val selectionMode by activeVm.selectionMode.collectAsStateWithLifecycle()
     val textFontChoice by activeVm.textFontChoice.collectAsStateWithLifecycle()
     val textSizeSp by activeVm.textSizeSp.collectAsStateWithLifecycle()
     val textBold by activeVm.textBold.collectAsStateWithLifecycle()
@@ -428,6 +430,7 @@ fun PdfEditorScreen(
         shapeShowCircumcircle,
         shapeAutoMode,
         selectIsLasso,
+        selectionMode,
         textFontChoice,
         textSizeSp,
         textColorArgb,
@@ -1504,7 +1507,8 @@ fun PdfEditorScreen(
         val currentlySameTool = when (tappedTool) {
             EditorTool.SELECT -> activeTool == EditorTool.SELECT ||
                 activeTool == EditorTool.LASSO_SELECT ||
-                activeTool == EditorTool.RECT_SELECT
+                activeTool == EditorTool.RECT_SELECT ||
+                activeTool == EditorTool.STROKE_SELECT
             EditorTool.ERASER -> activeTool == EditorTool.ERASER ||
                 activeTool == EditorTool.ERASER_STROKE ||
                 activeTool == EditorTool.ERASER_PIXEL
@@ -1550,11 +1554,18 @@ fun PdfEditorScreen(
                     exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it }
                 ) {
                     Surface(
-                        color = slateTheme.solidDockBg,
+                        color = Color.Transparent,
                         contentColor = slateTheme.text,
-                        tonalElevation = 1.dp,
+                        tonalElevation = 0.dp,
                         shadowElevation = 4.dp,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .slateStyledSurface(
+                                shape = RoundedCornerShape(0.dp),
+                                baseColor = slateTheme.dockBg,
+                                accentColor = slateTheme.accent,
+                                isPopupOrDock = true
+                            )
                     ) {
                         Column(modifier = statusBarMod) {
                             EditorSearchBarStrip(
@@ -1577,15 +1588,23 @@ fun PdfEditorScreen(
             },
             bottomBar = {
                 if (!presentationMode && !(isClassRecording && cleanRecordModeActive)) {
-                    Surface(
-                        color = slateTheme.solidDockBg,
-                        contentColor = slateTheme.text,
-                        tonalElevation = 1.dp,
-                        shadowElevation = 6.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = navBarMod) {
-                            HorizontalDivider(color = slateTheme.dockBorder)
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Surface(
+                            color = Color.Transparent,
+                            contentColor = slateTheme.text,
+                            tonalElevation = 0.dp,
+                            shadowElevation = 6.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .slateStyledSurface(
+                                    shape = RoundedCornerShape(0.dp),
+                                    baseColor = slateTheme.dockBg,
+                                    accentColor = slateTheme.accent,
+                                    isPopupOrDock = true
+                                )
+                        ) {
+                            Column {
+                                HorizontalDivider(color = slateTheme.dockBorder)
 
                             val leftBar: @Composable (Modifier) -> Unit = { barMod ->
                                 EditorLeftSmallBar(
@@ -1843,6 +1862,7 @@ fun PdfEditorScreen(
                                     shapeShowCircumcircle = shapeShowCircumcircle,
                                     eraserIsPixel = eraserIsPixel,
                                     selectIsLasso = selectIsLasso,
+                                    selectionMode = selectionMode,
                                     readOnly = readOnly,
                                     largeButtons = settings.largeButtonsMode,
                                     inlineBordered = inline,
@@ -1894,6 +1914,10 @@ fun PdfEditorScreen(
                                     rightBar(Modifier)
                                 }
                             }
+                            }
+                        }
+                        if (!immersiveActive) {
+                            com.example.ui.theme.SlateNavigationBarScrim()
                         }
                     }
                 }
@@ -2164,17 +2188,28 @@ fun PdfEditorScreen(
                         }
 
                         if (activeZoomScale > 1.05f) {
+                            val zoomPillShape = RoundedCornerShape(slateTheme.radii.pillDp)
                             Surface(
                                 onClick = { resetActiveZoom() },
-                                shape = RoundedCornerShape(slateTheme.radii.pillDp),
-                                color = slateTheme.solidPopupBg,
+                                shape = zoomPillShape,
+                                color = Color.Transparent,
                                 contentColor = slateTheme.text,
-                                border = BorderStroke(1.dp, slateTheme.dockBorder),
                                 shadowElevation = 6.dp,
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .then(statusBarMod)
                                     .padding(top = if (presentationMode) 56.dp else 8.dp, end = 10.dp)
+                                    .slateStyledSurface(
+                                        shape = zoomPillShape,
+                                        baseColor = slateTheme.popupBg,
+                                        accentColor = slateTheme.accent,
+                                        isPopupOrDock = true
+                                    )
+                                    .slateBorderEffect(
+                                        cornerRadiusDp = slateTheme.radii.pillDp.dp,
+                                        borderColor = slateTheme.dockBorder,
+                                        glowColor = slateTheme.accent
+                                    )
                             ) {
                                 Text(
                                     "${"%.1fx".format(activeZoomScale)} • Reset",
@@ -2565,7 +2600,7 @@ fun PdfEditorScreen(
                                     .padding(14.dp)
                                     .widthIn(min = 210.dp, max = 300.dp)
                                     .heightIn(max = 170.dp)
-                                    .slateStyledSurface(shape = teleShape, baseColor = slateTheme.solidPopupBg.copy(alpha = 0.90f), accentColor = slateTheme.accent)
+                                    .slateStyledSurface(shape = teleShape, baseColor = slateTheme.popupBg, accentColor = slateTheme.accent, isPopupOrDock = true)
                                     .slateBorderEffect(cornerRadiusDp = 14.dp, borderColor = slateTheme.accent.copy(alpha = 0.55f), glowColor = slateTheme.accent)
                             ) {
                                 Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -2676,7 +2711,7 @@ fun PdfEditorScreen(
                                     contentColor = slateTheme.text,
                                     shadowElevation = 12.dp,
                                     modifier = Modifier
-                                        .slateStyledSurface(shape = dockShape, baseColor = slateTheme.solidPopupBg, accentColor = slateTheme.accent)
+                                        .slateStyledSurface(shape = dockShape, baseColor = slateTheme.popupBg, accentColor = slateTheme.accent, isPopupOrDock = true)
                                         .slateBorderEffect(cornerRadiusDp = slateTheme.radii.pillDp.dp, borderColor = dockBorderCol, glowColor = dockBorderCol)
                                 ) {
                                     Row(
@@ -2938,7 +2973,7 @@ fun PdfEditorScreen(
                                         shadowElevation = 8.dp,
                                         modifier = Modifier
                                             .width(240.dp)
-                                            .slateStyledSurface(shape = gainShape, baseColor = slateTheme.solidPopupBg, accentColor = slateTheme.accent)
+                                            .slateStyledSurface(shape = gainShape, baseColor = slateTheme.popupBg, accentColor = slateTheme.accent, isPopupOrDock = true)
                                             .slateBorderEffect(cornerRadiusDp = 12.dp, borderColor = slateTheme.dockBorder, glowColor = slateTheme.accent)
                                     ) {
                                         Row(
@@ -3200,6 +3235,7 @@ fun PdfEditorScreen(
                         hlWaveAmplitude = hlWaveAmplitude,
                         isFullscreen = isFullscreen,
                         selectIsLasso = selectIsLasso,
+                        selectionMode = selectionMode,
                         textFontChoice = textFontChoice,
                         textSizeSp = textSizeSp,
                         textBold = textBold,
@@ -3275,6 +3311,7 @@ fun PdfEditorScreen(
                         onSetTextBoxBorderColor = { activeVm.setTextBoxBorderColorArgb(it) },
                         onSetTextBoxBorderWidth = { activeVm.setTextBoxBorderWidth(it) },
                         onSetSelectLasso = { activeVm.setSelectLassoMode(it) },
+                        onSetSelectionMode = { activeVm.setSelectionMode(it) },
                         onSelectAllOnPage = { activeVm.selectAllOnCurrentPage() },
                         onActivateInsertTool = { tool ->
                             if (tool == EditorTool.IMAGE) {
@@ -4428,6 +4465,7 @@ private fun EditorDocumentPane(
     val eraseStamp by vm.eraseStamp.collectAsStateWithLifecycle()
     val eraseSignature by vm.eraseSignature.collectAsStateWithLifecycle()
     val selectIsLasso by vm.selectIsLasso.collectAsStateWithLifecycle()
+    val selectionMode by vm.selectionMode.collectAsStateWithLifecycle()
     val shapeFillOpacity by vm.shapeFillOpacity.collectAsStateWithLifecycle()
     val shapeShowCenterPoint by vm.shapeShowCenterPoint.collectAsStateWithLifecycle()
     val shapeShowIncircle by vm.shapeShowIncircle.collectAsStateWithLifecycle()
@@ -4670,6 +4708,7 @@ private fun EditorDocumentPane(
                     eraseSignature = eraseSignature,
                     zoomScale = zoomScale,
                     selectIsLasso = selectIsLasso,
+                    selectionMode = selectionMode,
                     shapeFillOpacity = shapeFillOpacity,
                     shapeShowCenterPoint = shapeShowCenterPoint,
                     shapeShowIncircle = shapeShowIncircle,
@@ -5074,13 +5113,27 @@ private fun SelectionStyleInspectorCard(
     val sizeLabel = if (sizeVal < 1f) String.format("%.2f", sizeVal) else "${sizeVal.roundToInt()}"
 
     val slateTheme = LocalSlateTheme.current
+    val designSpec = LocalDesignTheme.current
+    val quickCardRadius = slateTheme.radii.cardDp.coerceAtMost(22f).dp
+    val quickCardShape = RoundedCornerShape(quickCardRadius)
     Surface(
-        shape = RoundedCornerShape(slateTheme.radii.cardDp.coerceAtMost(22f).dp),
-        color = slateTheme.solidPopupBg,
+        shape = quickCardShape,
+        color = Color.Transparent,
         contentColor = slateTheme.text,
-        border = BorderStroke(1.dp, slateTheme.dockBorder),
         shadowElevation = 10.dp,
-        modifier = modifier.widthIn(max = 420.dp)
+        modifier = modifier
+            .widthIn(max = 420.dp)
+            .slateStyledSurface(
+                shape = quickCardShape,
+                baseColor = slateTheme.popupBg,
+                accentColor = slateTheme.accent,
+                isPopupOrDock = true
+            )
+            .slateBorderEffect(
+                cornerRadiusDp = quickCardRadius,
+                borderColor = slateTheme.dockBorder,
+                glowColor = slateTheme.accent
+            )
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),

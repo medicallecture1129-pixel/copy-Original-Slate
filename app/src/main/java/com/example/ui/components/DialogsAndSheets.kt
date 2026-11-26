@@ -122,6 +122,8 @@ import com.example.ui.theme.PresetHighlighterPalette
 import com.example.ui.theme.PresetInkPalette
 import com.example.ui.theme.PresetShapeFillPalette
 import com.example.ui.theme.SlateAlertDialog
+import com.example.ui.theme.slateBorderEffect
+import com.example.ui.theme.slateStyledSurface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -171,15 +173,26 @@ fun CreateBlankPdfDialog(
         EnforceImmersiveStickyIfFullscreen(isFullscreen)
         val slateTheme = LocalSlateTheme.current
         val designSpec = LocalDesignTheme.current
+        val dialogShape = RoundedCornerShape(designSpec.popupRadiusDp)
         Surface(
-            shape = RoundedCornerShape(designSpec.popupRadiusDp),
-            color = slateTheme.solidPopupBg,
+            shape = dialogShape,
+            color = Color.Transparent,
             contentColor = slateTheme.text,
-            border = BorderStroke(1.dp, slateTheme.dockBorder),
             shadowElevation = designSpec.popupElevationDp,
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 520.dp)
+                .slateStyledSurface(
+                    shape = dialogShape,
+                    baseColor = slateTheme.popupBg,
+                    accentColor = slateTheme.accent,
+                    isPopupOrDock = true
+                )
+                .slateBorderEffect(
+                    cornerRadiusDp = designSpec.popupRadiusDp,
+                    borderColor = slateTheme.dockBorder,
+                    glowColor = slateTheme.accent
+                )
         ) {
             Column(
                 modifier = Modifier
@@ -492,15 +505,26 @@ fun CustomPageSizeBuilderDialog(
         EnforceImmersiveStickyIfFullscreen(isFullscreen)
         val slateTheme = LocalSlateTheme.current
         val designSpec = LocalDesignTheme.current
+        val dialogShape = RoundedCornerShape(designSpec.popupRadiusDp)
         Surface(
-            shape = RoundedCornerShape(designSpec.popupRadiusDp),
-            color = slateTheme.solidPopupBg,
+            shape = dialogShape,
+            color = Color.Transparent,
             contentColor = slateTheme.text,
-            border = BorderStroke(1.dp, slateTheme.dockBorder),
             shadowElevation = designSpec.popupElevationDp,
             modifier = Modifier
                 .fillMaxWidth(0.90f)
                 .widthIn(max = 420.dp)
+                .slateStyledSurface(
+                    shape = dialogShape,
+                    baseColor = slateTheme.popupBg,
+                    accentColor = slateTheme.accent,
+                    isPopupOrDock = true
+                )
+                .slateBorderEffect(
+                    cornerRadiusDp = designSpec.popupRadiusDp,
+                    borderColor = slateTheme.dockBorder,
+                    glowColor = slateTheme.accent
+                )
         ) {
             Column(
                 modifier = Modifier.padding(18.dp),
@@ -833,15 +857,26 @@ fun ColorPickerDialog(
         EnforceImmersiveStickyIfFullscreen(isFullscreen)
         val slateTheme = LocalSlateTheme.current
         val designSpec = LocalDesignTheme.current
+        val dialogShape = RoundedCornerShape(designSpec.popupRadiusDp)
         Surface(
-            shape = RoundedCornerShape(designSpec.popupRadiusDp),
-            color = slateTheme.solidPopupBg,
+            shape = dialogShape,
+            color = Color.Transparent,
             contentColor = slateTheme.text,
-            border = BorderStroke(1.dp, slateTheme.dockBorder),
             shadowElevation = 12.dp,
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 460.dp)
+                .slateStyledSurface(
+                    shape = dialogShape,
+                    baseColor = slateTheme.popupBg,
+                    accentColor = slateTheme.accent,
+                    isPopupOrDock = true
+                )
+                .slateBorderEffect(
+                    cornerRadiusDp = designSpec.popupRadiusDp,
+                    borderColor = slateTheme.dockBorder,
+                    glowColor = slateTheme.accent
+                )
         ) {
             Column(
                 modifier = Modifier
@@ -1127,15 +1162,26 @@ fun TextBoxEditorDialog(
     ) {
         EnforceImmersiveStickyIfFullscreen(isFullscreen)
         val slateTheme = LocalSlateTheme.current
+        val dialogShape = RoundedCornerShape(designSpec.popupRadiusDp)
         Surface(
-            shape = RoundedCornerShape(designSpec.popupRadiusDp),
-            color = slateTheme.solidPopupBg,
+            shape = dialogShape,
+            color = Color.Transparent,
             contentColor = slateTheme.text,
-            border = BorderStroke(designSpec.cardBorderWidthDp, slateTheme.dockBorder),
             shadowElevation = designSpec.popupElevationDp,
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 460.dp)
+                .slateStyledSurface(
+                    shape = dialogShape,
+                    baseColor = slateTheme.popupBg,
+                    accentColor = slateTheme.accent,
+                    isPopupOrDock = true
+                )
+                .slateBorderEffect(
+                    cornerRadiusDp = designSpec.popupRadiusDp,
+                    borderColor = slateTheme.dockBorder,
+                    glowColor = slateTheme.accent
+                )
         ) {
             Column(
                 modifier = Modifier
@@ -1808,15 +1854,26 @@ fun ShapePickerDialog(
         EnforceImmersiveStickyIfFullscreen(isFullscreen)
         val slateTheme = LocalSlateTheme.current
         val designSpec = LocalDesignTheme.current
+        val dialogShape = RoundedCornerShape(designSpec.popupRadiusDp)
         Surface(
-            shape = RoundedCornerShape(designSpec.popupRadiusDp),
-            color = slateTheme.solidPopupBg,
+            shape = dialogShape,
+            color = Color.Transparent,
             contentColor = slateTheme.text,
-            border = BorderStroke(1.dp, slateTheme.dockBorder),
             shadowElevation = designSpec.popupElevationDp,
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 500.dp)
+                .slateStyledSurface(
+                    shape = dialogShape,
+                    baseColor = slateTheme.popupBg,
+                    accentColor = slateTheme.accent,
+                    isPopupOrDock = true
+                )
+                .slateBorderEffect(
+                    cornerRadiusDp = designSpec.popupRadiusDp,
+                    borderColor = slateTheme.dockBorder,
+                    glowColor = slateTheme.accent
+                )
         ) {
             Column(
                 modifier = Modifier
@@ -2108,15 +2165,26 @@ fun SmartImportOptionsDialog(
         EnforceImmersiveStickyIfFullscreen(isFullscreen)
         val slateTheme = LocalSlateTheme.current
         val designSpec = LocalDesignTheme.current
+        val dialogShape = RoundedCornerShape(designSpec.popupRadiusDp)
         Surface(
-            shape = RoundedCornerShape(designSpec.popupRadiusDp),
-            color = slateTheme.solidPopupBg,
+            shape = dialogShape,
+            color = Color.Transparent,
             contentColor = slateTheme.text,
-            border = BorderStroke(1.dp, slateTheme.dockBorder),
             shadowElevation = designSpec.popupElevationDp,
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 480.dp)
+                .slateStyledSurface(
+                    shape = dialogShape,
+                    baseColor = slateTheme.popupBg,
+                    accentColor = slateTheme.accent,
+                    isPopupOrDock = true
+                )
+                .slateBorderEffect(
+                    cornerRadiusDp = designSpec.popupRadiusDp,
+                    borderColor = slateTheme.dockBorder,
+                    glowColor = slateTheme.accent
+                )
         ) {
             Column(
                 modifier = Modifier.padding(18.dp),

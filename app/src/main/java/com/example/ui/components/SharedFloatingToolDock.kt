@@ -88,6 +88,8 @@ import com.example.ui.theme.SlateToolIconKind
 import com.example.ui.theme.SlateToolSvgIcon
 import com.example.ui.theme.ThemeSoundHapticEngine
 import com.example.ui.theme.ThemedIcon
+import com.example.ui.theme.slateBorderEffect
+import com.example.ui.theme.slateStyledSurface
 import com.example.ui.theme.toSlateToolIconKind
 import com.example.viewmodel.EditorTool
 import kotlin.math.hypot
@@ -200,6 +202,7 @@ fun SharedDockBarContent(
     penColorArgb: Int = activeColor,
     highlighterColorArgb: Int = activeColor,
     penStyle: PenStyle,
+    highlighterMode: HighlighterMode = HighlighterMode.FREEHAND,
     eraserIsPixel: Boolean,
     laserColorArgb: Int,
     canUndo: Boolean,
@@ -307,6 +310,7 @@ fun SharedDockBarContent(
                         kind = SlateToolIconKind.HIGHLIGHTER,
                         dynamicColor = Color(highlighterColorArgb),
                         isSelected = hlActive,
+                        highlighterMode = highlighterMode,
                         modifier = Modifier.size(iconSize)
                     )
                 }
@@ -521,15 +525,27 @@ fun SharedToolOptionsPopup(
     val dangerBg = if (slateTheme.isDark) Color(0x33EF4444) else Color(0x1AEF4444)
     val dangerText = if (slateTheme.isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626)
 
+    val sharedPopupRadius = designSpec.popupRadiusDp.coerceAtMost(18.dp)
+    val sharedPopupShape = RoundedCornerShape(sharedPopupRadius)
     Surface(
-        shape = RoundedCornerShape(designSpec.popupRadiusDp.coerceAtMost(18.dp)),
-        color = slateTheme.solidPopupBg,
+        shape = sharedPopupShape,
+        color = Color.Transparent,
         contentColor = slateTheme.text,
-        border = BorderStroke(1.dp, slateTheme.dockBorder),
         shadowElevation = 12.dp,
         modifier = modifier
             .width(248.dp)
             .heightIn(max = maxHeightDp)
+            .slateStyledSurface(
+                shape = sharedPopupShape,
+                baseColor = slateTheme.popupBg,
+                accentColor = slateTheme.accent,
+                isPopupOrDock = true
+            )
+            .slateBorderEffect(
+                cornerRadiusDp = sharedPopupRadius,
+                borderColor = slateTheme.dockBorder,
+                glowColor = slateTheme.accent
+            )
     ) {
         Column(
             modifier = Modifier
@@ -1075,25 +1091,31 @@ fun SharedFloatingToolDock(
         val clampedDockY = posY.coerceIn(minYBound, maxDockY)
 
         val dockCustom = LocalThemeCustomization.current
-        val dockShape = when (dockCustom.dockStyle) {
-            SlateDockStyle.FLOATING_PILL -> RoundedCornerShape(designSpec.toolbarRadiusDp.coerceAtLeast(22.dp))
-            SlateDockStyle.SLIM_RAIL -> RoundedCornerShape(designSpec.toolbarRadiusDp)
-            SlateDockStyle.CLASSIC_BAR -> RoundedCornerShape(designSpec.toolbarRadiusDp.coerceAtMost(8.dp))
+        val dockRadiusDp = when (dockCustom.dockStyle) {
+            SlateDockStyle.FLOATING_PILL -> designSpec.toolbarRadiusDp.coerceAtLeast(22.dp)
+            SlateDockStyle.SLIM_RAIL -> designSpec.toolbarRadiusDp
+            SlateDockStyle.CLASSIC_BAR -> designSpec.toolbarRadiusDp.coerceAtMost(8.dp)
         }
-        val dockBorderWidth = when (dockCustom.dockStyle) {
-            SlateDockStyle.SLIM_RAIL -> 0.85.dp
-            SlateDockStyle.CLASSIC_BAR -> 1.25.dp
-            SlateDockStyle.FLOATING_PILL -> 1.dp
-        }
+        val dockShape = RoundedCornerShape(dockRadiusDp)
         Surface(
             shape = dockShape,
-            color = slateTheme.solidDockBg,
+            color = Color.Transparent,
             contentColor = slateTheme.text,
-            border = BorderStroke(dockBorderWidth, slateTheme.dockBorder),
             shadowElevation = if (dockCustom.dockStyle == SlateDockStyle.CLASSIC_BAR) 6.dp else 10.dp,
             modifier = Modifier
                 .offset { IntOffset(clampedDockX.roundToInt(), clampedDockY.roundToInt()) }
                 .onSizeChanged { dockSize = it }
+                .slateStyledSurface(
+                    shape = dockShape,
+                    baseColor = slateTheme.dockBg,
+                    accentColor = slateTheme.accent,
+                    isPopupOrDock = true
+                )
+                .slateBorderEffect(
+                    cornerRadiusDp = dockRadiusDp,
+                    borderColor = slateTheme.dockBorder,
+                    glowColor = slateTheme.accent
+                )
                 .pointerInput(containerW, containerH, minYBound, maxYBottomPad, isHorizontal) {
                     val slop = viewConfiguration.touchSlop
                     awaitEachGesture {
@@ -1187,6 +1209,7 @@ fun SharedFloatingToolDock(
                 penColorArgb = penColorArgb,
                 highlighterColorArgb = highlighterColorArgb,
                 penStyle = penStyle,
+                highlighterMode = highlighterMode,
                 eraserIsPixel = eraserIsPixel,
                 laserColorArgb = laserColorArgb,
                 canUndo = canUndo,

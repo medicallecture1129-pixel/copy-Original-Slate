@@ -10,6 +10,64 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.math.abs
 
+object SlateThemeHarmony {
+    fun adaptAccentForMode(colorArgb: Int, isDark: Boolean): Int {
+        val hsl = FloatArray(3)
+        ColorUtils.colorToHSL(colorArgb, hsl)
+        hsl[2] = if (isDark) {
+            hsl[2].coerceIn(0.56f, 0.76f)
+        } else {
+            hsl[2].coerceIn(0.32f, 0.50f)
+        }
+        return ColorUtils.HSLToColor(hsl)
+    }
+
+    fun adaptBorderForMode(borderArgb: Int, isDark: Boolean): Int {
+        val hsl = FloatArray(3)
+        ColorUtils.colorToHSL(borderArgb, hsl)
+        hsl[2] = if (isDark) {
+            hsl[2].coerceIn(0.45f, 0.68f)
+        } else {
+            hsl[2].coerceIn(0.36f, 0.62f)
+        }
+        return ColorUtils.HSLToColor(hsl)
+    }
+
+    fun deriveDarkBgFromLight(lightBgArgb: Int, accentArgb: Int): Int {
+        val hsl = FloatArray(3)
+        ColorUtils.colorToHSL(lightBgArgb, hsl)
+        val accentHsl = FloatArray(3)
+        ColorUtils.colorToHSL(accentArgb, accentHsl)
+        val hue = if (hsl[1] > 0.08f) hsl[0] else accentHsl[0]
+        val sat = (hsl[1].coerceAtLeast(accentHsl[1] * 0.45f)).coerceIn(0.10f, 0.34f)
+        return ColorUtils.HSLToColor(floatArrayOf(hue, sat, 0.075f))
+    }
+
+    fun deriveDarkSurfaceFromLight(lightSurfArgb: Int, darkBgArgb: Int, accentArgb: Int): Int {
+        val hsl = FloatArray(3)
+        ColorUtils.colorToHSL(darkBgArgb, hsl)
+        val accentHsl = FloatArray(3)
+        ColorUtils.colorToHSL(accentArgb, accentHsl)
+        val hue = if (hsl[1] > 0.05f) hsl[0] else accentHsl[0]
+        val sat = (hsl[1] * 0.9f).coerceIn(0.08f, 0.30f)
+        return ColorUtils.HSLToColor(floatArrayOf(hue, sat, 0.135f))
+    }
+
+    fun deriveLightBgFromDark(darkBgArgb: Int, accentArgb: Int): Int {
+        val hsl = FloatArray(3)
+        ColorUtils.colorToHSL(darkBgArgb, hsl)
+        val accentHsl = FloatArray(3)
+        ColorUtils.colorToHSL(accentArgb, accentHsl)
+        val hue = if (hsl[1] > 0.08f) hsl[0] else accentHsl[0]
+        val sat = (hsl[1] * 0.65f).coerceIn(0.10f, 0.35f)
+        return ColorUtils.HSLToColor(floatArrayOf(hue, sat, 0.955f))
+    }
+
+    fun deriveLightSurfaceFromDark(darkSurfArgb: Int, lightBgArgb: Int): Int {
+        return ColorUtils.blendARGB(lightBgArgb, 0xFFFFFFFF.toInt(), 0.78f)
+    }
+}
+
 @Serializable
 enum class SlateIconPack(val label: String, val subtitle: String) {
     MODERN_DUOTONE("Modern Duotone", "Crisp accented UI icons"),
@@ -469,11 +527,21 @@ data class SlateCustomThemeBundle(
     fun toSlateThemePreset(): SlateThemePreset {
         val safeTextLight = ensureContrast(textLight, bgBaseLight, preferDark = true)
         val safeTextDark = ensureContrast(textDark, bgBaseDark, preferDark = false)
-        val safeAccentFg = if (ColorUtils.calculateLuminance(accentColor) > 0.45) 0xFF0F172A.toInt() else 0xFFFFFFFF.toInt()
-        val safeSecondaryFg = if (ColorUtils.calculateLuminance(secondaryColor) > 0.45) 0xFF0F172A.toInt() else 0xFFFFFFFF.toInt()
+        val lightAccent = SlateThemeHarmony.adaptAccentForMode(accentColor, isDark = false)
+        val lightSecondary = SlateThemeHarmony.adaptAccentForMode(secondaryColor, isDark = false)
+        val lightBorder = SlateThemeHarmony.adaptBorderForMode(borderColor, isDark = false)
+        val darkAccent = SlateThemeHarmony.adaptAccentForMode(accentColor, isDark = true)
+        val darkSecondary = SlateThemeHarmony.adaptAccentForMode(secondaryColor, isDark = true)
+        val darkBorder = SlateThemeHarmony.adaptBorderForMode(borderColor, isDark = true)
+
+        val safeLightAccentFg = if (ColorUtils.calculateLuminance(lightAccent) > 0.45) 0xFF0F172A.toInt() else 0xFFFFFFFF.toInt()
+        val safeLightSecondaryFg = if (ColorUtils.calculateLuminance(lightSecondary) > 0.45) 0xFF0F172A.toInt() else 0xFFFFFFFF.toInt()
+        val safeDarkAccentFg = if (ColorUtils.calculateLuminance(darkAccent) > 0.45) 0xFF0A1120.toInt() else 0xFFFFFFFF.toInt()
+        val safeDarkSecondaryFg = if (ColorUtils.calculateLuminance(darkSecondary) > 0.45) 0xFF0A1120.toInt() else 0xFFFFFFFF.toInt()
+
         val bgTypeVal = if (isLinearBg) SlateBgType.LINEAR else SlateBgType.RADIAL_DUAL
-        val lightSurface2 = ColorUtils.blendARGB(surfaceLight, accentColor, 0.08f)
-        val darkSurface2 = ColorUtils.blendARGB(surfaceDark, accentColor, 0.14f)
+        val lightSurface2 = ColorUtils.blendARGB(surfaceLight, lightAccent, 0.08f)
+        val darkSurface2 = ColorUtils.blendARGB(surfaceDark, darkAccent, 0.14f)
         val lightMuted = ColorUtils.blendARGB(safeTextLight, bgBaseLight, 0.36f)
         val darkMuted = ColorUtils.blendARGB(safeTextDark, bgBaseDark, 0.34f)
         val lightDock = ColorUtils.blendARGB(surfaceLight, bgBaseLight, 0.12f)
@@ -494,11 +562,11 @@ data class SlateCustomThemeBundle(
             ),
             light = SlateThemePaletteColors(
                 bgBase = bgBaseLight,
-                glow1 = if (isLinearBg) ColorUtils.blendARGB(bgBaseLight, glow1, 0.18f) else glow1,
+                glow1 = if (isLinearBg) ColorUtils.blendARGB(bgBaseLight, lightAccent, 0.18f) else glow1,
                 glow1Alpha = if (isLinearBg) 1f else 0.22f,
                 glow1X = 0.14f,
                 glow1Y = 0.10f,
-                glow2 = if (isLinearBg) ColorUtils.blendARGB(bgBaseLight, glow2, 0.16f) else glow2,
+                glow2 = if (isLinearBg) ColorUtils.blendARGB(bgBaseLight, lightSecondary, 0.16f) else glow2,
                 glow2Alpha = if (isLinearBg) 1f else 0.18f,
                 glow2X = 0.88f,
                 glow2Y = 0.84f,
@@ -509,28 +577,28 @@ data class SlateCustomThemeBundle(
                 surfaceAlpha = 0.82f,
                 surface2 = lightSurface2,
                 surface2Alpha = 0.78f,
-                border = borderColor,
+                border = lightBorder,
                 borderAlpha = 0.34f,
                 dockBg = lightDock,
                 dockBgAlpha = 0.90f,
-                dockBorder = borderColor,
+                dockBorder = lightBorder,
                 dockBorderAlpha = 0.40f,
-                dockActiveBg = accentColor,
+                dockActiveBg = lightAccent,
                 dockActiveAlpha = 0.16f,
                 text = safeTextLight,
                 muted = lightMuted,
-                accent = accentColor,
-                accentFg = safeAccentFg,
-                secondary = secondaryColor,
-                secondaryFg = safeSecondaryFg
+                accent = lightAccent,
+                accentFg = safeLightAccentFg,
+                secondary = lightSecondary,
+                secondaryFg = safeLightSecondaryFg
             ),
             dark = SlateThemePaletteColors(
                 bgBase = bgBaseDark,
-                glow1 = if (isLinearBg) ColorUtils.blendARGB(bgBaseDark, glow1, 0.24f) else glow1,
+                glow1 = if (isLinearBg) ColorUtils.blendARGB(bgBaseDark, darkAccent, 0.24f) else darkAccent,
                 glow1Alpha = if (isLinearBg) 1f else 0.24f,
                 glow1X = 0.16f,
                 glow1Y = 0.10f,
-                glow2 = if (isLinearBg) ColorUtils.blendARGB(bgBaseDark, glow2, 0.22f) else glow2,
+                glow2 = if (isLinearBg) ColorUtils.blendARGB(bgBaseDark, darkSecondary, 0.22f) else darkSecondary,
                 glow2Alpha = if (isLinearBg) 1f else 0.20f,
                 glow2X = 0.86f,
                 glow2Y = 0.86f,
@@ -541,20 +609,20 @@ data class SlateCustomThemeBundle(
                 surfaceAlpha = 0.84f,
                 surface2 = darkSurface2,
                 surface2Alpha = 0.82f,
-                border = borderColor,
+                border = darkBorder,
                 borderAlpha = 0.34f,
                 dockBg = darkDock,
                 dockBgAlpha = 0.92f,
-                dockBorder = borderColor,
+                dockBorder = darkBorder,
                 dockBorderAlpha = 0.42f,
-                dockActiveBg = accentColor,
+                dockActiveBg = darkAccent,
                 dockActiveAlpha = 0.20f,
                 text = safeTextDark,
                 muted = darkMuted,
-                accent = accentColor,
-                accentFg = safeAccentFg,
-                secondary = secondaryColor,
-                secondaryFg = safeSecondaryFg
+                accent = darkAccent,
+                accentFg = safeDarkAccentFg,
+                secondary = darkSecondary,
+                secondaryFg = safeDarkSecondaryFg
             )
         )
     }

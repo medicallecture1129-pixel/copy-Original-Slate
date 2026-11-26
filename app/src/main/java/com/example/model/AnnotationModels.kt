@@ -13,6 +13,11 @@ enum class HighlighterMode {
 }
 
 @Serializable
+enum class SelectionMode {
+    BOX, LASSO, STROKE
+}
+
+@Serializable
 enum class ShapeKind {
     LINE, ARROW, DOUBLE_ARROW,
     RECTANGLE, ROUNDED_RECT, SQUARE, ROUNDED_SQUARE, CIRCLE, OVAL,

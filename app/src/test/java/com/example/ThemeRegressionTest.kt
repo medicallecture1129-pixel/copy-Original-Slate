@@ -21,14 +21,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
+import androidx.core.graphics.ColorUtils
 import com.example.data.preferences.PresetSlateThemes
 import com.example.data.preferences.SlateBgPattern
 import com.example.data.preferences.SlateDockStyle
 import com.example.data.preferences.SlateIconPack
 import com.example.data.preferences.SlateSurfaceStyle
+import com.example.data.preferences.SlateThemeHarmony
 import com.example.data.preferences.SlateToolIconStyle
 import com.example.data.preferences.SlateUiFont
 import com.example.data.preferences.ThemeMode
+import com.example.model.SelectionMode
 import com.example.ui.screens.ThemeStoreScreen
 import com.example.ui.theme.NotePdfTheme
 import com.example.ui.theme.SlateToolIconKind
@@ -36,6 +39,7 @@ import com.example.ui.theme.SlateToolSvgIcon
 import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.slateThemeBackground
 import com.example.viewmodel.MainViewModel
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -167,5 +171,30 @@ class ThemeRegressionTest {
       composeRule.onNodeWithTag("theme_store_tab_$tab").performClick()
       composeRule.waitForIdle()
     }
+  }
+
+  @Test
+  fun `slate theme harmony preserves cohesive light dark contrast and selection stroke renders`() {
+    val accent = 0xFF2563EB.toInt()
+    val lightBg = 0xFFF3F6FC.toInt()
+    val lightSurf = 0xFFFFFFFF.toInt()
+    val darkBg = SlateThemeHarmony.deriveDarkBgFromLight(lightBg, accent)
+    val darkSurf = SlateThemeHarmony.deriveDarkSurfaceFromLight(lightSurf, darkBg, accent)
+    val derivedLightBg = SlateThemeHarmony.deriveLightBgFromDark(darkBg, accent)
+
+    assertTrue("Derived dark background should remain dark", ColorUtils.calculateLuminance(darkBg) < 0.12)
+    assertTrue("Derived dark surface should be slightly elevated over bg", ColorUtils.calculateLuminance(darkSurf) > ColorUtils.calculateLuminance(darkBg))
+    assertTrue("Derived light background should remain light", ColorUtils.calculateLuminance(derivedLightBg) > 0.75)
+
+    assertEquals(listOf(SelectionMode.BOX, SelectionMode.LASSO, SelectionMode.STROKE), SelectionMode.entries)
+
+    composeRule.setContent {
+      NotePdfTheme(themeMode = ThemeMode.DARK) {
+        SlateToolSvgIcon(SlateToolIconKind.SELECT_BOX, isSelected = false)
+        SlateToolSvgIcon(SlateToolIconKind.SELECT_LASSO, isSelected = false)
+        SlateToolSvgIcon(SlateToolIconKind.SELECT_STROKE, isSelected = true)
+      }
+    }
+    composeRule.waitForIdle()
   }
 }

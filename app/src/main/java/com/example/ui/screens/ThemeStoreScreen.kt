@@ -63,7 +63,9 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -78,6 +80,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -117,6 +121,7 @@ import com.example.data.preferences.SlateSoundHapticProfile
 import com.example.data.preferences.SlateStorePack
 import com.example.data.preferences.SlateSurfaceStyle
 import com.example.data.preferences.SlateThemeCategory
+import com.example.data.preferences.SlateThemeHarmony
 import com.example.data.preferences.SlateThemePreset
 import com.example.data.preferences.SlateToolIconStyle
 import com.example.data.preferences.SlateToolSelectionRing
@@ -125,6 +130,9 @@ import com.example.data.preferences.ThemeMode
 import com.example.data.preferences.ThemeStoreCatalog
 import com.example.data.preferences.localizedLabel
 import com.example.data.preferences.localizedSubtitle
+import com.example.model.HighlighterMode
+import com.example.model.PenStyle
+import com.example.model.SelectionMode
 import com.example.ui.components.ColorPickerDialog
 import com.example.ui.theme.AppCard
 import com.example.ui.theme.AppIcons
@@ -134,10 +142,12 @@ import com.example.ui.theme.LocalDesignTheme
 import com.example.ui.theme.LocalSlateTheme
 import com.example.ui.theme.LocalThemeCustomization
 import com.example.ui.theme.SlateAlertDialog
+import com.example.ui.theme.SlateNavigationBarScrim
 import com.example.ui.theme.SlateToolIconKind
 import com.example.ui.theme.SlateToolSvgIcon
 import com.example.ui.theme.ThemeCustomizationSpec
 import com.example.ui.theme.ThemeSoundHapticEngine
+import com.example.ui.theme.ThemeWallpaperHelper
 import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.designThemeSpecFor
 import com.example.ui.theme.resolveSlateTheme
@@ -145,7 +155,11 @@ import com.example.ui.theme.slateBorderEffect
 import com.example.ui.theme.slateStyledSurface
 import com.example.ui.theme.slateThemeBackground
 import com.example.ui.theme.toFontFamily
+import com.example.ui.theme.toSlateToolIconKind
 import com.example.viewmodel.MainViewModel
+import com.example.viewmodel.ThemeCustomizationSnapshot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -262,12 +276,22 @@ fun ThemeStoreScreen(
     var activeTab by rememberSaveableEnum(ThemeStoreTab.THEMES)
     var iconTabSection by rememberSaveableEnum(IconTabSection.ALL)
     var lookTabSection by rememberSaveableEnum(LookTabSection.ALL)
+    var isPreviewFixed by rememberSaveable { mutableStateOf(true) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategory by rememberSaveableEnum(SlateThemeCategory.ALL)
     var showResetConfirm by rememberSaveable { mutableStateOf(false) }
     var selectedIconSlot by rememberSaveableEnum(SlateIconSlot.HOME)
     var selectedToolSlot by rememberSaveableEnum(EditorToolbarIconSlot.PEN)
     var showCanvasBgColorPicker by rememberSaveable { mutableStateOf(false) }
+    val undoStack = remember { mutableStateListOf<ThemeCustomizationSnapshot>() }
+
+    fun recordUndoSnapshot() {
+        val snap = ThemeCustomizationSnapshot.fromSettings(settings)
+        if (undoStack.lastOrNull() != snap) {
+            undoStack.add(snap)
+            if (undoStack.size > 15) undoStack.removeAt(0)
+        }
+    }
 
     val currentIconOverrides = remember(settings.iconOverridesJson) {
         IconOverridesCodec.decode(settings.iconOverridesJson)
@@ -296,23 +320,12 @@ fun ThemeStoreScreen(
     var studioBtnRadiusOverridden by rememberSaveable { mutableStateOf(false) }
     var studioDockRadius by rememberSaveable { mutableFloatStateOf(22f) }
     var studioLinearBg by rememberSaveable { mutableStateOf(false) }
-    var studioIconPack by rememberSaveableEnum(settings.iconPack)
-    var studioToolStyle by rememberSaveableEnum(settings.toolIconStyle)
-    var studioFont by rememberSaveableEnum(settings.uiFont)
-    var studioSurface by rememberSaveableEnum(settings.surfaceStyle)
-    var studioPattern by rememberSaveableEnum(settings.bgPattern)
-    var studioDock by rememberSaveableEnum(settings.dockStyle)
-    var studioButtonStyle by rememberSaveableEnum(settings.buttonStyle)
-    var studioBorderStyle by rememberSaveableEnum(settings.borderStyle)
-    var studioIconFrameShape by rememberSaveableEnum(settings.iconFrameShape)
-    var studioFolderStyle by rememberSaveableEnum(settings.folderStyle)
-    var studioToolRing by rememberSaveableEnum(settings.toolSelectionRing)
-    var studioBlurIntensity by rememberSaveable { mutableFloatStateOf(settings.blurIntensity) }
-    var studioBorderWidthScale by rememberSaveable { mutableFloatStateOf(settings.borderWidthScale) }
+    var syncLightDarkHarmony by rememberSaveable { mutableStateOf(true) }
     var editingCustomId by rememberSaveable { mutableStateOf<String?>(null) }
     var activeColorSlot by remember { mutableStateOf<StudioColorSlot?>(null) }
 
     fun loadBundleIntoStudio(bundle: SlateCustomThemeBundle) {
+        recordUndoSnapshot()
         editingCustomId = bundle.id
         studioName = bundle.name
         studioBadge = bundle.badge
@@ -333,19 +346,7 @@ fun ThemeStoreScreen(
         studioBtnRadiusOverridden = true
         studioDockRadius = bundle.dockRadiusDp
         studioLinearBg = bundle.isLinearBg
-        studioIconPack = bundle.iconPack
-        studioToolStyle = bundle.toolIconStyle
-        studioFont = bundle.uiFont
-        studioSurface = bundle.surfaceStyle
-        studioPattern = bundle.bgPattern
-        studioDock = bundle.dockStyle
-        studioButtonStyle = bundle.buttonStyle
-        studioBorderStyle = bundle.borderStyle
-        studioIconFrameShape = bundle.iconFrameShape
-        studioFolderStyle = bundle.folderStyle
-        studioToolRing = bundle.toolSelectionRing
-        studioBlurIntensity = bundle.blurIntensity
-        studioBorderWidthScale = bundle.borderWidthScale
+        viewModel.applyCustomThemeBundle(bundle)
         activeTab = ThemeStoreTab.STUDIO
     }
 
@@ -417,22 +418,48 @@ fun ThemeStoreScreen(
             cardRadiusDp = studioCardRadius,
             btnRadiusDp = if (studioBtnRadiusOverridden) studioBtnRadius else (studioCardRadius * 0.68f).coerceIn(4f, 20f),
             dockRadiusDp = studioDockRadius,
-            iconPack = studioIconPack,
-            toolIconStyle = studioToolStyle,
-            uiFont = studioFont,
-            surfaceStyle = studioSurface,
-            bgPattern = studioPattern,
-            dockStyle = studioDock,
-            buttonStyle = studioButtonStyle,
-            borderStyle = studioBorderStyle,
-            iconFrameShape = studioIconFrameShape,
-            folderStyle = studioFolderStyle,
-            blurIntensity = studioBlurIntensity,
-            borderWidthScale = studioBorderWidthScale,
+            iconPack = settings.iconPack,
+            toolIconStyle = settings.toolIconStyle,
+            uiFont = settings.uiFont,
+            surfaceStyle = settings.surfaceStyle,
+            bgPattern = settings.bgPattern,
+            dockStyle = settings.dockStyle,
+            buttonStyle = settings.buttonStyle,
+            borderStyle = settings.borderStyle,
+            iconFrameShape = settings.iconFrameShape,
+            folderStyle = settings.folderStyle,
+            blurIntensity = settings.blurIntensity,
+            borderWidthScale = settings.borderWidthScale,
             iconOverrides = IconOverridesCodec.decodeRawStringMap(settings.iconOverridesJson),
-            toolSelectionRing = studioToolRing,
+            toolSelectionRing = settings.toolSelectionRing,
             toolIconOverrides = EditorToolOverridesCodec.decodeRawStringMap(settings.toolIconOverridesJson)
         )
+    }
+
+    val previewSlateTheme = if (activeTab == ThemeStoreTab.STUDIO) {
+        val draftPreset = buildStudioDraftBundle().toSlateThemePreset()
+        resolveSlateTheme(
+            preset = draftPreset,
+            isDark = slateTheme.isDark,
+            highContrast = settings.highContrast,
+            surfaceStyle = settings.surfaceStyle,
+            glassOpacity = settings.glassOpacity
+        )
+    } else {
+        slateTheme
+    }
+    val previewDesignSpec = if (activeTab == ThemeStoreTab.STUDIO) {
+        val draftPreset = buildStudioDraftBundle().toSlateThemePreset()
+        designThemeSpecFor(
+            preset = draftPreset,
+            cornerScale = settings.cornerRadiusScale,
+            dockStyle = settings.dockStyle,
+            surfaceStyle = settings.surfaceStyle,
+            borderStyle = settings.borderStyle,
+            borderWidthScale = settings.borderWidthScale
+        )
+    } else {
+        designSpec
     }
 
     Scaffold(
@@ -440,6 +467,7 @@ fun ThemeStoreScreen(
         containerColor = Color.Transparent,
         contentColor = slateTheme.text,
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = { SlateNavigationBarScrim() },
         modifier = Modifier
             .fillMaxSize()
             .slateThemeBackground(),
@@ -521,13 +549,52 @@ fun ThemeStoreScreen(
             }
         }
     ) { padding ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(padding)
         ) {
+            CompositionLocalProvider(
+                LocalSlateTheme provides previewSlateTheme,
+                LocalDesignTheme provides previewDesignSpec
+            ) {
+                DualScreenThemeLivePreview(
+                    s = s,
+                    settings = settings,
+                    isFixed = isPreviewFixed,
+                    canUndo = undoStack.isNotEmpty(),
+                    onToggleFixed = {
+                        ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                        isPreviewFixed = !isPreviewFixed
+                    },
+                    onUndo = {
+                        ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                        if (undoStack.isNotEmpty()) {
+                            val prev = undoStack.removeAt(undoStack.lastIndex)
+                            viewModel.applyThemeSnapshot(prev)
+                        }
+                    },
+                    onModeChange = {
+                        ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                        recordUndoSnapshot()
+                        viewModel.setThemeMode(it)
+                    },
+                    onToggleMaterialYou = {
+                        ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                        recordUndoSnapshot()
+                        viewModel.setDynamicMaterialYou(it)
+                    },
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                )
+            }
+
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
             if (settings.highContrast) {
                 item {
                     AppCard(
@@ -555,6 +622,7 @@ fun ThemeStoreScreen(
                             OutlinedButton(
                                 onClick = {
                                     ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                    recordUndoSnapshot()
                                     viewModel.setHighContrast(false)
                                 },
                                 border = BorderStroke(1.dp, slateTheme.accent)
@@ -564,22 +632,6 @@ fun ThemeStoreScreen(
                         }
                     }
                 }
-            }
-
-            // Shared Live Studio Preview Header across tabs
-            item {
-                LiveThemeShowcaseBanner(
-                    s = s,
-                    settings = settings,
-                    onModeChange = {
-                        ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                        viewModel.setThemeMode(it)
-                    },
-                    onToggleMaterialYou = {
-                        ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                        viewModel.setDynamicMaterialYou(it)
-                    }
-                )
             }
 
             when (activeTab) {
@@ -620,6 +672,7 @@ fun ThemeStoreScreen(
                                             Surface(
                                                 onClick = {
                                                     ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                                    recordUndoSnapshot()
                                                     viewModel.applyProLookCombo(combo)
                                                 },
                                                 shape = cShape,
@@ -817,10 +870,12 @@ fun ThemeStoreScreen(
                                 isCustom = customBundle != null,
                                 onApplyFullPack = {
                                     ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                    recordUndoSnapshot()
                                     viewModel.applyThemeStorePack(pack)
                                 },
                                 onApplyColorsOnly = {
                                     ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                    recordUndoSnapshot()
                                     viewModel.selectSlateTheme(preset.id)
                                 },
                                 onEditCustom = customBundle?.let { bundle ->
@@ -1167,6 +1222,30 @@ fun ThemeStoreScreen(
                         }
                     }
 
+                    // 2a-extra. Editor Sub-Tools Showcase (Selection Box/Lasso/Stroke, All 7 Pen Nibs, Highlighter, Eraser)
+                    item {
+                        EditorSubToolsShowcaseCard(
+                            s = s,
+                            settings = settings,
+                            onSelectSelectionMode = { mode ->
+                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                viewModel.setSelectionMode(mode)
+                            },
+                            onSelectPenStyle = { pStyle ->
+                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                viewModel.setPenStyle(pStyle)
+                            },
+                            onSelectHighlighterMode = { hlMode ->
+                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                viewModel.setHighlighterMode(hlMode)
+                            },
+                            onSelectEraserPixel = { isPixel ->
+                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                viewModel.setEraserIsPixel(isPixel)
+                            }
+                        )
+                    }
+
                     // 2b. Per-Tool Editor Toolbar Icon Studio
                     item {
                         AppCard(modifier = Modifier.fillMaxWidth()) {
@@ -1471,6 +1550,7 @@ fun ThemeStoreScreen(
                                     Surface(
                                         onClick = {
                                             ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                            recordUndoSnapshot()
                                             viewModel.setUiFont(fontChoice)
                                         },
                                         shape = RoundedCornerShape(designSpec.smallRadiusDp),
@@ -1523,6 +1603,7 @@ fun ThemeStoreScreen(
                                         Surface(
                                             onClick = {
                                                 ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                                recordUndoSnapshot()
                                                 viewModel.setSurfaceStyle(st)
                                             },
                                             shape = RoundedCornerShape(designSpec.smallRadiusDp),
@@ -1570,6 +1651,7 @@ fun ThemeStoreScreen(
                                         Surface(
                                             onClick = {
                                                 ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                                recordUndoSnapshot()
                                                 viewModel.setCornerRadiusScale(pVal)
                                             },
                                             shape = RoundedCornerShape(designSpec.pillRadiusDp),
@@ -1684,6 +1766,7 @@ fun ThemeStoreScreen(
                                                 Surface(
                                                     onClick = {
                                                         ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                                        recordUndoSnapshot()
                                                         viewModel.setButtonStyle(bStyle)
                                                     },
                                                     shape = previewShape,
@@ -1765,6 +1848,7 @@ fun ThemeStoreScreen(
                                                 Surface(
                                                     onClick = {
                                                         ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                                        recordUndoSnapshot()
                                                         viewModel.setBorderStyle(brStyle)
                                                     },
                                                     shape = brShape,
@@ -1824,6 +1908,7 @@ fun ThemeStoreScreen(
                                         Surface(
                                             onClick = {
                                                 ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                                recordUndoSnapshot()
                                                 viewModel.setIconFrameShape(frameShape)
                                             },
                                             shape = RoundedCornerShape(designSpec.smallRadiusDp),
@@ -1875,6 +1960,7 @@ fun ThemeStoreScreen(
                                             Surface(
                                                 onClick = {
                                                     ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                                    recordUndoSnapshot()
                                                     viewModel.setToolSelectionRing(ring)
                                                 },
                                                 shape = rShape,
@@ -1938,6 +2024,7 @@ fun ThemeStoreScreen(
                                             Surface(
                                                 onClick = {
                                                     ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                                    recordUndoSnapshot()
                                                     viewModel.setFolderStyle(fStyle)
                                                 },
                                                 shape = fShape,
@@ -2129,6 +2216,7 @@ fun ThemeStoreScreen(
                                         Surface(
                                             onClick = {
                                                 ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                                recordUndoSnapshot()
                                                 viewModel.setBgPattern(pat)
                                             },
                                             shape = RoundedCornerShape(designSpec.pillRadiusDp),
@@ -2184,6 +2272,46 @@ fun ThemeStoreScreen(
                                         onValueChange = { viewModel.setWallpaperDimAlpha(it) },
                                         valueRange = 0.15f..0.85f
                                     )
+
+                                    val extractedPalette by produceState<ThemeWallpaperHelper.WallpaperPaletteExtraction?>(
+                                        initialValue = null,
+                                        key1 = settings.customWallpaperPath
+                                    ) {
+                                        value = withContext(Dispatchers.IO) {
+                                            ThemeWallpaperHelper.extractPaletteColors(settings.customWallpaperPath)
+                                        }
+                                    }
+                                    extractedPalette?.let { palette ->
+                                        HorizontalDivider(color = slateTheme.border.copy(alpha = 0.4f))
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            palette.swatches.take(6).forEach { colArgb ->
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(20.dp)
+                                                        .clip(CircleShape)
+                                                        .background(Color(colArgb))
+                                                        .border(1.dp, slateTheme.border, CircleShape)
+                                                )
+                                            }
+                                            Spacer(Modifier.weight(1f))
+                                            FilledTonalButton(onClick = {
+                                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                                recordUndoSnapshot()
+                                                viewModel.applyWallpaperExtractedColors(palette)
+                                            }) {
+                                                Text(
+                                                    text = s.themeExtractWallpaperColors,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -2205,6 +2333,7 @@ fun ThemeStoreScreen(
                                         Surface(
                                             onClick = {
                                                 ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                                recordUndoSnapshot()
                                                 viewModel.setDockStyle(d)
                                             },
                                             shape = RoundedCornerShape(designSpec.smallRadiusDp),
@@ -2318,6 +2447,30 @@ fun ThemeStoreScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 )
 
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            s.themeSyncHarmonyLabel,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = slateTheme.text
+                                        )
+                                        Text(
+                                            s.themeSyncHarmonyDesc,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = slateTheme.muted
+                                        )
+                                    }
+                                    Switch(
+                                        checked = syncLightDarkHarmony,
+                                        onCheckedChange = { syncLightDarkHarmony = it }
+                                    )
+                                }
+
                                 Text(s.themeStudioPaletteLabel, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2374,122 +2527,89 @@ fun ThemeStoreScreen(
                                 }
                                 Slider(value = studioDockRadius, onValueChange = { studioDockRadius = it }, valueRange = 8f..28f)
 
-                                Text(s.themeStudioBundledStyles, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    SlateIconPack.entries.forEach { p ->
-                                        val sel = studioIconPack == p
-                                        Surface(
-                                            onClick = {
-                                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                                                studioIconPack = p
-                                            },
-                                            shape = RoundedCornerShape(designSpec.pillRadiusDp),
-                                            color = if (sel) slateTheme.accent else slateTheme.surface2,
-                                            border = BorderStroke(1.dp, if (sel) slateTheme.accent else slateTheme.border)
-                                        ) {
-                                            Text(p.localizedLabel(s), style = MaterialTheme.typography.labelSmall, color = if (sel) slateTheme.accentFg else slateTheme.text, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
-                                        }
-                                    }
-                                }
+                                HorizontalDivider(color = slateTheme.border.copy(alpha = 0.45f))
 
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    SlateToolIconStyle.entries.forEach { tStyle ->
-                                        val sel = studioToolStyle == tStyle
-                                        Surface(
-                                            onClick = {
-                                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                                                studioToolStyle = tStyle
-                                            },
-                                            shape = RoundedCornerShape(designSpec.pillRadiusDp),
-                                            color = if (sel) slateTheme.accent else slateTheme.surface2,
-                                            border = BorderStroke(1.dp, if (sel) slateTheme.accent else slateTheme.border)
+                                // Active Styles Summary (reads directly from Icons & Look tabs; no duplicate pickers!)
+                                val summaryShape = RoundedCornerShape(designSpec.smallRadiusDp)
+                                Surface(
+                                    shape = summaryShape,
+                                    color = Color.Transparent,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .slateStyledSurface(
+                                            shape = summaryShape,
+                                            baseColor = slateTheme.surface2,
+                                            accentColor = slateTheme.accent
+                                        )
+                                        .slateBorderEffect(
+                                            cornerRadiusDp = designSpec.smallRadiusDp,
+                                            borderColor = slateTheme.border,
+                                            glowColor = slateTheme.accent
+                                        )
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = s.themeActiveStylesSummaryTitle,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = slateTheme.accent
+                                        )
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            Text(tStyle.localizedLabel(s), style = MaterialTheme.typography.labelSmall, color = if (sel) slateTheme.accentFg else slateTheme.text, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                                            listOf(
+                                                settings.iconPack.localizedLabel(s),
+                                                settings.toolIconStyle.localizedLabel(s),
+                                                settings.uiFont.localizedLabel(s),
+                                                settings.surfaceStyle.localizedLabel(s),
+                                                settings.buttonStyle.localizedLabel(s),
+                                                settings.borderStyle.localizedLabel(s),
+                                                settings.folderStyle.localizedLabel(s),
+                                                settings.bgPattern.localizedLabel(s),
+                                                settings.dockStyle.localizedLabel(s),
+                                                settings.toolSelectionRing.localizedLabel(s)
+                                            ).forEach { chipLabel ->
+                                                Surface(
+                                                    shape = RoundedCornerShape(designSpec.pillRadiusDp),
+                                                    color = slateTheme.dockBg,
+                                                    border = BorderStroke(1.dp, slateTheme.border.copy(alpha = 0.6f))
+                                                ) {
+                                                    Text(
+                                                        text = chipLabel,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = slateTheme.text,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                        maxLines = 1
+                                                    )
+                                                }
+                                            }
                                         }
-                                    }
-                                }
-
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    SlateUiFont.entries.forEach { f ->
-                                        val sel = studioFont == f
-                                        Surface(
-                                            onClick = {
-                                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                                                studioFont = f
-                                            },
-                                            shape = RoundedCornerShape(designSpec.pillRadiusDp),
-                                            color = if (sel) slateTheme.secondary else slateTheme.surface2,
-                                            border = BorderStroke(1.dp, if (sel) slateTheme.secondary else slateTheme.border)
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            Text(f.localizedLabel(s), style = MaterialTheme.typography.labelSmall, color = if (sel) slateTheme.secondaryFg else slateTheme.text, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
-                                        }
-                                    }
-                                }
-
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    SlateSurfaceStyle.entries.forEach { surf ->
-                                        val sel = studioSurface == surf
-                                        Surface(
-                                            onClick = {
-                                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                                                studioSurface = surf
-                                            },
-                                            shape = RoundedCornerShape(designSpec.pillRadiusDp),
-                                            color = if (sel) slateTheme.accent else slateTheme.surface2,
-                                            border = BorderStroke(1.dp, if (sel) slateTheme.accent else slateTheme.border)
-                                        ) {
-                                            Text(surf.localizedLabel(s), style = MaterialTheme.typography.labelSmall, color = if (sel) slateTheme.accentFg else slateTheme.text, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
-                                        }
-                                    }
-                                }
-
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    SlateBgPattern.entries.forEach { pat ->
-                                        val sel = studioPattern == pat
-                                        Surface(
-                                            onClick = {
-                                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                                                studioPattern = pat
-                                            },
-                                            shape = RoundedCornerShape(designSpec.pillRadiusDp),
-                                            color = if (sel) slateTheme.secondary else slateTheme.surface2,
-                                            border = BorderStroke(1.dp, if (sel) slateTheme.secondary else slateTheme.border)
-                                        ) {
-                                            Text(pat.localizedLabel(s), style = MaterialTheme.typography.labelSmall, color = if (sel) slateTheme.secondaryFg else slateTheme.text, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
-                                        }
-                                    }
-                                }
-
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    SlateDockStyle.entries.forEach { dk ->
-                                        val sel = studioDock == dk
-                                        Surface(
-                                            onClick = {
-                                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                                                studioDock = dk
-                                            },
-                                            shape = RoundedCornerShape(designSpec.pillRadiusDp),
-                                            color = if (sel) slateTheme.accent else slateTheme.surface2,
-                                            border = BorderStroke(1.dp, if (sel) slateTheme.accent else slateTheme.border)
-                                        ) {
-                                            Text(dk.localizedLabel(s), style = MaterialTheme.typography.labelSmall, color = if (sel) slateTheme.accentFg else slateTheme.text, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
-                                        }
-                                    }
-                                }
-
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    SlateToolSelectionRing.entries.forEach { rng ->
-                                        val sel = studioToolRing == rng
-                                        Surface(
-                                            onClick = {
-                                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                                                studioToolRing = rng
-                                            },
-                                            shape = RoundedCornerShape(designSpec.pillRadiusDp),
-                                            color = if (sel) slateTheme.secondary else slateTheme.surface2,
-                                            border = BorderStroke(1.dp, if (sel) slateTheme.secondary else slateTheme.border)
-                                        ) {
-                                            Text(rng.localizedLabel(s), style = MaterialTheme.typography.labelSmall, color = if (sel) slateTheme.secondaryFg else slateTheme.text, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                                            OutlinedButton(
+                                                onClick = {
+                                                    ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                                    activeTab = ThemeStoreTab.ICONS
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Text("${s.themeEditInTabBtn}: ${s.themeTabIcons}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                                    activeTab = ThemeStoreTab.LOOK_AND_FONTS
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Text("${s.themeEditInTabBtn}: ${s.themeTabLookFonts}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
                                         }
                                     }
                                 }
@@ -2536,6 +2656,7 @@ fun ThemeStoreScreen(
                                     Button(
                                         onClick = {
                                             ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                            recordUndoSnapshot()
                                             val saveId = editingCustomId ?: "custom-${System.currentTimeMillis()}"
                                             val bundle = buildStudioDraftBundle(stableId = saveId)
                                             viewModel.saveCustomThemeBundle(bundle, applyNow = true)
@@ -2611,6 +2732,7 @@ fun ThemeStoreScreen(
                                             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 TextButton(onClick = {
                                                     ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                                    recordUndoSnapshot()
                                                     viewModel.applyCustomThemeBundle(bundle)
                                                 }) {
                                                     Text(s.themeStudioApplyBtn)
@@ -2646,6 +2768,7 @@ fun ThemeStoreScreen(
                     }
                 }
             }
+            }
         }
     }
 
@@ -2670,16 +2793,42 @@ fun ThemeStoreScreen(
                     StudioColorSlot.ACCENT -> {
                         studioAccent = chosen
                         if (!studioBorderCustom) studioBorderColor = chosen
+                        if (syncLightDarkHarmony) {
+                            studioBgDark = SlateThemeHarmony.deriveDarkBgFromLight(studioBgLight, chosen)
+                            studioSurfDark = SlateThemeHarmony.deriveDarkSurfaceFromLight(studioSurfLight, studioBgDark, chosen)
+                        }
                     }
                     StudioColorSlot.SECONDARY -> studioSecondary = chosen
                     StudioColorSlot.BORDER -> {
                         studioBorderColor = chosen
                         studioBorderCustom = true
                     }
-                    StudioColorSlot.BG_LIGHT -> studioBgLight = chosen
-                    StudioColorSlot.BG_DARK -> studioBgDark = chosen
-                    StudioColorSlot.SURFACE_LIGHT -> studioSurfLight = chosen
-                    StudioColorSlot.SURFACE_DARK -> studioSurfDark = chosen
+                    StudioColorSlot.BG_LIGHT -> {
+                        studioBgLight = chosen
+                        if (syncLightDarkHarmony) {
+                            studioBgDark = SlateThemeHarmony.deriveDarkBgFromLight(chosen, studioAccent)
+                            studioSurfDark = SlateThemeHarmony.deriveDarkSurfaceFromLight(studioSurfLight, studioBgDark, studioAccent)
+                        }
+                    }
+                    StudioColorSlot.BG_DARK -> {
+                        studioBgDark = chosen
+                        if (syncLightDarkHarmony) {
+                            studioBgLight = SlateThemeHarmony.deriveLightBgFromDark(chosen, studioAccent)
+                            studioSurfLight = SlateThemeHarmony.deriveLightSurfaceFromDark(studioSurfDark, studioBgLight)
+                        }
+                    }
+                    StudioColorSlot.SURFACE_LIGHT -> {
+                        studioSurfLight = chosen
+                        if (syncLightDarkHarmony) {
+                            studioSurfDark = SlateThemeHarmony.deriveDarkSurfaceFromLight(chosen, studioBgDark, studioAccent)
+                        }
+                    }
+                    StudioColorSlot.SURFACE_DARK -> {
+                        studioSurfDark = chosen
+                        if (syncLightDarkHarmony) {
+                            studioSurfLight = SlateThemeHarmony.deriveLightSurfaceFromDark(chosen, studioBgLight)
+                        }
+                    }
                 }
                 activeColorSlot = null
             },
@@ -2716,6 +2865,7 @@ fun ThemeStoreScreen(
             confirmButton = {
                 Button(onClick = {
                     ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                    recordUndoSnapshot()
                     viewModel.resetThemeStoreDefaults()
                     showResetConfirm = false
                 }) { Text(s.themeResetConfirm) }
@@ -2769,40 +2919,68 @@ private fun ToolRingMiniPreviewBadge(ring: SlateToolSelectionRing) {
 }
 
 @Composable
-private fun LiveThemeShowcaseBanner(
+private fun DualScreenThemeLivePreview(
     s: AppStrings,
     settings: AppSettings,
+    isFixed: Boolean,
+    canUndo: Boolean,
+    onToggleFixed: () -> Unit,
+    onUndo: () -> Unit,
     onModeChange: (ThemeMode) -> Unit,
-    onToggleMaterialYou: (Boolean) -> Unit
+    onToggleMaterialYou: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val slateTheme = LocalSlateTheme.current
     val designSpec = LocalDesignTheme.current
     val customSpec = LocalThemeCustomization.current
+    val isBn = s === BanglaStrings
     val contrastRatio = remember(slateTheme.text, slateTheme.solidSurface) {
         ColorUtils.calculateContrast(slateTheme.text.toArgb(), slateTheme.solidSurface.toArgb())
     }
     val contrastOk = contrastRatio >= 4.5
     val contrastColor = if (contrastOk) Color(0xFF10B981) else Color(0xFFF59E0B)
 
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val cardShape = RoundedCornerShape(designSpec.cardRadiusDp)
+    Surface(
+        shape = cardShape,
+        color = Color.Transparent,
+        modifier = modifier
+            .fillMaxWidth()
+            .slateStyledSurface(
+                shape = cardShape,
+                baseColor = slateTheme.surface,
+                accentColor = slateTheme.accent,
+                isPopupOrDock = false
+            )
+            .slateBorderEffect(
+                cornerRadiusDp = designSpec.cardRadiusDp,
+                borderColor = slateTheme.border,
+                glowColor = slateTheme.accent
+            )
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Compact Top Control Bar: Theme Name + Contrast + Undo + Fixed/Off Toggle
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Text(
                             text = slateTheme.preset.name,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.ExtraBold,
                             color = slateTheme.accent,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         Surface(
                             color = contrastColor.copy(alpha = 0.14f),
@@ -2812,187 +2990,756 @@ private fun LiveThemeShowcaseBanner(
                             Text(
                                 text = "${if (contrastOk) s.themeContrastOkLabel else s.themeContrastLowLabel} ${"%.1f".format(contrastRatio)}:1",
                                 style = MaterialTheme.typography.labelSmall,
+                                fontSize = 9.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = contrastColor,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
                                 maxLines = 1
                             )
                         }
                     }
+                    if (isFixed) {
+                        Text(
+                            text = "${settings.surfaceStyle.localizedLabel(s)} • ${settings.uiFont.localizedLabel(s)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 10.sp,
+                            color = slateTheme.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                if (canUndo) {
+                    Surface(
+                        onClick = onUndo,
+                        shape = RoundedCornerShape(designSpec.pillRadiusDp),
+                        color = slateTheme.surface2,
+                        border = BorderStroke(1.dp, slateTheme.border)
+                    ) {
+                        Text(
+                            text = "↶ ${s.themePreviewUndo}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = slateTheme.text,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                Surface(
+                    onClick = onToggleFixed,
+                    shape = RoundedCornerShape(designSpec.pillRadiusDp),
+                    color = if (isFixed) slateTheme.accent else slateTheme.surface2,
+                    border = BorderStroke(1.dp, if (isFixed) slateTheme.accent else slateTheme.border)
+                ) {
                     Text(
-                        text = "${settings.surfaceStyle.localizedLabel(s)} • ${settings.uiFont.localizedLabel(s)} • ${settings.buttonStyle.localizedLabel(s)}",
+                        text = if (isFixed) "${s.themePreviewFixed}: ON" else "${s.themePreviewOff} • ${s.themePreviewFixed}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = slateTheme.muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        fontWeight = FontWeight.Bold,
+                        color = if (isFixed) slateTheme.accentFg else slateTheme.text,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        maxLines = 1
                     )
                 }
             }
 
-            // Dual Live Stage: Home Folder Mockup + Editor Toolbar Mockup
+            if (isFixed) {
+                // Dual Side-by-Side Mini Screens: Home Page (Left) + PDF Editor (Right)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    HomeScreenMiniPreview(
+                        s = s,
+                        settings = settings,
+                        isBn = isBn,
+                        modifier = Modifier.weight(1f)
+                    )
+                    PdfEditorMiniPreview(
+                        s = s,
+                        settings = settings,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Light / Dark / Auto Switcher + Material You Pill
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf(
+                        Triple(ThemeMode.LIGHT, s.themeLight, AppIcons.ThemeSun),
+                        Triple(ThemeMode.DARK, s.themeDark, AppIcons.ThemeMoon),
+                        Triple(ThemeMode.SYSTEM, s.themeModeAuto, AppIcons.ThemeMonitor)
+                    ).forEach { (mode, label, icon) ->
+                        val sel = settings.themeMode == mode
+                        Surface(
+                            onClick = { onModeChange(mode) },
+                            shape = RoundedCornerShape(designSpec.smallRadiusDp),
+                            color = if (sel) slateTheme.dockActiveBg else slateTheme.surface2,
+                            border = BorderStroke(if (sel) 1.5.dp else 1.dp, if (sel) slateTheme.accent else slateTheme.border),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(vertical = 5.dp, horizontal = 4.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                ThemedIcon(icon, null, tint = if (sel) slateTheme.accent else slateTheme.muted, selected = sel, modifier = Modifier.size(13.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (sel) slateTheme.accent else slateTheme.text,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        val matSel = settings.dynamicMaterialYou
+                        Surface(
+                            onClick = { onToggleMaterialYou(!matSel) },
+                            shape = RoundedCornerShape(designSpec.smallRadiusDp),
+                            color = if (matSel) slateTheme.accent else slateTheme.surface2,
+                            border = BorderStroke(1.dp, if (matSel) slateTheme.accent else slateTheme.border)
+                        ) {
+                            Text(
+                                text = "M3",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (matSel) slateTheme.accentFg else slateTheme.text,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeScreenMiniPreview(
+    s: AppStrings,
+    settings: AppSettings,
+    isBn: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val slateTheme = LocalSlateTheme.current
+    val designSpec = LocalDesignTheme.current
+    val customSpec = LocalThemeCustomization.current
+    val frameRadius = (designSpec.smallRadiusDp.value * 0.85f).coerceIn(6f, 16f).dp
+    val frameShape = RoundedCornerShape(frameRadius)
+
+    Box(
+        modifier = modifier
+            .height(106.dp)
+            .clip(frameShape)
+            .background(slateTheme.bgBase)
+            .border(1.dp, slateTheme.border, frameShape)
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            if (customSpec.surfaceStyle == SlateSurfaceStyle.AMOLED_PURE && slateTheme.isDark) {
+                drawRect(color = Color.Black)
+            } else {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(slateTheme.accent.copy(alpha = 0.18f), Color.Transparent),
+                        center = Offset(w * 0.16f, h * 0.18f),
+                        radius = w * 0.65f
+                    ),
+                    radius = w * 0.65f,
+                    center = Offset(w * 0.16f, h * 0.18f)
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(slateTheme.secondary.copy(alpha = 0.15f), Color.Transparent),
+                        center = Offset(w * 0.86f, h * 0.84f),
+                        radius = w * 0.60f
+                    ),
+                    radius = w * 0.60f,
+                    center = Offset(w * 0.86f, h * 0.84f)
+                )
+            }
+            when (customSpec.bgPattern) {
+                SlateBgPattern.DOT_MATRIX -> {
+                    val step = 10.dp.toPx()
+                    var x = step * 0.5f
+                    while (x < w) {
+                        var y = step * 0.5f
+                        while (y < h) {
+                            drawCircle(slateTheme.accent.copy(alpha = 0.22f), 0.9.dp.toPx(), Offset(x, y))
+                            y += step
+                        }
+                        x += step
+                    }
+                }
+                SlateBgPattern.BLUEPRINT_GRID -> {
+                    val step = 12.dp.toPx()
+                    val col = slateTheme.accent.copy(alpha = 0.16f)
+                    var x = 0f
+                    while (x < w) { drawLine(col, Offset(x, 0f), Offset(x, h), 0.7f); x += step }
+                    var y = 0f
+                    while (y < h) { drawLine(col, Offset(0f, y), Offset(w, y), 0.7f); y += step }
+                }
+                SlateBgPattern.SOFT_PAPER -> {
+                    val step = 8.dp.toPx()
+                    val col = slateTheme.text.copy(alpha = if (slateTheme.isDark) 0.08f else 0.045f)
+                    var y = step
+                    while (y < h) { drawLine(col, Offset(0f, y), Offset(w, y), 0.7f); y += step }
+                }
+                else -> Unit
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(5.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Mini top header pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                val stageShape = RoundedCornerShape(designSpec.smallRadiusDp)
-                // 1. Live Home Folder preview card
-                Surface(
-                    shape = stageShape,
-                    color = Color.Transparent,
+                Text(
+                    text = s.themePreviewHomeLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = slateTheme.text,
+                    maxLines = 1
+                )
+                Box(
                     modifier = Modifier
-                        .weight(0.95f)
-                        .slateStyledSurface(
-                            shape = stageShape,
-                            baseColor = slateTheme.surface2,
-                            accentColor = slateTheme.accent
-                        )
-                        .slateBorderEffect(
-                            cornerRadiusDp = designSpec.smallRadiusDp,
-                            borderColor = slateTheme.border,
-                            glowColor = slateTheme.accent
-                        )
+                        .size(12.dp)
+                        .clip(CircleShape)
+                        .background(slateTheme.accent.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ThemedIcon(Icons.Default.Search, null, tint = slateTheme.accent, modifier = Modifier.size(9.dp))
+                }
+            }
+
+            // Mini Folder Card showing active folderStyle, surfaceStyle, buttonStyle, borderStyle
+            val folderShape = RoundedCornerShape((designSpec.smallRadiusDp.value * 0.65f).coerceIn(4f, 12f).dp)
+            Surface(
+                shape = folderShape,
+                color = Color.Transparent,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .slateStyledSurface(
+                        shape = folderShape,
+                        baseColor = slateTheme.surface2,
+                        accentColor = slateTheme.accent
+                    )
+                    .slateBorderEffect(
+                        cornerRadiusDp = (designSpec.smallRadiusDp.value * 0.65f).coerceIn(4f, 12f).dp,
+                        borderColor = slateTheme.border,
+                        glowColor = slateTheme.accent
+                    )
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    if (customSpec.folderStyle == SlateFolderStyle.GLASS_SLEEVE) {
+                        Box(
+                            modifier = Modifier
+                                .width(2.5.dp)
+                                .height(16.dp)
+                                .clip(CircleShape)
+                                .background(slateTheme.accent)
+                        )
+                    }
+                    ThemedIcon(
+                        imageVector = AppIcons.Folder,
+                        contentDescription = null,
+                        tint = slateTheme.accent,
+                        selected = true,
+                        slot = SlateIconSlot.FOLDER,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isBn) "পদার্থবিজ্ঞান" else "Physics Notes",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = slateTheme.text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = settings.folderStyle.localizedLabel(s),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 8.sp,
+                            color = slateTheme.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            // Mini Bottom Navigation Bar reflecting dockStyle
+            val dockShape = when (settings.dockStyle) {
+                SlateDockStyle.FLOATING_PILL -> RoundedCornerShape(999.dp)
+                SlateDockStyle.SLIM_RAIL -> RoundedCornerShape(8.dp)
+                SlateDockStyle.CLASSIC_BAR -> RoundedCornerShape(4.dp)
+            }
+            Surface(
+                shape = dockShape,
+                color = Color.Transparent,
+                modifier = Modifier
+                    .fillMaxWidth(if (settings.dockStyle == SlateDockStyle.FLOATING_PILL) 0.90f else 1f)
+                    .align(Alignment.CenterHorizontally)
+                    .slateStyledSurface(
+                        shape = dockShape,
+                        baseColor = slateTheme.dockBg,
+                        accentColor = slateTheme.accent,
+                        isPopupOrDock = true
+                    )
+                    .border(0.8.dp, slateTheme.dockBorder, dockShape)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ThemedIcon(AppIcons.NavHomeOutline, null, tint = slateTheme.accent, selected = true, modifier = Modifier.size(13.dp))
+                    ThemedIcon(AppIcons.NavRecentClock, null, tint = slateTheme.muted, selected = false, modifier = Modifier.size(13.dp))
+                    ThemedIcon(AppIcons.NavStarOutline, null, tint = slateTheme.muted, selected = false, modifier = Modifier.size(13.dp))
+                    ThemedIcon(AppIcons.SettingsSliders, null, tint = slateTheme.muted, selected = false, modifier = Modifier.size(13.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PdfEditorMiniPreview(
+    s: AppStrings,
+    settings: AppSettings,
+    modifier: Modifier = Modifier
+) {
+    val slateTheme = LocalSlateTheme.current
+    val designSpec = LocalDesignTheme.current
+    val customSpec = LocalThemeCustomization.current
+    val frameRadius = (designSpec.smallRadiusDp.value * 0.85f).coerceIn(6f, 16f).dp
+    val frameShape = RoundedCornerShape(frameRadius)
+    val backdropColor = settings.canvasBgColorArgb?.let { Color(it) } ?: slateTheme.bgBase
+    val penColor = Color(settings.defaultPenColor)
+    val hlColor = Color(settings.hlColorArgb).copy(alpha = 0.45f)
+    val activeSelectionMode = remember(settings.selectionModeName, settings.selectIsLasso) {
+        runCatching { SelectionMode.valueOf(settings.selectionModeName) }.getOrElse {
+            if (settings.selectIsLasso) SelectionMode.LASSO else SelectionMode.BOX
+        }
+    }
+    val activePenStyle = remember(settings.defaultPenStyle) {
+        runCatching { PenStyle.valueOf(settings.defaultPenStyle) }.getOrDefault(PenStyle.BALLPOINT)
+    }
+    val activeHlMode = remember(settings.hlMode) {
+        runCatching { HighlighterMode.valueOf(settings.hlMode) }.getOrDefault(HighlighterMode.FREEHAND)
+    }
+
+    Box(
+        modifier = modifier
+            .height(106.dp)
+            .clip(frameShape)
+            .background(backdropColor)
+            .border(1.dp, slateTheme.border, frameShape)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(5.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Mini top editor bar
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = s.themePreviewEditorLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = slateTheme.text,
+                    maxLines = 1
+                )
+                Surface(
+                    color = slateTheme.dockActiveBg,
+                    shape = RoundedCornerShape(4.dp)
+                ) {
+                    Text(
+                        text = "1 / 8",
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = slateTheme.accent,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                    )
+                }
+            }
+
+            // Mini PDF page canvas with ruled lines + ink + highlighter stroke
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(vertical = 3.dp)
+                    .shadow(2.dp, RoundedCornerShape(4.dp))
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color(settings.pageBgColorArgb))
+                    .border(0.6.dp, slateTheme.border.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
+                    val lineCol = Color(0xFF94A3B8).copy(alpha = 0.25f)
+                    val step = h / 4f
+                    for (i in 1..3) {
+                        drawLine(lineCol, Offset(0f, step * i), Offset(w, step * i), 1f)
+                    }
+                    // Highlighter ribbon
+                    drawLine(
+                        color = hlColor,
+                        start = Offset(w * 0.14f, h * 0.42f),
+                        end = Offset(w * 0.62f, h * 0.42f),
+                        strokeWidth = 6.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    // Pen stroke curve
+                    val p = Path().apply {
+                        moveTo(w * 0.16f, h * 0.68f)
+                        quadraticTo(w * 0.38f, h * 0.24f, w * 0.58f, h * 0.64f)
+                        quadraticTo(w * 0.72f, h * 0.84f, w * 0.86f, h * 0.42f)
+                    }
+                    drawPath(p, color = penColor, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+                }
+            }
+
+            // Live Mini Bottom Editor Toolbar syncing sub-tools & selection ring
+            val dockShape = when (settings.dockStyle) {
+                SlateDockStyle.FLOATING_PILL -> RoundedCornerShape(999.dp)
+                SlateDockStyle.SLIM_RAIL -> RoundedCornerShape(8.dp)
+                SlateDockStyle.CLASSIC_BAR -> RoundedCornerShape(4.dp)
+            }
+            Surface(
+                shape = dockShape,
+                color = Color.Transparent,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .slateStyledSurface(
+                        shape = dockShape,
+                        baseColor = slateTheme.dockBg,
+                        accentColor = slateTheme.accent,
+                        isPopupOrDock = true
+                    )
+                    .border(0.8.dp, slateTheme.dockBorder, dockShape)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val selectIconKind = when (activeSelectionMode) {
+                        SelectionMode.BOX -> SlateToolIconKind.SELECT_BOX
+                        SelectionMode.LASSO -> SlateToolIconKind.SELECT_LASSO
+                        SelectionMode.STROKE -> SlateToolIconKind.SELECT_STROKE
+                    }
+                    SlateToolSvgIcon(selectIconKind, Modifier.size(16.dp))
+                    val activeRingModifier = when (customSpec.toolSelectionRing) {
+                        SlateToolSelectionRing.SOLID_PILL -> Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(slateTheme.dockActiveBg)
+                        SlateToolSelectionRing.NEON_HALO -> Modifier
+                            .shadow(3.dp, RoundedCornerShape(6.dp), ambientColor = slateTheme.accent, spotColor = slateTheme.accent)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(slateTheme.dockActiveBg)
+                            .border(1.dp, slateTheme.accent, RoundedCornerShape(6.dp))
+                        SlateToolSelectionRing.UNDERLINE_BAR -> Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(slateTheme.accent.copy(alpha = 0.08f))
+                        SlateToolSelectionRing.ELEVATED_BADGE -> Modifier
+                            .shadow(2.dp, RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(slateTheme.solidSurface)
+                            .border(1.dp, slateTheme.accent.copy(alpha = 0.7f), RoundedCornerShape(6.dp))
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .then(activeRingModifier)
+                            .padding(horizontal = 3.dp, vertical = 1.dp)
                     ) {
-                        if (customSpec.folderStyle == SlateFolderStyle.GLASS_SLEEVE) {
+                        SlateToolSvgIcon(
+                            kind = activePenStyle.toSlateToolIconKind(),
+                            modifier = Modifier.size(16.dp),
+                            dynamicColor = penColor,
+                            isSelected = true
+                        )
+                        if (customSpec.toolSelectionRing == SlateToolSelectionRing.UNDERLINE_BAR) {
                             Box(
                                 modifier = Modifier
-                                    .width(3.dp)
-                                    .height(22.dp)
+                                    .width(12.dp)
+                                    .height(1.5.dp)
                                     .clip(CircleShape)
                                     .background(slateTheme.accent)
                             )
                         }
-                        ThemedIcon(
-                            imageVector = AppIcons.Folder,
-                            contentDescription = null,
-                            tint = slateTheme.accent,
-                            selected = true,
-                            slot = SlateIconSlot.FOLDER,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Physics Notes",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = slateTheme.text,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = settings.folderStyle.localizedLabel(s),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontSize = 9.5.sp,
-                                color = slateTheme.muted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
                     }
+                    SlateToolSvgIcon(
+                        kind = SlateToolIconKind.HIGHLIGHTER,
+                        modifier = Modifier.size(16.dp),
+                        dynamicColor = Color(settings.hlColorArgb),
+                        highlighterMode = activeHlMode
+                    )
+                    SlateToolSvgIcon(
+                        kind = if (settings.eraserIsPixel) SlateToolIconKind.ERASER_PIXEL else SlateToolIconKind.ERASER_STROKE,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    SlateToolSvgIcon(SlateToolIconKind.TEXT_STYLE, Modifier.size(16.dp), textGlyphSize = 9.sp)
                 }
+            }
+        }
+    }
+}
 
-                // 2. Live Editor Toolbar preview strip
-                Surface(
-                    shape = RoundedCornerShape(designSpec.toolbarRadiusDp),
-                    color = slateTheme.dockBg,
-                    border = BorderStroke(1.dp, slateTheme.dockBorder),
-                    modifier = Modifier.weight(1.35f)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EditorSubToolsShowcaseCard(
+    s: AppStrings,
+    settings: AppSettings,
+    onSelectSelectionMode: (SelectionMode) -> Unit,
+    onSelectPenStyle: (PenStyle) -> Unit,
+    onSelectHighlighterMode: (HighlighterMode) -> Unit,
+    onSelectEraserPixel: (Boolean) -> Unit
+) {
+    val slateTheme = LocalSlateTheme.current
+    val designSpec = LocalDesignTheme.current
+    val activeSelectionMode = remember(settings.selectionModeName, settings.selectIsLasso) {
+        runCatching { SelectionMode.valueOf(settings.selectionModeName) }.getOrElse {
+            if (settings.selectIsLasso) SelectionMode.LASSO else SelectionMode.BOX
+        }
+    }
+    val activePenStyle = remember(settings.defaultPenStyle) {
+        runCatching { PenStyle.valueOf(settings.defaultPenStyle) }.getOrDefault(PenStyle.BALLPOINT)
+    }
+    val activeHlMode = remember(settings.hlMode) {
+        runCatching { HighlighterMode.valueOf(settings.hlMode) }.getOrDefault(HighlighterMode.FREEHAND)
+    }
+    val chipShape = RoundedCornerShape(designSpec.smallRadiusDp)
+
+    AppCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // 1. Selection Sub-Tools: Box / Lasso / Stroke
+            Text(
+                text = s.themeSelectionSubToolsLabel,
+                style = MaterialTheme.typography.titleSmall,
+                color = slateTheme.accent,
+                fontWeight = FontWeight.Bold
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    Triple(SelectionMode.BOX, SlateToolIconKind.SELECT_BOX, s.selectBoxLabel),
+                    Triple(SelectionMode.LASSO, SlateToolIconKind.SELECT_LASSO, s.selectLassoLabel),
+                    Triple(SelectionMode.STROKE, SlateToolIconKind.SELECT_STROKE, s.selectStrokeLabel)
+                ).forEach { (mode, iconKind, label) ->
+                    val sel = activeSelectionMode == mode
+                    Surface(
+                        onClick = { onSelectSelectionMode(mode) },
+                        shape = chipShape,
+                        color = if (sel) slateTheme.dockActiveBg else slateTheme.surface2,
+                        border = BorderStroke(if (sel) 2.dp else 1.dp, if (sel) slateTheme.accent else slateTheme.border),
+                        modifier = Modifier.weight(1f)
                     ) {
-                        SlateToolSvgIcon(SlateToolIconKind.HAND_PAN, Modifier.size(22.dp))
-                        val activeRingModifier = when (customSpec.toolSelectionRing) {
-                            SlateToolSelectionRing.SOLID_PILL -> Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(slateTheme.dockActiveBg)
-                            SlateToolSelectionRing.NEON_HALO -> Modifier
-                                .shadow(4.dp, RoundedCornerShape(8.dp), ambientColor = slateTheme.accent, spotColor = slateTheme.accent)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(slateTheme.dockActiveBg)
-                                .border(1.2.dp, slateTheme.accent, RoundedCornerShape(8.dp))
-                            SlateToolSelectionRing.UNDERLINE_BAR -> Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(slateTheme.accent.copy(alpha = 0.08f))
-                            SlateToolSelectionRing.ELEVATED_BADGE -> Modifier
-                                .shadow(3.dp, RoundedCornerShape(8.dp))
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(slateTheme.solidSurface)
-                                .border(1.1.dp, slateTheme.accent.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
-                        }
                         Column(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .then(activeRingModifier)
-                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            SlateToolSvgIcon(SlateToolIconKind.PEN_FOUNTAIN, Modifier.size(22.dp), isSelected = true)
-                            if (customSpec.toolSelectionRing == SlateToolSelectionRing.UNDERLINE_BAR) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(14.dp)
-                                        .height(2.dp)
-                                        .clip(CircleShape)
-                                        .background(slateTheme.accent)
-                                )
-                            }
+                            SlateToolSvgIcon(iconKind, Modifier.size(26.dp), isSelected = sel)
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                                color = if (sel) slateTheme.accent else slateTheme.text,
+                                maxLines = 1
+                            )
                         }
-                        SlateToolSvgIcon(SlateToolIconKind.HIGHLIGHTER, Modifier.size(22.dp), dynamicColor = Color(0xFFFACC15))
-                        SlateToolSvgIcon(SlateToolIconKind.ERASER_STROKE, Modifier.size(22.dp))
-                        SlateToolSvgIcon(SlateToolIconKind.TEXT_STYLE, Modifier.size(22.dp), textGlyphSize = 11.sp)
                     }
                 }
             }
 
-            // Light / Dark / System quick switcher
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    Triple(ThemeMode.LIGHT, s.themeLight, AppIcons.ThemeSun),
-                    Triple(ThemeMode.DARK, s.themeDark, AppIcons.ThemeMoon),
-                    Triple(ThemeMode.SYSTEM, s.themeModeAuto, AppIcons.ThemeMonitor)
-                ).forEach { (mode, label, icon) ->
-                    val sel = settings.themeMode == mode
+            HorizontalDivider(color = slateTheme.border.copy(alpha = 0.45f))
+
+            // 2. All 7 Pen Nibs
+            Text(
+                text = s.themeAllPenNibsLabel,
+                style = MaterialTheme.typography.titleSmall,
+                color = slateTheme.accent,
+                fontWeight = FontWeight.Bold
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PenStyle.entries.forEach { pen ->
+                    val sel = activePenStyle == pen
+                    val penLabel = when (pen) {
+                        PenStyle.BALLPOINT -> "Ballpoint"
+                        PenStyle.HARD_TIPPED -> "Hard-Tip"
+                        PenStyle.FOUNTAIN -> "Fountain"
+                        PenStyle.PENCIL -> "Pencil"
+                        PenStyle.MARKER -> "Marker"
+                        PenStyle.BRUSH -> "Brush"
+                        PenStyle.CALLIGRAPHY -> "Calligraphy"
+                    }
                     Surface(
-                        onClick = { onModeChange(mode) },
-                        shape = RoundedCornerShape(designSpec.smallRadiusDp),
+                        onClick = { onSelectPenStyle(pen) },
+                        shape = chipShape,
                         color = if (sel) slateTheme.dockActiveBg else slateTheme.surface2,
-                        border = BorderStroke(if (sel) 1.6.dp else 1.dp, if (sel) slateTheme.accent else slateTheme.border),
+                        border = BorderStroke(if (sel) 2.dp else 1.dp, if (sel) slateTheme.accent else slateTheme.border)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            SlateToolSvgIcon(
+                                kind = pen.toSlateToolIconKind(),
+                                modifier = Modifier.size(26.dp),
+                                dynamicColor = Color(settings.defaultPenColor),
+                                isSelected = sel
+                            )
+                            Text(
+                                text = penLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                                color = if (sel) slateTheme.accent else slateTheme.text,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = slateTheme.border.copy(alpha = 0.45f))
+
+            // 3. Highlighter Modes
+            Text(
+                text = s.themeHighlighterSubToolsLabel,
+                style = MaterialTheme.typography.titleSmall,
+                color = slateTheme.accent,
+                fontWeight = FontWeight.Bold
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                HighlighterMode.entries.forEach { hl ->
+                    val sel = activeHlMode == hl
+                    val hlLabel = when (hl) {
+                        HighlighterMode.FREEHAND -> "Freehand"
+                        HighlighterMode.STRAIGHT -> "Straight"
+                        HighlighterMode.TEXT_HIGHLIGHT -> "Text Snap"
+                        HighlighterMode.UNDERLINE -> "Underline"
+                        HighlighterMode.STRIKEOUT -> "Strikeout"
+                        HighlighterMode.SQUIGGLY -> "Squiggly"
+                        HighlighterMode.WAVE_UNDERLINE -> "Wave Line"
+                    }
+                    Surface(
+                        onClick = { onSelectHighlighterMode(hl) },
+                        shape = chipShape,
+                        color = if (sel) slateTheme.dockActiveBg else slateTheme.surface2,
+                        border = BorderStroke(if (sel) 2.dp else 1.dp, if (sel) slateTheme.accent else slateTheme.border)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            SlateToolSvgIcon(
+                                kind = SlateToolIconKind.HIGHLIGHTER,
+                                modifier = Modifier.size(22.dp),
+                                dynamicColor = Color(settings.hlColorArgb),
+                                isSelected = sel,
+                                highlighterMode = hl
+                            )
+                            Text(
+                                text = hlLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                                color = if (sel) slateTheme.accent else slateTheme.text,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = slateTheme.border.copy(alpha = 0.45f))
+
+            // 4. Eraser Sub-Tools: Stroke vs Pixel
+            Text(
+                text = s.themeEraserSubToolsLabel,
+                style = MaterialTheme.typography.titleSmall,
+                color = slateTheme.accent,
+                fontWeight = FontWeight.Bold
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val strokeLabel = if (s === BanglaStrings) "স্ট্রোক" else "Stroke"
+                val pixelLabel = if (s === BanglaStrings) "পিক্সেল" else "Pixel"
+                listOf(
+                    Triple(false, SlateToolIconKind.ERASER_STROKE, strokeLabel),
+                    Triple(true, SlateToolIconKind.ERASER_PIXEL, pixelLabel)
+                ).forEach { (isPixel, kind, label) ->
+                    val sel = settings.eraserIsPixel == isPixel
+                    Surface(
+                        onClick = { onSelectEraserPixel(isPixel) },
+                        shape = chipShape,
+                        color = if (sel) slateTheme.dockActiveBg else slateTheme.surface2,
+                        border = BorderStroke(if (sel) 2.dp else 1.dp, if (sel) slateTheme.accent else slateTheme.border),
                         modifier = Modifier.weight(1f)
                     ) {
                         Row(
-                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
                         ) {
-                            ThemedIcon(icon, null, tint = if (sel) slateTheme.accent else slateTheme.muted, selected = sel, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, color = if (sel) slateTheme.accent else slateTheme.text)
+                            SlateToolSvgIcon(kind, Modifier.size(24.dp), isSelected = sel)
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                                color = if (sel) slateTheme.accent else slateTheme.text,
+                                maxLines = 1
+                            )
                         }
                     }
-                }
-            }
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(s.themeMaterialYouTitle, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (settings.dynamicMaterialYou) s.themeMaterialYouActiveNote else s.themeMaterialYouDesc,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (settings.dynamicMaterialYou) slateTheme.accent else slateTheme.muted
-                        )
-                    }
-                    Switch(checked = settings.dynamicMaterialYou, onCheckedChange = onToggleMaterialYou)
                 }
             }
         }

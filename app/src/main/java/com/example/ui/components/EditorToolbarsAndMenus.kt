@@ -137,6 +137,7 @@ import com.example.model.PageOrientation
 import com.example.model.PageSizeOption
 import com.example.model.PageTemplate
 import com.example.model.PenStyle
+import com.example.model.SelectionMode
 import com.example.model.ShapeGeometryRules
 import com.example.model.ShapeKind
 import com.example.model.StrokeDashStyle
@@ -201,8 +202,9 @@ fun PopupCard(
             .heightIn(max = maxHeightDp)
             .slateStyledSurface(
                 shape = popupShape,
-                baseColor = slateTheme.solidPopupBg,
-                accentColor = slateTheme.accent
+                baseColor = slateTheme.popupBg,
+                accentColor = slateTheme.accent,
+                isPopupOrDock = true
             )
             .slateBorderEffect(
                 cornerRadiusDp = designSpec.popupRadiusDp,
@@ -374,13 +376,25 @@ fun EditorLeftSmallBar(
     val designSpec = LocalDesignTheme.current
     val slateTheme = LocalSlateTheme.current
 
+    val leftBarShape = RoundedCornerShape(designSpec.toolbarRadiusDp)
     Surface(
-        shape = RoundedCornerShape(designSpec.toolbarRadiusDp),
-        color = slateTheme.solidDockBg,
+        shape = leftBarShape,
+        color = Color.Transparent,
         contentColor = slateTheme.text,
         shadowElevation = 4.dp,
-        border = BorderStroke(designSpec.cardBorderWidthDp, slateTheme.dockBorder),
-        modifier = modifier.height(48.dp)
+        modifier = modifier
+            .height(48.dp)
+            .slateStyledSurface(
+                shape = leftBarShape,
+                baseColor = slateTheme.dockBg,
+                accentColor = slateTheme.accent,
+                isPopupOrDock = true
+            )
+            .slateBorderEffect(
+                cornerRadiusDp = designSpec.toolbarRadiusDp,
+                borderColor = slateTheme.dockBorder,
+                glowColor = slateTheme.accent
+            )
     ) {
         if (compact) {
             BoxWithConstraints(
@@ -446,7 +460,7 @@ fun EditorLeftSmallBar(
                                 expanded = moreMenuExpanded,
                                 onDismissRequest = onDismissMoreMenu,
                                 isFullscreen = isFullscreen,
-                                containerColor = slateTheme.solidPopupBg,
+                                containerColor = slateTheme.popupBg,
                                 modifier = Modifier.widthIn(min = 232.dp, max = 276.dp),
                                 content = moreMenuContent
                             )
@@ -514,7 +528,7 @@ fun EditorLeftSmallBar(
                             expanded = moreMenuExpanded,
                             onDismissRequest = onDismissMoreMenu,
                             isFullscreen = isFullscreen,
-                            containerColor = slateTheme.solidPopupBg,
+                            containerColor = slateTheme.popupBg,
                             modifier = Modifier.widthIn(min = 232.dp, max = 276.dp),
                             content = moreMenuContent
                         )
@@ -548,13 +562,25 @@ fun EditorRightPageBar(
     val total = pageCount.coerceAtLeast(1)
     val pageLabel = "${currentPageIndex + 1}/$total"
 
+    val pageBarShape = RoundedCornerShape(designSpec.toolbarRadiusDp)
     Surface(
-        shape = RoundedCornerShape(designSpec.toolbarRadiusDp),
-        color = slateTheme.solidDockBg,
+        shape = pageBarShape,
+        color = Color.Transparent,
         contentColor = slateTheme.text,
         shadowElevation = 4.dp,
-        border = BorderStroke(designSpec.cardBorderWidthDp, slateTheme.dockBorder),
-        modifier = modifier.height(48.dp)
+        modifier = modifier
+            .height(48.dp)
+            .slateStyledSurface(
+                shape = pageBarShape,
+                baseColor = slateTheme.dockBg,
+                accentColor = slateTheme.accent,
+                isPopupOrDock = true
+            )
+            .slateBorderEffect(
+                cornerRadiusDp = designSpec.toolbarRadiusDp,
+                borderColor = slateTheme.dockBorder,
+                glowColor = slateTheme.accent
+            )
     ) {
         if (compact) {
             BoxWithConstraints(
@@ -794,6 +820,7 @@ fun EditorCenterToolBar(
     shapeShowCircumcircle: Boolean = false,
     eraserIsPixel: Boolean = false,
     selectIsLasso: Boolean = false,
+    selectionMode: SelectionMode = if (selectIsLasso) SelectionMode.LASSO else SelectionMode.BOX,
     textFontChoice: TextFontChoice = TextFontChoice.ARIAL_SANS,
     readOnly: Boolean,
     largeButtons: Boolean,
@@ -834,8 +861,17 @@ fun EditorCenterToolBar(
             if (!readOnly) {
                 val isSelectActive = activeTool == EditorTool.SELECT ||
                     activeTool == EditorTool.LASSO_SELECT ||
-                    activeTool == EditorTool.RECT_SELECT
+                    activeTool == EditorTool.RECT_SELECT ||
+                    activeTool == EditorTool.STROKE_SELECT
                 val selBtnActive = isSelectActive || openPopup == EditorPopupType.SELECT
+                val resolvedSelectIcon = when {
+                    activeTool == EditorTool.STROKE_SELECT -> SlateToolIconKind.SELECT_STROKE
+                    activeTool == EditorTool.LASSO_SELECT -> SlateToolIconKind.SELECT_LASSO
+                    activeTool == EditorTool.RECT_SELECT -> SlateToolIconKind.SELECT_BOX
+                    selectionMode == SelectionMode.STROKE -> SlateToolIconKind.SELECT_STROKE
+                    selectionMode == SelectionMode.LASSO || selectIsLasso -> SlateToolIconKind.SELECT_LASSO
+                    else -> SlateToolIconKind.SELECT_BOX
+                }
                 TooltipIconButton(
                     tooltip = "Select & Edit",
                     selected = selBtnActive,
@@ -843,7 +879,7 @@ fun EditorCenterToolBar(
                     testTagName = "tool_select",
                     customContent = {
                         SlateToolSvgIcon(
-                            kind = if (selectIsLasso || activeTool == EditorTool.LASSO_SELECT) SlateToolIconKind.SELECT_LASSO else SlateToolIconKind.SELECT_BOX,
+                            kind = resolvedSelectIcon,
                             isSelected = selBtnActive,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -881,6 +917,7 @@ fun EditorCenterToolBar(
                             kind = SlateToolIconKind.HIGHLIGHTER,
                             dynamicColor = Color(highlighterColorArgb).copy(alpha = highlighterOpacity.coerceIn(0.6f, 1f)),
                             isSelected = hlSel,
+                            highlighterMode = highlighterMode,
                             modifier = Modifier.fillMaxSize()
                         )
                     },
@@ -958,6 +995,7 @@ fun EditorCenterToolBar(
                                 kind = SlateToolIconKind.SHAPES_DEFAULT,
                                 dynamicColor = Color(shapeColorArgb),
                                 isSelected = shapeSel,
+                                shapeKind = shapeKind,
                                 modifier = Modifier.fillMaxSize()
                             )
                         } else {
@@ -996,17 +1034,27 @@ fun EditorCenterToolBar(
     val designSpec = LocalDesignTheme.current
     val slateTheme = LocalSlateTheme.current
     val toolbarShape = RoundedCornerShape(designSpec.toolbarRadiusDp)
-    val toolbarColor = slateTheme.solidDockBg
-    val toolbarBorder = BorderStroke(designSpec.cardBorderWidthDp, slateTheme.dockBorder)
     val toolbarShadow = 4.dp
+    val styledToolbarMod = Modifier
+        .slateStyledSurface(
+            shape = toolbarShape,
+            baseColor = slateTheme.dockBg,
+            accentColor = slateTheme.accent,
+            isPopupOrDock = true
+        )
+        .slateBorderEffect(
+            cornerRadiusDp = designSpec.toolbarRadiusDp,
+            borderColor = slateTheme.dockBorder,
+            glowColor = slateTheme.accent
+        )
 
     if (inlineBordered) {
         Surface(
             shape = toolbarShape,
-            color = toolbarColor,
+            color = Color.Transparent,
+            contentColor = slateTheme.text,
             shadowElevation = toolbarShadow,
-            border = toolbarBorder,
-            modifier = modifier.height(48.dp)
+            modifier = modifier.height(48.dp).then(styledToolbarMod)
         ) {
             if (centerAlignedOnWide) {
                 BoxWithConstraints(
@@ -1027,10 +1075,10 @@ fun EditorCenterToolBar(
     } else {
         Surface(
             shape = toolbarShape,
-            color = toolbarColor,
+            color = Color.Transparent,
+            contentColor = slateTheme.text,
             shadowElevation = toolbarShadow,
-            border = toolbarBorder,
-            modifier = modifier.fillMaxWidth().height(48.dp)
+            modifier = modifier.fillMaxWidth().height(48.dp).then(styledToolbarMod)
         ) {
             BoxWithConstraints(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp),
@@ -1079,6 +1127,7 @@ fun AnchoredToolOptionsPopup(
     hlWaveAmplitude: Float = 1.0f,
     isFullscreen: Boolean = false,
     selectIsLasso: Boolean,
+    selectionMode: SelectionMode = if (selectIsLasso) SelectionMode.LASSO else SelectionMode.BOX,
     textFontChoice: TextFontChoice,
     textSizeSp: Float,
     textBold: Boolean,
@@ -1138,6 +1187,7 @@ fun AnchoredToolOptionsPopup(
     onSetTextBoxBorderColor: (Int?) -> Unit = {},
     onSetTextBoxBorderWidth: (Float) -> Unit = {},
     onSetSelectLasso: (Boolean) -> Unit,
+    onSetSelectionMode: (SelectionMode) -> Unit = { onSetSelectLasso(it == SelectionMode.LASSO) },
     onSelectAllOnPage: () -> Unit,
     onActivateInsertTool: (EditorTool) -> Unit,
     onStartClassRecording: () -> Unit = {},
@@ -1977,30 +2027,46 @@ fun AnchoredToolOptionsPopup(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         SlateToggleChip(
-                            checked = !selectIsLasso,
-                            onClick = { onSetSelectLasso(false) },
+                            checked = selectionMode == SelectionMode.BOX,
+                            onClick = { onSetSelectionMode(SelectionMode.BOX) },
                             leadingContent = {
                                 SlateToolSvgIcon(
                                     kind = SlateToolIconKind.SELECT_BOX,
+                                    isSelected = selectionMode == SelectionMode.BOX,
                                     modifier = Modifier.size(20.dp)
                                 )
                             },
-                            label = "Box / Tap",
-                            modifier = Modifier.weight(1f)
+                            label = "Box / Tap"
                         )
                         SlateToggleChip(
-                            checked = selectIsLasso,
-                            onClick = { onSetSelectLasso(true) },
+                            checked = selectionMode == SelectionMode.LASSO,
+                            onClick = { onSetSelectionMode(SelectionMode.LASSO) },
                             leadingContent = {
                                 SlateToolSvgIcon(
                                     kind = SlateToolIconKind.SELECT_LASSO,
+                                    isSelected = selectionMode == SelectionMode.LASSO,
                                     modifier = Modifier.size(20.dp)
                                 )
                             },
-                            label = "Lasso",
-                            modifier = Modifier.weight(1f)
+                            label = "Lasso"
+                        )
+                        SlateToggleChip(
+                            checked = selectionMode == SelectionMode.STROKE,
+                            onClick = { onSetSelectionMode(SelectionMode.STROKE) },
+                            leadingContent = {
+                                SlateToolSvgIcon(
+                                    kind = SlateToolIconKind.SELECT_STROKE,
+                                    isSelected = selectionMode == SelectionMode.STROKE,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            },
+                            label = "Stroke"
                         )
                     }
 
@@ -2135,11 +2201,25 @@ private fun InsertActionTile(
     onClick: () -> Unit
 ) {
     val designSpec = LocalDesignTheme.current
+    val slateTheme = LocalSlateTheme.current
+    val tileShape = RoundedCornerShape(designSpec.smallRadiusDp)
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(designSpec.smallRadiusDp),
-        color = if (designSpec.useTonalCards) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(designSpec.cardBorderWidthDp, MaterialTheme.colorScheme.outlineVariant)
+        shape = tileShape,
+        color = Color.Transparent,
+        contentColor = slateTheme.text,
+        modifier = Modifier
+            .slateStyledSurface(
+                shape = tileShape,
+                baseColor = if (designSpec.useTonalCards) slateTheme.solidSurface2 else slateTheme.surface2,
+                accentColor = slateTheme.accent,
+                isPopupOrDock = true
+            )
+            .slateBorderEffect(
+                cornerRadiusDp = designSpec.smallRadiusDp,
+                borderColor = slateTheme.border,
+                glowColor = slateTheme.accent
+            )
     ) {
         Column(
             modifier = Modifier.width(82.dp).padding(vertical = 8.dp, horizontal = 4.dp),
@@ -2151,7 +2231,7 @@ private fun InsertActionTile(
                     customIcon()
                 }
             } else if (icon != null) {
-                Icon(icon, contentDescription = label, modifier = Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+                Icon(icon, contentDescription = label, modifier = Modifier.size(22.dp), tint = slateTheme.accent)
             }
             Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -2745,14 +2825,26 @@ fun SelectionFloatingActionBar(
 
     val designSpec = LocalDesignTheme.current
     val slateTheme = LocalSlateTheme.current
+    val barRadius = designSpec.popupRadiusDp.coerceAtMost(20.dp)
+    val barShape = RoundedCornerShape(barRadius)
     Surface(
-        shape = RoundedCornerShape(designSpec.popupRadiusDp.coerceAtMost(20.dp)),
+        shape = barShape,
         tonalElevation = 0.dp,
         shadowElevation = 6.dp,
-        border = BorderStroke(designSpec.cardBorderWidthDp, slateTheme.dockBorder),
-        color = slateTheme.solidDockBg,
+        color = Color.Transparent,
         contentColor = slateTheme.text,
         modifier = modifier
+            .slateStyledSurface(
+                shape = barShape,
+                baseColor = slateTheme.dockBg,
+                accentColor = slateTheme.accent,
+                isPopupOrDock = true
+            )
+            .slateBorderEffect(
+                cornerRadiusDp = barRadius,
+                borderColor = slateTheme.dockBorder,
+                glowColor = slateTheme.accent
+            )
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
@@ -2922,11 +3014,11 @@ fun ImportDocumentInEditorDialog(
         val maxDialogH = (LocalConfiguration.current.screenHeightDp * 0.90f).coerceAtLeast(240f).dp
         val designSpec = LocalDesignTheme.current
         val slateTheme = LocalSlateTheme.current
+        val dialogShape = RoundedCornerShape(designSpec.popupRadiusDp)
         Surface(
-            shape = RoundedCornerShape(designSpec.popupRadiusDp),
-            color = slateTheme.solidPopupBg,
+            shape = dialogShape,
+            color = Color.Transparent,
             contentColor = slateTheme.text,
-            border = BorderStroke(designSpec.cardBorderWidthDp, slateTheme.dockBorder),
             tonalElevation = 0.dp,
             shadowElevation = designSpec.popupElevationDp,
             modifier = Modifier
@@ -2934,6 +3026,17 @@ fun ImportDocumentInEditorDialog(
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 480.dp)
                 .heightIn(max = maxDialogH)
+                .slateStyledSurface(
+                    shape = dialogShape,
+                    baseColor = slateTheme.popupBg,
+                    accentColor = slateTheme.accent,
+                    isPopupOrDock = true
+                )
+                .slateBorderEffect(
+                    cornerRadiusDp = designSpec.popupRadiusDp,
+                    borderColor = slateTheme.dockBorder,
+                    glowColor = slateTheme.accent
+                )
         ) {
             Column(
                 modifier = Modifier
@@ -3094,11 +3197,11 @@ fun PageLayoutDialog(
         val maxLayoutH = (LocalConfiguration.current.screenHeightDp * 0.90f).coerceAtLeast(240f).dp
         val slateTheme = LocalSlateTheme.current
         val designSpec = LocalDesignTheme.current
+        val layoutDialogShape = RoundedCornerShape(designSpec.popupRadiusDp)
         Surface(
-            shape = RoundedCornerShape(designSpec.popupRadiusDp),
-            color = slateTheme.solidPopupBg,
+            shape = layoutDialogShape,
+            color = Color.Transparent,
             contentColor = slateTheme.text,
-            border = BorderStroke(1.dp, slateTheme.dockBorder),
             tonalElevation = 0.dp,
             shadowElevation = designSpec.popupElevationDp,
             modifier = Modifier
@@ -3106,6 +3209,17 @@ fun PageLayoutDialog(
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 520.dp)
                 .heightIn(max = maxLayoutH)
+                .slateStyledSurface(
+                    shape = layoutDialogShape,
+                    baseColor = slateTheme.popupBg,
+                    accentColor = slateTheme.accent,
+                    isPopupOrDock = true
+                )
+                .slateBorderEffect(
+                    cornerRadiusDp = designSpec.popupRadiusDp,
+                    borderColor = slateTheme.dockBorder,
+                    glowColor = slateTheme.accent
+                )
         ) {
             Column(
                 modifier = Modifier

@@ -1229,9 +1229,10 @@ fun HomeScreen(
 
     if (showAddSheet) {
         val sheetSpec = LocalDesignTheme.current
+        val sheetShape = RoundedCornerShape(topStart = sheetSpec.popupRadiusDp, topEnd = sheetSpec.popupRadiusDp)
         ModalBottomSheet(
             onDismissRequest = { showAddSheet = false },
-            shape = RoundedCornerShape(topStart = sheetSpec.popupRadiusDp, topEnd = sheetSpec.popupRadiusDp),
+            shape = sheetShape,
             containerColor = slateTheme.solidPopupBg,
             contentColor = slateTheme.text
         ) {
@@ -1239,6 +1240,12 @@ fun HomeScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .slateStyledSurface(
+                        shape = sheetShape,
+                        baseColor = slateTheme.popupBg,
+                        accentColor = slateTheme.accent,
+                        isPopupOrDock = true
+                    )
                     .padding(horizontal = 8.dp)
                     .navigationBarsPadding()
             ) {

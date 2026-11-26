@@ -119,6 +119,7 @@ import com.example.recording.NoiseCancelledVoiceRecorder
 import com.example.recording.RecordingAspectRatio
 import com.example.ui.theme.AppIcons
 import com.example.ui.theme.EnforceImmersiveStickyIfFullscreen
+import com.example.ui.theme.LocalDesignTheme
 import com.example.ui.theme.LocalSlateTheme
 import com.example.ui.theme.PresetInkPalette
 import com.example.ui.theme.PresetShapeFillPalette
@@ -126,6 +127,8 @@ import com.example.ui.theme.SlateAlertDialog
 import com.example.ui.theme.SlateDropdownMenu
 import com.example.ui.theme.SlateToggleChip
 import com.example.ui.theme.SlateToolSvgIcon
+import com.example.ui.theme.slateBorderEffect
+import com.example.ui.theme.slateStyledSurface
 import com.example.ui.theme.toSlateToolIconKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -1050,15 +1053,29 @@ fun ImageCropDialog(
             contentAlignment = Alignment.Center
         ) {
         val slateTheme = LocalSlateTheme.current
+        val designSpec = LocalDesignTheme.current
+        val cropRadius = designSpec.popupRadiusDp.coerceAtMost(24.dp)
+        val cropShape = RoundedCornerShape(cropRadius)
         Surface(
-            shape = RoundedCornerShape(slateTheme.radii.cardDp.coerceAtMost(24f).dp),
-            color = slateTheme.solidPopupBg,
+            shape = cropShape,
+            color = Color.Transparent,
             contentColor = slateTheme.text,
-            border = BorderStroke(1.dp, slateTheme.dockBorder),
+            shadowElevation = designSpec.popupElevationDp,
             modifier = Modifier
                 .fillMaxWidth(0.95f)
                 .widthIn(max = if (isCompactScreen) 640.dp else 560.dp)
                 .heightIn(max = maxCropCardH)
+                .slateStyledSurface(
+                    shape = cropShape,
+                    baseColor = slateTheme.popupBg,
+                    accentColor = slateTheme.accent,
+                    isPopupOrDock = true
+                )
+                .slateBorderEffect(
+                    cornerRadiusDp = cropRadius,
+                    borderColor = slateTheme.dockBorder,
+                    glowColor = slateTheme.accent
+                )
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
@@ -1623,18 +1640,31 @@ fun ShapeEditDialog(
     val fillPalette = (PresetShapeFillPalette.take(6) + customFillColors).distinct()
 
     val slateTheme = LocalSlateTheme.current
+    val designSpec = LocalDesignTheme.current
+    val shapeInspectorRadius = designSpec.popupRadiusDp.coerceAtMost(22.dp)
+    val shapeInspectorShape = RoundedCornerShape(shapeInspectorRadius)
     val shapeInspectorMaxH = (LocalConfiguration.current.screenHeightDp * 0.72f).coerceAtLeast(200f).dp
     Surface(
-        shape = RoundedCornerShape(slateTheme.radii.cardDp.coerceAtMost(22f).dp),
-        color = slateTheme.solidPopupBg,
+        shape = shapeInspectorShape,
+        color = Color.Transparent,
         contentColor = slateTheme.text,
-        border = BorderStroke(1.dp, slateTheme.dockBorder),
-        shadowElevation = 10.dp,
+        shadowElevation = designSpec.popupElevationDp,
         modifier = modifier
             .imePadding()
             .fillMaxWidth(0.96f)
             .widthIn(max = 540.dp)
             .heightIn(max = shapeInspectorMaxH)
+            .slateStyledSurface(
+                shape = shapeInspectorShape,
+                baseColor = slateTheme.popupBg,
+                accentColor = slateTheme.accent,
+                isPopupOrDock = true
+            )
+            .slateBorderEffect(
+                cornerRadiusDp = shapeInspectorRadius,
+                borderColor = slateTheme.dockBorder,
+                glowColor = slateTheme.accent
+            )
     ) {
         Column(
             modifier = Modifier
@@ -2285,15 +2315,29 @@ fun VoiceNoteAudioPlayerBar(
     }
 
     val slateTheme = LocalSlateTheme.current
+    val designSpec = LocalDesignTheme.current
+    val playerRadius = designSpec.popupRadiusDp.coerceAtMost(22.dp)
+    val playerShape = RoundedCornerShape(playerRadius)
     Surface(
-        shape = RoundedCornerShape(slateTheme.radii.cardDp.coerceAtMost(22f).dp),
-        color = slateTheme.solidPopupBg,
+        shape = playerShape,
+        color = Color.Transparent,
         contentColor = slateTheme.text,
-        border = BorderStroke(1.5.dp, Color(ann.colorArgb)),
-        shadowElevation = 10.dp,
+        shadowElevation = designSpec.popupElevationDp,
         modifier = modifier
             .fillMaxWidth(0.94f)
             .widthIn(max = 520.dp)
+            .slateStyledSurface(
+                shape = playerShape,
+                baseColor = slateTheme.popupBg,
+                accentColor = Color(ann.colorArgb),
+                isPopupOrDock = true
+            )
+            .slateBorderEffect(
+                cornerRadiusDp = playerRadius,
+                borderColor = Color(ann.colorArgb),
+                glowColor = Color(ann.colorArgb),
+                isHighlighted = true
+            )
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(
@@ -2412,13 +2456,27 @@ fun SaveProgressModalDialog(
     ) {
         EnforceImmersiveStickyIfFullscreen(isFullscreen)
         val slateTheme = LocalSlateTheme.current
+        val designSpec = LocalDesignTheme.current
+        val saveRadius = designSpec.popupRadiusDp.coerceAtMost(24.dp)
+        val saveShape = RoundedCornerShape(saveRadius)
         Surface(
-            shape = RoundedCornerShape(slateTheme.radii.cardDp.coerceAtMost(24f).dp),
-            color = slateTheme.solidPopupBg,
+            shape = saveShape,
+            color = Color.Transparent,
             contentColor = slateTheme.text,
-            border = BorderStroke(1.dp, slateTheme.dockBorder),
-            shadowElevation = 12.dp,
-            modifier = Modifier.widthIn(min = 250.dp, max = 340.dp)
+            shadowElevation = designSpec.popupElevationDp,
+            modifier = Modifier
+                .widthIn(min = 250.dp, max = 340.dp)
+                .slateStyledSurface(
+                    shape = saveShape,
+                    baseColor = slateTheme.popupBg,
+                    accentColor = slateTheme.accent,
+                    isPopupOrDock = true
+                )
+                .slateBorderEffect(
+                    cornerRadiusDp = saveRadius,
+                    borderColor = slateTheme.dockBorder,
+                    glowColor = slateTheme.accent
+                )
         ) {
             Column(
                 modifier = Modifier.padding(22.dp),

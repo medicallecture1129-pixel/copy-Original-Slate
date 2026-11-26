@@ -463,6 +463,25 @@ interface AppStrings {
     val recMicCheckBtn: String
     val recFramingPreviewTitle: String
     val recPipToggleLabel: String
+    val themePreviewTitle: String
+    val themePreviewFixed: String
+    val themePreviewOff: String
+    val themePreviewHomeLabel: String
+    val themePreviewEditorLabel: String
+    val themePreviewUndo: String
+    val themeExtractWallpaperColors: String
+    val themeWallpaperColorsExtractedMsg: String
+    val themeSyncHarmonyLabel: String
+    val themeSyncHarmonyDesc: String
+    val themeSelectionSubToolsLabel: String
+    val selectBoxLabel: String
+    val selectLassoLabel: String
+    val selectStrokeLabel: String
+    val themeAllPenNibsLabel: String
+    val themeHighlighterSubToolsLabel: String
+    val themeEraserSubToolsLabel: String
+    val themeActiveStylesSummaryTitle: String
+    val themeEditInTabBtn: String
 }
 
 object BanglaStrings : AppStrings {
@@ -908,6 +927,25 @@ object BanglaStrings : AppStrings {
     override val recMicCheckBtn = "মাইক টেস্ট"
     override val recFramingPreviewTitle = "লাইভ ফ্রেম ও PiP প্রিভিউ"
     override val recPipToggleLabel = "ফেসক্যাম চালু/বন্ধ"
+    override val themePreviewTitle = "লাইভ প্রিভিউ"
+    override val themePreviewFixed = "Fixed"
+    override val themePreviewOff = "Off"
+    override val themePreviewHomeLabel = "হোম পেজ"
+    override val themePreviewEditorLabel = "PDF এডিটর"
+    override val themePreviewUndo = "Undo"
+    override val themeExtractWallpaperColors = "ওয়ালপেপার থেকে রঙ নিন (১-ট্যাপ)"
+    override val themeWallpaperColorsExtractedMsg = "ওয়ালপেপার থেকে সামঞ্জস্যপূর্ণ লাইট ও ডার্ক থিম তৈরি হয়েছে"
+    override val themeSyncHarmonyLabel = "লাইট ↔ ডার্ক অটো হারমোনি"
+    override val themeSyncHarmonyDesc = "এক মোডে রঙ বদলালে অন্য মোড স্বয়ংক্রিয়ভাবে মানানসই ও স্পষ্ট থাকবে"
+    override val themeSelectionSubToolsLabel = "সিলেকশন সাব-টুল (এডিটর বারেও দেখাবে)"
+    override val selectBoxLabel = "বক্স"
+    override val selectLassoLabel = "ল্যাসো"
+    override val selectStrokeLabel = "স্ট্রোক"
+    override val themeAllPenNibsLabel = "কলমের সব নিব ও স্টাইল"
+    override val themeHighlighterSubToolsLabel = "হাইলাইটার মোড"
+    override val themeEraserSubToolsLabel = "ইরেজার মোড"
+    override val themeActiveStylesSummaryTitle = "সক্রিয় স্টাইল সারসংক্ষেপ (Icons ও Look ট্যাব থেকে)"
+    override val themeEditInTabBtn = "পরিবর্তন"
 }
 
 object EnglishStrings : AppStrings {
@@ -1353,6 +1391,25 @@ object EnglishStrings : AppStrings {
     override val recMicCheckBtn = "Test Mic"
     override val recFramingPreviewTitle = "Framing & PiP Preview"
     override val recPipToggleLabel = "Toggle Facecam PiP"
+    override val themePreviewTitle = "Live Preview"
+    override val themePreviewFixed = "Fixed"
+    override val themePreviewOff = "Off"
+    override val themePreviewHomeLabel = "Home Page"
+    override val themePreviewEditorLabel = "PDF Editor"
+    override val themePreviewUndo = "Undo"
+    override val themeExtractWallpaperColors = "1-Tap Extract Colors from Wallpaper"
+    override val themeWallpaperColorsExtractedMsg = "Created & applied balanced Light & Dark theme from wallpaper"
+    override val themeSyncHarmonyLabel = "Sync Light & Dark Harmony"
+    override val themeSyncHarmonyDesc = "Keep Light & Dark surfaces, borders, and accents balanced when editing either mode"
+    override val themeSelectionSubToolsLabel = "Selection Sub-Tools (Syncs to Editor Bar)"
+    override val selectBoxLabel = "Box"
+    override val selectLassoLabel = "Lasso"
+    override val selectStrokeLabel = "Stroke"
+    override val themeAllPenNibsLabel = "All Pen Nibs & Styles"
+    override val themeHighlighterSubToolsLabel = "Highlighter Modes"
+    override val themeEraserSubToolsLabel = "Eraser Modes"
+    override val themeActiveStylesSummaryTitle = "Active Styles Summary (From Icons & Look Tabs)"
+    override val themeEditInTabBtn = "Edit"
 }
 
 fun toBanglaDigits(number: Int): String = toBanglaDigits(number.toString())

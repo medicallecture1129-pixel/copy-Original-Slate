@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
@@ -93,6 +94,7 @@ import com.example.ui.theme.LocalDesignTheme
 import com.example.ui.theme.LocalSlateTheme
 import com.example.ui.theme.LocalThemeCustomization
 import com.example.ui.theme.NotePdfTheme
+import com.example.ui.theme.SlateNavigationBarScrim
 import com.example.ui.theme.ThemeSoundHapticEngine
 import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.slateBorderEffect
@@ -514,81 +516,101 @@ private fun NotePdfRootApp(
                     val customSpec = LocalThemeCustomization.current
                     when (customSpec.dockStyle) {
                         SlateDockStyle.CLASSIC_BAR -> {
-                            Surface(
-                                shape = RoundedCornerShape(0.dp),
-                                color = slateTheme.solidDockBg,
-                                contentColor = slateTheme.text,
-                                tonalElevation = 0.dp,
-                                shadowElevation = 0.dp,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.navigationBarsPadding()) {
-                                    HorizontalDivider(color = slateTheme.dockBorder, thickness = designSpec.cardBorderWidthDp)
-                                    navContent()
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Surface(
+                                    shape = RoundedCornerShape(0.dp),
+                                    color = Color.Transparent,
+                                    contentColor = slateTheme.text,
+                                    tonalElevation = 0.dp,
+                                    shadowElevation = 0.dp,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .slateStyledSurface(
+                                            shape = RoundedCornerShape(0.dp),
+                                            baseColor = slateTheme.dockBg,
+                                            accentColor = slateTheme.accent,
+                                            isPopupOrDock = true
+                                        )
+                                ) {
+                                    Column {
+                                        HorizontalDivider(color = slateTheme.dockBorder, thickness = designSpec.cardBorderWidthDp)
+                                        navContent()
+                                    }
                                 }
+                                SlateNavigationBarScrim()
                             }
                         }
                         SlateDockStyle.SLIM_RAIL -> {
                             val dockShape = RoundedCornerShape(designSpec.toolbarRadiusDp)
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .navigationBarsPadding()
-                                    .padding(horizontal = 24.dp, vertical = 6.dp)
-                            ) {
-                                Surface(
-                                    shape = dockShape,
-                                    color = Color.Transparent,
-                                    contentColor = slateTheme.text,
-                                    shadowElevation = designSpec.popupElevationDp,
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                SlateNavigationBarScrim(modifier = Modifier.align(Alignment.BottomCenter))
+                                Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .slateStyledSurface(
-                                            shape = dockShape,
-                                            baseColor = slateTheme.solidDockBg,
-                                            accentColor = slateTheme.accent
-                                        )
-                                        .slateBorderEffect(
-                                            cornerRadiusDp = designSpec.toolbarRadiusDp,
-                                            borderColor = slateTheme.dockBorder,
-                                            glowColor = slateTheme.accent
-                                        )
+                                        .navigationBarsPadding()
+                                        .padding(horizontal = 24.dp, vertical = 6.dp)
                                 ) {
-                                    navContent()
+                                    Surface(
+                                        shape = dockShape,
+                                        color = Color.Transparent,
+                                        contentColor = slateTheme.text,
+                                        shadowElevation = designSpec.popupElevationDp,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .slateStyledSurface(
+                                                shape = dockShape,
+                                                baseColor = slateTheme.dockBg,
+                                                accentColor = slateTheme.accent,
+                                                isPopupOrDock = true
+                                            )
+                                            .slateBorderEffect(
+                                                cornerRadiusDp = designSpec.toolbarRadiusDp,
+                                                borderColor = slateTheme.dockBorder,
+                                                glowColor = slateTheme.accent
+                                            )
+                                    ) {
+                                        navContent()
+                                    }
                                 }
                             }
                         }
                         SlateDockStyle.FLOATING_PILL -> {
                             val dockShape = RoundedCornerShape(designSpec.toolbarRadiusDp)
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .navigationBarsPadding()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
-                            ) {
-                                Surface(
-                                    shape = dockShape,
-                                    color = Color.Transparent,
-                                    contentColor = slateTheme.text,
-                                    shadowElevation = designSpec.popupElevationDp,
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                SlateNavigationBarScrim(modifier = Modifier.align(Alignment.BottomCenter))
+                                Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .slateStyledSurface(
-                                            shape = dockShape,
-                                            baseColor = slateTheme.solidDockBg,
-                                            accentColor = slateTheme.accent
-                                        )
-                                        .slateBorderEffect(
-                                            cornerRadiusDp = designSpec.toolbarRadiusDp,
-                                            borderColor = slateTheme.dockBorder,
-                                            glowColor = slateTheme.accent
-                                        )
+                                        .navigationBarsPadding()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp)
                                 ) {
-                                    navContent()
+                                    Surface(
+                                        shape = dockShape,
+                                        color = Color.Transparent,
+                                        contentColor = slateTheme.text,
+                                        shadowElevation = designSpec.popupElevationDp,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .slateStyledSurface(
+                                                shape = dockShape,
+                                                baseColor = slateTheme.dockBg,
+                                                accentColor = slateTheme.accent,
+                                                isPopupOrDock = true
+                                            )
+                                            .slateBorderEffect(
+                                                cornerRadiusDp = designSpec.toolbarRadiusDp,
+                                                borderColor = slateTheme.dockBorder,
+                                                glowColor = slateTheme.accent
+                                            )
+                                    ) {
+                                        navContent()
+                                    }
                                 }
                             }
                         }
                     }
+                } else if (showTopLevelNav && useNavRail) {
+                    SlateNavigationBarScrim()
                 }
             }
         ) { innerPadding ->
@@ -612,8 +634,9 @@ private fun NotePdfRootApp(
                             .fillMaxHeight()
                             .slateStyledSurface(
                                 shape = railShape,
-                                baseColor = slateTheme.solidDockBg,
-                                accentColor = slateTheme.accent
+                                baseColor = slateTheme.dockBg,
+                                accentColor = slateTheme.accent,
+                                isPopupOrDock = true
                             )
                     ) {
                         NavigationRail(

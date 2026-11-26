@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.core.i18n.AppLanguage
+import com.example.model.SelectionMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -827,6 +828,7 @@ data class AppSettings(
     val textBoxBorderColorArgb: Int? = null,
     val textBoxBorderWidth: Float = 1.5f,
     val selectIsLasso: Boolean = false,
+    val selectionModeName: String = SelectionMode.BOX.name,
     // Isolated per-tool persistent color palettes (§10.1)
     val penPaletteCsv: String = "",
     val highlighterPaletteCsv: String = "",
@@ -984,6 +986,7 @@ class SettingsRepository(private val context: Context) {
         val TEXT_BOX_BORDER_SET = booleanPreferencesKey("text_box_border_set")
         val TEXT_BOX_BORDER_WIDTH = floatPreferencesKey("text_box_border_width")
         val SELECT_IS_LASSO = booleanPreferencesKey("select_is_lasso")
+        val SELECTION_MODE = stringPreferencesKey("selection_mode")
         // Isolated per-tool palettes (§10.1)
         val PEN_PALETTE_CSV = stringPreferencesKey("pen_palette_csv")
         val HIGHLIGHTER_PALETTE_CSV = stringPreferencesKey("highlighter_palette_csv")
@@ -1153,7 +1156,8 @@ class SettingsRepository(private val context: Context) {
             textBoxBgOpacity = (p[Keys.TEXT_BOX_BG_OPACITY] ?: 1.0f).coerceIn(0f, 1f),
             textBoxBorderColorArgb = if (p[Keys.TEXT_BOX_BORDER_SET] == true) p[Keys.TEXT_BOX_BORDER_COLOR] else null,
             textBoxBorderWidth = (p[Keys.TEXT_BOX_BORDER_WIDTH] ?: 1.5f).coerceIn(0.5f, 10f),
-            selectIsLasso = p[Keys.SELECT_IS_LASSO] ?: false,
+            selectIsLasso = (p[Keys.SELECTION_MODE]?.let { it == SelectionMode.LASSO.name } ?: (p[Keys.SELECT_IS_LASSO] ?: false)),
+            selectionModeName = p[Keys.SELECTION_MODE] ?: if (p[Keys.SELECT_IS_LASSO] == true) SelectionMode.LASSO.name else SelectionMode.BOX.name,
             penPaletteCsv = p[Keys.PEN_PALETTE_CSV] ?: "",
             highlighterPaletteCsv = p[Keys.HIGHLIGHTER_PALETTE_CSV] ?: "",
             laserPaletteCsv = p[Keys.LASER_PALETTE_CSV] ?: "",
@@ -1641,7 +1645,14 @@ class SettingsRepository(private val context: Context) {
         }
         it[Keys.TEXT_BOX_BORDER_WIDTH] = boxBorderWidth.coerceIn(0.5f, 10f)
     }
-    suspend fun setSelectIsLasso(isLasso: Boolean) = context.dataStore.edit { it[Keys.SELECT_IS_LASSO] = isLasso }
+    suspend fun setSelectIsLasso(isLasso: Boolean) = context.dataStore.edit {
+        it[Keys.SELECT_IS_LASSO] = isLasso
+        it[Keys.SELECTION_MODE] = if (isLasso) SelectionMode.LASSO.name else SelectionMode.BOX.name
+    }
+    suspend fun setSelectionMode(mode: SelectionMode) = context.dataStore.edit {
+        it[Keys.SELECTION_MODE] = mode.name
+        it[Keys.SELECT_IS_LASSO] = (mode == SelectionMode.LASSO)
+    }
 
     suspend fun setSpeechSpeed(speed: String) = context.dataStore.edit { it[Keys.SPEECH_SPEED] = speed }
     suspend fun setAutoUpdateEnabled(enabled: Boolean) = context.dataStore.edit { it[Keys.AUTO_UPDATE] = enabled }

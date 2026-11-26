@@ -24,20 +24,29 @@ import com.example.data.local.entity.FolderEntity
 import com.example.data.local.entity.PenPresetEntity
 import com.example.data.local.entity.StudySessionEntity
 import com.example.data.local.entity.TagEntity
+import androidx.core.graphics.ColorUtils
 import com.example.data.preferences.AppLockType
 import com.example.data.preferences.AppSettings
+import com.example.data.preferences.EditorToolOverridesCodec
+import com.example.data.preferences.IconOverridesCodec
 import com.example.data.preferences.PaletteTarget
 import com.example.data.preferences.SaveMode
 import com.example.data.preferences.SettingsRepository
 import com.example.data.preferences.SlateBgPattern
+import com.example.data.preferences.SlateBorderStyle
+import com.example.data.preferences.SlateButtonStyle
 import com.example.data.preferences.SlateCustomThemeBundle
 import com.example.data.preferences.SlateDockStyle
+import com.example.data.preferences.SlateFolderStyle
+import com.example.data.preferences.SlateIconFrameShape
 import com.example.data.preferences.SlateIconPack
 import com.example.data.preferences.SlateLauncherIconStyle
 import com.example.data.preferences.SlateSoundHapticProfile
 import com.example.data.preferences.SlateStorePack
 import com.example.data.preferences.SlateSurfaceStyle
+import com.example.data.preferences.SlateThemeHarmony
 import com.example.data.preferences.SlateToolIconStyle
+import com.example.data.preferences.SlateToolSelectionRing
 import com.example.data.preferences.SlateUiFont
 import com.example.data.preferences.StylusButtonAction
 import com.example.data.preferences.ThemeMode
@@ -45,6 +54,7 @@ import com.example.data.preferences.localizedLabel
 import com.example.ui.theme.LauncherIconManager
 import com.example.ui.theme.ThemeWallpaperHelper
 import com.example.model.CustomPageSizeSpec
+import com.example.model.HighlighterMode
 import com.example.model.NotebookCoverStyle
 import com.example.model.PageBackgroundKind
 import com.example.model.PageBackgroundSpec
@@ -52,6 +62,8 @@ import com.example.model.PageLayoutConfig
 import com.example.model.PageOrientation
 import com.example.model.PageSizeOption
 import com.example.model.PageTemplate
+import com.example.model.PenStyle
+import com.example.model.SelectionMode
 import com.example.pdf.BackupAndReminderManager
 import com.example.model.EmbeddedMetadataPayload
 import com.example.pdf.DetectedImportFormat
@@ -83,6 +95,58 @@ import java.util.UUID
 enum class SortField { NAME, DATE, SIZE }
 enum class SortOrder { ASC, DESC }
 enum class SmartFilter { NONE, THIS_WEEK, FAVORITES, LARGE_FILES, BY_TAG }
+
+data class ThemeCustomizationSnapshot(
+    val selectedPaletteId: String,
+    val themeMode: ThemeMode,
+    val highContrast: Boolean,
+    val dynamicMaterialYou: Boolean,
+    val iconPack: SlateIconPack,
+    val toolIconStyle: SlateToolIconStyle,
+    val uiFont: SlateUiFont,
+    val surfaceStyle: SlateSurfaceStyle,
+    val bgPattern: SlateBgPattern,
+    val dockStyle: SlateDockStyle,
+    val buttonStyle: SlateButtonStyle,
+    val borderStyle: SlateBorderStyle,
+    val iconFrameShape: SlateIconFrameShape,
+    val folderStyle: SlateFolderStyle,
+    val toolSelectionRing: SlateToolSelectionRing,
+    val cornerRadiusScale: Float,
+    val glassOpacity: Float,
+    val blurIntensity: Float,
+    val borderWidthScale: Float,
+    val uiScale: Float,
+    val canvasBgColorArgb: Int?,
+    val soundHapticProfile: SlateSoundHapticProfile
+) {
+    companion object {
+        fun fromSettings(s: AppSettings) = ThemeCustomizationSnapshot(
+            selectedPaletteId = s.selectedPaletteId,
+            themeMode = s.themeMode,
+            highContrast = s.highContrast,
+            dynamicMaterialYou = s.dynamicMaterialYou,
+            iconPack = s.iconPack,
+            toolIconStyle = s.toolIconStyle,
+            uiFont = s.uiFont,
+            surfaceStyle = s.surfaceStyle,
+            bgPattern = s.bgPattern,
+            dockStyle = s.dockStyle,
+            buttonStyle = s.buttonStyle,
+            borderStyle = s.borderStyle,
+            iconFrameShape = s.iconFrameShape,
+            folderStyle = s.folderStyle,
+            toolSelectionRing = s.toolSelectionRing,
+            cornerRadiusScale = s.cornerRadiusScale,
+            glassOpacity = s.glassOpacity,
+            blurIntensity = s.blurIntensity,
+            borderWidthScale = s.borderWidthScale,
+            uiScale = s.uiScale,
+            canvasBgColorArgb = s.canvasBgColorArgb,
+            soundHapticProfile = s.soundHapticProfile
+        )
+    }
+}
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as NotePdfApp
@@ -1470,6 +1534,103 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ThemeWallpaperHelper.clearWallpaper(prev)
             _statusBanner.value = activeStrings().themeWallpaperRemovedMsg
         }
+    }
+    fun applyThemeSnapshot(snapshot: ThemeCustomizationSnapshot) {
+        viewModelScope.launch {
+            settingsRepository.selectSlateTheme(snapshot.selectedPaletteId)
+            settingsRepository.setThemeMode(snapshot.themeMode)
+            settingsRepository.setHighContrast(snapshot.highContrast)
+            settingsRepository.setDynamicMaterialYou(snapshot.dynamicMaterialYou)
+            settingsRepository.setIconPack(snapshot.iconPack)
+            settingsRepository.setToolIconStyle(snapshot.toolIconStyle)
+            settingsRepository.setUiFont(snapshot.uiFont)
+            settingsRepository.setSurfaceStyle(snapshot.surfaceStyle)
+            settingsRepository.setBgPattern(snapshot.bgPattern)
+            settingsRepository.setDockStyle(snapshot.dockStyle)
+            settingsRepository.setButtonStyle(snapshot.buttonStyle)
+            settingsRepository.setBorderStyle(snapshot.borderStyle)
+            settingsRepository.setIconFrameShape(snapshot.iconFrameShape)
+            settingsRepository.setFolderStyle(snapshot.folderStyle)
+            settingsRepository.setToolSelectionRing(snapshot.toolSelectionRing)
+            settingsRepository.setCornerRadiusScale(snapshot.cornerRadiusScale)
+            settingsRepository.setGlassOpacity(snapshot.glassOpacity)
+            settingsRepository.setBlurIntensity(snapshot.blurIntensity)
+            settingsRepository.setBorderWidthScale(snapshot.borderWidthScale)
+            settingsRepository.setUiScale(snapshot.uiScale)
+            settingsRepository.setCanvasBgColorArgb(snapshot.canvasBgColorArgb)
+            settingsRepository.setSoundHapticProfile(snapshot.soundHapticProfile)
+        }
+    }
+    fun applyWallpaperExtractedColors(extracted: ThemeWallpaperHelper.WallpaperPaletteExtraction) {
+        viewModelScope.launch {
+            val cur = settings.value
+            val lightBg = SlateThemeHarmony.deriveLightBgFromDark(extracted.accent, extracted.accent)
+            val lightSurf = ColorUtils.blendARGB(lightBg, 0xFFFFFFFF.toInt(), 0.78f)
+            val darkBg = SlateThemeHarmony.deriveDarkBgFromLight(lightBg, extracted.accent)
+            val darkSurf = SlateThemeHarmony.deriveDarkSurfaceFromLight(lightSurf, darkBg, extracted.accent)
+            val bundle = SlateCustomThemeBundle(
+                id = "wallpaper-${System.currentTimeMillis()}",
+                name = "Wallpaper Aura",
+                badge = "Extracted Palette",
+                author = "Wallpaper",
+                bgBaseLight = lightBg,
+                bgBaseDark = darkBg,
+                glow1 = extracted.accent,
+                glow2 = extracted.secondary,
+                surfaceLight = lightSurf,
+                surfaceDark = darkSurf,
+                borderColor = SlateThemeHarmony.adaptBorderForMode(extracted.accent, isDark = false),
+                accentColor = extracted.accent,
+                secondaryColor = extracted.secondary,
+                iconPack = cur.iconPack,
+                toolIconStyle = cur.toolIconStyle,
+                uiFont = cur.uiFont,
+                surfaceStyle = cur.surfaceStyle,
+                bgPattern = cur.bgPattern,
+                dockStyle = cur.dockStyle,
+                buttonStyle = cur.buttonStyle,
+                borderStyle = cur.borderStyle,
+                iconFrameShape = cur.iconFrameShape,
+                folderStyle = cur.folderStyle,
+                blurIntensity = cur.blurIntensity,
+                borderWidthScale = cur.borderWidthScale,
+                iconOverrides = IconOverridesCodec.decodeRawStringMap(cur.iconOverridesJson),
+                toolSelectionRing = cur.toolSelectionRing,
+                toolIconOverrides = EditorToolOverridesCodec.decodeRawStringMap(cur.toolIconOverridesJson)
+            )
+            if (cur.dynamicMaterialYou) settingsRepository.setDynamicMaterialYou(false)
+            settingsRepository.saveCustomThemeBundle(bundle, applyNow = true)
+            _statusBanner.value = activeStrings().themeWallpaperColorsExtractedMsg
+        }
+    }
+    fun setSelectionMode(mode: SelectionMode) = viewModelScope.launch {
+        settingsRepository.setSelectionMode(mode)
+    }
+    fun setPenStyle(style: PenStyle) = viewModelScope.launch {
+        val cur = settings.value
+        settingsRepository.setDefaultPen(
+            style = style.name,
+            color = cur.defaultPenColor,
+            width = cur.defaultPenWidth,
+            opacity = cur.defaultPenOpacity
+        )
+    }
+    fun setHighlighterMode(mode: HighlighterMode) = viewModelScope.launch {
+        val cur = settings.value
+        settingsRepository.setHighlighterConfig(
+            mode = mode.name,
+            colorArgb = cur.hlColorArgb,
+            width = cur.hlWidth,
+            opacity = cur.hlOpacity,
+            waveAmplitude = cur.hlWaveAmplitude
+        )
+    }
+    fun setEraserIsPixel(isPixel: Boolean) = viewModelScope.launch {
+        val cur = settings.value
+        settingsRepository.setEraserConfig(
+            isPixel = isPixel,
+            size = cur.eraserSize
+        )
     }
     fun exportThemeBundleToUri(uri: Uri, bundle: SlateCustomThemeBundle) {
         viewModelScope.launch {

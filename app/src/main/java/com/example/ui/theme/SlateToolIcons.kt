@@ -38,7 +38,9 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.preferences.EditorToolbarIconSlot
+import com.example.model.HighlighterMode
 import com.example.model.PenStyle
+import com.example.model.ShapeKind
 import com.example.model.TextFontChoice
 import kotlin.math.PI
 import kotlin.math.cos
@@ -56,7 +58,7 @@ data class EditorToolSampleDesign(
 object EditorToolSampleCatalog {
     fun slotFor(kind: SlateToolIconKind): EditorToolbarIconSlot? = when (kind) {
         SlateToolIconKind.HAND_PAN -> EditorToolbarIconSlot.HAND_PAN
-        SlateToolIconKind.SELECT_BOX, SlateToolIconKind.SELECT_LASSO -> EditorToolbarIconSlot.SELECT
+        SlateToolIconKind.SELECT_BOX, SlateToolIconKind.SELECT_LASSO, SlateToolIconKind.SELECT_STROKE -> EditorToolbarIconSlot.SELECT
         SlateToolIconKind.PEN_BALLPOINT,
         SlateToolIconKind.PEN_HARD_TIP,
         SlateToolIconKind.PEN_FOUNTAIN,
@@ -159,6 +161,7 @@ enum class SlateToolIconKind {
     HAND_PAN,
     SELECT_BOX,
     SELECT_LASSO,
+    SELECT_STROKE,
     PEN_BALLPOINT,
     PEN_HARD_TIP,
     PEN_FOUNTAIN,
@@ -215,7 +218,9 @@ fun SlateToolSvgIcon(
     isSelected: Boolean = false,
     textFontChoice: TextFontChoice = TextFontChoice.ARIAL_SANS,
     textGlyphSize: TextUnit = 15.sp,
-    sampleIdOverride: String? = null
+    sampleIdOverride: String? = null,
+    highlighterMode: HighlighterMode = HighlighterMode.FREEHAND,
+    shapeKind: ShapeKind? = null
 ) {
     val slateTheme = LocalSlateTheme.current
     val custom = LocalThemeCustomization.current
@@ -658,6 +663,49 @@ fun SlateToolSvgIcon(
                     drawCircle(color = lassoCol, radius = 1.6f * u, center = pt(27f, 19.5f))
                 }
 
+                SlateToolIconKind.SELECT_STROKE -> {
+                    val strokeSelCol = if (isDarkSurface) Color(0xFF38BDF8) else themeAccent
+                    val strokePath = Path().apply {
+                        moveTo(px(8f), py(32.5f))
+                        cubicTo(px(13.5f), py(18f), px(23f), py(40f), px(29.5f), py(22.5f))
+                        quadraticTo(px(33.5f), py(13f), px(40f), py(15.5f))
+                    }
+                    // Selection glow + flowing stroke wave
+                    drawPath(
+                        strokePath,
+                        color = strokeSelCol.copy(alpha = 0.24f),
+                        style = Stroke(sw(7.2f), cap = StrokeCap.Round)
+                    )
+                    drawPath(
+                        strokePath,
+                        color = strokeSelCol,
+                        style = Stroke(
+                            sw(2.8f),
+                            cap = StrokeCap.Round,
+                            pathEffect = if (resolvedSampleId == "sel_marquee") {
+                                PathEffect.dashPathEffect(floatArrayOf(4.2f * u, 2.8f * u))
+                            } else null
+                        )
+                    )
+                    // Crosshair stroke slash / selector cursor accent
+                    drawLine(
+                        color = slateTheme.secondary,
+                        start = pt(17.5f, 10f),
+                        end = pt(31.5f, 38.5f),
+                        strokeWidth = sw(2.1f),
+                        cap = StrokeCap.Round
+                    )
+                    if (resolvedSampleId == "sel_magic_spark") {
+                        val spark = poly(::px, ::py, 36.5f to 27f, 38f to 31.2f, 42f to 32.5f, 38f to 33.8f, 36.5f to 38f, 35f to 33.8f, 31f to 32.5f, 35f to 31.2f)
+                        drawPath(spark, slateTheme.secondary)
+                    } else {
+                        drawCircle(barrelLight, radius = 3.0f * u, center = pt(8f, 32.5f))
+                        drawCircle(strokeSelCol, radius = 3.0f * u, center = pt(8f, 32.5f), style = Stroke(sw(1.8f)))
+                        drawCircle(barrelLight, radius = 3.0f * u, center = pt(40f, 15.5f))
+                        drawCircle(strokeSelCol, radius = 3.0f * u, center = pt(40f, 15.5f), style = Stroke(sw(1.8f)))
+                    }
+                }
+
                 SlateToolIconKind.PEN_BALLPOINT -> {
                     // Sleek retractable click pen with chrome clip, colored grip, silver cone & rolling ball tip
                     val inkTrail = Path().apply {
@@ -665,26 +713,30 @@ fun SlateToolSvgIcon(
                         quadraticTo(px(10.5f), py(41.2f), px(15.5f), py(39.0f))
                     }
                     drawPath(inkTrail, inkColor.copy(alpha = 0.85f), style = Stroke(sw(2.0f), cap = StrokeCap.Round))
+                    val ringCol = if (resolvedSampleId == "pen_grip_banded") Color(0xFFF59E0B) else metallicSilver
                     rotate(42f, pivot = pt(24f, 24f)) {
-                        // Top click plunger
-                        drawRoundRect(metallicSilver, pt(21.5f, 6.2f), Size(5.0f * u, 3.8f * u), CornerRadius(1.4f * u, 1.4f * u))
+                        drawRoundRect(ringCol, pt(21.5f, 6.2f), Size(5.0f * u, 3.8f * u), CornerRadius(1.4f * u, 1.4f * u))
                         drawRoundRect(outline, pt(21.5f, 6.2f), Size(5.0f * u, 3.8f * u), CornerRadius(1.4f * u, 1.4f * u), style = Stroke(sw(1.4f)))
-                        // Chrome side pocket clip
-                        val clip = Path().apply {
-                            moveTo(px(29.0f), py(11.6f))
-                            lineTo(px(32.5f), py(12.6f))
-                            lineTo(px(32.5f), py(22.4f))
+                        if (resolvedSampleId != "pen_minimal_needle") {
+                            val clip = Path().apply {
+                                moveTo(px(29.0f), py(11.6f))
+                                lineTo(px(32.5f), py(12.6f))
+                                lineTo(px(32.5f), py(22.4f))
+                            }
+                            drawPath(clip, ringCol, style = Stroke(sw(2.3f), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                            drawPath(clip, outline, style = Stroke(sw(1.3f), cap = StrokeCap.Round, join = StrokeJoin.Round))
                         }
-                        drawPath(clip, metallicSilver, style = Stroke(sw(2.3f), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                        drawPath(clip, outline, style = Stroke(sw(1.3f), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                        // Upper pearl barrel + lower active-ink grip collar
                         drawRoundRect(barrelLight, pt(19.0f, 10.0f), Size(10.0f * u, 19.6f * u), CornerRadius(2.4f * u, 2.4f * u))
                         drawRect(inkColor, pt(19.0f, 21.4f), Size(10.0f * u, 8.2f * u))
+                        if (resolvedSampleId == "pen_grip_banded") {
+                            drawRect(Color(0xFFF59E0B), pt(18.5f, 20.0f), Size(11.0f * u, 2.2f * u))
+                        } else if (resolvedSampleId == "pen_hex_architect") {
+                            drawLine(outline.copy(alpha = 0.4f), pt(24f, 10.4f), pt(24f, 29.2f), strokeWidth = sw(1.1f))
+                        }
                         drawRoundRect(outline, pt(19.0f, 10.0f), Size(10.0f * u, 19.6f * u), CornerRadius(2.4f * u, 2.4f * u), style = Stroke(sw(1.6f)))
                         drawLine(outline, pt(19.2f, 21.4f), pt(28.8f, 21.4f), strokeWidth = sw(1.2f))
-                        // Conical steel nose + distinct rolling ball tip
                         val cone = poly(::px, ::py, 19.4f to 29.6f, 28.6f to 29.6f, 25.3f to 37.6f, 22.7f to 37.6f)
-                        drawPath(cone, metallicSilver)
+                        drawPath(cone, ringCol)
                         drawPath(cone, outline, style = Stroke(sw(1.6f), join = StrokeJoin.Round))
                         drawCircle(inkColor, radius = 2.1f * u, center = pt(24f, 39.6f))
                         drawCircle(outline, radius = 2.1f * u, center = pt(24f, 39.6f), style = Stroke(sw(1.2f)))
@@ -695,17 +747,19 @@ fun SlateToolSvgIcon(
                     // Technical architectural fineliner: caliber ring barrel, chrome sleeve & needle-point metal pipe
                     drawLine(inkColor.copy(alpha = 0.90f), pt(7.0f, 39.8f), pt(15.2f, 39.8f), strokeWidth = sw(2.0f), cap = StrokeCap.Round)
                     drawCircle(inkColor, radius = 1.6f * u, center = pt(7.0f, 39.8f))
+                    val trim = if (resolvedSampleId == "pen_grip_banded") Color(0xFFF59E0B) else metallicSilver
                     rotate(42f, pivot = pt(24f, 24f)) {
-                        // Flat technical cap
                         drawRoundRect(inkColor, pt(19.2f, 6.4f), Size(9.6f * u, 4.4f * u), CornerRadius(1.2f * u, 1.2f * u))
                         drawRoundRect(outline, pt(19.2f, 6.4f), Size(9.6f * u, 4.4f * u), CornerRadius(1.2f * u, 1.2f * u), style = Stroke(sw(1.5f)))
-                        // Drafting barrel with center caliber band
                         drawRect(barrelLight, pt(19.2f, 10.8f), Size(9.6f * u, 16.0f * u))
-                        drawRect(inkColor, pt(19.2f, 16.4f), Size(9.6f * u, 4.2f * u))
+                        drawRect(if (resolvedSampleId == "pen_grip_banded") Color(0xFFF59E0B) else inkColor, pt(19.2f, 16.4f), Size(9.6f * u, 4.2f * u))
+                        if (resolvedSampleId == "pen_hex_architect") {
+                            drawLine(outline.copy(alpha = 0.45f), pt(22.4f, 10.8f), pt(22.4f, 26.8f), strokeWidth = sw(1.0f))
+                            drawLine(outline.copy(alpha = 0.45f), pt(25.6f, 10.8f), pt(25.6f, 26.8f), strokeWidth = sw(1.0f))
+                        }
                         drawRect(outline, pt(19.2f, 10.8f), Size(9.6f * u, 16.0f * u), style = Stroke(sw(1.6f)))
-                        // Stepped chrome collar + tubular needle pipe + rigid micro point
                         val collar = poly(::px, ::py, 19.6f to 26.8f, 28.4f to 26.8f, 26.6f to 31.8f, 21.4f to 31.8f)
-                        drawPath(collar, metallicSilver)
+                        drawPath(collar, trim)
                         drawPath(collar, outline, style = Stroke(sw(1.5f), join = StrokeJoin.Round))
                         drawRect(metallicSilver, pt(22.5f, 31.8f), Size(3.0f * u, 5.2f * u))
                         drawRect(outline, pt(22.5f, 31.8f), Size(3.0f * u, 5.2f * u), style = Stroke(sw(1.3f)))
@@ -910,61 +964,107 @@ fun SlateToolSvgIcon(
                 }
 
                 SlateToolIconKind.HIGHLIGHTER -> {
-                    when (resolvedSampleId) {
-                        "hl_broad_wave" -> {
+                    // Render active HighlighterMode pattern clearly along the bottom so sub-tool changes show in toolbar
+                    when (highlighterMode) {
+                        HighlighterMode.FREEHAND -> {
+                            when (resolvedSampleId) {
+                                "hl_broad_wave" -> {
+                                    val wv = Path().apply {
+                                        moveTo(px(7f), py(38.5f))
+                                        cubicTo(px(14f), py(33.5f), px(22f), py(42.5f), px(30f), py(37f))
+                                        quadraticTo(px(35.5f), py(34f), px(40.5f), py(38f))
+                                    }
+                                    drawPath(wv, inkColor.copy(alpha = 0.56f), style = Stroke(sw(6.0f), cap = StrokeCap.Round))
+                                }
+                                "hl_dual_cap" -> {
+                                    drawRoundRect(inkColor.copy(alpha = 0.45f), pt(8f, 33f), Size(32f * u, 4.2f * u), CornerRadius(2f * u, 2f * u))
+                                    drawRoundRect(inkColor.copy(alpha = 0.72f), pt(8f, 38.5f), Size(25f * u, 4.2f * u), CornerRadius(2f * u, 2f * u))
+                                }
+                                "hl_slim_neon" -> {
+                                    drawRoundRect(inkColor.copy(alpha = 0.30f), pt(6.5f, 34.5f), Size(35f * u, 8.8f * u), CornerRadius(4.4f * u, 4.4f * u))
+                                    drawRoundRect(inkColor.copy(alpha = 0.85f), pt(9f, 37f), Size(30f * u, 3.8f * u), CornerRadius(2f * u, 2f * u))
+                                }
+                                else -> {
+                                    drawRoundRect(
+                                        color = inkColor.copy(alpha = 0.62f),
+                                        topLeft = pt(7.5f, 35.8f),
+                                        size = Size(33f * u, 6.4f * u),
+                                        cornerRadius = CornerRadius(3f * u, 3f * u)
+                                    )
+                                }
+                            }
+                        }
+                        HighlighterMode.STRAIGHT -> {
+                            drawRoundRect(inkColor.copy(alpha = 0.65f), pt(7.5f, 36.2f), Size(33f * u, 5.0f * u), CornerRadius(2.5f * u, 2.5f * u))
+                            drawCircle(outline, radius = 2.1f * u, center = pt(7.5f, 38.7f))
+                            drawCircle(outline, radius = 2.1f * u, center = pt(40.5f, 38.7f))
+                        }
+                        HighlighterMode.TEXT_HIGHLIGHT -> {
+                            drawRoundRect(inkColor.copy(alpha = 0.55f), pt(8f, 34.2f), Size(32f * u, 8.2f * u), CornerRadius(2.5f * u, 2.5f * u))
+                            drawLine(outline, pt(11f, 38.3f), pt(24f, 38.3f), strokeWidth = sw(2.1f), cap = StrokeCap.Round)
+                            drawLine(outline, pt(27f, 38.3f), pt(37f, 38.3f), strokeWidth = sw(2.1f), cap = StrokeCap.Round)
+                        }
+                        HighlighterMode.UNDERLINE -> {
+                            drawLine(outline.copy(alpha = 0.55f), pt(11f, 34.5f), pt(37f, 34.5f), strokeWidth = sw(1.8f), cap = StrokeCap.Round)
+                            drawLine(inkColor, pt(8f, 39.8f), pt(40f, 39.8f), strokeWidth = sw(3.4f), cap = StrokeCap.Round)
+                        }
+                        HighlighterMode.STRIKEOUT -> {
+                            drawLine(outline.copy(alpha = 0.48f), pt(10f, 37.8f), pt(38f, 37.8f), strokeWidth = sw(2.0f), cap = StrokeCap.Round)
+                            drawLine(inkColor, pt(7f, 37.8f), pt(41f, 37.8f), strokeWidth = sw(3.6f), cap = StrokeCap.Round)
+                        }
+                        HighlighterMode.SQUIGGLY -> {
+                            val zz = Path().apply {
+                                moveTo(px(7.5f), py(40f))
+                                lineTo(px(13f), py(35f))
+                                lineTo(px(18.5f), py(40f))
+                                lineTo(px(24f), py(35f))
+                                lineTo(px(29.5f), py(40f))
+                                lineTo(px(35f), py(35f))
+                                lineTo(px(40.5f), py(40f))
+                            }
+                            drawPath(zz, inkColor, style = Stroke(sw(2.8f), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        }
+                        HighlighterMode.WAVE_UNDERLINE -> {
                             val wv = Path().apply {
-                                moveTo(px(7f), py(38.5f))
-                                cubicTo(px(14f), py(33.5f), px(22f), py(42.5f), px(30f), py(37f))
-                                quadraticTo(px(35.5f), py(34f), px(40.5f), py(38f))
+                                moveTo(px(7.5f), py(38f))
+                                cubicTo(px(13.5f), py(32.5f), px(19.5f), py(43.5f), px(25.5f), py(38f))
+                                cubicTo(px(31.5f), py(32.5f), px(36.5f), py(42.5f), px(40.5f), py(37f))
                             }
-                            drawPath(wv, inkColor.copy(alpha = 0.56f), style = Stroke(sw(6.0f), cap = StrokeCap.Round))
-                            rotate(40f, pivot = pt(24f, 20f)) {
-                                drawRoundRect(inkColor.copy(alpha = 0.25f), pt(16.5f, 6f), Size(15f * u, 19f * u), CornerRadius(4f * u, 4f * u))
-                                drawRoundRect(outline, pt(16.5f, 6f), Size(15f * u, 19f * u), CornerRadius(4f * u, 4f * u), style = Stroke(sw(1.9f)))
-                                drawRect(inkColor, pt(16.5f, 11f), Size(15f * u, 5f * u))
-                                val chisel = poly(::px, ::py, 19.2f to 25f, 28.8f to 25f, 28f to 35f, 20f to 31.5f)
-                                drawPath(chisel, inkColor)
-                                drawPath(chisel, outline, style = Stroke(sw(1.6f)))
-                            }
+                            drawPath(wv, inkColor, style = Stroke(sw(3.2f), cap = StrokeCap.Round))
                         }
-                        "hl_dual_cap" -> {
-                            drawRoundRect(inkColor.copy(alpha = 0.45f), pt(8f, 33f), Size(32f * u, 4.2f * u), CornerRadius(2f * u, 2f * u))
-                            drawRoundRect(inkColor.copy(alpha = 0.72f), pt(8f, 38.5f), Size(25f * u, 4.2f * u), CornerRadius(2f * u, 2f * u))
-                            rotate(42f, pivot = pt(24f, 19.5f)) {
-                                drawRoundRect(barrelLight, pt(17f, 6f), Size(14f * u, 18f * u), CornerRadius(3f * u, 3f * u))
-                                drawRoundRect(inkColor, pt(17f, 6f), Size(14f * u, 6.2f * u), CornerRadius(2.4f * u, 2.4f * u))
-                                drawRoundRect(outline, pt(17f, 6f), Size(14f * u, 18f * u), CornerRadius(3f * u, 3f * u), style = Stroke(sw(1.7f)))
-                                val chisel = poly(::px, ::py, 19f to 24f, 29f to 24f, 28.2f to 34f, 19.8f to 30.8f)
-                                drawPath(chisel, inkColor)
-                                drawPath(chisel, outline, style = Stroke(sw(1.6f)))
-                            }
+                    }
+                    // Draw highlighter body respecting resolvedSampleId
+                    when (resolvedSampleId) {
+                        "hl_broad_wave" -> rotate(40f, pivot = pt(24f, 20f)) {
+                            drawRoundRect(inkColor.copy(alpha = 0.25f), pt(16.5f, 6f), Size(15f * u, 19f * u), CornerRadius(4f * u, 4f * u))
+                            drawRoundRect(outline, pt(16.5f, 6f), Size(15f * u, 19f * u), CornerRadius(4f * u, 4f * u), style = Stroke(sw(1.9f)))
+                            drawRect(inkColor, pt(16.5f, 11f), Size(15f * u, 5f * u))
+                            val chisel = poly(::px, ::py, 19.2f to 25f, 28.8f to 25f, 28f to 35f, 20f to 31.5f)
+                            drawPath(chisel, inkColor)
+                            drawPath(chisel, outline, style = Stroke(sw(1.6f)))
                         }
-                        "hl_slim_neon" -> {
-                            drawRoundRect(inkColor.copy(alpha = 0.30f), pt(6.5f, 34.5f), Size(35f * u, 8.8f * u), CornerRadius(4.4f * u, 4.4f * u))
-                            drawRoundRect(inkColor.copy(alpha = 0.85f), pt(9f, 37f), Size(30f * u, 3.8f * u), CornerRadius(2f * u, 2f * u))
-                            rotate(42f, pivot = pt(24f, 20f)) {
-                                drawRoundRect(barrelLight, pt(19.5f, 6f), Size(9f * u, 20f * u), CornerRadius(4.5f * u, 4.5f * u))
-                                drawRoundRect(outline, pt(19.5f, 6f), Size(9f * u, 20f * u), CornerRadius(4.5f * u, 4.5f * u), style = Stroke(sw(1.8f)))
-                                val tip = poly(::px, ::py, 20.5f to 26f, 27.5f to 26f, 27f to 35f, 21f to 32f)
-                                drawPath(tip, inkColor)
-                                drawPath(tip, outline, style = Stroke(sw(1.5f)))
-                            }
+                        "hl_dual_cap" -> rotate(42f, pivot = pt(24f, 19.5f)) {
+                            drawRoundRect(barrelLight, pt(17f, 6f), Size(14f * u, 18f * u), CornerRadius(3f * u, 3f * u))
+                            drawRoundRect(inkColor, pt(17f, 6f), Size(14f * u, 6.2f * u), CornerRadius(2.4f * u, 2.4f * u))
+                            drawRoundRect(outline, pt(17f, 6f), Size(14f * u, 18f * u), CornerRadius(3f * u, 3f * u), style = Stroke(sw(1.7f)))
+                            val chisel = poly(::px, ::py, 19f to 24f, 29f to 24f, 28.2f to 34f, 19.8f to 30.8f)
+                            drawPath(chisel, inkColor)
+                            drawPath(chisel, outline, style = Stroke(sw(1.6f)))
                         }
-                        else -> {
-                            drawRoundRect(
-                                color = inkColor.copy(alpha = 0.62f),
-                                topLeft = pt(7.5f, 35.8f),
-                                size = Size(33f * u, 6.4f * u),
-                                cornerRadius = CornerRadius(3f * u, 3f * u)
-                            )
-                            rotate(42f, pivot = pt(24f, 20.2f)) {
-                                drawRoundRect(barrelMid, pt(17.5f, 6.2f), Size(13f * u, 18.5f * u), CornerRadius(3.2f * u, 3.2f * u))
-                                drawRoundRect(inkColor.copy(alpha = 0.35f), pt(17.5f, 6.2f), Size(13f * u, 5.2f * u), CornerRadius(2.4f * u, 2.4f * u))
-                                drawRoundRect(outline, pt(17.5f, 6.2f), Size(13f * u, 18.5f * u), CornerRadius(3.2f * u, 3.2f * u), style = Stroke(sw(1.8f)))
-                                val chisel = poly(::px, ::py, 19.2f to 24.7f, 28.8f to 24.7f, 28.0f to 35.2f, 20.0f to 31.8f)
-                                drawPath(chisel, inkColor)
-                                drawPath(chisel, outline, style = Stroke(sw(1.7f), join = StrokeJoin.Round))
-                            }
+                        "hl_slim_neon" -> rotate(42f, pivot = pt(24f, 20f)) {
+                            drawRoundRect(barrelLight, pt(19.5f, 6f), Size(9f * u, 20f * u), CornerRadius(4.5f * u, 4.5f * u))
+                            drawRoundRect(outline, pt(19.5f, 6f), Size(9f * u, 20f * u), CornerRadius(4.5f * u, 4.5f * u), style = Stroke(sw(1.8f)))
+                            val tip = poly(::px, ::py, 20.5f to 26f, 27.5f to 26f, 27f to 35f, 21f to 32f)
+                            drawPath(tip, inkColor)
+                            drawPath(tip, outline, style = Stroke(sw(1.5f)))
+                        }
+                        else -> rotate(42f, pivot = pt(24f, 20.2f)) {
+                            drawRoundRect(barrelMid, pt(17.5f, 6.2f), Size(13f * u, 18.5f * u), CornerRadius(3.2f * u, 3.2f * u))
+                            drawRoundRect(inkColor.copy(alpha = 0.35f), pt(17.5f, 6.2f), Size(13f * u, 5.2f * u), CornerRadius(2.4f * u, 2.4f * u))
+                            drawRoundRect(outline, pt(17.5f, 6.2f), Size(13f * u, 18.5f * u), CornerRadius(3.2f * u, 3.2f * u), style = Stroke(sw(1.8f)))
+                            val chisel = poly(::px, ::py, 19.2f to 24.7f, 28.8f to 24.7f, 28.0f to 35.2f, 20.0f to 31.8f)
+                            drawPath(chisel, inkColor)
+                            drawPath(chisel, outline, style = Stroke(sw(1.7f), join = StrokeJoin.Round))
                         }
                     }
                 }
@@ -1097,51 +1197,194 @@ fun SlateToolSvgIcon(
                     val blue = if (dynamicColor == Color.Unspecified) themeAccent else dynamicColor
                     val teal = slateTheme.secondary
                     val amber = Color(0xFFF59E0B)
-                    when (resolvedSampleId) {
-                        "shp_nested_geo" -> {
-                            val hex = Path().apply {
-                                for (i in 0 until 6) {
-                                    val ang = (i * 60.0 - 90.0) * PI / 180.0
-                                    val hx = 22f + 13f * cos(ang).toFloat()
-                                    val hy = 25f + 13f * sin(ang).toFloat()
-                                    if (i == 0) moveTo(px(hx), py(hy)) else lineTo(px(hx), py(hy))
+                    if (shapeKind != null) {
+                        val sCol = blue
+                        val fillCol = sCol.copy(alpha = 0.22f)
+                        when (shapeKind) {
+                            ShapeKind.LINE -> {
+                                drawLine(sCol, pt(9f, 38f), pt(39f, 10f), strokeWidth = sw(3.0f), cap = StrokeCap.Round)
+                                drawCircle(sCol, radius = 2.6f * u, center = pt(9f, 38f))
+                                drawCircle(sCol, radius = 2.6f * u, center = pt(39f, 10f))
+                            }
+                            ShapeKind.ARROW -> {
+                                drawLine(sCol, pt(9f, 38f), pt(36f, 13f), strokeWidth = sw(2.8f), cap = StrokeCap.Round)
+                                val head = poly(::px, ::py, 39f to 10f, 35.5f to 22f, 27f to 13.5f)
+                                drawPath(head, sCol)
+                            }
+                            ShapeKind.DOUBLE_ARROW -> {
+                                drawLine(sCol, pt(13f, 34f), pt(35f, 14f), strokeWidth = sw(2.6f), cap = StrokeCap.Round)
+                                drawPath(poly(::px, ::py, 39f to 10f, 35.5f to 20f, 29f to 13.5f), sCol)
+                                drawPath(poly(::px, ::py, 9f to 38f, 19f to 34.5f, 12.5f to 28f), sCol)
+                            }
+                            ShapeKind.CURVED_LINE -> {
+                                val curve = Path().apply {
+                                    moveTo(px(8f), py(36f))
+                                    cubicTo(px(16f), py(8f), px(32f), py(40f), px(40f), py(12f))
                                 }
-                                close()
+                                drawPath(curve, sCol, style = Stroke(sw(2.8f), cap = StrokeCap.Round))
                             }
-                            drawPath(hex, blue.copy(alpha = 0.20f))
-                            drawPath(hex, blue, style = Stroke(sw(2.5f), join = StrokeJoin.Round))
-                            drawCircle(teal.copy(alpha = 0.26f), radius = 8.5f * u, center = pt(32f, 16f))
-                            drawCircle(teal, radius = 8.5f * u, center = pt(32f, 16f), style = Stroke(sw(2.3f)))
-                        }
-                        "shp_ruler_angle" -> {
-                            val tri = poly(::px, ::py, 9f to 38f, 9f to 10f, 38f to 38f)
-                            drawPath(tri, blue.copy(alpha = 0.20f))
-                            drawPath(tri, blue, style = Stroke(sw(2.5f), join = StrokeJoin.Round))
-                            val cut = poly(::px, ::py, 15f to 32f, 15f to 22f, 25f to 32f)
-                            drawPath(cut, barrelLight)
-                            drawPath(cut, outline, style = Stroke(sw(1.6f), join = StrokeJoin.Round))
-                            drawCircle(amber, radius = 6.2f * u, center = pt(33f, 15.5f), style = Stroke(sw(2.4f)))
-                        }
-                        "shp_3d_cube" -> {
-                            val topFace = poly(::px, ::py, 24f to 8f, 38f to 16f, 24f to 24f, 10f to 16f)
-                            val leftFace = poly(::px, ::py, 10f to 16f, 24f to 24f, 24f to 40f, 10f to 32f)
-                            val rightFace = poly(::px, ::py, 24f to 24f, 38f to 16f, 38f to 32f, 24f to 40f)
-                            drawPath(topFace, blue.copy(alpha = 0.36f))
-                            drawPath(leftFace, teal.copy(alpha = 0.28f))
-                            drawPath(rightFace, blue.copy(alpha = 0.16f))
-                            listOf(topFace, leftFace, rightFace).forEach {
-                                drawPath(it, blue, style = Stroke(sw(2.2f), join = StrokeJoin.Round))
+                            ShapeKind.CIRCLE, ShapeKind.OVAL -> {
+                                drawRoundRect(
+                                    fillCol,
+                                    pt(8f, if (shapeKind == ShapeKind.OVAL) 13f else 9f),
+                                    Size(32f * u, (if (shapeKind == ShapeKind.OVAL) 22f else 30f) * u),
+                                    CornerRadius(16f * u, 16f * u)
+                                )
+                                drawRoundRect(
+                                    sCol,
+                                    pt(8f, if (shapeKind == ShapeKind.OVAL) 13f else 9f),
+                                    Size(32f * u, (if (shapeKind == ShapeKind.OVAL) 22f else 30f) * u),
+                                    CornerRadius(16f * u, 16f * u),
+                                    style = Stroke(sw(2.7f))
+                                )
+                            }
+                            ShapeKind.RECTANGLE, ShapeKind.ROUNDED_RECT -> {
+                                val cr = if (shapeKind == ShapeKind.ROUNDED_RECT) 8f * u else 2.2f * u
+                                drawRoundRect(fillCol, pt(9f, 12f), Size(30f * u, 24f * u), CornerRadius(cr, cr))
+                                drawRoundRect(sCol, pt(9f, 12f), Size(30f * u, 24f * u), CornerRadius(cr, cr), style = Stroke(sw(2.7f)))
+                            }
+                            ShapeKind.SQUARE, ShapeKind.ROUNDED_SQUARE -> {
+                                val cr = if (shapeKind == ShapeKind.ROUNDED_SQUARE) 8f * u else 2.2f * u
+                                drawRoundRect(fillCol, pt(10f, 10f), Size(28f * u, 28f * u), CornerRadius(cr, cr))
+                                drawRoundRect(sCol, pt(10f, 10f), Size(28f * u, 28f * u), CornerRadius(cr, cr), style = Stroke(sw(2.7f)))
+                            }
+                            ShapeKind.TRIANGLE, ShapeKind.RIGHT_TRIANGLE -> {
+                                val tri = if (shapeKind == ShapeKind.RIGHT_TRIANGLE) {
+                                    poly(::px, ::py, 10f to 38f, 10f to 10f, 38f to 38f)
+                                } else {
+                                    poly(::px, ::py, 24f to 9f, 39f to 38f, 9f to 38f)
+                                }
+                                drawPath(tri, fillCol)
+                                drawPath(tri, sCol, style = Stroke(sw(2.7f), join = StrokeJoin.Round))
+                            }
+                            ShapeKind.PARALLELOGRAM -> {
+                                val p = poly(::px, ::py, 15f to 13f, 40f to 13f, 33f to 35f, 8f to 35f)
+                                drawPath(p, fillCol)
+                                drawPath(p, sCol, style = Stroke(sw(2.6f), join = StrokeJoin.Round))
+                            }
+                            ShapeKind.TRAPEZOID -> {
+                                val t = poly(::px, ::py, 15f to 13f, 33f to 13f, 40f to 35f, 8f to 35f)
+                                drawPath(t, fillCol)
+                                drawPath(t, sCol, style = Stroke(sw(2.6f), join = StrokeJoin.Round))
+                            }
+                            ShapeKind.DIAMOND, ShapeKind.RHOMBUS -> {
+                                val d = poly(::px, ::py, 24f to 7f, 40f to 24f, 24f to 41f, 8f to 24f)
+                                drawPath(d, fillCol)
+                                drawPath(d, sCol, style = Stroke(sw(2.6f), join = StrokeJoin.Round))
+                            }
+                            ShapeKind.PENTAGON, ShapeKind.HEXAGON, ShapeKind.OCTAGON -> {
+                                val sides = when (shapeKind) {
+                                    ShapeKind.PENTAGON -> 5
+                                    ShapeKind.HEXAGON -> 6
+                                    else -> 8
+                                }
+                                val gp = Path().apply {
+                                    for (i in 0 until sides) {
+                                        val ang = (i * (360.0 / sides) - 90.0) * PI / 180.0
+                                        val hx = 24f + 15f * cos(ang).toFloat()
+                                        val hy = 24f + 15f * sin(ang).toFloat()
+                                        if (i == 0) moveTo(px(hx), py(hy)) else lineTo(px(hx), py(hy))
+                                    }
+                                    close()
+                                }
+                                drawPath(gp, fillCol)
+                                drawPath(gp, sCol, style = Stroke(sw(2.6f), join = StrokeJoin.Round))
+                            }
+                            ShapeKind.STAR -> {
+                                val star = poly(
+                                    ::px, ::py,
+                                    24f to 7.5f, 28.4f to 17.5f, 39.5f to 18.8f, 31.2f to 26.2f, 33.4f to 37.5f,
+                                    24f to 31.8f, 14.6f to 37.5f, 16.8f to 26.2f, 8.5f to 18.8f, 19.6f to 17.5f
+                                )
+                                drawPath(star, fillCol)
+                                drawPath(star, sCol, style = Stroke(sw(2.4f), join = StrokeJoin.Round))
+                            }
+                            ShapeKind.HEART -> {
+                                val hp = Path().apply {
+                                    moveTo(px(24f), py(39f))
+                                    cubicTo(px(8f), py(29f), px(8f), py(12f), px(17.5f), py(11f))
+                                    cubicTo(px(22f), py(10.5f), px(24f), py(15f), px(24f), py(16.5f))
+                                    cubicTo(px(24f), py(15f), px(26f), py(10.5f), px(30.5f), py(11f))
+                                    cubicTo(px(40f), py(12f), px(40f), py(29f), px(24f), py(39f))
+                                    close()
+                                }
+                                drawPath(hp, fillCol)
+                                drawPath(hp, sCol, style = Stroke(sw(2.4f), join = StrokeJoin.Round))
+                            }
+                            ShapeKind.CALLOUT -> {
+                                val cb = poly(::px, ::py, 9f to 10f, 39f to 10f, 39f to 31f, 23f to 31f, 15f to 39f, 16f to 31f, 9f to 31f)
+                                drawPath(cb, fillCol)
+                                drawPath(cb, sCol, style = Stroke(sw(2.5f), join = StrokeJoin.Round))
+                            }
+                            ShapeKind.BRACKET -> {
+                                val bp = Path().apply {
+                                    moveTo(px(28f), py(9f))
+                                    lineTo(px(18f), py(9f))
+                                    lineTo(px(18f), py(39f))
+                                    lineTo(px(28f), py(39f))
+                                }
+                                drawPath(bp, sCol, style = Stroke(sw(2.8f), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                            }
+                            ShapeKind.CHECKMARK -> {
+                                val ck = Path().apply {
+                                    moveTo(px(10f), py(25f))
+                                    lineTo(px(20f), py(35f))
+                                    lineTo(px(38f), py(13f))
+                                }
+                                drawPath(ck, sCol, style = Stroke(sw(3.0f), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                            }
+                            ShapeKind.CROSS -> {
+                                drawLine(sCol, pt(12f, 12f), pt(36f, 36f), strokeWidth = sw(3.0f), cap = StrokeCap.Round)
+                                drawLine(sCol, pt(36f, 12f), pt(12f, 36f), strokeWidth = sw(3.0f), cap = StrokeCap.Round)
                             }
                         }
-                        else -> {
-                            drawCircle(blue.copy(alpha = 0.22f), radius = 9.5f * u, center = pt(31f, 17f))
-                            drawCircle(blue, radius = 9.5f * u, center = pt(31f, 17f), style = Stroke(sw(2.5f)))
-                            drawRoundRect(teal.copy(alpha = 0.24f), pt(8.5f, 21f), Size(16.5f * u, 16.5f * u), CornerRadius(2.4f * u, 2.4f * u))
-                            drawRoundRect(teal, pt(8.5f, 21f), Size(16.5f * u, 16.5f * u), CornerRadius(2.4f * u, 2.4f * u), style = Stroke(sw(2.5f)))
-                            val tri = poly(::px, ::py, 30.5f to 22f, 40f to 39.5f, 21f to 39.5f)
-                            drawPath(tri, barrelLight)
-                            drawPath(tri, amber.copy(alpha = 0.30f))
-                            drawPath(tri, amber, style = Stroke(sw(2.5f), join = StrokeJoin.Round))
+                    } else {
+                        when (resolvedSampleId) {
+                            "shp_nested_geo" -> {
+                                val hex = Path().apply {
+                                    for (i in 0 until 6) {
+                                        val ang = (i * 60.0 - 90.0) * PI / 180.0
+                                        val hx = 22f + 13f * cos(ang).toFloat()
+                                        val hy = 25f + 13f * sin(ang).toFloat()
+                                        if (i == 0) moveTo(px(hx), py(hy)) else lineTo(px(hx), py(hy))
+                                    }
+                                    close()
+                                }
+                                drawPath(hex, blue.copy(alpha = 0.20f))
+                                drawPath(hex, blue, style = Stroke(sw(2.5f), join = StrokeJoin.Round))
+                                drawCircle(teal.copy(alpha = 0.26f), radius = 8.5f * u, center = pt(32f, 16f))
+                                drawCircle(teal, radius = 8.5f * u, center = pt(32f, 16f), style = Stroke(sw(2.3f)))
+                            }
+                            "shp_ruler_angle" -> {
+                                val tri = poly(::px, ::py, 9f to 38f, 9f to 10f, 38f to 38f)
+                                drawPath(tri, blue.copy(alpha = 0.20f))
+                                drawPath(tri, blue, style = Stroke(sw(2.5f), join = StrokeJoin.Round))
+                                val cut = poly(::px, ::py, 15f to 32f, 15f to 22f, 25f to 32f)
+                                drawPath(cut, barrelLight)
+                                drawPath(cut, outline, style = Stroke(sw(1.6f), join = StrokeJoin.Round))
+                                drawCircle(amber, radius = 6.2f * u, center = pt(33f, 15.5f), style = Stroke(sw(2.4f)))
+                            }
+                            "shp_3d_cube" -> {
+                                val topFace = poly(::px, ::py, 24f to 8f, 38f to 16f, 24f to 24f, 10f to 16f)
+                                val leftFace = poly(::px, ::py, 10f to 16f, 24f to 24f, 24f to 40f, 10f to 32f)
+                                val rightFace = poly(::px, ::py, 24f to 24f, 38f to 16f, 38f to 32f, 24f to 40f)
+                                drawPath(topFace, blue.copy(alpha = 0.36f))
+                                drawPath(leftFace, teal.copy(alpha = 0.28f))
+                                drawPath(rightFace, blue.copy(alpha = 0.16f))
+                                listOf(topFace, leftFace, rightFace).forEach {
+                                    drawPath(it, blue, style = Stroke(sw(2.2f), join = StrokeJoin.Round))
+                                }
+                            }
+                            else -> {
+                                drawCircle(blue.copy(alpha = 0.22f), radius = 9.5f * u, center = pt(31f, 17f))
+                                drawCircle(blue, radius = 9.5f * u, center = pt(31f, 17f), style = Stroke(sw(2.5f)))
+                                drawRoundRect(teal.copy(alpha = 0.24f), pt(8.5f, 21f), Size(16.5f * u, 16.5f * u), CornerRadius(2.4f * u, 2.4f * u))
+                                drawRoundRect(teal, pt(8.5f, 21f), Size(16.5f * u, 16.5f * u), CornerRadius(2.4f * u, 2.4f * u), style = Stroke(sw(2.5f)))
+                                val tri = poly(::px, ::py, 30.5f to 22f, 40f to 39.5f, 21f to 39.5f)
+                                drawPath(tri, barrelLight)
+                                drawPath(tri, amber.copy(alpha = 0.30f))
+                                drawPath(tri, amber, style = Stroke(sw(2.5f), join = StrokeJoin.Round))
+                            }
                         }
                     }
                 }

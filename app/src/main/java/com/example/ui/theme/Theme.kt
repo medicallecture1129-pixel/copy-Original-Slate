@@ -18,22 +18,29 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -70,6 +77,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.Popup
@@ -243,6 +251,7 @@ data class ResolvedSlateTheme(
     val solidDockBg: Color,
     val dockBorder: Color,
     val dockActiveBg: Color,
+    val popupBg: Color,
     val solidPopupBg: Color,
     val text: Color,
     val muted: Color,
@@ -283,6 +292,7 @@ fun resolveSlateTheme(
             solidDockBg = Color(0xFF0D0D0D),
             dockBorder = HighContrastWhite,
             dockActiveBg = HighContrastYellow.copy(alpha = 0.24f),
+            popupBg = Color(0xFF121212),
             solidPopupBg = Color(0xFF121212),
             text = HighContrastWhite,
             muted = Color(0xFFE2E8F0),
@@ -319,6 +329,7 @@ fun resolveSlateTheme(
             solidDockBg = pureDock,
             dockBorder = Color(p.dockBorder).copy(alpha = if (isDark) 0.50f else p.dockBorderAlpha),
             dockActiveBg = Color(p.dockActiveBg).copy(alpha = p.dockActiveAlpha),
+            popupBg = purePopup,
             solidPopupBg = purePopup,
             text = Color(p.text),
             muted = Color(p.muted),
@@ -359,6 +370,11 @@ fun resolveSlateTheme(
     val solidSurface2 = compositeOver(p.surface2, surf2Alpha.coerceAtLeast(0.86f), p.bgBase)
     val solidDockBg = compositeOver(p.dockBg, dockAlpha.coerceAtLeast(0.92f), p.bgBase)
     val solidPopupBg = compositeOver(p.dockBg, 0.97f, p.bgBase)
+    val popupBg = if (surfaceStyle == SlateSurfaceStyle.SOLID_CRISP) {
+        solidPopupBg
+    } else {
+        Color(p.dockBg).copy(alpha = (dockAlpha + 0.04f).coerceIn(0.68f, 0.96f))
+    }
 
     return ResolvedSlateTheme(
         preset = preset,
@@ -375,6 +391,7 @@ fun resolveSlateTheme(
         solidDockBg = solidDockBg,
         dockBorder = Color(p.dockBorder).copy(alpha = dockBorderAlpha),
         dockActiveBg = Color(p.dockActiveBg).copy(alpha = p.dockActiveAlpha),
+        popupBg = popupBg,
         solidPopupBg = solidPopupBg,
         text = Color(p.text),
         muted = Color(p.muted),
@@ -610,35 +627,54 @@ fun Modifier.slateStyledSurface(
     shape: Shape,
     baseColor: Color,
     accentColor: Color,
-    isAccentFilled: Boolean = false
+    isAccentFilled: Boolean = false,
+    isPopupOrDock: Boolean = false
 ): Modifier = composed {
     val slateTheme = LocalSlateTheme.current
     val custom = LocalThemeCustomization.current
     val blurFrac = custom.blurIntensity.coerceIn(0f, 1f)
     val style = custom.buttonStyle
+    val effectiveBase = if (custom.surfaceStyle == SlateSurfaceStyle.SOLID_CRISP) {
+        Color(ColorUtils.compositeColors(baseColor.copy(alpha = 0.98f).toArgb(), slateTheme.bgBase.toArgb()))
+    } else if (custom.surfaceStyle == SlateSurfaceStyle.AMOLED_PURE && slateTheme.isDark && isPopupOrDock) {
+        Color(0xFF0A0C12)
+    } else {
+        baseColor
+    }
 
     val bgModifier = when (style) {
         SlateButtonStyle.FROSTED_GLASS -> {
-            val topHighlight = if (slateTheme.isDark) Color.White.copy(alpha = 0.08f + blurFrac * 0.06f)
-            else Color.White.copy(alpha = 0.24f + blurFrac * 0.14f)
-            val tintBase = if (isAccentFilled) accentColor.copy(alpha = (0.88f - blurFrac * 0.12f).coerceIn(0.68f, 0.95f))
-            else baseColor.copy(alpha = (0.86f - blurFrac * 0.22f).coerceIn(0.55f, 0.94f))
+            val topHighlight = if (slateTheme.isDark) Color.White.copy(alpha = 0.09f + blurFrac * 0.08f)
+            else Color.White.copy(alpha = 0.28f + blurFrac * 0.16f)
+            val tintBase = if (isAccentFilled) {
+                accentColor.copy(alpha = (0.88f - blurFrac * 0.12f).coerceIn(0.68f, 0.95f))
+            } else if (isPopupOrDock) {
+                effectiveBase.copy(
+                    alpha = (if (slateTheme.isDark) 0.88f else 0.92f - blurFrac * 0.14f).coerceIn(0.72f, 0.96f)
+                )
+            } else {
+                effectiveBase.copy(alpha = (0.86f - blurFrac * 0.22f).coerceIn(0.55f, 0.94f))
+            }
             this
                 .clip(shape)
                 .background(tintBase, shape)
                 .drawBehind {
                     drawRect(
                         brush = Brush.verticalGradient(
-                            colors = listOf(topHighlight, Color.Transparent, accentColor.copy(alpha = 0.05f))
+                            colors = listOf(topHighlight, Color.Transparent, accentColor.copy(alpha = 0.06f))
                         )
                     )
                 }
         }
         SlateButtonStyle.BLUR_ACRYLIC -> {
-            val mistAlpha = 0.12f + blurFrac * 0.22f
-            val baseAlpha = (0.76f - blurFrac * 0.22f).coerceIn(0.46f, 0.86f)
+            val mistAlpha = 0.14f + blurFrac * 0.22f
+            val baseAlpha = if (isPopupOrDock) {
+                (0.84f - blurFrac * 0.14f).coerceIn(0.66f, 0.92f)
+            } else {
+                (0.76f - blurFrac * 0.22f).coerceIn(0.46f, 0.86f)
+            }
             val fillCol = if (isAccentFilled) accentColor.copy(alpha = (0.82f - blurFrac * 0.12f).coerceIn(0.64f, 0.92f))
-            else baseColor.copy(alpha = baseAlpha)
+            else effectiveBase.copy(alpha = baseAlpha)
             this
                 .clip(shape)
                 .background(fillCol, shape)
@@ -656,7 +692,7 @@ fun Modifier.slateStyledSurface(
                     drawRect(
                         brush = Brush.linearGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = if (slateTheme.isDark) 0.07f else 0.20f),
+                                Color.White.copy(alpha = if (slateTheme.isDark) 0.08f else 0.22f),
                                 Color.Transparent
                             ),
                             start = Offset.Zero,
@@ -666,14 +702,23 @@ fun Modifier.slateStyledSurface(
                 }
         }
         SlateButtonStyle.CRISP_SOLID -> {
+            val solidColor = if (isAccentFilled) {
+                accentColor
+            } else {
+                Color(ColorUtils.compositeColors(effectiveBase.copy(alpha = 0.98f).toArgb(), slateTheme.bgBase.toArgb()))
+            }
             this
                 .clip(shape)
-                .background(if (isAccentFilled) accentColor else baseColor.copy(alpha = 0.98f), shape)
+                .background(solidColor, shape)
         }
         SlateButtonStyle.SOFT_GRADIENT -> {
             val startCol = if (isAccentFilled) accentColor else slateTheme.solidSurface2
             val endCol = if (isAccentFilled) slateTheme.secondary else Color(
-                ColorUtils.blendARGB(baseColor.toArgb(), accentColor.toArgb(), 0.16f)
+                ColorUtils.blendARGB(
+                    ColorUtils.compositeColors(effectiveBase.copy(alpha = 0.96f).toArgb(), slateTheme.bgBase.toArgb()),
+                    accentColor.toArgb(),
+                    0.18f
+                )
             )
             this
                 .clip(shape)
@@ -693,9 +738,9 @@ fun Modifier.slateStyledSurface(
                     drawRect(
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = if (slateTheme.isDark) 0.10f else 0.35f),
+                                Color.White.copy(alpha = if (slateTheme.isDark) 0.11f else 0.36f),
                                 Color.Transparent,
-                                Color.Black.copy(alpha = if (slateTheme.isDark) 0.24f else 0.08f)
+                                Color.Black.copy(alpha = if (slateTheme.isDark) 0.25f else 0.08f)
                             )
                         )
                     )
@@ -704,14 +749,14 @@ fun Modifier.slateStyledSurface(
         SlateButtonStyle.NEON_CORE -> {
             val darkCore = if (isAccentFilled) Color(
                 ColorUtils.blendARGB(slateTheme.bgBase.toArgb(), accentColor.toArgb(), 0.36f)
-            ) else slateTheme.surface.copy(alpha = 0.88f)
+            ) else effectiveBase.copy(alpha = if (isPopupOrDock) 0.94f else 0.88f)
             this
                 .clip(shape)
                 .background(darkCore, shape)
                 .drawBehind {
                     drawRect(
                         brush = Brush.radialGradient(
-                            colors = listOf(accentColor.copy(alpha = 0.16f), Color.Transparent),
+                            colors = listOf(accentColor.copy(alpha = if (isPopupOrDock) 0.20f else 0.16f), Color.Transparent),
                             center = Offset(size.width * 0.5f, size.height * 0.5f),
                             radius = size.maxDimension * 0.85f
                         )
@@ -719,7 +764,11 @@ fun Modifier.slateStyledSurface(
                 }
         }
         SlateButtonStyle.OUTLINE_GHOST -> {
-            val ghostFill = if (isAccentFilled) accentColor.copy(alpha = 0.14f) else Color.Transparent
+            val ghostFill = when {
+                isAccentFilled -> accentColor.copy(alpha = 0.16f)
+                isPopupOrDock -> slateTheme.bgBase.copy(alpha = if (slateTheme.isDark) 0.82f else 0.88f)
+                else -> Color.Transparent
+            }
             this
                 .clip(shape)
                 .background(ghostFill, shape)
@@ -1076,6 +1125,7 @@ fun EnforceImmersiveStickyIfFullscreen(enabled: Boolean) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SlateAlertDialog(
     onDismissRequest: () -> Unit,
@@ -1095,23 +1145,95 @@ fun SlateAlertDialog(
 ) {
     val slateTheme = LocalSlateTheme.current
     val designSpec = LocalDesignTheme.current
+    val resolvedRadius = designSpec.popupRadiusDp
+    val resolvedShape = shape ?: RoundedCornerShape(resolvedRadius)
+    val resolvedBase = containerColor ?: slateTheme.popupBg
     EnforceImmersiveStickyIfFullscreen(LocalImmersiveFullscreen.current)
-    AlertDialog(
+
+    Dialog(
         onDismissRequest = onDismissRequest,
-        confirmButton = confirmButton,
-        modifier = modifier,
-        dismissButton = dismissButton,
-        icon = icon,
-        title = title,
-        text = text,
-        shape = shape ?: RoundedCornerShape(designSpec.popupRadiusDp),
-        containerColor = containerColor ?: slateTheme.solidPopupBg,
-        iconContentColor = iconContentColor ?: slateTheme.accent,
-        titleContentColor = titleContentColor ?: slateTheme.text,
-        textContentColor = textContentColor ?: slateTheme.muted,
-        tonalElevation = tonalElevation,
         properties = properties
-    )
+    ) {
+        EnforceImmersiveStickyIfFullscreen(LocalImmersiveFullscreen.current)
+        Surface(
+            shape = resolvedShape,
+            color = Color.Transparent,
+            contentColor = textContentColor ?: slateTheme.muted,
+            tonalElevation = tonalElevation,
+            shadowElevation = designSpec.popupElevationDp,
+            modifier = modifier
+                .widthIn(min = 280.dp, max = 520.dp)
+                .slateStyledSurface(
+                    shape = resolvedShape,
+                    baseColor = resolvedBase,
+                    accentColor = slateTheme.accent,
+                    isAccentFilled = false,
+                    isPopupOrDock = true
+                )
+                .slateBorderEffect(
+                    cornerRadiusDp = resolvedRadius,
+                    borderColor = slateTheme.dockBorder,
+                    glowColor = slateTheme.accent
+                )
+        ) {
+            Column(
+                modifier = Modifier.padding(22.dp)
+            ) {
+                if (icon != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 14.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CompositionLocalProvider(LocalContentColor provides (iconContentColor ?: slateTheme.accent)) {
+                            icon()
+                        }
+                    }
+                }
+                if (title != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = if (text != null) 12.dp else 18.dp),
+                        contentAlignment = if (icon != null) Alignment.Center else Alignment.CenterStart
+                    ) {
+                        CompositionLocalProvider(LocalContentColor provides (titleContentColor ?: slateTheme.text)) {
+                            ProvideTextStyle(MaterialTheme.typography.headlineSmall) {
+                                title()
+                            }
+                        }
+                    }
+                }
+                if (text != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .padding(bottom = 20.dp)
+                    ) {
+                        CompositionLocalProvider(LocalContentColor provides (textContentColor ?: slateTheme.muted)) {
+                            ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                                text()
+                            }
+                        }
+                    }
+                }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CompositionLocalProvider(LocalContentColor provides slateTheme.accent) {
+                        if (dismissButton != null) {
+                            dismissButton()
+                        }
+                        confirmButton()
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -1153,9 +1275,10 @@ fun SlateDropdownMenu(
                 .widthIn(min = 152.dp, max = 320.dp)
                 .slateStyledSurface(
                     shape = popupShape,
-                    baseColor = containerColor ?: slateTheme.solidPopupBg,
+                    baseColor = containerColor ?: slateTheme.popupBg,
                     accentColor = slateTheme.accent,
-                    isAccentFilled = false
+                    isAccentFilled = false,
+                    isPopupOrDock = true
                 )
                 .slateBorderEffect(
                     cornerRadiusDp = popupRadius,
@@ -1171,6 +1294,32 @@ fun SlateDropdownMenu(
             )
         }
     }
+}
+
+@Composable
+fun SlateNavigationBarScrim(
+    modifier: Modifier = Modifier,
+    scrimColor: Color? = null
+) {
+    val slateTheme = LocalSlateTheme.current
+    val bgColor = scrimColor ?: slateTheme.solidDockBg
+    val lineColor = slateTheme.dockBorder.copy(alpha = 0.40f)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .windowInsetsBottomHeight(WindowInsets.navigationBars)
+            .background(bgColor)
+            .drawBehind {
+                if (size.height > 1f) {
+                    drawLine(
+                        color = lineColor,
+                        start = Offset(0f, 0f),
+                        end = Offset(size.width, 0f),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                }
+            }
+    )
 }
 
 fun buildDynamicColorScheme(
