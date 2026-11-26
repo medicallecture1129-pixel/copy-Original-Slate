@@ -14,6 +14,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -100,9 +101,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -118,6 +123,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.i18n.LocalAppStrings
 import com.example.data.local.entity.DocumentEntity
 import com.example.data.local.entity.FolderEntity
+import com.example.data.preferences.SlateFolderStyle
+import com.example.data.preferences.SlateIconSlot
 import com.example.data.preferences.PaletteTarget
 import com.example.data.preferences.SettingsRepository
 import com.example.model.PageOrientation
@@ -147,7 +154,9 @@ import com.example.ui.theme.SlateDropdownMenu
 import com.example.ui.theme.ThemeSoundHapticEngine
 import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.contrastContentColorFor
+import com.example.ui.theme.slateBorderEffect
 import com.example.ui.theme.slateSpringPress
+import com.example.ui.theme.slateStyledSurface
 import com.example.viewmodel.MainViewModel
 import com.example.viewmodel.SmartFilter
 import com.example.viewmodel.SortField
@@ -397,13 +406,13 @@ fun HomeScreen(
                                 ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
                                 onOpenSearch()
                             }, modifier = Modifier.testTag("home_search_btn")) {
-                                ThemedIcon(Icons.Default.Search, contentDescription = s.searchPlaceholder)
+                                ThemedIcon(Icons.Default.Search, contentDescription = s.searchPlaceholder, slot = SlateIconSlot.SEARCH)
                             }
                             IconButton(onClick = {
                                 ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
                                 onOpenThemeStore()
                             }, modifier = Modifier.testTag("home_theme_store_btn")) {
-                                ThemedIcon(AppIcons.ColorLens, contentDescription = "Theme Store", accentOverride = slateTheme.accent)
+                                ThemedIcon(AppIcons.ColorLens, contentDescription = "Theme Store", accentOverride = slateTheme.accent, slot = SlateIconSlot.THEME_STORE)
                             }
                             IconButton(onClick = {
                                 ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
@@ -436,12 +445,12 @@ fun HomeScreen(
                                     ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
                                     showRecordingStudioMenu = true
                                 }) {
-                                    ThemedIcon(AppIcons.Videocam, contentDescription = s.classRecordingLabel)
+                                    ThemedIcon(AppIcons.Videocam, contentDescription = s.classRecordingLabel, slot = SlateIconSlot.RECORD)
                                 }
                                 SlateDropdownMenu(expanded = showRecordingStudioMenu, onDismissRequest = { showRecordingStudioMenu = false }) {
                                     DropdownMenuItem(
                                         text = { Text(s.recMyRecordingsBtn) },
-                                        leadingIcon = { ThemedIcon(AppIcons.Videocam, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                        leadingIcon = { ThemedIcon(AppIcons.Videocam, contentDescription = null, slot = SlateIconSlot.RECORD, modifier = Modifier.size(18.dp)) },
                                         onClick = {
                                             showRecordingStudioMenu = false
                                             showHomeRecordingsLibrary = true
@@ -461,7 +470,7 @@ fun HomeScreen(
                                 ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
                                 onOpenRecycleBin()
                             }, modifier = Modifier.testTag("home_recycle_btn")) {
-                                ThemedIcon(AppIcons.DeleteSweep, contentDescription = s.recycleBin)
+                                ThemedIcon(AppIcons.DeleteSweep, contentDescription = s.recycleBin, slot = SlateIconSlot.RECYCLE_BIN)
                             }
                         }
                     )
@@ -476,21 +485,33 @@ fun HomeScreen(
             val fabInteraction = remember { MutableInteractionSource() }
             val safeScale = settings.uiScale.coerceIn(0.85f, 1.25f)
             val designSpec = LocalDesignTheme.current
+            val fabShape = RoundedCornerShape(designSpec.fabRadiusDp)
             Surface(
                 onClick = {
                     ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
                     showAddSheet = true
                 },
                 interactionSource = fabInteraction,
-                shape = RoundedCornerShape(designSpec.fabRadiusDp),
-                color = slateTheme.accent,
+                shape = fabShape,
+                color = Color.Transparent,
                 contentColor = slateTheme.accentFg,
                 shadowElevation = if (designSpec.cardElevationDp == 0.dp) 2.dp else 6.dp,
-                border = BorderStroke(1.dp, slateTheme.dockBorder),
                 modifier = Modifier
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.End))
                     .padding(bottom = 8.dp, end = 4.dp)
                     .size((52f / safeScale).dp)
+                    .slateStyledSurface(
+                        shape = fabShape,
+                        baseColor = slateTheme.accent,
+                        accentColor = slateTheme.accent,
+                        isAccentFilled = true
+                    )
+                    .slateBorderEffect(
+                        cornerRadiusDp = designSpec.fabRadiusDp,
+                        borderColor = slateTheme.dockBorder,
+                        glowColor = slateTheme.accent,
+                        isHighlighted = true
+                    )
                     .slateSpringPress(fabInteraction, pressedScale = 0.92f)
                     .testTag("home_add_fab")
             ) {
@@ -1386,57 +1407,107 @@ private fun FolderGridCard(
     var menu by remember { mutableStateOf(false) }
     val folderColor = runCatching { Color(AndroidColor.parseColor(folder.colorHex)) }.getOrDefault(MaterialTheme.colorScheme.primary)
     val iconColor = runCatching { Color(AndroidColor.parseColor(folder.iconColorHex)) }.getOrDefault(Color.White)
-
     val slateTheme = LocalSlateTheme.current
-    AppCard(
-        innerPadding = 12.dp,
-        containerColor = slateTheme.surface,
-        borderColor = slateTheme.border,
-        onClick = {
-            ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-            onClick()
-        },
-        modifier = Modifier.fillMaxWidth().testTag("folder_card_${folder.id}")
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                shape = RoundedCornerShape((designSpec.smallRadiusDp - 2.dp).coerceAtLeast(3.dp)),
-                color = folderColor,
-                modifier = Modifier.size(38.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    ThemedIcon(
-                        imageVector = folderIconVector(folder.iconName),
-                        contentDescription = null,
-                        tint = iconColor,
-                        accentOverride = iconColor,
-                        selected = true,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(folder.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (folder.isPinned) ThemedIcon(AppIcons.PushPin, null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.tertiary)
-                    if (folder.isLocked) ThemedIcon(Icons.Default.Lock, null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.error)
-                }
-            }
-            Box {
-                IconButton(onClick = {
+    val folderStyle = customSpec.folderStyle
+
+    val cardContainer = when (folderStyle) {
+        SlateFolderStyle.GLASS_SLEEVE -> folderColor.copy(alpha = if (slateTheme.isDark) 0.16f else 0.10f)
+        SlateFolderStyle.NEON_HUD -> if (slateTheme.isDark) slateTheme.solidSurface else slateTheme.surface
+        else -> slateTheme.surface
+    }
+    val cardBorder = when (folderStyle) {
+        SlateFolderStyle.NEON_HUD -> folderColor.copy(alpha = 0.78f)
+        SlateFolderStyle.GLASS_SLEEVE -> folderColor.copy(alpha = 0.45f)
+        else -> slateTheme.border
+    }
+
+    Column(modifier = Modifier.fillMaxWidth().testTag("folder_card_${folder.id}")) {
+        if (folderStyle == SlateFolderStyle.CLASSIC_TAB) {
+            Box(
+                modifier = Modifier
+                    .padding(start = 10.dp)
+                    .width(58.dp)
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp))
+                    .background(folderColor.copy(alpha = 0.88f))
+            )
+        }
+        Box(modifier = Modifier.fillMaxWidth()) {
+            AppCard(
+                innerPadding = 12.dp,
+                containerColor = cardContainer,
+                borderColor = cardBorder,
+                onClick = {
                     ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                    menu = true
-                }, modifier = Modifier.size(30.dp)) {
-                    ThemedIcon(Icons.Default.MoreVert, contentDescription = "Folder Menu")
+                    onClick()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (folderStyle == SlateFolderStyle.GLASS_SLEEVE) {
+                        Box(
+                            modifier = Modifier
+                                .width(4.dp)
+                                .height(34.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(folderColor)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Surface(
+                        shape = com.example.ui.theme.resolveIconContainerShape(
+                            customSpec,
+                            defaultRadiusDp = (designSpec.smallRadiusDp - 2.dp).coerceAtLeast(4.dp)
+                        ),
+                        color = folderColor,
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            ThemedIcon(
+                                imageVector = folderIconVector(folder.iconName),
+                                contentDescription = null,
+                                tint = iconColor,
+                                accentOverride = iconColor,
+                                selected = true,
+                                slot = SlateIconSlot.FOLDER,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(folder.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (folder.isPinned) ThemedIcon(AppIcons.PushPin, null, modifier = Modifier.size(14.dp), tint = slateTheme.secondary)
+                            if (folder.isLocked) ThemedIcon(Icons.Default.Lock, null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    Box {
+                        IconButton(onClick = {
+                            ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                            menu = true
+                        }, modifier = Modifier.size(30.dp)) {
+                            ThemedIcon(Icons.Default.MoreVert, contentDescription = "Folder Menu")
+                        }
+                        SlateDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text("Edit Folder") }, onClick = { menu = false; onRename() })
+                            DropdownMenuItem(text = { Text(if (folder.isPinned) s.unpinFolder else s.pinFolder) }, onClick = { menu = false; onPin() })
+                            DropdownMenuItem(text = { Text(if (folder.isLocked) s.unlockFolder else s.lockFolder) }, onClick = { menu = false; onLock() })
+                            DropdownMenuItem(text = { Text(s.move) }, onClick = { menu = false; onMove() })
+                            DropdownMenuItem(text = { Text(s.copy) }, onClick = { menu = false; onCopy() })
+                            DropdownMenuItem(text = { Text(s.delete, color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; onDelete() })
+                        }
+                    }
                 }
-                SlateDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("Edit Folder") }, onClick = { menu = false; onRename() })
-                    DropdownMenuItem(text = { Text(if (folder.isPinned) s.unpinFolder else s.pinFolder) }, onClick = { menu = false; onPin() })
-                    DropdownMenuItem(text = { Text(if (folder.isLocked) s.unlockFolder else s.lockFolder) }, onClick = { menu = false; onLock() })
-                    DropdownMenuItem(text = { Text(s.move) }, onClick = { menu = false; onMove() })
-                    DropdownMenuItem(text = { Text(s.copy) }, onClick = { menu = false; onCopy() })
-                    DropdownMenuItem(text = { Text(s.delete, color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; onDelete() })
+            }
+            if (folderStyle == SlateFolderStyle.NEON_HUD) {
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val bracketLen = 10.dp.toPx()
+                    val strokeW = 2.dp.toPx()
+                    drawLine(folderColor, Offset(4f, 4f), Offset(4f + bracketLen, 4f), strokeW)
+                    drawLine(folderColor, Offset(4f, 4f), Offset(4f, 4f + bracketLen), strokeW)
+                    drawLine(folderColor, Offset(size.width - 4f, size.height - 4f), Offset(size.width - 4f - bracketLen, size.height - 4f), strokeW)
+                    drawLine(folderColor, Offset(size.width - 4f, size.height - 4f), Offset(size.width - 4f, size.height - 4f - bracketLen), strokeW)
                 }
             }
         }
@@ -1495,13 +1566,14 @@ fun DocumentCardItem(
     }
 
     val designSpec = LocalDesignTheme.current
+    val slateTheme = LocalSlateTheme.current
     AppCard(
         innerPadding = 0.dp,
-        borderColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+        borderColor = if (isSelected) slateTheme.accent else slateTheme.border,
         modifier = Modifier
             .fillMaxWidth()
             .then(
-                if (isSelected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(designSpec.cardRadiusDp))
+                if (isSelected) Modifier.border(2.dp, slateTheme.accent, RoundedCornerShape(designSpec.cardRadiusDp))
                 else Modifier
             )
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)

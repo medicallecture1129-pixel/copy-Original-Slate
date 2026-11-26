@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.Manifest
 import android.app.Activity
 import android.app.Application
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
@@ -28,6 +29,10 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -160,6 +165,7 @@ import com.example.data.preferences.StylusButtonAction
 import com.example.model.AnnotationType
 import com.example.model.NotebookCoverStyle
 import com.example.model.PageAnnotation
+import com.example.model.PageBackgroundKind
 import com.example.model.PenStyle
 import com.example.model.StampKind
 import com.example.model.StrokeDashStyle
@@ -236,6 +242,8 @@ import com.example.ui.theme.SlateAlertDialog
 import com.example.ui.theme.SlateToggleChip
 import com.example.ui.theme.ThemeSoundHapticEngine
 import com.example.ui.theme.ThemedIcon
+import com.example.ui.theme.slateBorderEffect
+import com.example.ui.theme.slateStyledSurface
 import com.example.ui.theme.slateThemeBackground
 import com.example.viewmodel.EditorTool
 import com.example.viewmodel.MainViewModel
@@ -249,6 +257,9 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 import kotlin.math.roundToInt
 
@@ -1050,6 +1061,19 @@ fun PdfEditorScreen(
     var recordingSpotlightShadeFrac by remember { mutableStateOf<Float?>(null) }
     var finishedRecordingPrompt by remember { mutableStateOf<ClassRecordingOutput.Success?>(null) }
     var recordingCountdownJob by remember { mutableStateOf<Job?>(null) }
+    var cleanRecordModeActive by remember { mutableStateOf(false) }
+    var showTeleprompterOverlay by remember { mutableStateOf(false) }
+    var livePipVisible by remember { mutableStateOf(true) }
+    var livePipCorner by remember { mutableStateOf(PipCorner.BOTTOM_RIGHT) }
+    var liveMicGain by remember { mutableFloatStateOf(1.0f) }
+    var showGainStrip by remember { mutableStateOf(false) }
+    var recDockCollapsed by remember { mutableStateOf(false) }
+    var recDockOffsetX by remember { mutableFloatStateOf(0f) }
+    var recDockOffsetY by remember { mutableFloatStateOf(0f) }
+    var teleprompterOffsetX by remember { mutableFloatStateOf(0f) }
+    var teleprompterOffsetY by remember { mutableFloatStateOf(0f) }
+    var showCustomChapterDialog by remember { mutableStateOf(false) }
+    var customChapterInput by remember { mutableStateOf("") }
 
     val classRecorder = remember(editorViewModel) { CanvasClassRecorder(context, editorViewModel.renderCache) }
     val localFacecam = remember { LocalFacecamCapturer(context) }
@@ -1157,6 +1181,17 @@ fun PdfEditorScreen(
                     recordingElapsedSec = 0L
                     isClassRecordingPaused = false
                     isRecordingMicMuted = false
+                    cleanRecordModeActive = cfg.cleanRecordHideUi
+                    showTeleprompterOverlay = cfg.teleprompterEnabled && cfg.teleprompterText.isNotBlank()
+                    livePipVisible = true
+                    livePipCorner = cfg.pipCorner
+                    liveMicGain = cfg.initialMicGain.coerceIn(0.5f, 2.0f)
+                    showGainStrip = false
+                    recDockCollapsed = false
+                    recDockOffsetX = 0f
+                    recDockOffsetY = 0f
+                    teleprompterOffsetX = 0f
+                    teleprompterOffsetY = 0f
                     isClassRecording = true
                 } else {
                     localFacecam.stop()
@@ -1213,6 +1248,10 @@ fun PdfEditorScreen(
         isClassRecording = false
         isClassRecordingPaused = false
         isRecordingMicMuted = false
+        cleanRecordModeActive = false
+        showTeleprompterOverlay = false
+        showGainStrip = false
+        showCustomChapterDialog = false
         recordingMicLevelNorm = 0f
         activeLiveRecordingStroke = null
         activeRecordingLaserStrokes = emptyList()
@@ -1226,6 +1265,69 @@ fun PdfEditorScreen(
                     snackbarHostState.showSnackbar(out.message)
                 }
             }
+        }
+    }
+
+    suspend fun captureAndSaveAnnotatedPageSnapshot() {
+        val snap = latestRecordingSnapshot
+        if (snap == null) {
+            snackbarHostState.showSnackbar("No active page to capture")
+            return
+        }
+        val savedName = withContext(Dispatchers.IO) {
+            runCatching {
+                val targetW = 1920
+                val ratio = snap.pageAspectRatio.coerceIn(0.4f, 2.2f)
+                val targetH = (targetW / ratio).roundToInt().coerceIn(720, 3200)
+                val baseBmp = editorViewModel.renderCache.renderPage(snap.docFile, snap.pageIndex, targetW, snap.nightMode)
+                val outBmp = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+                val canvas = android.graphics.Canvas(outBmp)
+                canvas.drawColor(if (snap.nightMode) 0xFF121212.toInt() else android.graphics.Color.WHITE)
+                if (baseBmp != null && !baseBmp.isRecycled) {
+                    canvas.drawBitmap(baseBmp, null, android.graphics.RectF(0f, 0f, targetW.toFloat(), targetH.toFloat()), null)
+                }
+                val bg = snap.pageBackground
+                if (bg != null && bg.kind != PageBackgroundKind.NONE) {
+                    PdfDocumentEngine.drawBackgroundSpecOnCanvas(context, canvas, targetW.toFloat(), targetH.toFloat(), bg, snap.nightMode)
+                }
+                val pageAnns = snap.annotations.filter { it.pageIndex == snap.pageIndex } +
+                    listOfNotNull(snap.activeStroke?.takeIf { it.pageIndex == snap.pageIndex })
+                if (pageAnns.isNotEmpty()) {
+                    PdfDocumentEngine.drawAnnotationsOnAndroidCanvas(context, canvas, targetW.toFloat(), targetH.toFloat(), pageAnns, snap.nightMode)
+                }
+                val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                val fileName = "Slate_Snap_P${snap.pageIndex + 1}_$stamp.png"
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val cv = ContentValues().apply {
+                        put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                        put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/SLATE")
+                        put(MediaStore.Images.Media.IS_PENDING, 1)
+                    }
+                    val resolver = context.contentResolver
+                    val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv)
+                    if (uri != null) {
+                        resolver.openOutputStream(uri)?.use { out ->
+                            outBmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+                        }
+                        cv.clear()
+                        cv.put(MediaStore.Images.Media.IS_PENDING, 0)
+                        resolver.update(uri, cv, null, null)
+                    }
+                } else {
+                    val picDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "SLATE").apply { mkdirs() }
+                    FileOutputStream(File(picDir, fileName)).use { out ->
+                        outBmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+                    }
+                }
+                outBmp.recycle()
+                fileName
+            }.getOrNull()
+        }
+        if (savedName != null) {
+            snackbarHostState.showSnackbar("${s.recSnapshotSavedMsg}: $savedName")
+        } else {
+            snackbarHostState.showSnackbar("Failed to save snapshot")
         }
     }
 
@@ -1443,7 +1545,7 @@ fun PdfEditorScreen(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 AnimatedVisibility(
-                    visible = showSearchBar && !presentationMode,
+                    visible = showSearchBar && !presentationMode && !(isClassRecording && cleanRecordModeActive),
                     enter = fadeIn(tween(180)) + slideInVertically(tween(180)) { -it },
                     exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it }
                 ) {
@@ -1474,7 +1576,7 @@ fun PdfEditorScreen(
                 }
             },
             bottomBar = {
-                if (!presentationMode) {
+                if (!presentationMode && !(isClassRecording && cleanRecordModeActive)) {
                     Surface(
                         color = slateTheme.solidDockBg,
                         contentColor = slateTheme.text,
@@ -1799,7 +1901,7 @@ fun PdfEditorScreen(
         ) { padding ->
             Box(modifier = Modifier.fillMaxSize().padding(padding)) {
                 Row(modifier = Modifier.fillMaxSize()) {
-                    if (isWideScreen && !isFullscreen && showThumbnailSidebar && !presentationMode && !sidebarOnRight) {
+                    if (isWideScreen && !isFullscreen && showThumbnailSidebar && !presentationMode && !(isClassRecording && cleanRecordModeActive) && !sidebarOnRight) {
                         PowerPointThumbnailSidebar(
                             pdfFile = renderSourceFile,
                             pageCount = pageCount,
@@ -2390,7 +2492,7 @@ fun PdfEditorScreen(
                         )
 
                         // Live Facecam / External Camera / Remote Device PiP Preview during Recording
-                        if (isClassRecording && pendingRecordingConfig.facecamSource != FacecamSourceOption.NONE) {
+                        if (isClassRecording && livePipVisible && pendingRecordingConfig.facecamSource != FacecamSourceOption.NONE) {
                             val localTick by localFacecam.previewTick.collectAsStateWithLifecycle()
                             val remoteTick by remoteCamReceiver.previewTick.collectAsStateWithLifecycle()
                             val pipBmp = remember(localTick, remoteTick, pendingRecordingConfig.facecamSource) {
@@ -2400,7 +2502,7 @@ fun PdfEditorScreen(
                                     localFacecam.getLatestBitmapUnsafe()
                                 }
                             }
-                            val pipAlign = when (pendingRecordingConfig.pipCorner) {
+                            val pipAlign = when (livePipCorner) {
                                 PipCorner.BOTTOM_RIGHT -> Alignment.BottomEnd
                                 PipCorner.BOTTOM_LEFT -> Alignment.BottomStart
                                 PipCorner.TOP_RIGHT -> Alignment.TopEnd
@@ -2423,6 +2525,16 @@ fun PdfEditorScreen(
                                         width = 96.dp,
                                         height = if (pendingRecordingConfig.pipShape == PipShape.CIRCLE) 96.dp else 74.dp
                                     )
+                                    .clickable {
+                                        val nextCorner = when (livePipCorner) {
+                                            PipCorner.BOTTOM_RIGHT -> PipCorner.BOTTOM_LEFT
+                                            PipCorner.BOTTOM_LEFT -> PipCorner.TOP_LEFT
+                                            PipCorner.TOP_LEFT -> PipCorner.TOP_RIGHT
+                                            PipCorner.TOP_RIGHT -> PipCorner.BOTTOM_RIGHT
+                                        }
+                                        livePipCorner = nextCorner
+                                        classRecorder.setLivePipCorner(nextCorner)
+                                    }
                             ) {
                                 if (pipBmp != null && !pipBmp.isRecycled) {
                                     Image(
@@ -2434,6 +2546,56 @@ fun PdfEditorScreen(
                                 } else {
                                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                         Icon(AppIcons.Videocam, contentDescription = null, tint = Color.White.copy(alpha = 0.6f))
+                                    }
+                                }
+                            }
+                        }
+
+                        // Floating Draggable Teleprompter / Lecture Notes Overlay
+                        if (isClassRecording && showTeleprompterOverlay && pendingRecordingConfig.teleprompterText.isNotBlank()) {
+                            val teleShape = RoundedCornerShape(14.dp)
+                            Surface(
+                                shape = teleShape,
+                                color = Color.Transparent,
+                                contentColor = slateTheme.text,
+                                shadowElevation = 10.dp,
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .offset { IntOffset(teleprompterOffsetX.roundToInt(), teleprompterOffsetY.roundToInt()) }
+                                    .padding(14.dp)
+                                    .widthIn(min = 210.dp, max = 300.dp)
+                                    .heightIn(max = 170.dp)
+                                    .slateStyledSurface(shape = teleShape, baseColor = slateTheme.solidPopupBg.copy(alpha = 0.90f), accentColor = slateTheme.accent)
+                                    .slateBorderEffect(cornerRadiusDp = 14.dp, borderColor = slateTheme.accent.copy(alpha = 0.55f), glowColor = slateTheme.accent)
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .pointerInput(Unit) {
+                                                detectDragGestures { change, drag ->
+                                                    change.consume()
+                                                    teleprompterOffsetX += drag.x
+                                                    teleprompterOffsetY += drag.y
+                                                }
+                                            },
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Icon(AppIcons.DragHandleDots, contentDescription = null, tint = slateTheme.accent, modifier = Modifier.size(15.dp))
+                                            Text(s.recTeleprompterLabel, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = slateTheme.accent)
+                                        }
+                                        IconButton(onClick = { showTeleprompterOverlay = false }, modifier = Modifier.size(22.dp)) {
+                                            Icon(Icons.Default.Close, contentDescription = s.close, tint = slateTheme.muted, modifier = Modifier.size(15.dp))
+                                        }
+                                    }
+                                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                                        Text(
+                                            text = pendingRecordingConfig.teleprompterText,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = slateTheme.text
+                                        )
                                     }
                                 }
                             }
@@ -2489,148 +2651,314 @@ fun PdfEditorScreen(
                             val mins = recordingElapsedSec / 60L
                             val secs = recordingElapsedSec % 60L
                             val timeStr = String.format("%02d:%02d", mins, secs)
-                            Surface(
-                                shape = RoundedCornerShape(slateTheme.radii.pillDp),
-                                color = slateTheme.solidPopupBg,
-                                contentColor = slateTheme.text,
-                                border = BorderStroke(1.5.dp, if (isClassRecordingPaused) Color(0xFFF59E0B) else Color(0xFFEF4444)),
-                                shadowElevation = 10.dp,
+                            val pulseTransition = rememberInfiniteTransition(label = "rec_pulse")
+                            val pulseAlpha by pulseTransition.animateFloat(
+                                initialValue = 0.35f,
+                                targetValue = 1.0f,
+                                animationSpec = infiniteRepeatable(animation = tween(650), repeatMode = RepeatMode.Reverse),
+                                label = "rec_dot_alpha"
+                            )
+                            val dockShape = RoundedCornerShape(slateTheme.radii.pillDp)
+                            val dockBorderCol = if (isClassRecordingPaused) Color(0xFFF59E0B) else Color(0xFFEF4444)
+
+                            Column(
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
                                     .then(statusBarMod)
-                                    .padding(top = if (importProgressMessage != null) 72.dp else 10.dp)
+                                    .offset { IntOffset(recDockOffsetX.roundToInt(), recDockOffsetY.roundToInt()) }
+                                    .padding(top = if (importProgressMessage != null) 72.dp else 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Row(
+                                Surface(
+                                    shape = dockShape,
+                                    color = Color.Transparent,
+                                    contentColor = slateTheme.text,
+                                    shadowElevation = 12.dp,
                                     modifier = Modifier
-                                        .horizontalScroll(rememberScrollState())
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        .slateStyledSurface(shape = dockShape, baseColor = slateTheme.solidPopupBg, accentColor = slateTheme.accent)
+                                        .slateBorderEffect(cornerRadiusDp = slateTheme.radii.pillDp.dp, borderColor = dockBorderCol, glowColor = dockBorderCol)
                                 ) {
-                                    Box(
+                                    Row(
                                         modifier = Modifier
-                                            .size(10.dp)
-                                            .clip(CircleShape)
-                                            .background(if (isClassRecordingPaused) Color(0xFFF59E0B) else Color(0xFFEF4444))
-                                    )
-                                    Text(
-                                        text = "${if (isClassRecordingPaused) "PAUSED" else "REC"} $timeStr",
-                                        color = slateTheme.text,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                            .horizontalScroll(rememberScrollState())
+                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                    ) {
+                                        // Drag handle
+                                        Icon(
+                                            AppIcons.DragHandleDots,
+                                            contentDescription = "Drag Studio Dock",
+                                            tint = slateTheme.muted,
+                                            modifier = Modifier
+                                                .size(18.dp)
+                                                .pointerInput(Unit) {
+                                                    detectDragGestures { change, drag ->
+                                                        change.consume()
+                                                        recDockOffsetX += drag.x
+                                                        recDockOffsetY += drag.y
+                                                    }
+                                                }
+                                        )
 
-                                    if (pendingRecordingConfig.withAudio) {
-                                        // Live VU Level Bar
+                                        // Pulsing REC dot & Timer
                                         Box(
                                             modifier = Modifier
-                                                .width(30.dp)
-                                                .height(6.dp)
-                                                .clip(RoundedCornerShape(3.dp))
-                                                .background(slateTheme.solidSurface2)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxHeight()
-                                                    .fillMaxWidth(
-                                                        if (isRecordingMicMuted || isClassRecordingPaused) 0f
-                                                        else recordingMicLevelNorm.coerceIn(0.08f, 1f)
+                                                .size(10.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    (if (isClassRecordingPaused) Color(0xFFF59E0B) else Color(0xFFEF4444))
+                                                        .copy(alpha = if (isClassRecordingPaused) 1f else pulseAlpha)
+                                                )
+                                        )
+                                        Text(
+                                            text = "${if (isClassRecordingPaused) "PAUSED" else "REC"} $timeStr",
+                                            color = slateTheme.text,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+
+                                        if (!recDockCollapsed) {
+                                            if (pendingRecordingConfig.withAudio) {
+                                                // Live VU Level Bar
+                                                Box(
+                                                    modifier = Modifier
+                                                        .width(30.dp)
+                                                        .height(6.dp)
+                                                        .clip(RoundedCornerShape(3.dp))
+                                                        .background(slateTheme.solidSurface2)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxHeight()
+                                                            .fillMaxWidth(
+                                                                if (isRecordingMicMuted || isClassRecordingPaused) 0f
+                                                                else recordingMicLevelNorm.coerceIn(0.08f, 1f)
+                                                            )
+                                                            .background(
+                                                                if (recordingMicLevelNorm > 0.72f) Color(0xFFEF4444) else Color(0xFF22C55E)
+                                                            )
                                                     )
-                                                    .background(
-                                                        if (recordingMicLevelNorm > 0.72f) Color(0xFFEF4444) else Color(0xFF22C55E)
+                                                }
+                                                IconButton(
+                                                    onClick = {
+                                                        val nextMuted = !isRecordingMicMuted
+                                                        isRecordingMicMuted = nextMuted
+                                                        classRecorder.setMicMuted(nextMuted)
+                                                    },
+                                                    modifier = Modifier.size(28.dp)
+                                                ) {
+                                                    Icon(
+                                                        if (isRecordingMicMuted) AppIcons.MicOff else AppIcons.Mic,
+                                                        contentDescription = if (isRecordingMicMuted) s.recUnmuteMicLabel else s.recMuteMicLabel,
+                                                        tint = if (isRecordingMicMuted) Color(0xFFEF4444) else slateTheme.text,
+                                                        modifier = Modifier.size(17.dp)
                                                     )
-                                            )
+                                                }
+                                                // Quick Mic Gain Toggle
+                                                Surface(
+                                                    onClick = { showGainStrip = !showGainStrip },
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = if (showGainStrip) slateTheme.accent.copy(alpha = 0.22f) else slateTheme.solidSurface2
+                                                ) {
+                                                    Text(
+                                                        String.format(Locale.US, "%.1fx", liveMicGain),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = if (showGainStrip) slateTheme.accent else slateTheme.text,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                                    )
+                                                }
+                                            }
+
+                                            // Live Facecam PiP toggle (tap PiP preview directly to cycle corners)
+                                            if (pendingRecordingConfig.facecamSource != FacecamSourceOption.NONE) {
+                                                IconButton(
+                                                    onClick = {
+                                                        val nextVis = !livePipVisible
+                                                        livePipVisible = nextVis
+                                                        classRecorder.setLivePipEnabled(nextVis)
+                                                    },
+                                                    modifier = Modifier.size(28.dp)
+                                                ) {
+                                                    Icon(
+                                                        AppIcons.Videocam,
+                                                        contentDescription = s.recPipToggleLabel,
+                                                        tint = if (livePipVisible) slateTheme.accent else slateTheme.muted.copy(alpha = 0.45f),
+                                                        modifier = Modifier.size(17.dp)
+                                                    )
+                                                }
+                                            }
+
+                                            // Clean Record Mode Toggle
+                                            IconButton(
+                                                onClick = { cleanRecordModeActive = !cleanRecordModeActive },
+                                                modifier = Modifier.size(28.dp)
+                                            ) {
+                                                Icon(
+                                                    if (cleanRecordModeActive) AppIcons.FullscreenExit else AppIcons.Fullscreen,
+                                                    contentDescription = s.recCleanModeLabel,
+                                                    tint = if (cleanRecordModeActive) slateTheme.accent else slateTheme.text,
+                                                    modifier = Modifier.size(17.dp)
+                                                )
+                                            }
+
+                                            // Teleprompter Toggle (if script was provided)
+                                            if (pendingRecordingConfig.teleprompterText.isNotBlank()) {
+                                                IconButton(
+                                                    onClick = { showTeleprompterOverlay = !showTeleprompterOverlay },
+                                                    modifier = Modifier.size(28.dp)
+                                                ) {
+                                                    Icon(
+                                                        AppIcons.Description,
+                                                        contentDescription = s.recTeleprompterLabel,
+                                                        tint = if (showTeleprompterOverlay) slateTheme.accent else slateTheme.text,
+                                                        modifier = Modifier.size(17.dp)
+                                                    )
+                                                }
+                                            }
+
+                                            // Instant Annotated Page Snapshot
+                                            IconButton(
+                                                onClick = { scope.launch { captureAndSaveAnnotatedPageSnapshot() } },
+                                                modifier = Modifier.size(28.dp)
+                                            ) {
+                                                Icon(
+                                                    AppIcons.CameraAlt,
+                                                    contentDescription = s.recSnapshotLabel,
+                                                    tint = slateTheme.text,
+                                                    modifier = Modifier.size(17.dp)
+                                                )
+                                            }
+
+                                            if (remoteConnected) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = Color(0x2216A34A)
+                                                ) {
+                                                    Text(
+                                                        "0ms (${remoteRttMs}ms)",
+                                                        color = Color(0xFF16A34A),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+
+                                            if (pendingRecordingConfig.autoChaptersEnabled) {
+                                                Surface(
+                                                    onClick = {
+                                                        customChapterInput = "Page ${activeRecordingPageIndex + 1} Key Point"
+                                                        showCustomChapterDialog = true
+                                                    },
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = slateTheme.solidSurface2
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                    ) {
+                                                        Icon(AppIcons.BookmarkAdd, contentDescription = null, tint = slateTheme.accent, modifier = Modifier.size(14.dp))
+                                                        Text(s.recAddChapterLabel, style = MaterialTheme.typography.labelSmall, color = slateTheme.text)
+                                                    }
+                                                }
+                                            }
                                         }
+
                                         IconButton(
                                             onClick = {
-                                                val nextMuted = !isRecordingMicMuted
-                                                isRecordingMicMuted = nextMuted
-                                                classRecorder.setMicMuted(nextMuted)
+                                                if (isClassRecordingPaused) {
+                                                    classRecorder.resume()
+                                                    isClassRecordingPaused = false
+                                                } else {
+                                                    classRecorder.pause()
+                                                    isClassRecordingPaused = true
+                                                }
                                             },
                                             modifier = Modifier.size(28.dp)
                                         ) {
                                             Icon(
-                                                if (isRecordingMicMuted) AppIcons.MicOff else AppIcons.Mic,
-                                                contentDescription = if (isRecordingMicMuted) s.recUnmuteMicLabel else s.recMuteMicLabel,
-                                                tint = if (isRecordingMicMuted) Color(0xFFEF4444) else slateTheme.text,
+                                                if (isClassRecordingPaused) AppIcons.PlayArrow else AppIcons.Pause,
+                                                contentDescription = if (isClassRecordingPaused) "Resume" else "Pause",
+                                                tint = slateTheme.text,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+
+                                        IconButton(
+                                            onClick = {
+                                                recDockCollapsed = !recDockCollapsed
+                                                if (recDockCollapsed) showGainStrip = false
+                                            },
+                                            modifier = Modifier.size(26.dp)
+                                        ) {
+                                            Icon(
+                                                if (recDockCollapsed) AppIcons.ChevronRight else AppIcons.ExpandMore,
+                                                contentDescription = "Collapse/Expand",
+                                                tint = slateTheme.muted,
                                                 modifier = Modifier.size(17.dp)
                                             )
                                         }
-                                    }
 
-                                    if (remoteConnected) {
                                         Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = Color(0x2216A34A)
-                                        ) {
-                                            Text(
-                                                "0ms Sync (${remoteRttMs}ms)",
-                                                color = Color(0xFF16A34A),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
-
-                                    if (pendingRecordingConfig.autoChaptersEnabled) {
-                                        Surface(
-                                            onClick = {
-                                                classRecorder.addChapterMarker("Bookmark (Page ${activeRecordingPageIndex + 1})")
-                                                scope.launch { snackbarHostState.showSnackbar("Chapter marker added at $timeStr") }
-                                            },
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = slateTheme.solidSurface2
+                                            onClick = { stopAndSaveClassRecording() },
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = Color(0xFFDC2626)
                                         ) {
                                             Row(
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                                             ) {
-                                                Icon(AppIcons.BookmarkAdd, contentDescription = null, tint = slateTheme.accent, modifier = Modifier.size(14.dp))
-                                                Text(s.recAddChapterLabel, style = MaterialTheme.typography.labelSmall, color = slateTheme.text)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(9.dp)
+                                                        .background(Color.White, RoundedCornerShape(2.dp))
+                                                )
+                                                Text(
+                                                    "Stop",
+                                                    color = Color.White,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold
+                                                )
                                             }
                                         }
                                     }
+                                }
 
-                                    IconButton(
-                                        onClick = {
-                                            if (isClassRecordingPaused) {
-                                                classRecorder.resume()
-                                                isClassRecordingPaused = false
-                                            } else {
-                                                classRecorder.pause()
-                                                isClassRecordingPaused = true
-                                            }
-                                        },
-                                        modifier = Modifier.size(28.dp)
-                                    ) {
-                                        Icon(
-                                            if (isClassRecordingPaused) AppIcons.PlayArrow else AppIcons.Pause,
-                                            contentDescription = if (isClassRecordingPaused) "Resume" else "Pause",
-                                            tint = slateTheme.text,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
+                                // Expandable live Mic Gain mini slider bar
+                                if (!recDockCollapsed && showGainStrip && pendingRecordingConfig.withAudio) {
+                                    val gainShape = RoundedCornerShape(12.dp)
                                     Surface(
-                                        onClick = { stopAndSaveClassRecording() },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = Color(0xFFDC2626)
+                                        shape = gainShape,
+                                        color = Color.Transparent,
+                                        contentColor = slateTheme.text,
+                                        shadowElevation = 8.dp,
+                                        modifier = Modifier
+                                            .width(240.dp)
+                                            .slateStyledSurface(shape = gainShape, baseColor = slateTheme.solidPopupBg, accentColor = slateTheme.accent)
+                                            .slateBorderEffect(cornerRadiusDp = 12.dp, borderColor = slateTheme.dockBorder, glowColor = slateTheme.accent)
                                     ) {
                                         Row(
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(9.dp)
-                                                    .background(Color.White, RoundedCornerShape(2.dp))
-                                            )
                                             Text(
-                                                "Stop",
-                                                color = Color.White,
+                                                "${s.recMicGainLabel} ${String.format(Locale.US, "%.1fx", liveMicGain)}",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Slider(
+                                                value = liveMicGain,
+                                                onValueChange = {
+                                                    liveMicGain = it
+                                                    classRecorder.setMicGain(it)
+                                                },
+                                                valueRange = 0.5f..2.0f,
+                                                modifier = Modifier.weight(1f).height(26.dp)
                                             )
                                         }
                                     }
@@ -2640,7 +2968,7 @@ fun PdfEditorScreen(
                     }
 
                     // Resizable Sidebar Docked on Right
-                    if (isWideScreen && !isFullscreen && showThumbnailSidebar && !presentationMode && sidebarOnRight) {
+                    if (isWideScreen && !isFullscreen && showThumbnailSidebar && !presentationMode && !(isClassRecording && cleanRecordModeActive) && sidebarOnRight) {
                         Box(
                             modifier = Modifier
                                 .width(6.dp)
@@ -2693,7 +3021,7 @@ fun PdfEditorScreen(
                 }
 
                 // Slide-in Thumbnail Sidebar Overlay (Small screens or Fullscreen toggle)
-                if (showThumbnailSidebar && !presentationMode && (!isWideScreen || isFullscreen)) {
+                if (showThumbnailSidebar && !presentationMode && !(isClassRecording && cleanRecordModeActive) && (!isWideScreen || isFullscreen)) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -3308,6 +3636,41 @@ fun PdfEditorScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingSaveAsFallback = null }) { Text(s.cancel) }
+            }
+        )
+    }
+
+    if (showCustomChapterDialog) {
+        SlateAlertDialog(
+            onDismissRequest = { showCustomChapterDialog = false },
+            properties = DialogProperties(decorFitsSystemWindows = !isFullscreen),
+            title = { Text(s.recCustomChapterTitle, style = MaterialTheme.typography.titleMedium) },
+            text = {
+                EnforceImmersiveStickyIfFullscreen(isFullscreen)
+                OutlinedTextField(
+                    value = customChapterInput,
+                    onValueChange = { customChapterInput = it },
+                    placeholder = { Text(s.recCustomChapterHint) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val lbl = customChapterInput.trim().ifBlank { "Page ${activeRecordingPageIndex + 1}" }
+                        classRecorder.addChapterMarker(lbl)
+                        showCustomChapterDialog = false
+                        val mins = recordingElapsedSec / 60L
+                        val secs = recordingElapsedSec % 60L
+                        val ts = String.format("%02d:%02d", mins, secs)
+                        scope.launch { snackbarHostState.showSnackbar("Chapter '$lbl' added at $ts") }
+                    },
+                    shape = RoundedCornerShape(10.dp)
+                ) { Text(s.save) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCustomChapterDialog = false }) { Text(s.cancel) }
             }
         )
     }

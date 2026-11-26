@@ -104,7 +104,11 @@ data class RecordingConfig(
     val introCardEnabled: Boolean = false,
     val autoChaptersEnabled: Boolean = true,
     val syncOffsetMs: Long = 0L,
-    val remoteHostIp: String = ""
+    val remoteHostIp: String = "",
+    val teleprompterEnabled: Boolean = false,
+    val teleprompterText: String = "",
+    val cleanRecordHideUi: Boolean = false,
+    val initialMicGain: Float = 1.0f
 ) {
     val withAudio: Boolean get() = audioSource != RecordingAudioSourceOption.NONE
 }
@@ -177,6 +181,12 @@ class CanvasClassRecorder(
         private set
     @Volatile var dynamicSyncOffsetMs: Long = 0L
         private set
+    @Volatile var liveMicGain: Float = 1.0f
+        private set
+    @Volatile var livePipEnabled: Boolean = true
+        private set
+    @Volatile var livePipCornerOverride: PipCorner? = null
+        private set
 
     private var activeConfig: RecordingConfig = RecordingConfig()
     private var activeDocName: String = "Document"
@@ -233,6 +243,18 @@ class CanvasClassRecorder(
 
     fun setSyncOffsetMs(offsetMs: Long) {
         dynamicSyncOffsetMs = offsetMs.coerceIn(0L, 400L)
+    }
+
+    fun setMicGain(gain: Float) {
+        liveMicGain = gain.coerceIn(0.5f, 2.0f)
+    }
+
+    fun setLivePipEnabled(enabled: Boolean) {
+        livePipEnabled = enabled
+    }
+
+    fun setLivePipCorner(corner: PipCorner) {
+        livePipCornerOverride = corner
     }
 
     fun addChapterMarker(label: String) {
@@ -308,6 +330,9 @@ class CanvasClassRecorder(
             isMicMuted = false
             currentMicLevelNorm = 0f
             dynamicSyncOffsetMs = config.syncOffsetMs.coerceIn(0L, 400L)
+            liveMicGain = config.initialMicGain.coerceIn(0.5f, 2.0f)
+            livePipEnabled = true
+            livePipCornerOverride = null
             synchronized(chaptersLock) {
                 chapters.clear()
                 lastChapterPageIndex = -1
@@ -891,16 +916,17 @@ class CanvasClassRecorder(
             }
 
             fun drawPipOverlay(canvas: Canvas, cw: Float, ch: Float, pipBmp: Bitmap?) {
-                if (pipBmp == null || pipBmp.isRecycled) return
+                if (!livePipEnabled || pipBmp == null || pipBmp.isRecycled) return
                 val minSide = min(cw, ch)
                 val pipW = (minSide * config.pipSizeFraction.coerceIn(0.14f, 0.34f))
                 val pipH = if (config.pipShape == PipShape.CIRCLE) pipW else pipW * 0.78f
                 val margin = (minSide * 0.03f).coerceAtLeast(16f)
-                val left = when (config.pipCorner) {
+                val activeCorner = livePipCornerOverride ?: config.pipCorner
+                val left = when (activeCorner) {
                     PipCorner.BOTTOM_RIGHT, PipCorner.TOP_RIGHT -> cw - pipW - margin
                     PipCorner.BOTTOM_LEFT, PipCorner.TOP_LEFT -> margin
                 }
-                val top = when (config.pipCorner) {
+                val top = when (activeCorner) {
                     PipCorner.BOTTOM_RIGHT, PipCorner.BOTTOM_LEFT -> ch - pipH - margin
                     PipCorner.TOP_RIGHT, PipCorner.TOP_LEFT -> margin
                 }
@@ -957,7 +983,8 @@ class CanvasClassRecorder(
                 val fm = watermarkTextPaint.fontMetrics
                 val th = fm.descent - fm.ascent
                 val margin = (min(cw, ch) * 0.025f).coerceAtLeast(14f)
-                val placeLeft = config.facecamSource != FacecamSourceOption.NONE && config.pipCorner == PipCorner.TOP_RIGHT
+                val activePipCorner = livePipCornerOverride ?: config.pipCorner
+                val placeLeft = livePipEnabled && config.facecamSource != FacecamSourceOption.NONE && activePipCorner == PipCorner.TOP_RIGHT
                 val bx = if (placeLeft) margin else (cw - tw - padX * 2f - margin)
                 val by = margin
                 val box = RectF(bx, by, bx + tw + padX * 2f, by + th + padY * 2f)
@@ -1271,9 +1298,14 @@ class CanvasClassRecorder(
                         byteBuf.fill(0, 0, readSamples * 2)
                     } else {
                         val rms = videoNoiseCanceller.processPcm(pcmBuf, readSamples)
-                        currentMicLevelNorm = (rms / 7000f).coerceIn(0f, 1f)
+                        val gain = liveMicGain.coerceIn(0.5f, 2.0f)
+                        currentMicLevelNorm = ((rms * gain) / 7000f).coerceIn(0f, 1f)
                         for (i in 0 until readSamples) {
-                            val s = pcmBuf[i].toInt()
+                            val s = if (gain == 1.0f) {
+                                pcmBuf[i].toInt()
+                            } else {
+                                (pcmBuf[i] * gain).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                            }
                             byteBuf[i * 2] = (s and 0xFF).toByte()
                             byteBuf[i * 2 + 1] = ((s shr 8) and 0xFF).toByte()
                         }
@@ -1325,9 +1357,14 @@ class CanvasClassRecorder(
                     currentMicLevelNorm = 0f
                     byteBuf.fill(0)
                 } else {
+                    val gain = liveMicGain.coerceIn(0.5f, 2.0f)
                     var sumSq = 0.0
                     for (i in pcmBuf.indices) {
-                        val s = pcmBuf[i].toInt()
+                        val s = if (gain == 1.0f) {
+                            pcmBuf[i].toInt()
+                        } else {
+                            (pcmBuf[i] * gain).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                        }
                         sumSq += (s * s).toDouble()
                         byteBuf[i * 2] = (s and 0xFF).toByte()
                         byteBuf[i * 2 + 1] = ((s shr 8) and 0xFF).toByte()

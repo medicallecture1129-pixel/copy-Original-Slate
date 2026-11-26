@@ -428,6 +428,41 @@ interface AppStrings {
     val themeImportInvalidMsg: String
     val themeLauncherChangedMsg: (String) -> String
     val themeLauncherFailedMsg: String
+    // Individual Icon Designer, Button/Border/Folder Studio & Recording Studio
+    val themeIndividualIconsTitle: String
+    val themeIndividualIconsDesc: String
+    val themeResetIconsBtn: String
+    val themeIconsResetMsg: String
+    val themeButtonStudioTitle: String
+    val themeButtonBlurLabel: String
+    val themeBorderStudioTitle: String
+    val themeBorderThicknessLabel: String
+    val themeIconFrameLabel: String
+    val themeFolderStyleTitle: String
+    val themeCanvasScaleTitle: String
+    val themeProCombosTitle: String
+    val themeProCombosDesc: String
+    val themeApplyComboBtn: String
+    val themeComboAppliedMsg: (String) -> String
+    val themeEditorToolIconsTitle: String
+    val themeEditorToolIconsDesc: String
+    val themeResetToolIconsBtn: String
+    val themeToolIconsResetMsg: String
+    val themeToolRingLabel: String
+    val themeCornerPresetsLabel: String
+    val themeContrastOkLabel: String
+    val themeContrastLowLabel: String
+    val recCleanModeLabel: String
+    val recTeleprompterLabel: String
+    val recTeleprompterHint: String
+    val recSnapshotLabel: String
+    val recSnapshotSavedMsg: String
+    val recCustomChapterTitle: String
+    val recCustomChapterHint: String
+    val recMicGainLabel: String
+    val recMicCheckBtn: String
+    val recFramingPreviewTitle: String
+    val recPipToggleLabel: String
 }
 
 object BanglaStrings : AppStrings {
@@ -839,6 +874,40 @@ object BanglaStrings : AppStrings {
     override val themeImportInvalidMsg = "সঠিক .slatetheme ফাইল নয়"
     override val themeLauncherChangedMsg: (String) -> String = { label -> "অ্যাপ আইকন \"$label\"-এ পরিবর্তন হয়েছে।" }
     override val themeLauncherFailedMsg = "এই ডিভাইসে লঞ্চার আইকন পরিবর্তন করা যায়নি"
+    override val themeIndividualIconsTitle = "প্রতিটি আইকন আলাদাভাবে কাস্টমাইজ"
+    override val themeIndividualIconsDesc = "যেকোনো আইকনে ট্যাপ করে তার নাম ও কাজের সাথে মানানসই ভিন্ন ডিজাইন বেছে নিন"
+    override val themeResetIconsBtn = "ডিফল্ট আইকন"
+    override val themeIconsResetMsg = "সব কাস্টম আইকন ডিফল্টে রিসেট হয়েছে"
+    override val themeButtonStudioTitle = "বাটন স্টাইল ও গ্লাস / ব্লার ফিনিশ"
+    override val themeButtonBlurLabel = "গ্লাস ব্লার / হ্যালো তীব্রতা"
+    override val themeBorderStudioTitle = "বর্ডার ও আইকন ফ্রেম"
+    override val themeBorderThicknessLabel = "বর্ডার পুরুত্ব"
+    override val themeIconFrameLabel = "আইকন ফ্রেমের আকার"
+    override val themeFolderStyleTitle = "ফোল্ডার কার্ড ডিজাইন"
+    override val themeCanvasScaleTitle = "এডিটর ক্যানভাস ও UI স্কেল"
+    override val themeProCombosTitle = "ওয়ান-ট্যাপ প্রো লুক কম্বো"
+    override val themeProCombosDesc = "থিম, বাটন, বর্ডার, ফোল্ডার, ফন্ট ও টুলবার এক ট্যাপে পরিপূর্ণ প্রফেশনাল লুকে সেট করুন"
+    override val themeApplyComboBtn = "লুক প্রয়োগ"
+    override val themeComboAppliedMsg: (String) -> String = { name -> "\"$name\" সম্পূর্ণ প্রো লুক প্রয়োগ হয়েছে" }
+    override val themeEditorToolIconsTitle = "এডিটর টুলবার আইকন স্টুডিও"
+    override val themeEditorToolIconsDesc = "কলম, হাইলাইটার, ইরেজার, হ্যান্ড, সিলেক্ট, লেজার, টেক্সট, শেপ ও ট্রেজার বক্সের স্যাম্পল ডিজাইন বাছুন"
+    override val themeResetToolIconsBtn = "ডিফল্ট টুলস"
+    override val themeToolIconsResetMsg = "এডিটর টুলবারের সব আইকন ডিফল্টে রিসেট হয়েছে"
+    override val themeToolRingLabel = "সক্রিয় টুল সিলেকশন রিং"
+    override val themeCornerPresetsLabel = "কর্নার প্রিসেট"
+    override val themeContrastOkLabel = "কন্ট্রাস্ট ঠিক আছে"
+    override val themeContrastLowLabel = "কম কন্ট্রাস্ট"
+    override val recCleanModeLabel = "ক্লিন রেকর্ড (টুলবার লুকান)"
+    override val recTeleprompterLabel = "টেলিপ্রম্পটার / লেকচার নোট"
+    override val recTeleprompterHint = "এখানে আপনার লেকচার স্ক্রিপ্ট বা পয়েন্ট লিখুন (ভিডিওতে দেখা যাবে না)..."
+    override val recSnapshotLabel = "স্ন্যাপশট"
+    override val recSnapshotSavedMsg = "বর্তমান পেজের স্ন্যাপশট Pictures/SLATE-এ সেভ হয়েছে"
+    override val recCustomChapterTitle = "চ্যাপ্টার বুকমার্ক যোগ"
+    override val recCustomChapterHint = "যেমন: উপপাদ্য ২ বা গুরুত্বপূর্ণ সূত্র"
+    override val recMicGainLabel = "মাইক ভলিউম / গেইন"
+    override val recMicCheckBtn = "মাইক টেস্ট"
+    override val recFramingPreviewTitle = "লাইভ ফ্রেম ও PiP প্রিভিউ"
+    override val recPipToggleLabel = "ফেসক্যাম চালু/বন্ধ"
 }
 
 object EnglishStrings : AppStrings {
@@ -1250,6 +1319,40 @@ object EnglishStrings : AppStrings {
     override val themeImportInvalidMsg = "Invalid .slatetheme file"
     override val themeLauncherChangedMsg: (String) -> String = { label -> "App icon changed to $label. Launcher updates in a moment." }
     override val themeLauncherFailedMsg = "Could not switch launcher icon on this device"
+    override val themeIndividualIconsTitle = "Individual Icon Studio"
+    override val themeIndividualIconsDesc = "Tap any icon to pick a distinct design tailored to its name and function"
+    override val themeResetIconsBtn = "Reset Icons"
+    override val themeIconsResetMsg = "Reset all custom icons to defaults"
+    override val themeButtonStudioTitle = "Button Interior & Glass / Blur"
+    override val themeButtonBlurLabel = "Glass Blur / Sheen Intensity"
+    override val themeBorderStudioTitle = "Borders & Icon Frames"
+    override val themeBorderThicknessLabel = "Border Thickness"
+    override val themeIconFrameLabel = "Icon Badge Shape"
+    override val themeFolderStyleTitle = "Folder Appearance"
+    override val themeCanvasScaleTitle = "Editor Canvas & UI Scale"
+    override val themeProCombosTitle = "One-Tap Pro Look Combos"
+    override val themeProCombosDesc = "Apply curated palette, button glass, border, folder, font & toolbar presets together"
+    override val themeApplyComboBtn = "Apply Look"
+    override val themeComboAppliedMsg: (String) -> String = { name -> "Applied Pro Look \"$name\"" }
+    override val themeEditorToolIconsTitle = "Editor Toolbar Icon Studio"
+    override val themeEditorToolIconsDesc = "Pick function-matched icon styles for Pen, Highlighter, Eraser, Hand, Select, Laser, Text, Shapes & more"
+    override val themeResetToolIconsBtn = "Reset Tools"
+    override val themeToolIconsResetMsg = "Reset all editor toolbar icons to default"
+    override val themeToolRingLabel = "Active Tool Selection Ring"
+    override val themeCornerPresetsLabel = "Corner Presets"
+    override val themeContrastOkLabel = "Contrast OK"
+    override val themeContrastLowLabel = "Low Contrast"
+    override val recCleanModeLabel = "Clean Record (Hide Toolbars)"
+    override val recTeleprompterLabel = "Teleprompter / Lecture Notes"
+    override val recTeleprompterHint = "Type lecture script or talking points (hidden from recorded MP4)..."
+    override val recSnapshotLabel = "Snapshot"
+    override val recSnapshotSavedMsg = "Saved annotated page snapshot to Pictures/SLATE"
+    override val recCustomChapterTitle = "Add Chapter Bookmark"
+    override val recCustomChapterHint = "e.g., Theorem 2 or Key Formula"
+    override val recMicGainLabel = "Mic Gain"
+    override val recMicCheckBtn = "Test Mic"
+    override val recFramingPreviewTitle = "Framing & PiP Preview"
+    override val recPipToggleLabel = "Toggle Facecam PiP"
 }
 
 fun toBanglaDigits(number: Int): String = toBanglaDigits(number.toString())

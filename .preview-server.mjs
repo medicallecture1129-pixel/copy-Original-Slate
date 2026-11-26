@@ -12,6 +12,7 @@ const APK_CANDIDATES = [
   path.join(__dirname, '0_NotePDF.apk'),
   path.join(__dirname, 'SLATE.apk'),
   path.join(__dirname, 'SLATE-debug.apk'),
+  path.join(__dirname, '00_SLATE_NotePDF.apk'),
   path.join(__dirname, '00_SLATE-NotePDF.apk'),
   path.join(__dirname, '00_APK', 'SLATE-NotePDF.apk'),
   path.join(__dirname, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk'),
@@ -394,6 +395,7 @@ const server = http.createServer((req, res) => {
     urlPath === '/SLATE.apk' ||
     urlPath === '/SLATE-debug.apk' ||
     urlPath === '/SLATE-NotePDF.apk' ||
+    urlPath === '/00_SLATE_NotePDF.apk' ||
     urlPath === '/00_SLATE-NotePDF.apk' ||
     urlPath === '/app-release.apk' ||
     urlPath === '/app-debug.apk'

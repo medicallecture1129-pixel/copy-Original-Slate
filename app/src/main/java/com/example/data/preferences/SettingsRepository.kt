@@ -872,6 +872,15 @@ data class AppSettings(
     val wallpaperDimAlpha: Float = 0.45f,
     val cornerRadiusScale: Float = 1.0f,
     val glassOpacity: Float = 0.84f,
+    val buttonStyle: SlateButtonStyle = SlateButtonStyle.FROSTED_GLASS,
+    val borderStyle: SlateBorderStyle = SlateBorderStyle.HAIRLINE,
+    val iconFrameShape: SlateIconFrameShape = SlateIconFrameShape.AUTO_PACK,
+    val folderStyle: SlateFolderStyle = SlateFolderStyle.CLASSIC_TAB,
+    val blurIntensity: Float = 0.35f,
+    val borderWidthScale: Float = 1.0f,
+    val iconOverridesJson: String = "",
+    val toolSelectionRing: SlateToolSelectionRing = SlateToolSelectionRing.SOLID_PILL,
+    val toolIconOverridesJson: String = "",
     val customThemesJson: String = ""
 )
 
@@ -1023,6 +1032,15 @@ class SettingsRepository(private val context: Context) {
         val THEME_WALLPAPER_DIM = floatPreferencesKey("theme_wallpaper_dim")
         val THEME_CORNER_SCALE = floatPreferencesKey("theme_corner_scale")
         val THEME_GLASS_OPACITY = floatPreferencesKey("theme_glass_opacity")
+        val THEME_BUTTON_STYLE = stringPreferencesKey("theme_button_style")
+        val THEME_BORDER_STYLE = stringPreferencesKey("theme_border_style")
+        val THEME_ICON_FRAME_SHAPE = stringPreferencesKey("theme_icon_frame_shape")
+        val THEME_FOLDER_STYLE = stringPreferencesKey("theme_folder_style")
+        val THEME_BLUR_INTENSITY = floatPreferencesKey("theme_blur_intensity")
+        val THEME_BORDER_WIDTH_SCALE = floatPreferencesKey("theme_border_width_scale")
+        val THEME_ICON_OVERRIDES_JSON = stringPreferencesKey("theme_icon_overrides_json")
+        val THEME_TOOL_SELECTION_RING = stringPreferencesKey("theme_tool_selection_ring")
+        val THEME_TOOL_ICON_OVERRIDES_JSON = stringPreferencesKey("theme_tool_icon_overrides_json")
     }
 
     private fun migrateThemeId(rawId: String?, customThemes: List<SlateCustomThemeBundle> = emptyList()): String {
@@ -1178,6 +1196,15 @@ class SettingsRepository(private val context: Context) {
             wallpaperDimAlpha = (p[Keys.THEME_WALLPAPER_DIM] ?: 0.45f).coerceIn(0.15f, 0.85f),
             cornerRadiusScale = (p[Keys.THEME_CORNER_SCALE] ?: 1.0f).coerceIn(0.4f, 1.6f),
             glassOpacity = (p[Keys.THEME_GLASS_OPACITY] ?: 0.84f).coerceIn(0.45f, 1.0f),
+            buttonStyle = runCatching { SlateButtonStyle.valueOf(p[Keys.THEME_BUTTON_STYLE] ?: "") }.getOrDefault(SlateButtonStyle.FROSTED_GLASS),
+            borderStyle = runCatching { SlateBorderStyle.valueOf(p[Keys.THEME_BORDER_STYLE] ?: "") }.getOrDefault(SlateBorderStyle.HAIRLINE),
+            iconFrameShape = runCatching { SlateIconFrameShape.valueOf(p[Keys.THEME_ICON_FRAME_SHAPE] ?: "") }.getOrDefault(SlateIconFrameShape.AUTO_PACK),
+            folderStyle = runCatching { SlateFolderStyle.valueOf(p[Keys.THEME_FOLDER_STYLE] ?: "") }.getOrDefault(SlateFolderStyle.CLASSIC_TAB),
+            blurIntensity = (p[Keys.THEME_BLUR_INTENSITY] ?: 0.35f).coerceIn(0f, 1f),
+            borderWidthScale = (p[Keys.THEME_BORDER_WIDTH_SCALE] ?: 1.0f).coerceIn(0.5f, 2.2f),
+            iconOverridesJson = p[Keys.THEME_ICON_OVERRIDES_JSON] ?: "",
+            toolSelectionRing = runCatching { SlateToolSelectionRing.valueOf(p[Keys.THEME_TOOL_SELECTION_RING] ?: "") }.getOrDefault(SlateToolSelectionRing.SOLID_PILL),
+            toolIconOverridesJson = p[Keys.THEME_TOOL_ICON_OVERRIDES_JSON] ?: "",
             customThemesJson = customThemesRaw
         )
         built
@@ -1215,6 +1242,71 @@ class SettingsRepository(private val context: Context) {
     suspend fun setGlassOpacity(opacity: Float) = context.dataStore.edit {
         it[Keys.THEME_GLASS_OPACITY] = opacity.coerceIn(0.45f, 1.0f)
     }
+    suspend fun setButtonStyle(style: SlateButtonStyle) = context.dataStore.edit {
+        it[Keys.THEME_BUTTON_STYLE] = style.name
+    }
+    suspend fun setBorderStyle(style: SlateBorderStyle) = context.dataStore.edit {
+        it[Keys.THEME_BORDER_STYLE] = style.name
+    }
+    suspend fun setIconFrameShape(shape: SlateIconFrameShape) = context.dataStore.edit {
+        it[Keys.THEME_ICON_FRAME_SHAPE] = shape.name
+    }
+    suspend fun setFolderStyle(style: SlateFolderStyle) = context.dataStore.edit {
+        it[Keys.THEME_FOLDER_STYLE] = style.name
+    }
+    suspend fun setBlurIntensity(intensity: Float) = context.dataStore.edit {
+        it[Keys.THEME_BLUR_INTENSITY] = intensity.coerceIn(0f, 1f)
+    }
+    suspend fun setBorderWidthScale(scale: Float) = context.dataStore.edit {
+        it[Keys.THEME_BORDER_WIDTH_SCALE] = scale.coerceIn(0.5f, 2.2f)
+    }
+    suspend fun setIconSlotSample(slot: SlateIconSlot, sampleId: String) = context.dataStore.edit { prefs ->
+        val map = IconOverridesCodec.decode(prefs[Keys.THEME_ICON_OVERRIDES_JSON] ?: "").toMutableMap()
+        if (sampleId == slot.defaultSampleId || sampleId.isBlank()) {
+            map.remove(slot)
+        } else {
+            map[slot] = sampleId
+        }
+        prefs[Keys.THEME_ICON_OVERRIDES_JSON] = IconOverridesCodec.encode(map)
+    }
+    suspend fun resetAllCustomIcons() = context.dataStore.edit {
+        it[Keys.THEME_ICON_OVERRIDES_JSON] = ""
+    }
+    suspend fun setToolSelectionRing(ring: SlateToolSelectionRing) = context.dataStore.edit {
+        it[Keys.THEME_TOOL_SELECTION_RING] = ring.name
+    }
+    suspend fun setEditorToolIconSample(slot: EditorToolbarIconSlot, sampleId: String) = context.dataStore.edit { prefs ->
+        val map = EditorToolOverridesCodec.decode(prefs[Keys.THEME_TOOL_ICON_OVERRIDES_JSON] ?: "").toMutableMap()
+        if (sampleId == slot.defaultSampleId || sampleId.isBlank()) {
+            map.remove(slot)
+        } else {
+            map[slot] = sampleId
+        }
+        prefs[Keys.THEME_TOOL_ICON_OVERRIDES_JSON] = EditorToolOverridesCodec.encode(map)
+    }
+    suspend fun resetAllEditorToolIcons() = context.dataStore.edit {
+        it[Keys.THEME_TOOL_ICON_OVERRIDES_JSON] = ""
+    }
+    suspend fun applyProLookCombo(combo: SlateProLookCombo) = context.dataStore.edit { prefs ->
+        val customThemes = SlateCustomThemeBundle.decodeList(prefs[Keys.CUSTOM_PALETTES_JSON] ?: "")
+        if (PresetSlateThemes.any { it.id == combo.themeId } || customThemes.any { it.id == combo.themeId }) {
+            prefs[Keys.SELECTED_PALETTE_ID] = combo.themeId
+        }
+        prefs[Keys.THEME_ICON_PACK] = combo.iconPack.name
+        prefs[Keys.THEME_TOOL_ICON_STYLE] = combo.toolIconStyle.name
+        prefs[Keys.THEME_UI_FONT] = combo.uiFont.name
+        prefs[Keys.THEME_SURFACE_STYLE] = combo.surfaceStyle.name
+        prefs[Keys.THEME_BG_PATTERN] = combo.bgPattern.name
+        prefs[Keys.THEME_DOCK_STYLE] = combo.dockStyle.name
+        prefs[Keys.THEME_BUTTON_STYLE] = combo.buttonStyle.name
+        prefs[Keys.THEME_BORDER_STYLE] = combo.borderStyle.name
+        prefs[Keys.THEME_ICON_FRAME_SHAPE] = combo.iconFrameShape.name
+        prefs[Keys.THEME_FOLDER_STYLE] = combo.folderStyle.name
+        prefs[Keys.THEME_TOOL_SELECTION_RING] = combo.toolSelectionRing.name
+        prefs[Keys.THEME_CORNER_SCALE] = combo.cornerRadiusScale.coerceIn(0.4f, 1.6f)
+        prefs[Keys.THEME_BLUR_INTENSITY] = combo.blurIntensity.coerceIn(0f, 1f)
+        prefs[Keys.THEME_BORDER_WIDTH_SCALE] = combo.borderWidthScale.coerceIn(0.5f, 2.2f)
+    }
 
     suspend fun applyThemeStorePack(pack: SlateStorePack) = context.dataStore.edit { prefs ->
         val customThemes = SlateCustomThemeBundle.decodeList(prefs[Keys.CUSTOM_PALETTES_JSON] ?: "")
@@ -1240,6 +1332,29 @@ class SettingsRepository(private val context: Context) {
         prefs[Keys.THEME_SURFACE_STYLE] = bundle.surfaceStyle.name
         prefs[Keys.THEME_BG_PATTERN] = bundle.bgPattern.name
         prefs[Keys.THEME_DOCK_STYLE] = bundle.dockStyle.name
+        prefs[Keys.THEME_BUTTON_STYLE] = bundle.buttonStyle.name
+        prefs[Keys.THEME_BORDER_STYLE] = bundle.borderStyle.name
+        prefs[Keys.THEME_ICON_FRAME_SHAPE] = bundle.iconFrameShape.name
+        prefs[Keys.THEME_FOLDER_STYLE] = bundle.folderStyle.name
+        prefs[Keys.THEME_BLUR_INTENSITY] = bundle.blurIntensity.coerceIn(0f, 1f)
+        prefs[Keys.THEME_BORDER_WIDTH_SCALE] = bundle.borderWidthScale.coerceIn(0.5f, 2.2f)
+        prefs[Keys.THEME_TOOL_SELECTION_RING] = bundle.toolSelectionRing.name
+        if (bundle.iconOverrides.isNotEmpty()) {
+            val mapped = buildMap {
+                bundle.iconOverrides.forEach { (k, v) ->
+                    runCatching { SlateIconSlot.valueOf(k) }.getOrNull()?.let { slot -> put(slot, v) }
+                }
+            }
+            prefs[Keys.THEME_ICON_OVERRIDES_JSON] = IconOverridesCodec.encode(mapped)
+        }
+        if (bundle.toolIconOverrides.isNotEmpty()) {
+            val mappedTools = buildMap {
+                bundle.toolIconOverrides.forEach { (k, v) ->
+                    runCatching { EditorToolbarIconSlot.valueOf(k) }.getOrNull()?.let { slot -> put(slot, v) }
+                }
+            }
+            prefs[Keys.THEME_TOOL_ICON_OVERRIDES_JSON] = EditorToolOverridesCodec.encode(mappedTools)
+        }
     }
 
     suspend fun saveCustomThemeBundle(bundle: SlateCustomThemeBundle, applyNow: Boolean = true) = context.dataStore.edit { prefs ->
@@ -1255,6 +1370,25 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.THEME_SURFACE_STYLE] = bundle.surfaceStyle.name
             prefs[Keys.THEME_BG_PATTERN] = bundle.bgPattern.name
             prefs[Keys.THEME_DOCK_STYLE] = bundle.dockStyle.name
+            prefs[Keys.THEME_BUTTON_STYLE] = bundle.buttonStyle.name
+            prefs[Keys.THEME_BORDER_STYLE] = bundle.borderStyle.name
+            prefs[Keys.THEME_ICON_FRAME_SHAPE] = bundle.iconFrameShape.name
+            prefs[Keys.THEME_FOLDER_STYLE] = bundle.folderStyle.name
+            prefs[Keys.THEME_TOOL_SELECTION_RING] = bundle.toolSelectionRing.name
+            prefs[Keys.THEME_BLUR_INTENSITY] = bundle.blurIntensity.coerceIn(0f, 1f)
+            prefs[Keys.THEME_BORDER_WIDTH_SCALE] = bundle.borderWidthScale.coerceIn(0.5f, 2.2f)
+            val mapped = buildMap {
+                bundle.iconOverrides.forEach { (k, v) ->
+                    runCatching { SlateIconSlot.valueOf(k) }.getOrNull()?.let { slot -> put(slot, v) }
+                }
+            }
+            prefs[Keys.THEME_ICON_OVERRIDES_JSON] = IconOverridesCodec.encode(mapped)
+            val mappedTools = buildMap {
+                bundle.toolIconOverrides.forEach { (k, v) ->
+                    runCatching { EditorToolbarIconSlot.valueOf(k) }.getOrNull()?.let { slot -> put(slot, v) }
+                }
+            }
+            prefs[Keys.THEME_TOOL_ICON_OVERRIDES_JSON] = EditorToolOverridesCodec.encode(mappedTools)
         }
     }
 
@@ -1283,6 +1417,15 @@ class SettingsRepository(private val context: Context) {
         prefs[Keys.THEME_WALLPAPER_DIM] = 0.45f
         prefs[Keys.THEME_CORNER_SCALE] = 1.0f
         prefs[Keys.THEME_GLASS_OPACITY] = 0.84f
+        prefs[Keys.THEME_BUTTON_STYLE] = SlateButtonStyle.FROSTED_GLASS.name
+        prefs[Keys.THEME_BORDER_STYLE] = SlateBorderStyle.HAIRLINE.name
+        prefs[Keys.THEME_ICON_FRAME_SHAPE] = SlateIconFrameShape.AUTO_PACK.name
+        prefs[Keys.THEME_FOLDER_STYLE] = SlateFolderStyle.CLASSIC_TAB.name
+        prefs[Keys.THEME_BLUR_INTENSITY] = 0.35f
+        prefs[Keys.THEME_BORDER_WIDTH_SCALE] = 1.0f
+        prefs[Keys.THEME_ICON_OVERRIDES_JSON] = ""
+        prefs[Keys.THEME_TOOL_SELECTION_RING] = SlateToolSelectionRing.SOLID_PILL.name
+        prefs[Keys.THEME_TOOL_ICON_OVERRIDES_JSON] = ""
         prefs[Keys.CANVAS_BG_SET] = false
         prefs[Keys.HOME_BG_SET] = false
     }

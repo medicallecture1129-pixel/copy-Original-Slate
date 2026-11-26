@@ -159,6 +159,8 @@ import com.example.ui.theme.SlateToolIconKind
 import com.example.ui.theme.SlateToolSvgIcon
 import com.example.ui.theme.ThemeSoundHapticEngine
 import com.example.ui.theme.ThemedIcon
+import com.example.ui.theme.slateBorderEffect
+import com.example.ui.theme.slateStyledSurface
 import com.example.ui.theme.toSlateToolIconKind
 import com.example.viewmodel.EditorTool
 import java.io.File
@@ -186,17 +188,27 @@ fun PopupCard(
     val isLandscape = cfg.screenWidthDp > cfg.screenHeightDp
     val maxHeightDp = (cfg.screenHeightDp * (if (isLandscape) 0.72f else 0.76f)).coerceAtLeast(180f).dp
     val maxWidthDp = if (isLandscape) 520.dp else 420.dp
+    val popupShape = RoundedCornerShape(designSpec.popupRadiusDp)
     Surface(
-        shape = RoundedCornerShape(designSpec.popupRadiusDp),
-        color = slateTheme.solidPopupBg,
+        shape = popupShape,
+        color = Color.Transparent,
         contentColor = slateTheme.text,
         tonalElevation = 0.dp,
         shadowElevation = designSpec.popupElevationDp,
-        border = BorderStroke(designSpec.cardBorderWidthDp, slateTheme.dockBorder),
         modifier = modifier
             .imePadding()
             .widthIn(max = maxWidthDp)
             .heightIn(max = maxHeightDp)
+            .slateStyledSurface(
+                shape = popupShape,
+                baseColor = slateTheme.solidPopupBg,
+                accentColor = slateTheme.accent
+            )
+            .slateBorderEffect(
+                cornerRadiusDp = designSpec.popupRadiusDp,
+                borderColor = slateTheme.dockBorder,
+                glowColor = slateTheme.accent
+            )
     ) {
         Box(
             modifier = Modifier
@@ -244,14 +256,48 @@ fun TooltipIconButton(
         tooltip = { PlainTooltip { Text(tooltip) } },
         state = rememberTooltipState()
     ) {
+        val btnShape = RoundedCornerShape(btnRadius)
+        val ringStyle = custom.toolSelectionRing
+        val surfaceModifier = when {
+            !selected -> Modifier.clip(btnShape)
+            ringStyle == com.example.data.preferences.SlateToolSelectionRing.NEON_HALO -> Modifier
+                .slateStyledSurface(
+                    shape = btnShape,
+                    baseColor = slateTheme.dockActiveBg,
+                    accentColor = slateTheme.accent
+                )
+                .border(1.8.dp, slateTheme.accent, btnShape)
+            ringStyle == com.example.data.preferences.SlateToolSelectionRing.UNDERLINE_BAR -> Modifier
+                .clip(btnShape)
+                .background(slateTheme.dockActiveBg.copy(alpha = 0.45f), btnShape)
+            ringStyle == com.example.data.preferences.SlateToolSelectionRing.ELEVATED_BADGE -> Modifier
+                .slateStyledSurface(
+                    shape = btnShape,
+                    baseColor = slateTheme.solidSurface2,
+                    accentColor = slateTheme.accent
+                )
+                .border(1.6.dp, slateTheme.accent.copy(alpha = 0.85f), btnShape)
+            else -> Modifier
+                .slateStyledSurface(
+                    shape = btnShape,
+                    baseColor = slateTheme.dockActiveBg,
+                    accentColor = slateTheme.accent
+                )
+                .slateBorderEffect(
+                    cornerRadiusDp = btnRadius,
+                    borderColor = slateTheme.accent,
+                    glowColor = slateTheme.accent,
+                    isHighlighted = true
+                )
+        }
         Surface(
-            shape = RoundedCornerShape(btnRadius),
-            color = if (selected) slateTheme.dockActiveBg else Color.Transparent,
-            border = if (selected) BorderStroke(1.8.dp, slateTheme.accent) else null,
+            shape = btnShape,
+            color = Color.Transparent,
+            shadowElevation = if (selected && ringStyle == com.example.data.preferences.SlateToolSelectionRing.ELEVATED_BADGE) 5.dp else 0.dp,
             modifier = Modifier
                 .size(buttonSize)
                 .scale(scaleAnim)
-                .clip(RoundedCornerShape(btnRadius))
+                .then(surfaceModifier)
                 .clickable(enabled = enabled) {
                     if (custom.soundHaptic == com.example.data.preferences.SlateSoundHapticProfile.SILENT) {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -278,6 +324,17 @@ fun TooltipIconButton(
                         tint = resolvedTint,
                         selected = selected,
                         modifier = Modifier.size(iconDp)
+                    )
+                }
+                if (selected && ringStyle == com.example.data.preferences.SlateToolSelectionRing.UNDERLINE_BAR) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 2.dp)
+                            .width((buttonSize * 0.52f).coerceAtLeast(14.dp))
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(slateTheme.accent)
                     )
                 }
                 if (indicatorColorArgb != null) {
@@ -887,25 +944,36 @@ fun EditorCenterToolBar(
                     onClick = { onTapToolOrTogglePopup(EditorTool.TEXT_BOX, EditorPopupType.TEXT) }
                 )
 
+                val shapeSel = activeTool == EditorTool.SHAPE || openPopup == EditorPopupType.SHAPE
+                val customShapeSample = LocalThemeCustomization.current.toolIconOverrides[com.example.data.preferences.EditorToolbarIconSlot.SHAPES]
                 TooltipIconButton(
                     tooltip = "Shapes",
-                    selected = activeTool == EditorTool.SHAPE || openPopup == EditorPopupType.SHAPE,
+                    selected = shapeSel,
                     indicatorColorArgb = shapeColorArgb,
                     buttonSize = btnSize,
                     testTagName = "tool_shape",
                     customContent = {
-                        ShapeCanvasPreview(
-                            kind = shapeKind,
-                            strokeColor = Color(shapeColorArgb),
-                            fillColor = shapeFillColorArgb?.let { Color(it) },
-                            fillOpacity = shapeFillOpacity,
-                            dashStyle = dashStyle,
-                            strokeWidthPx = 3.2f,
-                            showCenterPoint = shapeShowCenterPoint && ShapeGeometryRules.supportsCenterPoint(shapeKind),
-                            showIncircle = shapeShowIncircle && ShapeGeometryRules.supportsIncircle(shapeKind),
-                            showCircumcircle = shapeShowCircumcircle && ShapeGeometryRules.supportsCircumcircle(shapeKind),
-                            modifier = Modifier.fillMaxSize().padding(2.dp)
-                        )
+                        if (customShapeSample != null) {
+                            SlateToolSvgIcon(
+                                kind = SlateToolIconKind.SHAPES_DEFAULT,
+                                dynamicColor = Color(shapeColorArgb),
+                                isSelected = shapeSel,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            ShapeCanvasPreview(
+                                kind = shapeKind,
+                                strokeColor = Color(shapeColorArgb),
+                                fillColor = shapeFillColorArgb?.let { Color(it) },
+                                fillOpacity = shapeFillOpacity,
+                                dashStyle = dashStyle,
+                                strokeWidthPx = 3.2f,
+                                showCenterPoint = shapeShowCenterPoint && ShapeGeometryRules.supportsCenterPoint(shapeKind),
+                                showIncircle = shapeShowIncircle && ShapeGeometryRules.supportsIncircle(shapeKind),
+                                showCircumcircle = shapeShowCircumcircle && ShapeGeometryRules.supportsCircumcircle(shapeKind),
+                                modifier = Modifier.fillMaxSize().padding(2.dp)
+                            )
+                        }
                     },
                     onClick = { onTapToolOrTogglePopup(EditorTool.SHAPE, EditorPopupType.SHAPE) }
                 )

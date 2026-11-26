@@ -80,7 +80,253 @@ enum class SlateLauncherIconStyle(
     MINIMAL_WHITE("Minimal Paper", "Clean ivory & ink nib", "com.example.LauncherMinimal")
 }
 
+@Serializable
+enum class SlateButtonStyle(val label: String, val subtitle: String) {
+    FROSTED_GLASS("Frosted Glass", "Translucent luminous glass surface"),
+    BLUR_ACRYLIC("Acrylic Blur", "Soft misty blurred translucent core"),
+    CRISP_SOLID("Crisp Solid", "High-clarity opaque studio surface"),
+    SOFT_GRADIENT("Gradient Sheen", "Dual-tone accent light gradient"),
+    SOFT_CLAY("Soft 3D Clay", "Plush elevated tactile pill finish"),
+    NEON_CORE("Neon Cyber", "Deep core with luminous accent edge"),
+    OUTLINE_GHOST("Ghost Outline", "Ultra-clean transparent framed button")
+}
+
+@Serializable
+enum class SlateBorderStyle(val label: String, val subtitle: String) {
+    HAIRLINE("Hairline", "Crisp subtle 1dp studio outline"),
+    BOLD_FRAME("Bold Frame", "Strong structured 2dp border"),
+    NEON_GLOW_RIM("Neon Glow", "Luminous outer glow halo rim"),
+    DASHED_SKETCH("Dashed Ink", "Hand-drawn notebook dash stroke"),
+    DOUBLE_FRAME("Double Ring", "Editorial dual-border frame"),
+    LEFT_ACCENT_BAR("Accent Bar", "Signature colored left edge stripe"),
+    BORDERLESS_SHADOW("Borderless", "Clean floating card with zero lines")
+}
+
+@Serializable
+enum class SlateIconFrameShape(val label: String, val subtitle: String) {
+    AUTO_PACK("Auto Pack", "Uses active icon pack shape"),
+    SQUIRCLE("Squircle", "Smooth rounded-square badge"),
+    CIRCLE("Circle", "Clean circular badge container"),
+    CUT_CORNER("Chamfer Cut", "Cyber angled corner badge"),
+    NO_FRAME("Pure Glyph", "Floating icon without background")
+}
+
+@Serializable
+enum class SlateFolderStyle(val label: String, val subtitle: String) {
+    CLASSIC_TAB("Classic Tab", "Signature raised folder tab look"),
+    GLASS_SLEEVE("Glass Binder", "Translucent glass sleeve & accent bar"),
+    MINIMAL_CARD("Minimal Tile", "Clean modern card with soft badge"),
+    NEON_HUD("Cyber HUD", "Glowing tech bracket folder frame")
+}
+
+@Serializable
+enum class SlateIconSlot(
+    val labelEn: String,
+    val labelBn: String,
+    val defaultSampleId: String
+) {
+    HOME("Home", "হোম", "home_classic"),
+    RECENT("Recent", "সাম্প্রতিক", "recent_clock"),
+    FAVORITES("Favorites", "ফেভারিট", "fav_star"),
+    SETTINGS("Settings", "সেটিংস", "settings_sliders"),
+    FOLDER("Folder", "ফোল্ডার", "folder_classic"),
+    PDF_FILE("Document / PDF", "ডকুমেন্ট / PDF", "pdf_classic"),
+    SEARCH("Search", "খুঁজুন", "search_lens"),
+    THEME_STORE("Theme Store", "থিম স্টোর", "theme_palette"),
+    SCANNER("Cam Scanner", "ক্যাম স্ক্যানার", "scan_camera"),
+    RECORD("Class Recording", "ক্লাস রেকর্ডিং", "rec_cam"),
+    RECYCLE_BIN("Recycle Bin", "রিসাইকেল বিন", "trash_sweep"),
+    BOOKMARK("Bookmark", "বুকমার্ক", "bookmark_ribbon"),
+    PEN("Pen Tool", "কলম টুল", "pen_fountain"),
+    HIGHLIGHTER("Highlighter", "হাইলাইটার", "hl_chisel"),
+    ERASER("Eraser", "ইরেজার", "eraser_block"),
+    TEXT("Text Tool", "টেক্সট টুল", "text_serif")
+}
+
+object IconOverridesCodec {
+    private val json = Json { ignoreUnknownKeys = true }
+    fun decode(raw: String): Map<SlateIconSlot, String> {
+        if (raw.isBlank()) return emptyMap()
+        return runCatching {
+            val map = json.decodeFromString<Map<String, String>>(raw)
+            buildMap {
+                map.forEach { (k, v) ->
+                    val slot = runCatching { SlateIconSlot.valueOf(k) }.getOrNull()
+                    if (slot != null && v.isNotBlank()) put(slot, v)
+                }
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    fun encode(map: Map<SlateIconSlot, String>): String {
+        if (map.isEmpty()) return ""
+        val raw = map.entries.associate { (k, v) -> k.name to v }
+        return runCatching { json.encodeToString(raw) }.getOrDefault("")
+    }
+
+    fun decodeRawStringMap(raw: String): Map<String, String> =
+        decode(raw).entries.associate { (k, v) -> k.name to v }
+}
+
+@Serializable
+enum class SlateToolSelectionRing(val label: String, val subtitle: String) {
+    SOLID_PILL("Solid Pill", "Tinted pill highlight behind active tool"),
+    NEON_HALO("Neon Halo", "Luminous outer glow ring & crisp border"),
+    UNDERLINE_BAR("Accent Bar", "Clean underline indicator below active tool"),
+    ELEVATED_BADGE("Elevated Pop", "Raised tactile badge with accent ring")
+}
+
+@Serializable
+enum class EditorToolbarIconSlot(
+    val labelEn: String,
+    val labelBn: String,
+    val defaultSampleId: String
+) {
+    HAND_PAN("Pan / Hand", "হ্যান্ড / প্যান", "pan_open_palm"),
+    SELECT("Select / Lasso", "সিলেক্ট / ল্যাসো", "sel_marquee"),
+    PEN("Pen Tools", "কলম টুল", "pen_classic_nib"),
+    HIGHLIGHTER("Highlighter", "হাইলাইটার", "hl_chisel"),
+    ERASER("Eraser", "ইরেজার", "era_block"),
+    LASER("Laser Pointer", "লেজার পয়েন্টার", "las_wand"),
+    TEXT("Text Tool", "টেক্সট টুল", "txt_dashed"),
+    SHAPES("Shapes", "শেপ টুল", "shp_trio"),
+    INSERT("Insert (+)", "ইনসার্ট (+)", "ins_badge"),
+    TREASURE_BOX("Treasure Box", "ট্রেজার বক্স", "tr_chest"),
+    ADD_PAGE("Add Page", "পেজ যোগ", "pg_fold")
+}
+
+object EditorToolOverridesCodec {
+    private val json = Json { ignoreUnknownKeys = true }
+    fun decode(raw: String): Map<EditorToolbarIconSlot, String> {
+        if (raw.isBlank()) return emptyMap()
+        return runCatching {
+            val map = json.decodeFromString<Map<String, String>>(raw)
+            buildMap {
+                map.forEach { (k, v) ->
+                    val slot = runCatching { EditorToolbarIconSlot.valueOf(k) }.getOrNull()
+                    if (slot != null && v.isNotBlank()) put(slot, v)
+                }
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    fun encode(map: Map<EditorToolbarIconSlot, String>): String {
+        if (map.isEmpty()) return ""
+        val raw = map.entries.associate { (k, v) -> k.name to v }
+        return runCatching { json.encodeToString(raw) }.getOrDefault("")
+    }
+
+    fun decodeRawStringMap(raw: String): Map<String, String> =
+        decode(raw).entries.associate { (k, v) -> k.name to v }
+}
+
+data class SlateProLookCombo(
+    val id: String,
+    val titleEn: String,
+    val titleBn: String,
+    val subtitleEn: String,
+    val subtitleBn: String,
+    val themeId: String,
+    val iconPack: SlateIconPack,
+    val toolIconStyle: SlateToolIconStyle,
+    val uiFont: SlateUiFont,
+    val surfaceStyle: SlateSurfaceStyle,
+    val bgPattern: SlateBgPattern,
+    val dockStyle: SlateDockStyle,
+    val buttonStyle: SlateButtonStyle,
+    val borderStyle: SlateBorderStyle,
+    val iconFrameShape: SlateIconFrameShape,
+    val folderStyle: SlateFolderStyle,
+    val toolSelectionRing: SlateToolSelectionRing,
+    val cornerRadiusScale: Float = 1.0f,
+    val blurIntensity: Float = 0.35f,
+    val borderWidthScale: Float = 1.0f
+) {
+    fun localizedTitle(s: AppStrings): String = if (isBn(s)) titleBn else titleEn
+    fun localizedSubtitle(s: AppStrings): String = if (isBn(s)) subtitleBn else subtitleEn
+}
+
 private fun isBn(s: AppStrings): Boolean = s === BanglaStrings
+
+fun SlateIconSlot.localizedLabel(s: AppStrings): String = if (isBn(s)) labelBn else labelEn
+
+fun SlateButtonStyle.localizedLabel(s: AppStrings): String = if (!isBn(s)) label else when (this) {
+    SlateButtonStyle.FROSTED_GLASS -> "ফ্রস্টেড গ্লাস"
+    SlateButtonStyle.BLUR_ACRYLIC -> "ব্লার অ্যাক্রিলিক"
+    SlateButtonStyle.CRISP_SOLID -> "ক্রিস্প সলিড"
+    SlateButtonStyle.SOFT_GRADIENT -> "গ্রেডিয়েন্ট শিন"
+    SlateButtonStyle.SOFT_CLAY -> "সফট ৩ডি ক্লে"
+    SlateButtonStyle.NEON_CORE -> "নিয়ন সাইবার"
+    SlateButtonStyle.OUTLINE_GHOST -> "ঘোস্ট আউটলাইন"
+}
+
+fun SlateButtonStyle.localizedSubtitle(s: AppStrings): String = if (!isBn(s)) subtitle else when (this) {
+    SlateButtonStyle.FROSTED_GLASS -> "হালকা স্বচ্ছ কাঁচের মতো বাটন"
+    SlateButtonStyle.BLUR_ACRYLIC -> "কুয়াশাচ্ছন্ন ব্লারি গ্লাস পিল"
+    SlateButtonStyle.CRISP_SOLID -> "স্পষ্ট ভরাট ওপেক সারফেস"
+    SlateButtonStyle.SOFT_GRADIENT -> "ডুয়াল-টোন আলোকিত গ্রেডিয়েন্ট"
+    SlateButtonStyle.SOFT_CLAY -> "কোমল ৩ডি উঁচু ক্লে বাটন"
+    SlateButtonStyle.NEON_CORE -> "ডার্ক কোর ও উজ্জ্বল নিয়ন রিম"
+    SlateButtonStyle.OUTLINE_GHOST -> "পরিচ্ছন্ন ট্রান্সপারেন্ট বর্ডার বাটন"
+}
+
+fun SlateBorderStyle.localizedLabel(s: AppStrings): String = if (!isBn(s)) label else when (this) {
+    SlateBorderStyle.HAIRLINE -> "সূক্ষ্ম হেয়ারলাইন"
+    SlateBorderStyle.BOLD_FRAME -> "বোল্ড ফ্রেম"
+    SlateBorderStyle.NEON_GLOW_RIM -> "নিয়ন গ্লো"
+    SlateBorderStyle.DASHED_SKETCH -> "ড্যাশড স্কেচ"
+    SlateBorderStyle.DOUBLE_FRAME -> "ডাবল রিং"
+    SlateBorderStyle.LEFT_ACCENT_BAR -> "অ্যাকসেন্ট স্ট্রাইপ"
+    SlateBorderStyle.BORDERLESS_SHADOW -> "বর্ডারবিহীন ফ্লোট"
+}
+
+fun SlateBorderStyle.localizedSubtitle(s: AppStrings): String = if (!isBn(s)) subtitle else when (this) {
+    SlateBorderStyle.HAIRLINE -> "১dp পরিচ্ছন্ন স্টুডিও লাইন"
+    SlateBorderStyle.BOLD_FRAME -> "স্পষ্ট ২dp ফ্রেম বর্ডার"
+    SlateBorderStyle.NEON_GLOW_RIM -> "চারপাশে আলোকিত হ্যালো বর্ডার"
+    SlateBorderStyle.DASHED_SKETCH -> "নোটবুক স্টাইলের ড্যাশড দাগ"
+    SlateBorderStyle.DOUBLE_FRAME -> "ক্লাসিক জোড়া লাইন বর্ডার"
+    SlateBorderStyle.LEFT_ACCENT_BAR -> "বাম পাশে রঙিন অ্যাকসেন্ট বার"
+    SlateBorderStyle.BORDERLESS_SHADOW -> "বর্ডার ছাড়া নরম ভাসমান কার্ড"
+}
+
+fun SlateIconFrameShape.localizedLabel(s: AppStrings): String = if (!isBn(s)) label else when (this) {
+    SlateIconFrameShape.AUTO_PACK -> "প্যাক অনুযায়ী"
+    SlateIconFrameShape.SQUIRCLE -> "স্কোয়ার্কল"
+    SlateIconFrameShape.CIRCLE -> "বৃত্তাকার"
+    SlateIconFrameShape.CUT_CORNER -> "কাট কর্নার"
+    SlateIconFrameShape.NO_FRAME -> "ফ্রেম ছাড়া"
+}
+
+fun SlateFolderStyle.localizedLabel(s: AppStrings): String = if (!isBn(s)) label else when (this) {
+    SlateFolderStyle.CLASSIC_TAB -> "ক্লাসিক ট্যাব"
+    SlateFolderStyle.GLASS_SLEEVE -> "গ্লাস বাইন্ডার"
+    SlateFolderStyle.MINIMAL_CARD -> "মিনিমাল টাইল"
+    SlateFolderStyle.NEON_HUD -> "সাইবার HUD"
+}
+
+fun SlateFolderStyle.localizedSubtitle(s: AppStrings): String = if (!isBn(s)) subtitle else when (this) {
+    SlateFolderStyle.CLASSIC_TAB -> "উঁচু ট্যাবযুক্ত ক্লাসিক ফোল্ডার"
+    SlateFolderStyle.GLASS_SLEEVE -> "স্বচ্ছ গ্লাস ও অ্যাকসেন্ট স্ট্রাইপ"
+    SlateFolderStyle.MINIMAL_CARD -> "আধুনিক ফ্ল্যাট মিনিমাল ফোল্ডার"
+    SlateFolderStyle.NEON_HUD -> "উজ্জ্বল নিয়ন ব্র্যাকেট ফ্রেম"
+}
+
+fun SlateToolSelectionRing.localizedLabel(s: AppStrings): String = if (!isBn(s)) label else when (this) {
+    SlateToolSelectionRing.SOLID_PILL -> "সলিড পিল"
+    SlateToolSelectionRing.NEON_HALO -> "নিয়ন হ্যালো"
+    SlateToolSelectionRing.UNDERLINE_BAR -> "আন্ডারলাইন বার"
+    SlateToolSelectionRing.ELEVATED_BADGE -> "উঁচু ব্যাজ রিং"
+}
+
+fun SlateToolSelectionRing.localizedSubtitle(s: AppStrings): String = if (!isBn(s)) subtitle else when (this) {
+    SlateToolSelectionRing.SOLID_PILL -> "সক্রিয় টুলের পেছনে পরিচ্ছন্ন পিল"
+    SlateToolSelectionRing.NEON_HALO -> "চারপাশে আলোকিত নিয়ন রিং ও বর্ডার"
+    SlateToolSelectionRing.UNDERLINE_BAR -> "নিচে রঙিন সূচক লাইন বার"
+    SlateToolSelectionRing.ELEVATED_BADGE -> "উঁচু থ্রি-ডি ব্যাজ ও ফোকাস রিং"
+}
+
+fun EditorToolbarIconSlot.localizedLabel(s: AppStrings): String = if (isBn(s)) labelBn else labelEn
 
 fun SlateIconPack.localizedLabel(s: AppStrings): String = if (!isBn(s)) label else when (this) {
     SlateIconPack.MODERN_DUOTONE -> "মডার্ন ডুওটোন"
@@ -209,7 +455,16 @@ data class SlateCustomThemeBundle(
     val uiFont: SlateUiFont = SlateUiFont.SYSTEM_BENGALI,
     val surfaceStyle: SlateSurfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
     val bgPattern: SlateBgPattern = SlateBgPattern.NONE,
-    val dockStyle: SlateDockStyle = SlateDockStyle.FLOATING_PILL
+    val dockStyle: SlateDockStyle = SlateDockStyle.FLOATING_PILL,
+    val buttonStyle: SlateButtonStyle = SlateButtonStyle.FROSTED_GLASS,
+    val borderStyle: SlateBorderStyle = SlateBorderStyle.HAIRLINE,
+    val iconFrameShape: SlateIconFrameShape = SlateIconFrameShape.AUTO_PACK,
+    val folderStyle: SlateFolderStyle = SlateFolderStyle.CLASSIC_TAB,
+    val blurIntensity: Float = 0.35f,
+    val borderWidthScale: Float = 1.0f,
+    val iconOverrides: Map<String, String> = emptyMap(),
+    val toolSelectionRing: SlateToolSelectionRing = SlateToolSelectionRing.SOLID_PILL,
+    val toolIconOverrides: Map<String, String> = emptyMap()
 ) {
     fun toSlateThemePreset(): SlateThemePreset {
         val safeTextLight = ensureContrast(textLight, bgBaseLight, preferDark = true)
@@ -794,4 +1049,95 @@ object ThemeStoreCatalog {
             )
         }
     }
+
+    val proLookCombos: List<SlateProLookCombo> = listOf(
+        SlateProLookCombo(
+            id = "combo_glass_studio",
+            titleEn = "Glass Studio Pro",
+            titleBn = "গ্লাস স্টুডিও প্রো",
+            subtitleEn = "Frosted glass buttons, glass folders & crisp studio tools",
+            subtitleBn = "ফ্রস্টেড গ্লাস বাটন, গ্লাস ফোল্ডার ও ঝকঝকে টুলস",
+            themeId = "hyper-cobalt",
+            iconPack = SlateIconPack.MODERN_DUOTONE,
+            toolIconStyle = SlateToolIconStyle.REALISTIC_STUDIO,
+            uiFont = SlateUiFont.PLUS_JAKARTA,
+            surfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
+            bgPattern = SlateBgPattern.DOT_MATRIX,
+            dockStyle = SlateDockStyle.FLOATING_PILL,
+            buttonStyle = SlateButtonStyle.FROSTED_GLASS,
+            borderStyle = SlateBorderStyle.HAIRLINE,
+            iconFrameShape = SlateIconFrameShape.SQUIRCLE,
+            folderStyle = SlateFolderStyle.GLASS_SLEEVE,
+            toolSelectionRing = SlateToolSelectionRing.SOLID_PILL,
+            cornerRadiusScale = 1.05f,
+            blurIntensity = 0.55f,
+            borderWidthScale = 1.0f
+        ),
+        SlateProLookCombo(
+            id = "combo_cyber_hud",
+            titleEn = "Cyber Neon HUD",
+            titleBn = "সাইবার নিয়ন HUD",
+            subtitleEn = "Neon glow rims, cyber bracket folders & glowing tool halo",
+            subtitleBn = "নিয়ন গ্লো বর্ডার, সাইবার ফোল্ডার ও হ্যালো রিং",
+            themeId = "emerald-cybergrid",
+            iconPack = SlateIconPack.NEON_GLOW,
+            toolIconStyle = SlateToolIconStyle.NEON_CYBER,
+            uiFont = SlateUiFont.JETBRAINS_MONO,
+            surfaceStyle = SlateSurfaceStyle.NEON_BORDER,
+            bgPattern = SlateBgPattern.BLUEPRINT_GRID,
+            dockStyle = SlateDockStyle.SLIM_RAIL,
+            buttonStyle = SlateButtonStyle.NEON_CORE,
+            borderStyle = SlateBorderStyle.NEON_GLOW_RIM,
+            iconFrameShape = SlateIconFrameShape.CUT_CORNER,
+            folderStyle = SlateFolderStyle.NEON_HUD,
+            toolSelectionRing = SlateToolSelectionRing.NEON_HALO,
+            cornerRadiusScale = 0.88f,
+            blurIntensity = 0.45f,
+            borderWidthScale = 1.25f
+        ),
+        SlateProLookCombo(
+            id = "combo_minimal_ivory",
+            titleEn = "Minimal Ink Paper",
+            titleBn = "মিনিমাল পেপার স্টাডি",
+            subtitleEn = "Dashed notebook ink borders, classic tabs & serif feel",
+            subtitleBn = "ড্যাশড ইঙ্ক বর্ডার, ক্লাসিক ট্যাব ও পেপার স্টাইল",
+            themeId = "matcha-zen-studio",
+            iconPack = SlateIconPack.SKETCH_INK,
+            toolIconStyle = SlateToolIconStyle.SKETCH_NOTE,
+            uiFont = SlateUiFont.EDITORIAL_SERIF,
+            surfaceStyle = SlateSurfaceStyle.SOLID_CRISP,
+            bgPattern = SlateBgPattern.SOFT_PAPER,
+            dockStyle = SlateDockStyle.CLASSIC_BAR,
+            buttonStyle = SlateButtonStyle.OUTLINE_GHOST,
+            borderStyle = SlateBorderStyle.DASHED_SKETCH,
+            iconFrameShape = SlateIconFrameShape.NO_FRAME,
+            folderStyle = SlateFolderStyle.CLASSIC_TAB,
+            toolSelectionRing = SlateToolSelectionRing.UNDERLINE_BAR,
+            cornerRadiusScale = 0.92f,
+            blurIntensity = 0.20f,
+            borderWidthScale = 1.0f
+        ),
+        SlateProLookCombo(
+            id = "combo_soft_clay",
+            titleEn = "Soft 3D Clay",
+            titleBn = "সফট ৩ডি ক্লে",
+            subtitleEn = "Plush borderless clay buttons, circular icons & Aurora glow",
+            subtitleBn = "কোমল ৩ডি ক্লে বাটন, বৃত্তাকার আইকন ও অরোরা গ্লো",
+            themeId = "quantum-violet",
+            iconPack = SlateIconPack.SOFT_CLAY,
+            toolIconStyle = SlateToolIconStyle.FLAT_MINIMAL,
+            uiFont = SlateUiFont.HIND_SILIGURI,
+            surfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
+            bgPattern = SlateBgPattern.AURORA_MESH,
+            dockStyle = SlateDockStyle.FLOATING_PILL,
+            buttonStyle = SlateButtonStyle.SOFT_CLAY,
+            borderStyle = SlateBorderStyle.BORDERLESS_SHADOW,
+            iconFrameShape = SlateIconFrameShape.CIRCLE,
+            folderStyle = SlateFolderStyle.MINIMAL_CARD,
+            toolSelectionRing = SlateToolSelectionRing.ELEVATED_BADGE,
+            cornerRadiusScale = 1.25f,
+            blurIntensity = 0.40f,
+            borderWidthScale = 1.0f
+        )
+    )
 }

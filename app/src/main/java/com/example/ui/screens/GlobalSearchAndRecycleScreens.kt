@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.i18n.LocalAppStrings
 import com.example.data.local.entity.DocumentEntity
+import com.example.data.preferences.SlateIconSlot
 import com.example.ui.theme.AppCard
 import com.example.ui.theme.AppIcons
 import com.example.ui.theme.LocalSlateTheme
@@ -113,7 +114,7 @@ fun GlobalSearchScreen(
                     viewModel.runGlobalSearch(it)
                 },
                 placeholder = { Text(s.searchPlaceholder) },
-                leadingIcon = { ThemedIcon(Icons.Default.Search, contentDescription = null, tint = slateTheme.muted) },
+                leadingIcon = { ThemedIcon(Icons.Default.Search, contentDescription = null, slot = SlateIconSlot.SEARCH, tint = slateTheme.muted) },
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(designSpec.smallRadiusDp),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -237,7 +238,7 @@ fun RecycleBinScreen(
                                 ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
                                 viewModel.hardDeleteDocument(doc)
                             }) {
-                                ThemedIcon(AppIcons.DeleteForever, contentDescription = s.deleteForever, tint = MaterialTheme.colorScheme.error)
+                                ThemedIcon(AppIcons.DeleteForever, contentDescription = s.deleteForever, slot = SlateIconSlot.RECYCLE_BIN, tint = MaterialTheme.colorScheme.error)
                             }
                         }
                     }

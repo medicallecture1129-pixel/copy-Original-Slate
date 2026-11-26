@@ -3,12 +3,17 @@ package com.example.ui.components
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,8 +65,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -93,8 +102,12 @@ import com.example.ui.theme.EnforceImmersiveStickyIfFullscreen
 import com.example.ui.theme.LocalSlateTheme
 import com.example.ui.theme.SlateAlertDialog
 import com.example.ui.theme.SlateToggleChip
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.sqrt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -129,6 +142,60 @@ fun ClassRecordingSetupDialog(
     var autoChaptersEnabled by remember { mutableStateOf(initialConfig.autoChaptersEnabled) }
     var syncOffsetMs by remember { mutableFloatStateOf(initialConfig.syncOffsetMs.toFloat()) }
     var remoteIp by remember { mutableStateOf(initialConfig.remoteHostIp) }
+    var cleanRecordHideUi by remember { mutableStateOf(initialConfig.cleanRecordHideUi) }
+    var teleprompterEnabled by remember { mutableStateOf(initialConfig.teleprompterEnabled) }
+    var teleprompterText by remember { mutableStateOf(initialConfig.teleprompterText) }
+    var micGain by remember { mutableFloatStateOf(initialConfig.initialMicGain.coerceIn(0.5f, 2.0f)) }
+    var isTestingMic by remember { mutableStateOf(false) }
+    var testMicLevel by remember { mutableFloatStateOf(0f) }
+
+    val micPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) isTestingMic = true
+    }
+
+    LaunchedEffect(isTestingMic, micGain) {
+        if (!isTestingMic) {
+            testMicLevel = 0f
+            return@LaunchedEffect
+        }
+        val hasPerm = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (!hasPerm) {
+            isTestingMic = false
+            return@LaunchedEffect
+        }
+        kotlinx.coroutines.withContext(Dispatchers.IO) {
+            val sr = 44100
+            val minBuf = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(2048)
+            var ar: AudioRecord? = null
+            try {
+                ar = AudioRecord(MediaRecorder.AudioSource.MIC, sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minBuf)
+                if (ar.state == AudioRecord.STATE_INITIALIZED) {
+                    ar.startRecording()
+                    val buf = ShortArray(1024)
+                    while (isActive && isTestingMic) {
+                        val read = ar.read(buf, 0, buf.size)
+                        if (read > 0) {
+                            var sumSq = 0.0
+                            for (i in 0 until read) {
+                                val s = buf[i] * micGain
+                                sumSq += (s * s)
+                            }
+                            val rms = sqrt(sumSq / read).toFloat()
+                            testMicLevel = (rms / 6500f).coerceIn(0f, 1f)
+                        } else {
+                            delay(20L)
+                        }
+                    }
+                }
+            } catch (_: Throwable) {
+            } finally {
+                runCatching { ar?.stop() }
+                runCatching { ar?.release() }
+            }
+        }
+    }
 
     val hasUsbCam = remember { RecordingDeviceUtils.hasExternalUsbCamera(context) }
     val usbMics = remember { RecordingDeviceUtils.listExternalUsbMicNames(context) }
@@ -236,6 +303,138 @@ fun ClassRecordingSetupDialog(
 
                 HorizontalDivider(color = slateTheme.dockBorder.copy(alpha = 0.5f))
 
+                // Live Framing & PiP Studio Preview
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = slateTheme.solidSurface2.copy(alpha = 0.65f),
+                    border = BorderStroke(1.dp, slateTheme.dockBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                s.recFramingPreviewTitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = slateTheme.text
+                            )
+                            Text(
+                                "${aspectRatio.shortTag} • ${fps}fps • ${quality.label}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = slateTheme.accent
+                            )
+                        }
+                        val previewRatio = (aspectRatio.width.toFloat() / aspectRatio.height.toFloat()).coerceIn(0.55f, 1.85f)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(104.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .aspectRatio(previewRatio)
+                                    .height(100.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF0F172A))
+                                    .border(1.dp, slateTheme.accent.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                            ) {
+                                val accentPreviewColor = slateTheme.accent
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    // Simulated PDF slide page in center
+                                    val slideW = size.width * 0.58f
+                                    val slideH = size.height * 0.82f
+                                    val slideL = (size.width - slideW) * 0.5f
+                                    val slideT = (size.height - slideH) * 0.5f
+                                    drawRoundRect(
+                                        color = Color(0xFFF8FAFC),
+                                        topLeft = Offset(slideL, slideT),
+                                        size = Size(slideW, slideH),
+                                        cornerRadius = CornerRadius(4f, 4f)
+                                    )
+                                    // Faux ink & slide lines
+                                    drawLine(
+                                        color = Color(0xFF94A3B8),
+                                        start = Offset(slideL + slideW * 0.14f, slideT + slideH * 0.24f),
+                                        end = Offset(slideL + slideW * 0.84f, slideT + slideH * 0.24f),
+                                        strokeWidth = 2.5f
+                                    )
+                                    drawLine(
+                                        color = accentPreviewColor,
+                                        start = Offset(slideL + slideW * 0.16f, slideT + slideH * 0.50f),
+                                        end = Offset(slideL + slideW * 0.68f, slideT + slideH * 0.44f),
+                                        strokeWidth = 3f
+                                    )
+
+                                    // Simulated Facecam PiP overlay
+                                    if (facecamSource != FacecamSourceOption.NONE) {
+                                        val minSide = minOf(size.width, size.height)
+                                        val pW = minSide * pipSizeFraction.coerceIn(0.14f, 0.34f) * 1.15f
+                                        val pH = if (pipShape == PipShape.CIRCLE) pW else pW * 0.78f
+                                        val margin = 7f
+                                        val pLeft = when (pipCorner) {
+                                            PipCorner.BOTTOM_RIGHT, PipCorner.TOP_RIGHT -> size.width - pW - margin
+                                            PipCorner.BOTTOM_LEFT, PipCorner.TOP_LEFT -> margin
+                                        }
+                                        val pTop = when (pipCorner) {
+                                            PipCorner.BOTTOM_RIGHT, PipCorner.BOTTOM_LEFT -> size.height - pH - margin
+                                            PipCorner.TOP_RIGHT, PipCorner.TOP_LEFT -> margin
+                                        }
+                                        if (pipShape == PipShape.CIRCLE) {
+                                            drawCircle(
+                                                color = Color(0xFF1E293B),
+                                                radius = pW * 0.5f,
+                                                center = Offset(pLeft + pW * 0.5f, pTop + pW * 0.5f)
+                                            )
+                                            drawCircle(
+                                                color = Color.White,
+                                                radius = pW * 0.5f,
+                                                center = Offset(pLeft + pW * 0.5f, pTop + pW * 0.5f),
+                                                style = Stroke(width = 2f)
+                                            )
+                                        } else {
+                                            drawRoundRect(
+                                                color = Color(0xFF1E293B),
+                                                topLeft = Offset(pLeft, pTop),
+                                                size = Size(pW, pH),
+                                                cornerRadius = CornerRadius(6f, 6f)
+                                            )
+                                            drawRoundRect(
+                                                color = Color.White,
+                                                topLeft = Offset(pLeft, pTop),
+                                                size = Size(pW, pH),
+                                                cornerRadius = CornerRadius(6f, 6f),
+                                                style = Stroke(width = 2f)
+                                            )
+                                        }
+                                    }
+                                }
+                                if (watermarkText.isNotBlank()) {
+                                    Text(
+                                        text = watermarkText.trim(),
+                                        color = Color.White.copy(alpha = 0.85f),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .align(if (facecamSource != FacecamSourceOption.NONE && pipCorner == PipCorner.TOP_RIGHT) Alignment.TopStart else Alignment.TopEnd)
+                                            .padding(4.dp)
+                                            .background(Color(0x66000000), RoundedCornerShape(4.dp))
+                                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 when (selectedTab) {
                     0 -> {
                         Text(s.aspectRatioLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -299,6 +498,18 @@ fun ClassRecordingSetupDialog(
                             Switch(
                                 checked = countdownSec > 0,
                                 onCheckedChange = { countdownSec = if (it) 3 else 0 }
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(s.recCleanModeLabel, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                            Switch(
+                                checked = cleanRecordHideUi,
+                                onCheckedChange = { cleanRecordHideUi = it }
                             )
                         }
                     }
@@ -461,6 +672,63 @@ fun ClassRecordingSetupDialog(
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
+
+                        if (audioSource != RecordingAudioSourceOption.NONE) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = slateTheme.solidSurface2.copy(alpha = 0.6f),
+                                border = BorderStroke(1.dp, slateTheme.dockBorder),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "${s.recMicGainLabel}: ${String.format(Locale.US, "%.1fx", micGain)}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        OutlinedButton(
+                                            onClick = {
+                                                if (isTestingMic) {
+                                                    isTestingMic = false
+                                                } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                                    isTestingMic = true
+                                                } else {
+                                                    micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(8.dp)
+                                        ) {
+                                            Icon(if (isTestingMic) AppIcons.Stop else AppIcons.Mic, contentDescription = null, modifier = Modifier.size(14.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(if (isTestingMic) s.close else s.recMicCheckBtn, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                    Slider(
+                                        value = micGain,
+                                        onValueChange = { micGain = it },
+                                        valueRange = 0.5f..2.0f,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    LinearProgressIndicator(
+                                        progress = { if (isTestingMic) testMicLevel else 0f },
+                                        color = if (testMicLevel > 0.78f) Color(0xFFEF4444) else Color(0xFF22C55E),
+                                        trackColor = slateTheme.solidDockBg,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(3.dp))
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     2 -> {
@@ -487,6 +755,25 @@ fun ClassRecordingSetupDialog(
                         ) {
                             Text(s.recAutoChaptersLabel, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).padding(end = 8.dp))
                             Switch(checked = autoChaptersEnabled, onCheckedChange = { autoChaptersEnabled = it })
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(s.recTeleprompterLabel, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                            Switch(checked = teleprompterEnabled, onCheckedChange = { teleprompterEnabled = it })
+                        }
+                        if (teleprompterEnabled) {
+                            OutlinedTextField(
+                                value = teleprompterText,
+                                onValueChange = { teleprompterText = it },
+                                label = { Text(s.recTeleprompterLabel) },
+                                placeholder = { Text(s.recTeleprompterHint) },
+                                minLines = 2,
+                                maxLines = 4,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     }
                 }
@@ -519,9 +806,14 @@ fun ClassRecordingSetupDialog(
                             introCardEnabled = introCardEnabled,
                             autoChaptersEnabled = autoChaptersEnabled,
                             syncOffsetMs = effectiveSync,
-                            remoteHostIp = remoteIp.trim()
+                            remoteHostIp = remoteIp.trim(),
+                            teleprompterEnabled = teleprompterEnabled,
+                            teleprompterText = teleprompterText.trim(),
+                            cleanRecordHideUi = cleanRecordHideUi,
+                            initialMicGain = micGain
                         )
                     )
+                    isTestingMic = false
                     onDismiss()
                 },
                 shape = RoundedCornerShape(12.dp)

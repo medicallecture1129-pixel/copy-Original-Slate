@@ -1388,6 +1388,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setWallpaperDimAlpha(alpha: Float) = viewModelScope.launch { settingsRepository.setWallpaperDimAlpha(alpha) }
     fun setCornerRadiusScale(scale: Float) = viewModelScope.launch { settingsRepository.setCornerRadiusScale(scale) }
     fun setGlassOpacity(opacity: Float) = viewModelScope.launch { settingsRepository.setGlassOpacity(opacity) }
+    fun setButtonStyle(style: com.example.data.preferences.SlateButtonStyle) = viewModelScope.launch { settingsRepository.setButtonStyle(style) }
+    fun setBorderStyle(style: com.example.data.preferences.SlateBorderStyle) = viewModelScope.launch { settingsRepository.setBorderStyle(style) }
+    fun setIconFrameShape(shape: com.example.data.preferences.SlateIconFrameShape) = viewModelScope.launch { settingsRepository.setIconFrameShape(shape) }
+    fun setFolderStyle(style: com.example.data.preferences.SlateFolderStyle) = viewModelScope.launch { settingsRepository.setFolderStyle(style) }
+    fun setBlurIntensity(intensity: Float) = viewModelScope.launch { settingsRepository.setBlurIntensity(intensity) }
+    fun setBorderWidthScale(scale: Float) = viewModelScope.launch { settingsRepository.setBorderWidthScale(scale) }
+    fun setIconSlotSample(slot: com.example.data.preferences.SlateIconSlot, sampleId: String) = viewModelScope.launch {
+        settingsRepository.setIconSlotSample(slot, sampleId)
+    }
+    fun resetAllCustomIcons() = viewModelScope.launch {
+        settingsRepository.resetAllCustomIcons()
+        _statusBanner.value = activeStrings().themeIconsResetMsg
+    }
+    fun setToolSelectionRing(ring: com.example.data.preferences.SlateToolSelectionRing) = viewModelScope.launch {
+        settingsRepository.setToolSelectionRing(ring)
+    }
+    fun setEditorToolIconSample(slot: com.example.data.preferences.EditorToolbarIconSlot, sampleId: String) = viewModelScope.launch {
+        settingsRepository.setEditorToolIconSample(slot, sampleId)
+    }
+    fun resetAllEditorToolIcons() = viewModelScope.launch {
+        settingsRepository.resetAllEditorToolIcons()
+        _statusBanner.value = activeStrings().themeToolIconsResetMsg
+    }
+    fun applyProLookCombo(combo: com.example.data.preferences.SlateProLookCombo) = viewModelScope.launch {
+        val st = activeStrings()
+        if (settings.value.dynamicMaterialYou) settingsRepository.setDynamicMaterialYou(false)
+        settingsRepository.applyProLookCombo(combo)
+        _statusBanner.value = st.themeComboAppliedMsg(combo.localizedTitle(st))
+    }
     fun applyThemeStorePack(pack: SlateStorePack) = viewModelScope.launch {
         if (settings.value.dynamicMaterialYou) settingsRepository.setDynamicMaterialYou(false)
         settingsRepository.applyThemeStorePack(pack)

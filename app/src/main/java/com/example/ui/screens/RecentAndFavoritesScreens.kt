@@ -45,6 +45,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.i18n.LocalAppStrings
 import com.example.data.local.entity.DocumentEntity
+import com.example.data.preferences.SlateIconSlot
 import com.example.pdf.PdfDocumentEngine
 import com.example.ui.theme.AppIcons
 import com.example.ui.theme.EnforceImmersiveStickyIfFullscreen
@@ -52,6 +53,7 @@ import com.example.ui.theme.FolderColorPalette
 import com.example.ui.theme.LocalImmersiveFullscreen
 import com.example.ui.theme.LocalSlateTheme
 import com.example.ui.theme.SlateAlertDialog
+import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.contrastContentColorFor
 import com.example.viewmodel.MainViewModel
 import java.io.File
@@ -108,7 +110,7 @@ fun RecentScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(AppIcons.History, null, modifier = Modifier.size(48.dp), tint = contentColor.copy(alpha = 0.58f))
+                    ThemedIcon(AppIcons.History, null, slot = SlateIconSlot.RECENT, modifier = Modifier.size(48.dp), tint = contentColor.copy(alpha = 0.65f))
                     Text(s.recentFiles, style = MaterialTheme.typography.titleMedium, color = contentColor)
                 }
             }
@@ -213,7 +215,7 @@ fun FavoritesScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.Star, null, modifier = Modifier.size(48.dp), tint = contentColor.copy(alpha = 0.58f))
+                    ThemedIcon(Icons.Default.Star, null, slot = SlateIconSlot.FAVORITES, modifier = Modifier.size(48.dp), tint = contentColor.copy(alpha = 0.65f))
                     Text(s.navFavorites, style = MaterialTheme.typography.titleMedium, color = contentColor)
                 }
             }
