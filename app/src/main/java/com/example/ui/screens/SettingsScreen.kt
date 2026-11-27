@@ -426,6 +426,15 @@ fun SettingsScreen(
                         }
                     }
                     SettingsToggleRow(
+                        label = s.incrementalAutoSaveTitle,
+                        checked = settings.incrementalAutoSaveEnabled
+                    ) { viewModel.setIncrementalAutoSaveEnabled(it) }
+                    Text(
+                        text = s.incrementalAutoSaveSubtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    SettingsToggleRow(
                         label = s.keepBackupOnReplace,
                         checked = settings.keepBackupBeforeReplace
                     ) { viewModel.setKeepBackup(it) }
@@ -547,6 +556,22 @@ fun SettingsScreen(
                         Text(msg, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                     }
                     SettingsToggleRow(s.blockScreenshots, settings.blockScreenshots) { viewModel.setBlockScreenshots(it) }
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    Text(s.secureLockTimeoutLabel, style = MaterialTheme.typography.labelMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            0 to s.timeoutImmediate,
+                            30 to s.timeout30s,
+                            60 to s.timeout1m,
+                            300 to s.timeout5m
+                        ).forEach { (sec, label) ->
+                            FilterChip(
+                                selected = settings.secureLockTimeoutSec == sec,
+                                onClick = { viewModel.setSecureLockTimeoutSec(sec) },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
                 }
             }
 

@@ -17,6 +17,7 @@ import com.example.core.i18n.AppStrings
 import com.example.core.i18n.BanglaStrings
 import com.example.core.i18n.EnglishStrings
 import com.example.data.local.GlobalSearchHit
+import com.example.data.local.TrashActionOutcome
 import com.example.data.local.entity.DocumentEntity
 import com.example.data.local.entity.DocumentOrigin
 import com.example.data.local.entity.FlashcardEntity
@@ -25,6 +26,7 @@ import com.example.data.local.entity.PenPresetEntity
 import com.example.data.local.entity.StudySessionEntity
 import com.example.data.local.entity.TagEntity
 import com.example.data.local.entity.TrackedFileEntity
+import com.example.data.local.entity.TrashEntryEntity
 import androidx.core.graphics.ColorUtils
 import com.example.data.preferences.AppLockType
 import com.example.data.preferences.AppSettings
@@ -73,6 +75,7 @@ import com.example.pdf.MergeOutcome
 import com.example.pdf.PdfDocumentEngine
 import com.example.pdf.PdfRenderCache
 import com.example.pdf.RealPathResolver
+import com.example.security.VaultCryptoManager
 import com.example.sync.DriveAuthOutcome
 import com.example.sync.DriveSyncOutcome
 import com.example.sync.GoogleDriveSyncManager
@@ -98,6 +101,24 @@ import java.util.UUID
 enum class SortField { NAME, DATE, SIZE }
 enum class SortOrder { ASC, DESC }
 enum class SmartFilter { NONE, SYNCED, EXTERNAL, THIS_WEEK, FAVORITES, LARGE_FILES, BY_TAG }
+enum class ImportDestinationTarget { ORIGINAL_LOCATION, SYNC_SUBFOLDER, SAME_FOLDER_PDF }
+
+data class EditorTabInfo(
+    val docId: String,
+    val title: String,
+    val hasUnsaved: Boolean = false,
+    val lastPageIndex: Int = 0,
+    val isSecureLocked: Boolean = false,
+    val sourceFormat: String = "PDF"
+)
+
+data class ImportFileMappingItem(
+    val uri: Uri,
+    val displayName: String,
+    val detectedFormat: DetectedImportFormat,
+    val target: ImportDestinationTarget = ImportDestinationTarget.SYNC_SUBFOLDER,
+    val resolvedRealPath: String? = null
+)
 
 fun descendantFolderIds(allFolders: List<FolderEntity>, rootId: String): Set<String> {
     val childrenByParent = allFolders.groupBy { it.parentId }
@@ -201,6 +222,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val deletedDocs: StateFlow<List<DocumentEntity>> = repository.deletedDocuments
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val trashEntries: StateFlow<List<TrashEntryEntity>> = repository.trashEntries
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val allTags: StateFlow<List<TagEntity>> = repository.allTags
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -263,6 +287,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _pendingDriveResolution = MutableStateFlow<IntentSender?>(null)
     val pendingDriveResolution: StateFlow<IntentSender?> = _pendingDriveResolution.asStateFlow()
+
+    private val _openEditorTabs = MutableStateFlow<List<EditorTabInfo>>(emptyList())
+    val openEditorTabs: StateFlow<List<EditorTabInfo>> = _openEditorTabs.asStateFlow()
+
+    private val _vaultAutoLockedTick = MutableStateFlow(0)
+    val vaultAutoLockedTick: StateFlow<Int> = _vaultAutoLockedTick.asStateFlow()
+
+    private var lastAppBackgroundedMs: Long = 0L
 
     private val workspaceObserverManager = WorkspaceFileObserverManager(
         context = app,
@@ -411,22 +443,160 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.updateFolder(folder.copy(isPinned = !folder.isPinned)) }
     }
 
+    fun openOrFocusTab(doc: DocumentEntity) {
+        val current = _openEditorTabs.value.toMutableList()
+        val existingIdx = current.indexOfFirst { it.docId == doc.id }
+        val updatedEntry = EditorTabInfo(
+            docId = doc.id,
+            title = doc.name,
+            hasUnsaved = if (existingIdx >= 0) current[existingIdx].hasUnsaved else false,
+            lastPageIndex = doc.lastOpenedPage,
+            isSecureLocked = doc.isSecureLocked,
+            sourceFormat = doc.sourceFormat
+        )
+        if (existingIdx >= 0) {
+            current[existingIdx] = updatedEntry
+        } else {
+            current.add(updatedEntry)
+        }
+        _openEditorTabs.value = current
+    }
+
+    fun updateTabUnsaved(docId: String, dirty: Boolean, pageIdx: Int? = null, title: String? = null) {
+        _openEditorTabs.value = _openEditorTabs.value.map { tab ->
+            if (tab.docId == docId) {
+                tab.copy(
+                    hasUnsaved = dirty,
+                    lastPageIndex = pageIdx ?: tab.lastPageIndex,
+                    title = title ?: tab.title
+                )
+            } else tab
+        }
+    }
+
+    fun closeEditorTab(docId: String) {
+        _openEditorTabs.value = _openEditorTabs.value.filterNot { it.docId == docId }
+    }
+
+    suspend fun findOwningSecureFolder(folderId: String?): FolderEntity? {
+        if (folderId.isNullOrBlank()) return null
+        val allById = repository.getAllFoldersSnapshot().associateBy { it.id }
+        var cur: String? = folderId
+        val seen = HashSet<String>()
+        while (cur != null && seen.add(cur)) {
+            val f = allById[cur] ?: break
+            if (f.isLocked && f.isSecureLocked) return f
+            cur = f.parentId
+        }
+        return null
+    }
+
+    suspend fun findOwningLockedFolder(folderId: String?): FolderEntity? {
+        if (folderId.isNullOrBlank()) return null
+        val allById = repository.getAllFoldersSnapshot().associateBy { it.id }
+        var cur: String? = folderId
+        val seen = HashSet<String>()
+        while (cur != null && seen.add(cur)) {
+            val f = allById[cur] ?: break
+            if (f.isLocked) return f
+            cur = f.parentId
+        }
+        return null
+    }
+
+    private suspend fun encryptNewDocIfInsideSecureFolder(doc: DocumentEntity): DocumentEntity {
+        val secureOwner = findOwningSecureFolder(doc.folderId) ?: return doc
+        if (!repository.isSecureFolderUnlocked(secureOwner.id)) return doc
+        val s = settingsRepository.settingsFlow.first()
+        val plain = File(doc.filePath)
+        val ok = repository.reencryptSecureDocFromCache(doc, plain, secureOwner.id, s.workspaceTreeUri)
+        if (ok && plain.exists()) {
+            VaultCryptoManager.secureWipeFile(plain)
+        }
+        return repository.getDocumentById(doc.id) ?: doc
+    }
+
     fun toggleLockFolder(folder: FolderEntity) {
-        viewModelScope.launch { repository.updateFolder(folder.copy(isLocked = !folder.isLocked)) }
+        viewModelScope.launch {
+            if (folder.isLocked && folder.isSecureLocked) {
+                val s = settingsRepository.settingsFlow.first()
+                repository.disableSecureLockOnFolder(folder, s.workspaceTreeUri)
+            } else {
+                repository.updateFolder(folder.copy(isLocked = !folder.isLocked))
+            }
+        }
     }
 
     fun setFolderPinAndLock(folder: FolderEntity, pin: String) {
-        if (pin.length < 4) return
+        lockFolderWithMode(folder, pin, secureAes = false) {}
+    }
+
+    fun lockFolderWithMode(
+        folder: FolderEntity,
+        pin: String,
+        secureAes: Boolean,
+        onRecoveryKeyGenerated: (String?) -> Unit
+    ) {
+        if (pin.length < 4) {
+            onRecoveryKeyGenerated(null)
+            return
+        }
         viewModelScope.launch {
             val cur = settingsRepository.settingsFlow.first()
-            settingsRepository.setAppLock(
-                enabled = cur.appLockEnabled,
-                pinOrPattern = pin,
-                type = cur.appLockType,
-                biometric = cur.biometricEnabled
-            )
-            repository.updateFolder(folder.copy(isLocked = true))
+            if (cur.pinHash.isEmpty()) {
+                settingsRepository.setAppLock(
+                    enabled = cur.appLockEnabled,
+                    pinOrPattern = pin,
+                    type = cur.appLockType,
+                    biometric = cur.biometricEnabled
+                )
+            }
+            if (secureAes) {
+                val res = repository.enableSecureLockOnFolder(folder, pin, cur.workspaceTreeUri)
+                if (res != null) {
+                    WorkspaceSyncManager.deleteSafFolder(app, folder)
+                    refreshStorageStats()
+                    onRecoveryKeyGenerated(res.second)
+                } else {
+                    _statusBanner.value = "Encryption failed"
+                    onRecoveryKeyGenerated(null)
+                }
+            } else {
+                repository.updateFolder(
+                    folder.copy(
+                        isLocked = true,
+                        lockMode = "SIMPLE",
+                        isSecureLocked = false
+                    )
+                )
+                onRecoveryKeyGenerated(null)
+            }
         }
+    }
+
+    fun unlockSecureFolder(
+        folder: FolderEntity,
+        secret: String,
+        isRecoveryKey: Boolean,
+        onResult: (Boolean) -> Unit
+    ) {
+        viewModelScope.launch {
+            val s = settingsRepository.settingsFlow.first()
+            val ok = repository.unlockSecureFolderWithSecret(folder.id, secret, isRecoveryKey, s.workspaceTreeUri)
+            if (!ok) {
+                _statusBanner.value = if (isRecoveryKey) activeStrings().invalidRecoveryKey else activeStrings().wrongPin
+            }
+            onResult(ok)
+        }
+    }
+
+    fun lockAllSecureFoldersNow() {
+        val currentOpenSecure = _openEditorTabs.value.filter { it.isSecureLocked }.map { it.docId }.toSet()
+        repository.lockSecureFoldersAndWipeCache()
+        if (currentOpenSecure.isNotEmpty()) {
+            _openEditorTabs.value = _openEditorTabs.value.filterNot { it.docId in currentOpenSecure }
+        }
+        _vaultAutoLockedTick.value++
     }
 
     fun moveFolder(folder: FolderEntity, targetParentId: String?) {
@@ -466,9 +636,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteFolder(folder: FolderEntity) {
         viewModelScope.launch {
-            repository.deleteFolderRecursively(folder.id)
-            WorkspaceSyncManager.deleteSafFolder(app, folder)
-            refreshStorageStats()
+            val s = settingsRepository.settingsFlow.first()
+            when (val res = repository.moveFolderToAppTrash(folder.id, s.recycleBinDays, s.workspaceTreeUri)) {
+                is TrashActionOutcome.InsufficientSpace -> {
+                    _statusBanner.value = activeStrings().insufficientSpaceTrash
+                    return@launch
+                }
+                is TrashActionOutcome.Error -> {
+                    _statusBanner.value = res.message
+                    return@launch
+                }
+                is TrashActionOutcome.Success -> {
+                    WorkspaceSyncManager.deleteSafFolder(app, folder)
+                    refreshStorageStats()
+                }
+            }
         }
     }
 
@@ -535,6 +717,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (!s.workspaceTreeUri.isNullOrBlank()) {
                     doc = WorkspaceSyncManager.mirrorDocumentToWorkspaceTree(app, s.workspaceTreeUri, doc, repository)
                 }
+                doc = encryptNewDocIfInsideSecureFolder(doc)
                 refreshStorageStats()
                 onCreated(doc)
             }
@@ -591,7 +774,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     lastSavedHash = initialHash
                 )
                 repository.insertDocument(doc)
-                if (!s.workspaceTreeUri.isNullOrBlank()) {
+                if (findOwningSecureFolder(doc.folderId) != null) {
+                    doc = encryptNewDocIfInsideSecureFolder(doc)
+                } else if (!s.workspaceTreeUri.isNullOrBlank()) {
                     doc = WorkspaceSyncManager.mirrorDocumentToWorkspaceTree(app, s.workspaceTreeUri, doc, repository)
                 }
                 refreshStorageStats()
@@ -616,6 +801,96 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         _mergeProgress.value = ((idx + pct) / total).coerceIn(0.02f, 0.99f)
                     }
                 )
+                if (doc != null && first == null) first = doc
+                if (doc == null) failedCount++
+            }
+            _mergeProgress.value = null
+            refreshStorageStats()
+            if (first != null) {
+                onFirstImported?.invoke(first!!)
+            } else if (failedCount > 0) {
+                _statusBanner.value = "Could not import or convert selected file(s)."
+            }
+        }
+    }
+
+    suspend fun inspectUrisForDestinationMapping(uris: List<Uri>): List<ImportFileMappingItem> = withContext(Dispatchers.IO) {
+        uris.map { uri ->
+            val rawName = resolveUriDisplayName(uri) ?: "Document_${UUID.randomUUID().toString().take(6)}.pdf"
+            val mime = app.contentResolver.getType(uri).orEmpty()
+            val fmt = PdfDocumentEngine.detectImportFormat(app, uri, rawName, mime)
+            val real = PdfDocumentEngine.resolveRealPath(app, uri)
+            val defaultTarget = when {
+                fmt == DetectedImportFormat.DOCX || fmt == DetectedImportFormat.DOC ||
+                    fmt == DetectedImportFormat.PPTX || fmt == DetectedImportFormat.PPT ||
+                    fmt == DetectedImportFormat.IMAGE -> ImportDestinationTarget.SAME_FOLDER_PDF
+                !real.isNullOrBlank() || PdfDocumentEngine.canWriteToUri(app, uri) -> ImportDestinationTarget.ORIGINAL_LOCATION
+                else -> ImportDestinationTarget.SYNC_SUBFOLDER
+            }
+            ImportFileMappingItem(
+                uri = uri,
+                displayName = rawName,
+                detectedFormat = fmt,
+                target = defaultTarget,
+                resolvedRealPath = real
+            )
+        }
+    }
+
+    fun importPdfsWithDestinations(
+        items: List<ImportFileMappingItem>,
+        customSubfolderId: String?,
+        onFirstImported: ((DocumentEntity) -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            var first: DocumentEntity? = null
+            var failedCount = 0
+            val total = items.size.coerceAtLeast(1)
+            items.forEachIndexed { idx, item ->
+                val targetFolderId = when (item.target) {
+                    ImportDestinationTarget.SYNC_SUBFOLDER -> customSubfolderId ?: _currentFolderId.value
+                    ImportDestinationTarget.ORIGINAL_LOCATION -> null
+                    ImportDestinationTarget.SAME_FOLDER_PDF -> _currentFolderId.value
+                }
+                val originMode = when (item.target) {
+                    ImportDestinationTarget.ORIGINAL_LOCATION -> DocumentOrigin.OPEN_WITH
+                    ImportDestinationTarget.SAME_FOLDER_PDF -> if (!item.resolvedRealPath.isNullOrBlank()) DocumentOrigin.OPEN_WITH else DocumentOrigin.IMPORTED
+                    ImportDestinationTarget.SYNC_SUBFOLDER -> DocumentOrigin.IMPORTED
+                }
+                var doc = copyUriToInternalDocument(
+                    uri = item.uri,
+                    originUri = item.uri.toString(),
+                    folderId = targetFolderId,
+                    deduplicate = false,
+                    originType = originMode,
+                    onConversionProgress = { pct ->
+                        _mergeProgress.value = ((idx + pct) / total).coerceIn(0.02f, 0.99f)
+                    }
+                )
+                if (doc != null && item.target == ImportDestinationTarget.SAME_FOLDER_PDF) {
+                    val stem = item.displayName.substringBeforeLast('.').ifBlank { "Document" }
+                    val targetPdfName = if (item.displayName.endsWith(".pdf", true)) item.displayName else "$stem.pdf"
+                    val written = PdfDocumentEngine.writeSiblingPdfToSameFolder(
+                        context = app,
+                        resolvedPathHint = item.resolvedRealPath ?: doc.resolvedPath,
+                        originUriString = item.uri.toString(),
+                        targetPdfName = targetPdfName,
+                        pdfSourceFile = File(doc.filePath)
+                    )
+                    if (written != null) {
+                        val updated = doc.copy(
+                            name = targetPdfName,
+                            resolvedPath = written.first ?: doc.resolvedPath,
+                            safDocumentUri = written.second ?: doc.safDocumentUri,
+                            sourceFormat = "PDF",
+                            openedDiskLastModified = PdfDocumentEngine.queryDiskLastModified(
+                                app, written.first, doc.originUri, written.second
+                            )
+                        )
+                        repository.updateDocument(updated)
+                        doc = updated
+                    }
+                }
                 if (doc != null && first == null) first = doc
                 if (doc == null) failedCount++
             }
@@ -1172,18 +1447,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             app, outFile, renderCache, embeddedAnns, File(repository.thumbsDir, "$id.png"),
             nightMode = false, page0Background = embeddedMeta.pageBackgrounds[0]
         )
-        val verifiedExternalPath = if (isOpenWith && !isOfficeFile && !isImageFile) {
-            resolvedPath?.takeIf { File(it).exists() }
-        } else {
-            null
+        val sourceFormatStr = when {
+            isWordFile -> "DOCX"
+            isPptFile -> "PPTX"
+            isImageFile -> "IMAGE"
+            else -> "PDF"
         }
+        val verifiedExternalPath = resolvedPath?.takeIf { File(it).exists() }
+        val diskLastMod = PdfDocumentEngine.queryDiskLastModified(
+            context = app,
+            resolvedPathHint = verifiedExternalPath,
+            originUriString = originUri ?: effectiveOriginUri,
+            safDocumentUriString = effectiveSafDocUri
+        )
         var doc = DocumentEntity(
             id = id,
             name = finalDisplayName,
             folderId = folderId,
             filePath = outFile.absolutePath,
-            originUri = if (!isOpenWith || isOfficeFile || isImageFile) null else effectiveOriginUri,
-            safDocumentUri = if (!isOpenWith || isOfficeFile || isImageFile) null else effectiveSafDocUri,
+            originUri = originUri ?: effectiveOriginUri,
+            safDocumentUri = effectiveSafDocUri,
             sourceKey = if (isOpenWith) sourceKey else null,
             resolvedPath = verifiedExternalPath,
             thumbPath = thumbPath,
@@ -1192,6 +1475,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             originType = originType.name,
             mimeType = mime,
             canWriteBack = writable || isOfficeFile || isImageFile,
+            sourceFormat = sourceFormatStr,
+            openedDiskLastModified = diskLastMod,
             lastSavedAt = System.currentTimeMillis(),
             lastSavedHash = fileHash
         )
@@ -1211,6 +1496,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!isOpenWith) {
             doc = mirrorDocIfWorkspaceLinked(doc)
         }
+        doc = encryptNewDocIfInsideSecureFolder(doc)
         doc
     }
 
@@ -1479,10 +1765,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun softDeleteDocument(doc: DocumentEntity) {
         viewModelScope.launch {
-            repository.softDeleteDocument(doc.id)
-            if (doc.originType != DocumentOrigin.OPEN_WITH.name) {
-                WorkspaceSyncManager.deleteSafDocument(app, doc)
-                repository.clearDocumentSafLink(doc.id)
+            val s = settingsRepository.settingsFlow.first()
+            when (val res = repository.moveDocumentToAppTrash(doc.id, s.recycleBinDays, s.workspaceTreeUri)) {
+                is TrashActionOutcome.InsufficientSpace -> {
+                    _statusBanner.value = activeStrings().insufficientSpaceTrash
+                }
+                is TrashActionOutcome.Error -> {
+                    _statusBanner.value = res.message
+                }
+                is TrashActionOutcome.Success -> {
+                    if (doc.originType != DocumentOrigin.OPEN_WITH.name) {
+                        WorkspaceSyncManager.deleteSafDocument(app, doc)
+                        repository.clearDocumentSafLink(doc.id)
+                    }
+                    closeEditorTab(doc.id)
+                    refreshStorageStats()
+                }
             }
         }
     }
@@ -1492,7 +1790,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val restored = repository.restoreDocument(doc.id)
             if (restored != null) {
                 mirrorDocIfWorkspaceLinked(restored)
+                refreshStorageStats()
             }
+        }
+    }
+
+    fun restoreTrashEntry(entry: TrashEntryEntity) {
+        viewModelScope.launch {
+            when (val res = repository.restoreTrashEntry(entry.trashId)) {
+                is TrashActionOutcome.InsufficientSpace -> {
+                    _statusBanner.value = activeStrings().insufficientSpaceTrash
+                }
+                is TrashActionOutcome.Error -> {
+                    _statusBanner.value = res.message
+                }
+                is TrashActionOutcome.Success -> {
+                    val s = settingsRepository.settingsFlow.first()
+                    if (!s.workspaceTreeUri.isNullOrBlank()) {
+                        performWorkspaceSync(silent = true)
+                    }
+                    refreshStorageStats()
+                }
+            }
+        }
+    }
+
+    fun permanentlyDeleteTrashEntry(entry: TrashEntryEntity) {
+        viewModelScope.launch {
+            repository.permanentlyDeleteTrashEntry(entry.trashId)
+            refreshStorageStats()
         }
     }
 
@@ -1505,7 +1831,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun emptyRecycleBin() {
         viewModelScope.launch {
-            deletedDocs.value.forEach { repository.hardDeleteDocument(it) }
+            repository.emptyRecycleBin()
             refreshStorageStats()
         }
     }
@@ -1885,6 +2211,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setLanguage(lang: AppLanguage) = viewModelScope.launch { settingsRepository.setLanguage(lang) }
     fun setSaveMode(mode: SaveMode) = viewModelScope.launch { settingsRepository.setSaveMode(mode) }
     fun setAutoSave(enabled: Boolean, sec: Int) = viewModelScope.launch { settingsRepository.setAutoSave(enabled, sec) }
+    fun setIncrementalAutoSaveEnabled(enabled: Boolean) = viewModelScope.launch {
+        settingsRepository.setIncrementalAutoSaveEnabled(enabled)
+    }
+    fun setSecureLockTimeoutSec(sec: Int) = viewModelScope.launch {
+        settingsRepository.setSecureLockTimeoutSec(sec)
+    }
     fun setKeepBackup(v: Boolean) = viewModelScope.launch { settingsRepository.setKeepBackup(v) }
     fun setPalmRejection(v: Boolean) = viewModelScope.launch { settingsRepository.setPalmRejection(v) }
     fun setStylusOnly(v: Boolean) = viewModelScope.launch { settingsRepository.setStylusOnly(v) }
@@ -2156,9 +2488,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun onAppBackgroundedForLockTimeout() {
+        lastAppBackgroundedMs = System.currentTimeMillis()
+        if (settings.value.secureLockTimeoutSec == 0) {
+            lockAllSecureFoldersNow()
+        }
+    }
+
     fun onAppResumed() {
         viewModelScope.launch {
             val s = settingsRepository.settingsFlow.first()
+            if (lastAppBackgroundedMs > 0L) {
+                val elapsed = System.currentTimeMillis() - lastAppBackgroundedMs
+                val timeoutMs = s.secureLockTimeoutSec.coerceAtLeast(0) * 1000L
+                if (elapsed >= timeoutMs) {
+                    lockAllSecureFoldersNow()
+                }
+                lastAppBackgroundedMs = 0L
+            }
             startOrUpdateWorkspaceObservers(s.workspaceTreeUri)
             performWorkspaceSync(silent = true)
             repository.refreshAllTrackedFiles(s.workspaceTreeUri)

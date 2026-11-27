@@ -33,8 +33,10 @@ import com.example.data.local.entity.SavedSignatureEntity
 import com.example.data.local.entity.StudySessionEntity
 import com.example.data.local.entity.TagEntity
 import com.example.data.local.entity.TrackedFileEntity
+import com.example.data.local.entity.TrashEntryEntity
 import com.example.data.local.entity.VersionSnapshotEntity
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -94,6 +96,25 @@ object BackupAndReminderManager {
                     addDirToZip(zos, app.repository.audioDir, "audio")
                     addDirToZip(zos, app.repository.thumbsDir, "thumbs")
                     addDirToZip(zos, app.repository.versionsDir, "versions")
+                    val treeUriStr = runCatching { app.settingsRepository.settingsFlow.first().workspaceTreeUri }.getOrNull()
+                    val vaultRoot = app.repository.resolveVaultRoot(treeUriStr)
+                    addDirToZip(zos, vaultRoot, "vault")
+                    val vaultPrefs = File(context.applicationInfo.dataDir, "shared_prefs/slate_vault_index_key.xml")
+                    if (vaultPrefs.exists()) {
+                        addFileToZip(zos, vaultPrefs, "vault_prefs/slate_vault_index_key.xml")
+                    }
+                    val syncReal = RealPathResolver.resolveTreeRealPath(context, treeUriStr)
+                    if (!syncReal.isNullOrBlank()) {
+                        val syncDir = File(syncReal)
+                        if (syncDir.exists() && syncDir.isDirectory) {
+                            syncDir.walkTopDown()
+                                .filter { it.isFile && !it.absolutePath.contains("/.AppTrash/") && !it.absolutePath.contains("/.Vault/") }
+                                .forEach { f ->
+                                    val rel = f.relativeTo(syncDir).path.replace('\\', '/')
+                                    addFileToZip(zos, f, "sync_workspace/$rel")
+                                }
+                        }
+                    }
                 }
             } ?: return@withContext false
             true
@@ -112,6 +133,9 @@ object BackupAndReminderManager {
         val tempShm = File(tempDb.absolutePath + "-shm")
         var restoredAnyData = false
         try {
+            val treeUriStr = runCatching { app.settingsRepository.settingsFlow.first().workspaceTreeUri }.getOrNull()
+            val vaultRoot = app.repository.resolveVaultRoot(treeUriStr)
+            val syncReal = RealPathResolver.resolveTreeRealPath(context, treeUriStr)?.let { File(it) }
             var hasDbEntry = false
             context.contentResolver.openInputStream(sourceUri)?.use { rawIn ->
                 ZipInputStream(BufferedInputStream(rawIn)).use { zis ->
@@ -128,6 +152,8 @@ object BackupAndReminderManager {
                                 name == "db/notepdf_database.db-shm" -> tempShm
                                 name == "datastore/notepdf_settings.preferences_pb" ->
                                     File(context.filesDir, "datastore/notepdf_settings.preferences_pb")
+                                name == "vault_prefs/slate_vault_index_key.xml" ->
+                                    File(context.applicationInfo.dataDir, "shared_prefs/slate_vault_index_key.xml")
                                 name.startsWith("documents/") ->
                                     File(app.repository.documentsDir, name.removePrefix("documents/"))
                                 name.startsWith("media/") ->
@@ -138,6 +164,10 @@ object BackupAndReminderManager {
                                     File(app.repository.thumbsDir, name.removePrefix("thumbs/"))
                                 name.startsWith("versions/") ->
                                     File(app.repository.versionsDir, name.removePrefix("versions/"))
+                                name.startsWith("vault/") ->
+                                    File(vaultRoot, name.removePrefix("vault/"))
+                                name.startsWith("sync_workspace/") && syncReal != null && syncReal.canWrite() ->
+                                    File(syncReal, name.removePrefix("sync_workspace/"))
                                 else -> null
                             }
                             if (targetFile != null) {
@@ -208,6 +238,11 @@ object BackupAndReminderManager {
                                 iconColorHex = c.strOrNull("iconColorHex") ?: "#FFFFFF",
                                 isPinned = c.bool("isPinned"),
                                 isLocked = c.bool("isLocked"),
+                                lockMode = c.strOrNull("lockMode") ?: "SIMPLE",
+                                isSecureLocked = c.bool("isSecureLocked", false),
+                                lockSalt = c.strOrNull("lockSalt"),
+                                recoveryKeyHash = c.strOrNull("recoveryKeyHash"),
+                                vaultBiometricAllowed = c.bool("vaultBiometricAllowed", true),
                                 safTreeUri = null,
                                 createdAt = c.lng("createdAt"),
                                 updatedAt = c.lng("updatedAt")
@@ -217,6 +252,9 @@ object BackupAndReminderManager {
                 }
             }
 
+            val vaultRoot = app.repository.resolveVaultRoot(
+                runCatching { app.settingsRepository.settingsFlow.first().workspaceTreeUri }.getOrNull()
+            )
             val documents = mutableListOf<DocumentEntity>()
             if ("documents" in existingTables) {
                 db.rawQuery("SELECT * FROM documents", null).use { c ->
@@ -228,18 +266,21 @@ object BackupAndReminderManager {
                         val rawOriginUri = c.strOrNull("originUri")?.takeIf { it in grantedReadUris }
                         val rawSafUri = c.strOrNull("safDocumentUri")?.takeIf { it in grantedReadUris }
                         val originType = c.strOrNull("originType") ?: "WORKSPACE"
+                        val isSecure = c.bool("isSecureLocked", false)
+                        val vaultItem = c.strOrNull("vaultItemId")
                         val recomputedWriteBack = when {
                             rawSafUri != null -> rawSafUri in grantedWriteUris
                             rawOriginUri != null -> rawOriginUri in grantedWriteUris
                             originType == "OPEN_WITH" -> false
                             else -> true
                         }
+                        val targetDir = if (isSecure) vaultRoot else app.repository.documentsDir
                         documents.add(
                             DocumentEntity(
                                 id = c.str("id"),
                                 name = c.str("name"),
                                 folderId = c.strOrNull("folderId"),
-                                filePath = remapRequiredPath(rawFilePath, app.repository.documentsDir),
+                                filePath = remapRequiredPath(rawFilePath, targetDir),
                                 originUri = rawOriginUri,
                                 sourceKey = if (rawSafUri == null && rawOriginUri == null) null else c.strOrNull("sourceKey"),
                                 resolvedPath = remapLocalPath(rawResolved, app.repository.documentsDir),
@@ -255,14 +296,20 @@ object BackupAndReminderManager {
                                 deletedAt = c.lngOrNull("deletedAt"),
                                 originType = originType,
                                 mimeType = c.strOrNull("mimeType") ?: "application/pdf",
+                                sourceFormat = c.strOrNull("sourceFormat") ?: "PDF",
                                 canWriteBack = recomputedWriteBack,
                                 lastSavedAt = c.lngOrNull("lastSavedAt"),
                                 lastSavedHash = c.strOrNull("lastSavedHash"),
+                                openedDiskLastModified = c.lngOrNull("openedDiskLastModified"),
                                 draftPath = remapLocalPath(rawDraft, app.repository.draftsDir),
                                 safDocumentUri = rawSafUri,
                                 safLastModified = if (rawSafUri != null) c.lngOrNull("safLastModified") else null,
                                 driveFileId = c.strOrNull("driveFileId"),
                                 driveLastHash = c.strOrNull("driveLastHash"),
+                                isSecureLocked = isSecure,
+                                vaultItemId = vaultItem,
+                                lastSaveMs = c.lngOrNull("lastSaveMs"),
+                                lastSaveWasIncremental = c.bool("lastSaveWasIncremental", false),
                                 createdAt = c.lng("createdAt"),
                                 updatedAt = c.lng("updatedAt")
                             )
@@ -498,6 +545,33 @@ object BackupAndReminderManager {
                 }
             }
 
+            val trashEntries = mutableListOf<TrashEntryEntity>()
+            if ("trash_entries" in existingTables) {
+                db.rawQuery("SELECT * FROM trash_entries", null).use { c ->
+                    while (c.moveToNext()) {
+                        trashEntries.add(
+                            TrashEntryEntity(
+                                trashId = c.str("trashId"),
+                                documentId = c.strOrNull("documentId"),
+                                folderId = c.strOrNull("folderId"),
+                                originalName = c.str("originalName"),
+                                originalFolderId = c.strOrNull("originalFolderId"),
+                                originalRelativePath = c.strOrNull("originalRelativePath") ?: "",
+                                originalDiskPath = c.strOrNull("originalDiskPath"),
+                                mimeType = c.strOrNull("mimeType") ?: "application/pdf",
+                                sizeBytes = c.lng("sizeBytes"),
+                                pageCount = c.integer("pageCount", 1),
+                                deletedAt = c.lng("deletedAt"),
+                                expiresAt = c.lng("expiresAt"),
+                                isFolder = c.bool("isFolder", false),
+                                trashDirPath = c.str("trashDirPath"),
+                                payloadJson = c.strOrNull("payloadJson") ?: "{}"
+                            )
+                        )
+                    }
+                }
+            }
+
             val liveDb = app.database
             liveDb.withTransaction {
                 folders.forEach { liveDb.folderDao().insert(it) }
@@ -517,6 +591,7 @@ object BackupAndReminderManager {
                 if (trackedFiles.isNotEmpty()) {
                     liveDb.trackedFileDao().upsertAll(trackedFiles)
                 }
+                trashEntries.forEach { liveDb.trashDao().insert(it) }
             }
             app.repository.refreshAllTrackedFiles(null)
         } finally {

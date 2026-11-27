@@ -527,6 +527,56 @@ interface AppStrings {
     val fileInfoLocationUnavailable: String
     val alwaysReplaceOriginalLabel: String
     val alwaysReplaceOriginalDesc: String
+    // v4 Remaining Features: Multi-Tab, Incremental Save, Conflict, Format-Aware, Mapper, AppTrash, Secure Lock
+    val autoSavedIncrementalStatus: String
+    val exportFlattenedPdf: String
+    val unsavedTabPrompt: String
+    val closeTabLabel: String
+    val formatSaveTitle: String
+    val formatSaveSubtitle: String
+    val savePdfSameFolder: String
+    val saveToSyncFolder: String
+    val chooseLocation: String
+    val conflictDetectedTitle: String
+    val conflictDetectedMessage: String
+    val conflictOverwrite: String
+    val conflictReloadDisk: String
+    val limitedModeCloudNotice: String
+    val directAutoSaveBadge: String
+    val destinationMapperTitle: String
+    val destinationMapperSubtitle: String
+    val bulkAllOriginal: String
+    val bulkAllOneFolder: String
+    val bulkCustomize: String
+    val destOriginalLocation: String
+    val destSyncSubfolder: String
+    val destSameFolderPdf: String
+    val plusFabSyncRuleHint: String
+    val trashOriginalPathLabel: String
+    val trashExpiresInDays: String
+    val phoneManagerTrashTitle: String
+    val phoneManagerTrashBody: String
+    val insufficientSpaceTrash: String
+    val trashFreeSpaceOk: String
+    val lockTypeSimple: String
+    val lockTypeSimpleDesc: String
+    val lockTypeSecure: String
+    val lockTypeSecureDesc: String
+    val aes256Badge: String
+    val recoveryKeyTitle: String
+    val recoveryKeySubtitle: String
+    val recoveryKeyConfirmSaved: String
+    val unlockWithRecoveryKey: String
+    val enterRecoveryKeyLabel: String
+    val invalidRecoveryKey: String
+    val biometricUnlockLabel: String
+    val secureLockTimeoutLabel: String
+    val timeoutImmediate: String
+    val timeout30s: String
+    val timeout1m: String
+    val timeout5m: String
+    val incrementalAutoSaveTitle: String
+    val incrementalAutoSaveSubtitle: String
 }
 
 object BanglaStrings : AppStrings {
@@ -1035,6 +1085,55 @@ object BanglaStrings : AppStrings {
     override val fileInfoLocationUnavailable = "ভার্চুয়াল উৎসের ফোল্ডার সরাসরি খোলা যায় না"
     override val alwaysReplaceOriginalLabel = "সবসময় Original রিপ্লেস (Open With)"
     override val alwaysReplaceOriginalDesc = "ডায়ালগ ছাড়াই মূল লোকেশনে অটো-সেভ"
+    override val autoSavedIncrementalStatus = "ইনক্রিমেন্টাল অটো-সেভড"
+    override val exportFlattenedPdf = "Export Flattened PDF"
+    override val unsavedTabPrompt = "এই ট্যাবে অসংরক্ষিত পরিবর্তন রয়েছে।"
+    override val closeTabLabel = "ট্যাব বন্ধ করুন"
+    override val formatSaveTitle = "Format-Aware সেভ অপশন"
+    override val formatSaveSubtitle = "মূল ফাইলটি অক্ষত রেখে PDF সংস্করণ হিসেবে সেভ করুন।"
+    override val savePdfSameFolder = "একই ফোল্ডারে .pdf হিসেবে সেভ"
+    override val saveToSyncFolder = "Sync Folder-এ সেভ করুন"
+    override val chooseLocation = "নতুন লোকেশন বাছুন"
+    override val conflictDetectedTitle = "ফাইল কনফ্লিক্ট শনাক্ত হয়েছে"
+    override val conflictDetectedMessage = "ফাইলটি খোলা অবস্থায় বাইরে থেকে ডিস্কে পরিবর্তিত হয়েছে। আপনি কী করতে চান?"
+    override val conflictOverwrite = "Overwrite করুন"
+    override val conflictReloadDisk = "ডিস্ক থেকে Reload করুন"
+    override val limitedModeCloudNotice = "Limited Mode: ক্লাউড/পারমিশন সীমাবদ্ধতার কারণে সরাসরি মূল ফাইলে লেখা যাচ্ছে না — Save as Copy বা Choose Location ব্যবহার করুন।"
+    override val directAutoSaveBadge = "Direct Save"
+    override val destinationMapperTitle = "ফাইল গন্তব্য ম্যাপার"
+    override val destinationMapperSubtitle = "প্রতিটি ফাইলের জন্য কোথায় সেভ বা সিঙ্ক হবে নির্ধারণ করুন:"
+    override val bulkAllOriginal = "সবগুলো Original-এ"
+    override val bulkAllOneFolder = "সবগুলো এক ফোল্ডারে"
+    override val bulkCustomize = "বেছে ভাগ করুন"
+    override val destOriginalLocation = "Original লোকেশন"
+    override val destSyncSubfolder = "Sync Subfolder"
+    override val destSameFolderPdf = "একই ফোল্ডার (.pdf)"
+    override val plusFabSyncRuleHint = "Sync Folder-এর ভেতর নতুন ফাইল/ফোল্ডার তৈরি হবে"
+    override val trashOriginalPathLabel = "মূল অবস্থান"
+    override val trashExpiresInDays = "দিন বাকি"
+    override val phoneManagerTrashTitle = "Phone Manager Recycle Bin সতর্কতা"
+    override val phoneManagerTrashBody = "Phone Manager থেকে সরাসরি কোনো ফাইল ডিলিট করলে তা ডিভাইসের নিজস্ব Trash-এ যায়; অ্যাপ ভেতর থেকে ডিলিট করা ফাইল নিরাপদ .AppTrash/<id>/ ফোল্ডারে থাকে।"
+    override val insufficientSpaceTrash = "ডিলিট/রিস্টোর করার জন্য পর্যাপ্ত ফ্রি স্টোরেজ নেই"
+    override val trashFreeSpaceOk = "ফ্রি স্পেস যাচাই সম্পন্ন"
+    override val lockTypeSimple = "Simple Lock"
+    override val lockTypeSimpleDesc = "দ্রুত পিন/বায়োমেট্রিক লক স্ক্রিন (ফাইল প্লেইনটেক্সটে থাকে)"
+    override val lockTypeSecure = "Secure Lock (AES-256-GCM)"
+    override val lockTypeSecureDesc = "র‍্যান্ডম .enc নামে রিয়েল স্ট্রিমিং এনক্রিপশন + Recovery Key"
+    override val aes256Badge = "AES-256"
+    override val recoveryKeyTitle = "Recovery Key সংরক্ষণ করুন"
+    override val recoveryKeySubtitle = "পিন ভুলে গেলে ফোল্ডারের এনক্রিপ্টেড ফাইল ডিক্রিপ্ট করার একমাত্র উপায় এই কী-টি। নিরাপদ জায়গায় লিখে রাখুন।"
+    override val recoveryKeyConfirmSaved = "আমি এটি সংরক্ষণ করেছি"
+    override val unlockWithRecoveryKey = "Recovery Key দিয়ে আনলক"
+    override val enterRecoveryKeyLabel = "Recovery Key লিখুন (RK-...)"
+    override val invalidRecoveryKey = "সঠিক Recovery Key নয়"
+    override val biometricUnlockLabel = "বায়োমেট্রিক দিয়ে আনলক"
+    override val secureLockTimeoutLabel = "Secure Lock অটো-লক সময়"
+    override val timeoutImmediate = "তাৎক্ষণিক"
+    override val timeout30s = "৩০ সেকেন্ড"
+    override val timeout1m = "১ মিনিট"
+    override val timeout5m = "৫ মিনিট"
+    override val incrementalAutoSaveTitle = "ইনক্রিমেন্টাল PDF অটো-সেভ (৩ সেকেন্ড)"
+    override val incrementalAutoSaveSubtitle = "বড় PDF পুরো রি-রাইট না করে ৩ সেকেন্ড পরপর শুধু নতুন পরিবর্তন শেষে যোগ করে"
 }
 
 object EnglishStrings : AppStrings {
@@ -1543,6 +1642,55 @@ object EnglishStrings : AppStrings {
     override val fileInfoLocationUnavailable = "Folder location is unavailable for virtual streams"
     override val alwaysReplaceOriginalLabel = "Always replace original on Open With"
     override val alwaysReplaceOriginalDesc = "Auto-save directly to original path without dialog"
+    override val autoSavedIncrementalStatus = "Incremental Auto-Saved"
+    override val exportFlattenedPdf = "Export Flattened PDF"
+    override val unsavedTabPrompt = "This tab has unsaved changes."
+    override val closeTabLabel = "Close Tab"
+    override val formatSaveTitle = "Format-Aware Save Options"
+    override val formatSaveSubtitle = "Keep the original source file untouched and save your edits as a PDF."
+    override val savePdfSameFolder = "Save <Name>.pdf in same folder"
+    override val saveToSyncFolder = "Save to Sync Folder"
+    override val chooseLocation = "Choose Location"
+    override val conflictDetectedTitle = "Conflict Detected"
+    override val conflictDetectedMessage = "This file was modified externally on disk while open. Choose how to proceed."
+    override val conflictOverwrite = "Overwrite"
+    override val conflictReloadDisk = "Reload Disk File"
+    override val limitedModeCloudNotice = "Limited Mode: Direct write-back unavailable for this virtual/protected URI. Use Save as Copy or Choose Location."
+    override val directAutoSaveBadge = "Direct Save"
+    override val destinationMapperTitle = "File Destination Mapper"
+    override val destinationMapperSubtitle = "Choose the destination for each selected file:"
+    override val bulkAllOriginal = "All to Original"
+    override val bulkAllOneFolder = "All in One Folder"
+    override val bulkCustomize = "Customize Each"
+    override val destOriginalLocation = "Original location"
+    override val destSyncSubfolder = "Sync Subfolder"
+    override val destSameFolderPdf = "Same folder (.pdf)"
+    override val plusFabSyncRuleHint = "Creates inside your Sync Folder only"
+    override val trashOriginalPathLabel = "Origin"
+    override val trashExpiresInDays = "days left"
+    override val phoneManagerTrashTitle = "Phone Manager Recycle Bin Notice"
+    override val phoneManagerTrashBody = "Files deleted directly inside your Phone Manager go to your device's native Trash. Files deleted inside SLATE are stored safely in .AppTrash/<trashId>/."
+    override val insufficientSpaceTrash = "Not enough free storage space for this Trash operation"
+    override val trashFreeSpaceOk = "Free space verified"
+    override val lockTypeSimple = "Simple Lock"
+    override val lockTypeSimpleDesc = "Fast PIN/biometric screen lock (files stay unencrypted)"
+    override val lockTypeSecure = "Secure Lock (AES-256-GCM)"
+    override val lockTypeSecureDesc = "True streaming AES-256 encryption with random .enc names & Recovery Key"
+    override val aes256Badge = "AES-256"
+    override val recoveryKeyTitle = "Save Your Recovery Key"
+    override val recoveryKeySubtitle = "This key is the only way to decrypt your Secure Lock vault if you forget your PIN. Store it safely."
+    override val recoveryKeyConfirmSaved = "I've Saved It"
+    override val unlockWithRecoveryKey = "Unlock with Recovery Key"
+    override val enterRecoveryKeyLabel = "Enter Recovery Key (RK-...)"
+    override val invalidRecoveryKey = "Invalid Recovery Key"
+    override val biometricUnlockLabel = "Unlock with Biometrics"
+    override val secureLockTimeoutLabel = "Secure Lock Auto-Lock Timeout"
+    override val timeoutImmediate = "Immediate"
+    override val timeout30s = "30s"
+    override val timeout1m = "1m"
+    override val timeout5m = "5m"
+    override val incrementalAutoSaveTitle = "Incremental Auto-Save (3s)"
+    override val incrementalAutoSaveSubtitle = "Appends modified vector objects every 3s without rewriting huge PDFs"
 }
 
 fun toBanglaDigits(number: Int): String = toBanglaDigits(number.toString())

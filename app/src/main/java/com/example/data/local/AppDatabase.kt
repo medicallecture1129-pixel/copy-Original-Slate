@@ -14,6 +14,7 @@ import com.example.data.local.dao.FolderDao
 import com.example.data.local.dao.PenPresetDao
 import com.example.data.local.dao.TagDao
 import com.example.data.local.dao.TrackedFileDao
+import com.example.data.local.dao.TrashDao
 import com.example.data.local.entity.AnnotationEntity
 import com.example.data.local.entity.AudioNoteEntity
 import com.example.data.local.entity.BookmarkEntity
@@ -28,6 +29,7 @@ import com.example.data.local.entity.SavedSignatureEntity
 import com.example.data.local.entity.StudySessionEntity
 import com.example.data.local.entity.TagEntity
 import com.example.data.local.entity.TrackedFileEntity
+import com.example.data.local.entity.TrashEntryEntity
 import com.example.data.local.entity.VersionSnapshotEntity
 
 @Database(
@@ -46,9 +48,10 @@ import com.example.data.local.entity.VersionSnapshotEntity
         VersionSnapshotEntity::class,
         StudySessionEntity::class,
         PageOcrEntity::class,
-        TrackedFileEntity::class
+        TrackedFileEntity::class,
+        TrashEntryEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -60,6 +63,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun penPresetDao(): PenPresetDao
     abstract fun extrasDao(): ExtrasDao
     abstract fun trackedFileDao(): TrackedFileDao
+    abstract fun trashDao(): TrashDao
 
     companion object {
         @Volatile
@@ -131,13 +135,57 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE folders ADD COLUMN lockMode TEXT NOT NULL DEFAULT 'SIMPLE'")
+                db.execSQL("ALTER TABLE folders ADD COLUMN isSecureLocked INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE folders ADD COLUMN lockSalt TEXT")
+                db.execSQL("ALTER TABLE folders ADD COLUMN recoveryKeyHash TEXT")
+                db.execSQL("ALTER TABLE folders ADD COLUMN vaultBiometricAllowed INTEGER NOT NULL DEFAULT 1")
+
+                db.execSQL("ALTER TABLE documents ADD COLUMN sourceFormat TEXT NOT NULL DEFAULT 'PDF'")
+                db.execSQL("ALTER TABLE documents ADD COLUMN openedDiskLastModified INTEGER")
+                db.execSQL("ALTER TABLE documents ADD COLUMN isSecureLocked INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE documents ADD COLUMN vaultItemId TEXT")
+                db.execSQL("ALTER TABLE documents ADD COLUMN lastSaveMs INTEGER")
+                db.execSQL("ALTER TABLE documents ADD COLUMN lastSaveWasIncremental INTEGER NOT NULL DEFAULT 0")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `trash_entries` (
+                        `trashId` TEXT NOT NULL,
+                        `documentId` TEXT,
+                        `folderId` TEXT,
+                        `originalName` TEXT NOT NULL,
+                        `originalFolderId` TEXT,
+                        `originalRelativePath` TEXT NOT NULL,
+                        `originalDiskPath` TEXT,
+                        `mimeType` TEXT NOT NULL,
+                        `sizeBytes` INTEGER NOT NULL,
+                        `pageCount` INTEGER NOT NULL,
+                        `deletedAt` INTEGER NOT NULL,
+                        `expiresAt` INTEGER NOT NULL,
+                        `isFolder` INTEGER NOT NULL,
+                        `trashDirPath` TEXT NOT NULL,
+                        `payloadJson` TEXT NOT NULL,
+                        PRIMARY KEY(`trashId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_trash_entries_documentId` ON `trash_entries` (`documentId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_trash_entries_folderId` ON `trash_entries` (`folderId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_trash_entries_expiresAt` ON `trash_entries` (`expiresAt`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_trash_entries_deletedAt` ON `trash_entries` (`deletedAt`)")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "notepdf_database.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { INSTANCE = it }
             }
         }
     }

@@ -7,6 +7,7 @@
 -keep class com.example.recording.** { *; }
 -keep class com.example.model.** { *; }
 -keep class com.example.sync.** { *; }
+-keep class com.example.security.** { *; }
 -keep class com.example.data.local.** { *; }
 -keep class com.example.data.local.entity.** { *; }
 -keep class com.example.data.preferences.** { *; }

@@ -885,7 +885,9 @@ data class AppSettings(
     val iconOverridesJson: String = "",
     val toolSelectionRing: SlateToolSelectionRing = SlateToolSelectionRing.SOLID_PILL,
     val toolIconOverridesJson: String = "",
-    val customThemesJson: String = ""
+    val customThemesJson: String = "",
+    val incrementalAutoSaveEnabled: Boolean = true,
+    val secureLockTimeoutSec: Int = 60
 )
 
 class SettingsRepository(private val context: Context) {
@@ -1048,6 +1050,8 @@ class SettingsRepository(private val context: Context) {
         val THEME_ICON_OVERRIDES_JSON = stringPreferencesKey("theme_icon_overrides_json")
         val THEME_TOOL_SELECTION_RING = stringPreferencesKey("theme_tool_selection_ring")
         val THEME_TOOL_ICON_OVERRIDES_JSON = stringPreferencesKey("theme_tool_icon_overrides_json")
+        val INCREMENTAL_AUTO_SAVE_ENABLED = booleanPreferencesKey("incremental_auto_save_enabled")
+        val SECURE_LOCK_TIMEOUT_SEC = intPreferencesKey("secure_lock_timeout_sec")
     }
 
     private fun migrateThemeId(rawId: String?, customThemes: List<SlateCustomThemeBundle> = emptyList()): String {
@@ -1215,7 +1219,9 @@ class SettingsRepository(private val context: Context) {
             iconOverridesJson = p[Keys.THEME_ICON_OVERRIDES_JSON] ?: "",
             toolSelectionRing = runCatching { SlateToolSelectionRing.valueOf(p[Keys.THEME_TOOL_SELECTION_RING] ?: "") }.getOrDefault(SlateToolSelectionRing.SOLID_PILL),
             toolIconOverridesJson = p[Keys.THEME_TOOL_ICON_OVERRIDES_JSON] ?: "",
-            customThemesJson = customThemesRaw
+            customThemesJson = customThemesRaw,
+            incrementalAutoSaveEnabled = p[Keys.INCREMENTAL_AUTO_SAVE_ENABLED] ?: true,
+            secureLockTimeoutSec = (p[Keys.SECURE_LOCK_TIMEOUT_SEC] ?: 60).let { v -> if (v in setOf(0, 30, 60, 300)) v else 60 }
         )
         built
     }
@@ -1522,6 +1528,12 @@ class SettingsRepository(private val context: Context) {
     suspend fun setEditorFullscreen(fullscreen: Boolean) = context.dataStore.edit { it[Keys.EDITOR_FULLSCREEN] = fullscreen }
     suspend fun setVerticalScrollMode(vertical: Boolean) = context.dataStore.edit { it[Keys.VERTICAL_SCROLL_MODE] = vertical }
     suspend fun setLastToolName(name: String) = context.dataStore.edit { it[Keys.LAST_TOOL_NAME] = name }
+    suspend fun setIncrementalAutoSaveEnabled(enabled: Boolean) = context.dataStore.edit {
+        it[Keys.INCREMENTAL_AUTO_SAVE_ENABLED] = enabled
+    }
+    suspend fun setSecureLockTimeoutSec(seconds: Int) = context.dataStore.edit {
+        it[Keys.SECURE_LOCK_TIMEOUT_SEC] = if (seconds in setOf(0, 30, 60, 300)) seconds else 60
+    }
     suspend fun setHighlighterConfig(
         mode: String,
         colorArgb: Int,

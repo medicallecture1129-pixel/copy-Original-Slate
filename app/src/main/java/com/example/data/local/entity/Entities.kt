@@ -56,6 +56,11 @@ data class FolderEntity(
     val iconColorHex: String = "#FFFFFF",
     val isPinned: Boolean = false,
     val isLocked: Boolean = false,
+    val lockMode: String = "SIMPLE",
+    val isSecureLocked: Boolean = false,
+    val lockSalt: String? = null,
+    val recoveryKeyHash: String? = null,
+    val vaultBiometricAllowed: Boolean = true,
     val safTreeUri: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
@@ -85,16 +90,44 @@ data class DocumentEntity(
     val deletedAt: Long? = null,
     val originType: String = DocumentOrigin.WORKSPACE.name,
     val mimeType: String = "application/pdf",
+    val sourceFormat: String = "PDF",
     val canWriteBack: Boolean = true,
     val lastSavedAt: Long? = null,
     val lastSavedHash: String? = null,
+    val openedDiskLastModified: Long? = null,
     val draftPath: String? = null,
     val safDocumentUri: String? = null,
     val safLastModified: Long? = null,
     val driveFileId: String? = null,
     val driveLastHash: String? = null,
+    val isSecureLocked: Boolean = false,
+    val vaultItemId: String? = null,
+    val lastSaveMs: Long? = null,
+    val lastSaveWasIncremental: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "trash_entries",
+    indices = [Index("documentId"), Index("folderId"), Index("expiresAt"), Index("deletedAt")]
+)
+data class TrashEntryEntity(
+    @PrimaryKey val trashId: String,
+    val documentId: String? = null,
+    val folderId: String? = null,
+    val originalName: String,
+    val originalFolderId: String? = null,
+    val originalRelativePath: String = "",
+    val originalDiskPath: String? = null,
+    val mimeType: String = "application/pdf",
+    val sizeBytes: Long = 0L,
+    val pageCount: Int = 1,
+    val deletedAt: Long = System.currentTimeMillis(),
+    val expiresAt: Long,
+    val isFolder: Boolean = false,
+    val trashDirPath: String,
+    val payloadJson: String = "{}"
 )
 
 @Entity(

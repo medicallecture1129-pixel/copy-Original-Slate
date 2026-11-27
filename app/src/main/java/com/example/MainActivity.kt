@@ -179,9 +179,16 @@ class MainActivity : FragmentActivity() {
 
         setContent {
             val settings by mainViewModel.settings.collectAsStateWithLifecycle()
+            val allFolders by mainViewModel.allFolders.collectAsStateWithLifecycle()
+            val currentFolderId by mainViewModel.currentFolderId.collectAsStateWithLifecycle()
+            val openEditorTabs by mainViewModel.openEditorTabs.collectAsStateWithLifecycle()
+            val viewingSecureContent = remember(allFolders, currentFolderId, openEditorTabs) {
+                allFolders.any { it.id == currentFolderId && it.isSecureLocked } ||
+                    openEditorTabs.any { it.isSecureLocked }
+            }
 
-            LaunchedEffect(settings.blockScreenshots) {
-                if (settings.blockScreenshots) {
+            LaunchedEffect(settings.blockScreenshots, viewingSecureContent) {
+                if (settings.blockScreenshots || viewingSecureContent) {
                     window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -355,7 +362,7 @@ private fun NotePdfRootApp(
     // Dismiss splash immediately when background initialization finishes (no artificial timer).
     val splashGateOpen = appReady
     var appUnlocked by remember { mutableStateOf(false) }
-    var pendingFolderUnlock by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    var pendingFolderUnlock by remember { mutableStateOf<Pair<com.example.data.local.entity.FolderEntity, () -> Unit>?>(null) }
 
     val driveResolutionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
@@ -376,11 +383,13 @@ private fun NotePdfRootApp(
         }
     }
 
-    // §7 & §8: Rescan SAF workspace & cleanup expired cloud transfers on ON_RESUME
+    // §7 & §8 & Spec 4: Rescan SAF workspace on ON_RESUME & enforce Secure Lock timeout on ON_STOP
     DisposableEffect(lifecycleOwner, splashGateOpen) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME && splashGateOpen) {
                 mainViewModel.onAppResumed()
+            } else if (event == Lifecycle.Event.ON_STOP && splashGateOpen) {
+                mainViewModel.onAppBackgroundedForLockTimeout()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -466,11 +475,15 @@ private fun NotePdfRootApp(
         return
     }
 
-    pendingFolderUnlock?.let { (folderName, onUnlockAction) ->
+    pendingFolderUnlock?.let { (folder, onUnlockAction) ->
         LockScreen(
-            expectedPinHash = settings.pinHash,
-            biometricEnabled = settings.biometricEnabled,
-            titleOverride = "${s.lockFolder}: $folderName",
+            expectedPinHash = if (folder.isSecureLocked) "" else settings.pinHash,
+            biometricEnabled = settings.biometricEnabled && !folder.isSecureLocked,
+            titleOverride = "${s.lockFolder}: ${folder.name}",
+            recoveryKeySupported = folder.isSecureLocked,
+            onVerifySecret = if (folder.isSecureLocked) { secret, isRecKey, cb ->
+                mainViewModel.unlockSecureFolder(folder, secret, isRecKey, cb)
+            } else null,
             onUnlocked = {
                 pendingFolderUnlock = null
                 onUnlockAction()
@@ -733,7 +746,7 @@ private fun NotePdfRootApp(
                             onOpenScanner = { navController.navigate(ScannerRoute) },
                             onOpenThemeStore = { navController.navigate(ThemeStoreRoute) },
                             onRequestUnlockFolder = { folder, action ->
-                                pendingFolderUnlock = folder.name to action
+                                pendingFolderUnlock = folder to action
                             }
                         )
                     }

@@ -171,9 +171,14 @@ fun RecycleBinScreen(
     onBack: () -> Unit
 ) {
     val s = LocalAppStrings.current
+    val trashEntries by viewModel.trashEntries.collectAsStateWithLifecycle()
     val deleted by viewModel.deletedDocs.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val fmt = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
+
+    val entryDocIds = remember(trashEntries) { trashEntries.mapNotNull { it.documentId }.toSet() }
+    val legacyDocs = remember(deleted, entryDocIds) { deleted.filter { it.id !in entryDocIds } }
+    val isEmptyAll = trashEntries.isEmpty() && legacyDocs.isEmpty()
 
     val recycleDesign = com.example.ui.theme.LocalDesignTheme.current
     val slateTheme = LocalSlateTheme.current
@@ -202,7 +207,7 @@ fun RecycleBinScreen(
                         }) { ThemedIcon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = slateTheme.text) }
                     },
                     actions = {
-                        if (deleted.isNotEmpty()) {
+                        if (!isEmptyAll) {
                             TextButton(onClick = {
                                 ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
                                 viewModel.emptyRecycleBin()
@@ -218,17 +223,82 @@ fun RecycleBinScreen(
         },
         bottomBar = { SlateNavigationBarScrim() }
     ) { padding ->
-        if (deleted.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text("Recycle Bin is empty", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            item(key = "phone_mgr_notice") {
+                AppCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = s.phoneManagerTrashTitle,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = s.phoneManagerTrashBody,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = slateTheme.muted
+                        )
+                    }
+                }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(deleted, key = { it.id }) { doc ->
+
+            if (isEmptyAll) {
+                item(key = "empty_trash") {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 64.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("Recycle Bin is empty", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            } else {
+                items(trashEntries, key = { it.trashId }) { entry ->
+                    val daysLeft = ((entry.expiresAt - System.currentTimeMillis()) / 86_400_000L).coerceAtLeast(0L)
+                    AppCard(modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            ThemedIcon(
+                                imageVector = if (entry.isFolder) AppIcons.Folder else AppIcons.Description,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(entry.originalName, style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "Original: ${entry.originalRelativePath}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = slateTheme.muted
+                                )
+                                Text(
+                                    ".AppTrash/${entry.trashId.take(8)} • $daysLeft ${s.trashExpiresInDays} • ${fmt.format(Date(entry.deletedAt))}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            IconButton(onClick = {
+                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                viewModel.restoreTrashEntry(entry)
+                            }) {
+                                ThemedIcon(AppIcons.RestoreFromTrash, contentDescription = s.restore, tint = MaterialTheme.colorScheme.primary)
+                            }
+                            Spacer(Modifier.width(4.dp))
+                            IconButton(onClick = {
+                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                viewModel.permanentlyDeleteTrashEntry(entry)
+                            }) {
+                                ThemedIcon(AppIcons.DeleteForever, contentDescription = s.deleteForever, slot = SlateIconSlot.RECYCLE_BIN, tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                }
+
+                items(legacyDocs, key = { "legacy_${it.id}" }) { doc ->
                     AppCard(modifier = Modifier.fillMaxWidth()) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {

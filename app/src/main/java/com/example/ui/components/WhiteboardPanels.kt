@@ -679,6 +679,7 @@ fun MozaMainMenuPopup(
     isSaved: Boolean = true,
     onImport: () -> Unit,
     onOpenExport: () -> Unit,
+    onExportFlattenedPdf: () -> Unit = {},
     onSave: () -> Unit,
     onSendToDevice: () -> Unit = {},
     onOpenPageLayout: () -> Unit,
@@ -734,6 +735,7 @@ fun MozaMainMenuPopup(
                 "ROOT" -> {
                     MenuPopupRow(s.importLabel, AppIcons.FileOpen) { onDismiss(); onImport() }
                     MenuPopupRow(s.exportLabel, AppIcons.DriveFileMove) { onDismiss(); onOpenExport() }
+                    MenuPopupRow(s.exportFlattenedPdf, AppIcons.ExportPdf) { onDismiss(); onExportFlattenedPdf() }
                     MenuPopupRow(
                         label = s.save,
                         icon = AppIcons.Save,

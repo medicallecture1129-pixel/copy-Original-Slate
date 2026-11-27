@@ -77,6 +77,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -247,6 +249,7 @@ import com.example.ui.theme.slateBorderEffect
 import com.example.ui.theme.slateStyledSurface
 import com.example.ui.theme.slateThemeBackground
 import com.example.viewmodel.EditorTool
+import com.example.viewmodel.FormatSaveChoice
 import com.example.viewmodel.MainViewModel
 import com.example.viewmodel.PdfEditorViewModel
 import kotlinx.coroutines.Dispatchers
@@ -367,6 +370,26 @@ fun PdfEditorScreen(
     val importProgressPercent by activeVm.importProgressPercent.collectAsStateWithLifecycle()
     val saveProgressPercent by activeVm.saveProgressPercent.collectAsStateWithLifecycle()
     val cleanRenderFile by activeVm.cleanRenderFile.collectAsStateWithLifecycle()
+    val openTabs by mainViewModel.openEditorTabs.collectAsStateWithLifecycle()
+    val vaultAutoLockedTick by mainViewModel.vaultAutoLockedTick.collectAsStateWithLifecycle()
+    val workingPdfPath by activeVm.workingPdfPath.collectAsStateWithLifecycle()
+    val primaryWorkPath by editorViewModel.workingPdfPath.collectAsStateWithLifecycle()
+    val autoSaveBanner by activeVm.autoSaveBanner.collectAsStateWithLifecycle()
+    val pendingConflict by activeVm.pendingConflict.collectAsStateWithLifecycle()
+    val pendingFormatSave by activeVm.pendingFormatSave.collectAsStateWithLifecycle()
+    val limitedModeReason by activeVm.limitedModeReason.collectAsStateWithLifecycle()
+
+    LaunchedEffect(doc?.id, doc?.name, hasUnsavedChanges, currentPageIndex, doc?.isSecureLocked) {
+        doc?.let { d ->
+            mainViewModel.openOrFocusTab(d)
+            mainViewModel.updateTabUnsaved(d.id, hasUnsavedChanges, currentPageIndex, d.name)
+        }
+    }
+    LaunchedEffect(vaultAutoLockedTick) {
+        if (vaultAutoLockedTick > 0 && doc?.isSecureLocked == true) {
+            onBack()
+        }
+    }
     val erasePen by activeVm.erasePen.collectAsStateWithLifecycle()
     val eraseHighlighter by activeVm.eraseHighlighter.collectAsStateWithLifecycle()
     val eraseShape by activeVm.eraseShape.collectAsStateWithLifecycle()
@@ -559,6 +582,9 @@ fun PdfEditorScreen(
             saveAsPdfLauncher.launch("${baseName}_copy.pdf")
         }
     }
+    val exportFlattenedLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        uri?.let { activeVm.exportFlattenedPdfCopy(it) }
+    }
 
     var pendingExportParams by remember { mutableStateOf<PendingExportReq?>(null) }
     val exportPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
@@ -638,6 +664,10 @@ fun PdfEditorScreen(
                 if (res == SnackbarResult.ActionPerformed) {
                     launchSaveAsCopy()
                 }
+            }
+            is SaveResult.ConflictDetected,
+            is SaveResult.NeedsFormatAwareChoice -> {
+                activeVm.clearSaveEvent()
             }
             null -> Unit
         }
@@ -1115,7 +1145,7 @@ fun PdfEditorScreen(
     val recRootH = (canvasRootCoords?.size?.height?.toFloat() ?: 1920f).coerceAtLeast(100f)
     val latestRecordingSnapshot by rememberUpdatedState(
         primaryDocRec?.let { d ->
-            val src = primaryCleanRec?.takeIf { it.exists() } ?: File(d.filePath)
+            val src = primaryCleanRec?.takeIf { it.exists() } ?: File(primaryWorkPath ?: d.filePath)
             val pIdx = activeRecordingPageIndex.coerceIn(0, (primaryPageCountRec - 1).coerceAtLeast(0))
             ClassCanvasSnapshot(
                 docFile = src,
@@ -1494,7 +1524,7 @@ fun PdfEditorScreen(
         }
         return
     }
-    val pdfFile = File(currentDoc.filePath)
+    val pdfFile = File(workingPdfPath ?: currentDoc.filePath)
     val renderSourceFile = cleanRenderFile?.takeIf { it.exists() } ?: pdfFile
 
     val slateTheme = LocalSlateTheme.current
@@ -1548,40 +1578,216 @@ fun PdfEditorScreen(
             ),
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
-                AnimatedVisibility(
-                    visible = showSearchBar && !presentationMode && !(isClassRecording && cleanRecordModeActive),
-                    enter = fadeIn(tween(180)) + slideInVertically(tween(180)) { -it },
-                    exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it }
-                ) {
-                    Surface(
-                        color = Color.Transparent,
-                        contentColor = slateTheme.text,
-                        tonalElevation = 0.dp,
-                        shadowElevation = 4.dp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .slateStyledSurface(
-                                shape = RoundedCornerShape(0.dp),
-                                baseColor = slateTheme.dockBg,
-                                accentColor = slateTheme.accent,
-                                isPopupOrDock = true
-                            )
-                    ) {
-                        Column(modifier = statusBarMod) {
-                            EditorSearchBarStrip(
-                                searchQuery = searchQuery,
-                                activeMatchIndex = activeSearchHitIndex,
-                                totalMatches = searchHits.size,
-                                onSearchQueryChange = { searchQuery = it; activeVm.searchInPdf(it) },
-                                onPrevMatch = { activeVm.stepSearchMatch(-1) },
-                                onNextMatch = { activeVm.stepSearchMatch(1) },
-                                onClose = {
-                                    showSearchBar = false
-                                    searchQuery = ""
-                                    activeVm.searchInPdf("")
+                val showTopTabs = !presentationMode && !(isClassRecording && cleanRecordModeActive) && openTabs.isNotEmpty()
+                val showLimitedStrip = !presentationMode && !(isClassRecording && cleanRecordModeActive) && limitedModeReason != null
+                val showAutoSavedStrip = !presentationMode && autoSaveBanner != null
+                val anyTopVisible = showSearchBar || showTopTabs || showLimitedStrip || showAutoSavedStrip
+                Column(modifier = Modifier.fillMaxWidth().then(if (anyTopVisible) statusBarMod else Modifier)) {
+                    if (showTopTabs) {
+                        Surface(
+                            color = Color.Transparent,
+                            contentColor = slateTheme.text,
+                            tonalElevation = 0.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .slateStyledSurface(
+                                    shape = RoundedCornerShape(0.dp),
+                                    baseColor = slateTheme.dockBg,
+                                    accentColor = slateTheme.accent,
+                                    isPopupOrDock = true
+                                )
+                        ) {
+                            Column {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    items(openTabs, key = { it.docId }) { tab ->
+                                        val isCurrentTab = tab.docId == currentDoc.id
+                                        val isTabDirty = if (isCurrentTab) hasUnsavedChanges else tab.hasUnsaved
+                                        Surface(
+                                            onClick = {
+                                                if (!isCurrentTab) {
+                                                    if (hasUnsavedChanges) {
+                                                        activeVm.saveDocument(
+                                                            isAutoSave = true,
+                                                            preferIncremental = settings.incrementalAutoSaveEnabled
+                                                        )
+                                                    }
+                                                    onNavigateToDoc(tab.docId, tab.lastPageIndex)
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isCurrentTab) slateTheme.dockActiveBg else slateTheme.surface.copy(alpha = 0.65f),
+                                            border = BorderStroke(
+                                                width = if (isCurrentTab) 1.5.dp else 1.dp,
+                                                color = if (isCurrentTab) slateTheme.accent else slateTheme.dockBorder
+                                            )
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                                modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 5.dp, bottom = 5.dp)
+                                            ) {
+                                                if (isTabDirty) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(7.dp)
+                                                            .clip(CircleShape)
+                                                            .background(Color(0xFFF59E0B))
+                                                    )
+                                                }
+                                                Text(
+                                                    text = tab.title,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = if (isCurrentTab) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (isCurrentTab) slateTheme.accent else slateTheme.text,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.widthIn(max = 136.dp)
+                                                )
+                                                IconButton(
+                                                    onClick = {
+                                                        val closeTabNow: () -> Unit = {
+                                                            val remaining = openTabs.filterNot { it.docId == tab.docId }
+                                                            mainViewModel.closeEditorTab(tab.docId)
+                                                            if (isCurrentTab) {
+                                                                val nextTab = remaining.lastOrNull()
+                                                                if (nextTab != null) {
+                                                                    onNavigateToDoc(nextTab.docId, nextTab.lastPageIndex)
+                                                                } else {
+                                                                    editorViewModel.recordStudySessionOnExit()
+                                                                    onBack()
+                                                                }
+                                                            }
+                                                        }
+                                                        if (isCurrentTab && hasUnsavedChanges) {
+                                                            requestProtectedNavigation(closeTabNow)
+                                                        } else {
+                                                            closeTabNow()
+                                                        }
+                                                    },
+                                                    modifier = Modifier.size(20.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Close,
+                                                        contentDescription = s.closeTabLabel,
+                                                        modifier = Modifier.size(13.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
-                            )
-                            HorizontalDivider(color = slateTheme.dockBorder)
+                                HorizontalDivider(color = slateTheme.dockBorder)
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = showLimitedStrip,
+                        enter = fadeIn(tween(180)),
+                        exit = fadeOut(tween(180))
+                    ) {
+                        limitedModeReason?.let { reason ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f),
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
+                                ) {
+                                    Text(
+                                        text = reason,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(
+                                        onClick = { launchSaveAsCopy() },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(s.saveAsCopy, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    TextButton(
+                                        onClick = { grantFileWriteLauncher.launch(arrayOf("application/pdf")) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(s.chooseLocation, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = showAutoSavedStrip,
+                        enter = fadeIn(tween(180)),
+                        exit = fadeOut(tween(240))
+                    ) {
+                        autoSaveBanner?.let { banner ->
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color(0xFF15803D).copy(alpha = 0.92f),
+                                    contentColor = Color.White,
+                                    shadowElevation = 2.dp
+                                ) {
+                                    Text(
+                                        text = banner,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = showSearchBar && !presentationMode && !(isClassRecording && cleanRecordModeActive),
+                        enter = fadeIn(tween(180)) + slideInVertically(tween(180)) { -it },
+                        exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it }
+                    ) {
+                        Surface(
+                            color = Color.Transparent,
+                            contentColor = slateTheme.text,
+                            tonalElevation = 0.dp,
+                            shadowElevation = 4.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .slateStyledSurface(
+                                    shape = RoundedCornerShape(0.dp),
+                                    baseColor = slateTheme.dockBg,
+                                    accentColor = slateTheme.accent,
+                                    isPopupOrDock = true
+                                )
+                        ) {
+                            Column {
+                                EditorSearchBarStrip(
+                                    searchQuery = searchQuery,
+                                    activeMatchIndex = activeSearchHitIndex,
+                                    totalMatches = searchHits.size,
+                                    onSearchQueryChange = { searchQuery = it; activeVm.searchInPdf(it) },
+                                    onPrevMatch = { activeVm.stepSearchMatch(-1) },
+                                    onNextMatch = { activeVm.stepSearchMatch(1) },
+                                    onClose = {
+                                        showSearchBar = false
+                                        searchQuery = ""
+                                        activeVm.searchInPdf("")
+                                    }
+                                )
+                                HorizontalDivider(color = slateTheme.dockBorder)
+                            }
                         }
                     }
                 }
@@ -3159,6 +3365,11 @@ fun PdfEditorScreen(
                     isSaved = !hasUnsavedChanges,
                     onImport = { showMainMenu = false; showMergeDialogAt = pageCount },
                     onOpenExport = { showMainMenu = false; showExportDialog = true },
+                    onExportFlattenedPdf = {
+                        showMainMenu = false
+                        val stem = currentDoc.name.removeSuffix(".pdf").ifBlank { "Note" }
+                        exportFlattenedLauncher.launch("${stem}_flattened.pdf")
+                    },
                     onSave = { showMainMenu = false; activeVm.saveDocument(isAutoSave = false, showProgressDialog = true) },
                     onSendToDevice = {
                         showMainMenu = false
@@ -4383,6 +4594,94 @@ fun PdfEditorScreen(
             onCancel = { pendingExitAction = null }
         )
     }
+
+    pendingConflict?.let { conflict ->
+        SlateAlertDialog(
+            onDismissRequest = { activeVm.dismissConflictPrompt() },
+            properties = DialogProperties(decorFitsSystemWindows = !isFullscreen),
+            title = {
+                EnforceImmersiveStickyIfFullscreen(isFullscreen)
+                Text(s.conflictDetectedTitle)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(s.conflictDetectedMessage, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        text = conflict.originLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(
+                        onClick = { activeVm.resolveConflictOverwrite() },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(s.conflictOverwrite) }
+                    OutlinedButton(
+                        onClick = {
+                            activeVm.dismissConflictPrompt()
+                            launchSaveAsCopy()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(s.saveAsCopy) }
+                    OutlinedButton(
+                        onClick = { activeVm.reloadDocumentFromDisk() },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(s.conflictReloadDisk) }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { activeVm.dismissConflictPrompt() }) { Text(s.cancel) }
+            }
+        )
+    }
+
+    pendingFormatSave?.let { prompt ->
+        SlateAlertDialog(
+            onDismissRequest = { activeVm.dismissFormatSavePrompt() },
+            properties = DialogProperties(decorFitsSystemWindows = !isFullscreen),
+            title = {
+                EnforceImmersiveStickyIfFullscreen(isFullscreen)
+                Text(s.formatSaveTitle)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(s.formatSaveSubtitle, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        text = "${prompt.sourceFormat}: ${prompt.docName} -> ${prompt.targetPdfName}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            },
+            confirmButton = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(
+                        enabled = prompt.canSaveSameFolder,
+                        onClick = { activeVm.confirmFormatAwareSave(FormatSaveChoice.SAME_FOLDER_PDF) {} },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("${s.savePdfSameFolder} (${prompt.targetPdfName})") }
+                    OutlinedButton(
+                        onClick = { activeVm.confirmFormatAwareSave(FormatSaveChoice.SYNC_FOLDER) {} },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(s.saveToSyncFolder) }
+                    OutlinedButton(
+                        onClick = {
+                            activeVm.confirmFormatAwareSave(FormatSaveChoice.CHOOSE_LOCATION) {
+                                launchSaveAsCopy()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(s.chooseLocation) }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { activeVm.dismissFormatSavePrompt() }) { Text(s.cancel) }
+            }
+        )
+    }
 }
 
 @Composable
@@ -4451,6 +4750,7 @@ private fun EditorDocumentPane(
     val activeSearchHitIndex by vm.activeSearchHitIndex.collectAsStateWithLifecycle()
     val pageBackgrounds by vm.pageBackgrounds.collectAsStateWithLifecycle()
     val cleanRenderFile by vm.cleanRenderFile.collectAsStateWithLifecycle()
+    val workingPdfPath by vm.workingPdfPath.collectAsStateWithLifecycle()
     val eraserIsPixel by vm.eraserIsPixel.collectAsStateWithLifecycle()
     val eraserSize by vm.eraserSize.collectAsStateWithLifecycle()
     val erasePen by vm.erasePen.collectAsStateWithLifecycle()
@@ -4485,7 +4785,7 @@ private fun EditorDocumentPane(
         }
         return
     }
-    val renderSourceFile = cleanRenderFile?.takeIf { it.exists() } ?: File(curDoc.filePath)
+    val renderSourceFile = cleanRenderFile?.takeIf { it.exists() } ?: File(workingPdfPath ?: curDoc.filePath)
 
     val lazyListState = rememberLazyListState()
     val pagerState = rememberPagerState(initialPage = currentPageIndex.coerceIn(0, (pageCount - 1).coerceAtLeast(0))) { pageCount.coerceAtLeast(1) }
@@ -5067,8 +5367,9 @@ private fun collectSplitPaneSnapshot(
     val night by vm.nightMode.collectAsStateWithLifecycle()
     val ratios by vm.pageAspectRatios.collectAsStateWithLifecycle()
     val clean by vm.cleanRenderFile.collectAsStateWithLifecycle()
+    val workingPath by vm.workingPdfPath.collectAsStateWithLifecycle()
     val doc = d ?: return null
-    val src = clean?.takeIf { it.exists() } ?: File(doc.filePath)
+    val src = clean?.takeIf { it.exists() } ?: File(workingPath ?: doc.filePath)
     return ClassSplitPaneSnapshot(
         docFile = src,
         pageIndex = pIdx,

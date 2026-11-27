@@ -20,11 +20,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -56,6 +58,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -2078,11 +2081,12 @@ fun ShapePickerDialog(
 fun SetFolderLockPinDialog(
     folderName: String,
     onDismiss: () -> Unit,
-    onConfirm: (pin: String) -> Unit
+    onConfirm: (pin: String, secureAes: Boolean) -> Unit
 ) {
     val s = LocalAppStrings.current
     var pin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
+    var secureAes by remember { mutableStateOf(true) }
     val valid = pin.length in 4..8 && pin == confirmPin
 
     val isFullscreen = LocalImmersiveFullscreen.current
@@ -2096,6 +2100,43 @@ fun SetFolderLockPinDialog(
         title = { Text("${s.lockFolder}: $folderName") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(s.lockTypeSimple, style = MaterialTheme.typography.labelLarge)
+                Surface(
+                    onClick = { secureAes = false },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (!secureAes) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(if (!secureAes) 1.5.dp else 1.dp, if (!secureAes) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        RadioButton(selected = !secureAes, onClick = { secureAes = false })
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(s.lockTypeSimple, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(s.lockTypeSimpleDesc, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                Surface(
+                    onClick = { secureAes = true },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (secureAes) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(if (secureAes) 1.5.dp else 1.dp, if (secureAes) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        RadioButton(selected = secureAes, onClick = { secureAes = true })
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(s.lockTypeSecure, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(s.lockTypeSecureDesc, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = pin,
                     onValueChange = { if (it.length <= 8 && it.all(Char::isDigit)) pin = it },
@@ -2118,7 +2159,7 @@ fun SetFolderLockPinDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onConfirm(pin) }, enabled = valid) {
+            Button(onClick = { onConfirm(pin, secureAes) }, enabled = valid) {
                 Text(s.lockFolder)
             }
         },
@@ -2133,29 +2174,94 @@ fun SetFolderLockPinDialog(
     )
 }
 
+@Composable
+fun RecoveryKeyRevealDialog(
+    folderName: String,
+    recoveryKey: String,
+    onConfirmed: () -> Unit
+) {
+    val s = LocalAppStrings.current
+    var ackChecked by remember { mutableStateOf(false) }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val isFullscreen = LocalImmersiveFullscreen.current
+    SlateAlertDialog(
+        onDismissRequest = {},
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false, decorFitsSystemWindows = !isFullscreen),
+        icon = {
+            EnforceImmersiveStickyIfFullscreen(isFullscreen)
+            Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        },
+        title = { Text("${s.recoveryKeyTitle} ($folderName)") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(s.recoveryKeySubtitle, style = MaterialTheme.typography.bodySmall)
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = recoveryKey,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        TextButton(onClick = {
+                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(recoveryKey))
+                        }) {
+                            Text("Copy")
+                        }
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable { ackChecked = !ackChecked }
+                ) {
+                    Checkbox(checked = ackChecked, onCheckedChange = { ackChecked = it })
+                    Text(s.recoveryKeyConfirmSaved, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onConfirmed, enabled = ackChecked) {
+                Text(s.ok)
+            }
+        }
+    )
+}
+
 /**
- * #04: Smart Import Options Dialog:
- * - Single file: (1) Open as Separate New File, (2) Add to an Existing File (select doc + page position)
- * - Multiple files: (1) Open as Separate Files, (2) Merge All into Single File, (3) Add All to an Existing File
+ * #04 & Spec 3: Smart Import Options Dialog + Multi-File Destination Mapper
  */
 @Composable
 fun SmartImportOptionsDialog(
     fileCount: Int,
     allDocs: List<DocumentEntity>,
     defaultFitSameSize: Boolean,
+    initialMappingItems: List<com.example.viewmodel.ImportFileMappingItem> = emptyList(),
+    availableFolders: List<com.example.data.local.entity.FolderEntity> = emptyList(),
+    currentFolderId: String? = null,
     onDismiss: () -> Unit,
     onOpenSeparate: () -> Unit,
+    onConfirmSeparateWithMapping: ((List<com.example.viewmodel.ImportFileMappingItem>, String?) -> Unit)? = null,
     onMergeAll: (outputName: String, fitSameSize: Boolean) -> Unit,
     onAddToExisting: (targetDoc: DocumentEntity, insertPositionZeroBased: Int) -> Unit
 ) {
     val s = LocalAppStrings.current
-    var mode by remember { mutableStateOf("choice") } // "choice", "merge", "append"
+    var mode by remember { mutableStateOf("choice") } // "choice", "mapper", "merge", "append"
     var mergeName by remember { mutableStateOf("Merged_Import_${System.currentTimeMillis() % 1000}") }
     var fitSameSize by remember { mutableStateOf(defaultFitSameSize) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedDoc by remember { mutableStateOf<DocumentEntity?>(allDocs.firstOrNull()) }
     var positionMode by remember { mutableStateOf("end") } // "start", "end", "after"
     var afterPageInput by remember { mutableStateOf("1") }
+    var mappingItems by remember(initialMappingItems) { mutableStateOf(initialMappingItems) }
+    var sharedSyncFolderId by remember(currentFolderId) { mutableStateOf(currentFolderId) }
 
     val isFullscreen = LocalImmersiveFullscreen.current
     Dialog(
@@ -2173,7 +2279,7 @@ fun SmartImportOptionsDialog(
             shadowElevation = designSpec.popupElevationDp,
             modifier = Modifier
                 .fillMaxWidth(0.92f)
-                .widthIn(max = 480.dp)
+                .widthIn(max = 520.dp)
                 .slateStyledSurface(
                     shape = dialogShape,
                     baseColor = slateTheme.popupBg,
@@ -2196,7 +2302,7 @@ fun SmartImportOptionsDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (fileCount <= 1) "Import File Option" else "Import $fileCount Files",
+                        text = if (mode == "mapper") s.destinationMapperTitle else if (fileCount <= 1) "Import File Option" else "Import $fileCount Files",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -2208,7 +2314,13 @@ fun SmartImportOptionsDialog(
                 when (mode) {
                     "choice" -> {
                         Surface(
-                            onClick = onOpenSeparate,
+                            onClick = {
+                                if (fileCount >= 2 && onConfirmSeparateWithMapping != null && mappingItems.isNotEmpty()) {
+                                    mode = "mapper"
+                                } else {
+                                    onOpenSeparate()
+                                }
+                            },
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
                             border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
@@ -2262,6 +2374,175 @@ fun SmartImportOptionsDialog(
                                 onClick = onDismiss,
                                 border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
                             ) { Text(s.cancel) }
+                        }
+                    }
+
+                    "mapper" -> {
+                        Text(s.destinationMapperSubtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    mappingItems = mappingItems.map { item ->
+                                        val isConv = item.detectedFormat == com.example.pdf.DetectedImportFormat.DOCX ||
+                                            item.detectedFormat == com.example.pdf.DetectedImportFormat.DOC ||
+                                            item.detectedFormat == com.example.pdf.DetectedImportFormat.PPTX ||
+                                            item.detectedFormat == com.example.pdf.DetectedImportFormat.PPT ||
+                                            item.detectedFormat == com.example.pdf.DetectedImportFormat.IMAGE
+                                        val best = if (isConv) {
+                                            com.example.viewmodel.ImportDestinationTarget.SAME_FOLDER_PDF
+                                        } else {
+                                            com.example.viewmodel.ImportDestinationTarget.ORIGINAL_LOCATION
+                                        }
+                                        item.copy(target = best)
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                            ) { Text(s.bulkAllOriginal, maxLines = 1, style = MaterialTheme.typography.labelSmall) }
+                            OutlinedButton(
+                                onClick = {
+                                    mappingItems = mappingItems.map { item ->
+                                        item.copy(target = com.example.viewmodel.ImportDestinationTarget.SYNC_SUBFOLDER)
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                            ) { Text(s.bulkAllOneFolder, maxLines = 1, style = MaterialTheme.typography.labelSmall) }
+                            OutlinedButton(
+                                onClick = {
+                                    mappingItems = mappingItems.map { item ->
+                                        val isConv = item.detectedFormat == com.example.pdf.DetectedImportFormat.DOCX ||
+                                            item.detectedFormat == com.example.pdf.DetectedImportFormat.DOC ||
+                                            item.detectedFormat == com.example.pdf.DetectedImportFormat.PPTX ||
+                                            item.detectedFormat == com.example.pdf.DetectedImportFormat.PPT ||
+                                            item.detectedFormat == com.example.pdf.DetectedImportFormat.IMAGE
+                                        val splitTarget = when {
+                                            isConv -> com.example.viewmodel.ImportDestinationTarget.SAME_FOLDER_PDF
+                                            !item.resolvedRealPath.isNullOrBlank() -> com.example.viewmodel.ImportDestinationTarget.ORIGINAL_LOCATION
+                                            else -> com.example.viewmodel.ImportDestinationTarget.SYNC_SUBFOLDER
+                                        }
+                                        item.copy(target = splitTarget)
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                            ) { Text(s.bulkCustomize, maxLines = 1, style = MaterialTheme.typography.labelSmall) }
+                        }
+
+                        if (mappingItems.any { it.target == com.example.viewmodel.ImportDestinationTarget.SYNC_SUBFOLDER } &&
+                            availableFolders.isNotEmpty()
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(s.destSyncSubfolder + ":", style = MaterialTheme.typography.labelSmall)
+                                FilterChip(
+                                    selected = sharedSyncFolderId == null,
+                                    onClick = { sharedSyncFolderId = null },
+                                    label = { Text("Sync Root") }
+                                )
+                                availableFolders.take(8).forEach { folder ->
+                                    FilterChip(
+                                        selected = sharedSyncFolderId == folder.id,
+                                        onClick = { sharedSyncFolderId = folder.id },
+                                        label = { Text(folder.name, maxLines = 1) }
+                                    )
+                                }
+                            }
+                        }
+
+                        LazyColumn(
+                            modifier = Modifier.heightIn(max = 260.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(mappingItems.size) { index ->
+                                val item = mappingItems[index]
+                                val canOrig = !item.resolvedRealPath.isNullOrBlank() ||
+                                    item.detectedFormat == com.example.pdf.DetectedImportFormat.PDF
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                item.displayName,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Text(
+                                                item.detectedFormat.name,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            if (canOrig) {
+                                                FilterChip(
+                                                    selected = item.target == com.example.viewmodel.ImportDestinationTarget.ORIGINAL_LOCATION,
+                                                    onClick = {
+                                                        mappingItems = mappingItems.toMutableList().also {
+                                                            it[index] = item.copy(target = com.example.viewmodel.ImportDestinationTarget.ORIGINAL_LOCATION)
+                                                        }
+                                                    },
+                                                    label = { Text(s.destOriginalLocation) }
+                                                )
+                                            }
+                                            FilterChip(
+                                                selected = item.target == com.example.viewmodel.ImportDestinationTarget.SYNC_SUBFOLDER,
+                                                onClick = {
+                                                    mappingItems = mappingItems.toMutableList().also {
+                                                        it[index] = item.copy(target = com.example.viewmodel.ImportDestinationTarget.SYNC_SUBFOLDER)
+                                                    }
+                                                },
+                                                label = { Text(s.destSyncSubfolder) }
+                                            )
+                                            val stem = item.displayName.substringBeforeLast('.').ifBlank { item.displayName }
+                                            FilterChip(
+                                                selected = item.target == com.example.viewmodel.ImportDestinationTarget.SAME_FOLDER_PDF,
+                                                onClick = {
+                                                    mappingItems = mappingItems.toMutableList().also {
+                                                        it[index] = item.copy(target = com.example.viewmodel.ImportDestinationTarget.SAME_FOLDER_PDF)
+                                                    }
+                                                },
+                                                label = { Text("$stem.pdf") }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                        ) {
+                            OutlinedButton(
+                                onClick = { mode = "choice" },
+                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                            ) { Text("Back") }
+                            Button(onClick = {
+                                onConfirmSeparateWithMapping?.invoke(mappingItems, sharedSyncFolderId)
+                            }) { Text(s.confirm) }
                         }
                     }
 

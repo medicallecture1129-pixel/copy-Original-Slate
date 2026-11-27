@@ -70,6 +70,9 @@ import com.example.model.TextFontChoice
 import com.example.model.TextVerticalAlign
 import com.example.ui.components.ResourceLibraryRenderer
 import com.tom_roush.pdfbox.contentstream.operator.Operator
+import com.tom_roush.pdfbox.cos.COSArray
+import com.tom_roush.pdfbox.cos.COSBase
+import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.multipdf.LayerUtility
@@ -140,12 +143,25 @@ sealed interface SaveResult {
         val savedPath: String? = null,
         val savedHash: String = "",
         val textLayerIntact: Boolean = true,
-        val savedAt: Long = System.currentTimeMillis()
+        val savedAt: Long = System.currentTimeMillis(),
+        val durationMs: Long = 0L,
+        val isIncremental: Boolean = false,
+        val newDiskLastModified: Long? = null
     ) : SaveResult
     data class NeedsSaveAsFallback(
         val originUri: String?,
         val reason: String,
         val isExternalOpenWith: Boolean = false
+    ) : SaveResult
+    data class ConflictDetected(
+        val originPathOrUri: String,
+        val diskModifiedAt: Long
+    ) : SaveResult
+    data class NeedsFormatAwareChoice(
+        val docName: String,
+        val sourceFormat: String,
+        val targetPdfName: String,
+        val canSaveSameFolder: Boolean
     ) : SaveResult
     data class Error(val message: String) : SaveResult
 }
@@ -1558,8 +1574,12 @@ object PdfDocumentEngine {
         pageBackgrounds: Map<Int, PageBackgroundSpec> = emptyMap(),
         safDocumentUriString: String? = null,
         pageLayout: PageLayoutConfig? = null,
+        preferIncremental: Boolean = false,
+        expectedDiskLastModified: Long? = null,
+        forceOverwriteOnConflict: Boolean = false,
         onProgress: ((Int) -> Unit)? = null
     ): SaveResult = withContext(Dispatchers.IO) {
+        val startMs = System.currentTimeMillis()
         val tempFile = File(context.cacheDir, "temp_save_${UUID.randomUUID()}.pdf")
         var createdBackup: File? = null
         val safeName = docName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
@@ -1568,18 +1588,35 @@ object PdfDocumentEngine {
                 return@withContext SaveResult.Error("Source file missing or empty")
             }
 
+            if (!skipUriWriteBack && !forceOverwriteOnConflict && expectedDiskLastModified != null && expectedDiskLastModified > 0L) {
+                val diskMod = queryDiskLastModified(
+                    context = context,
+                    resolvedPathHint = resolvedPathHint,
+                    originUriString = originUriString,
+                    safDocumentUriString = safDocumentUriString
+                )
+                if (diskMod != null && diskMod > expectedDiskLastModified + 1500L) {
+                    val label = resolvedPathHint?.takeIf { it.isNotBlank() }
+                        ?: originUriString?.takeIf { it.isNotBlank() }
+                        ?: safDocumentUriString.orEmpty()
+                    return@withContext SaveResult.ConflictDetected(label, diskMod)
+                }
+            }
+
             onProgress?.invoke(10)
             // Capture baseline selectable text & page count before mutation
             val beforeText = extractSelectableTextSummary(sourceFile)
             var expectedPageCount = 1
+            var usedIncrementalSave = false
 
-            // Step 1: Write full PDF with annotations + non-destructive page backgrounds to temp file in cacheDir
+            // Step 1: Write PDF with annotations + non-destructive page backgrounds to temp file in cacheDir
             loadPdfDocument(sourceFile).use { doc ->
                 expectedPageCount = doc.numberOfPages
                 val priorLayout = pageLayout ?: runCatching {
                     val raw = doc.documentInformation?.getCustomMetadataValue(META_KEY)
                     if (!raw.isNullOrBlank()) json.decodeFromString<EmbeddedMetadataPayload>(raw).pageLayout else null
                 }.getOrNull()
+                val dirtyPages = mutableListOf<PDPage>()
                 for (pageIndex in 0 until doc.numberOfPages) {
                     val pct = 15 + ((pageIndex + 1) * 45) / doc.numberOfPages.coerceAtLeast(1)
                     onProgress?.invoke(pct)
@@ -1588,14 +1625,17 @@ object PdfDocumentEngine {
                     val bgSpec = pageBackgrounds[pageIndex]
 
                     if (saveMode == SaveMode.EDITABLE) {
-                        // Strip prior SLATE `/NotePDF` streams so editing/deleting never leaves double-layered ghost strokes
-                        stripNotePdfMarkedContentFromPage(doc, page)
+                        val hadNotePdf = page.annotations.any { it.annotationName?.startsWith("notepdf_") == true } ||
+                            stripNotePdfMarkedContentFromPage(doc, page)
                         val existing = page.annotations.filterNot {
                             it.annotationName?.startsWith("notepdf_") == true
                         }.toMutableList()
                         page.annotations = existing
                         if (pageAnns.isNotEmpty()) {
                             embedStandardAnnotationsAndAppearances(context, doc, page, pageAnns)
+                        }
+                        if (hadNotePdf || pageAnns.isNotEmpty()) {
+                            dirtyPages.add(page)
                         }
                     } else {
                         stripNotePdfMarkedContentFromPage(doc, page)
@@ -1625,14 +1665,61 @@ object PdfDocumentEngine {
                     }
                 }
                 doc.documentInformation = info
-                doc.save(tempFile)
+
+                if (preferIncremental && saveMode == SaveMode.EDITABLE && !doc.isEncrypted) {
+                    usedIncrementalSave = runCatching {
+                        markPdfObjectsDirtyForIncrementalSave(doc, dirtyPages)
+                        FileOutputStream(tempFile).use { fos ->
+                            doc.saveIncremental(fos)
+                            fos.flush()
+                        }
+                        tempFile.exists() && tempFile.length() > 0L
+                    }.getOrDefault(false)
+                }
+                if (!usedIncrementalSave) {
+                    if (tempFile.exists()) tempFile.delete()
+                    doc.save(tempFile)
+                }
             }
             onProgress?.invoke(72)
 
             // Step 2: Verify cached temp PDF BEFORE touching original! (size > 0, opens cleanly, page count intact)
-            val verifiedPageCount = runCatching {
+            var verifiedPageCount = runCatching {
                 loadPdfDocument(tempFile).use { it.numberOfPages }
             }.getOrDefault(0)
+            if (usedIncrementalSave && (!tempFile.exists() || tempFile.length() <= 0L || verifiedPageCount != expectedPageCount)) {
+                // Automatic safe fallback to full save if incremental verification failed
+                usedIncrementalSave = false
+                if (tempFile.exists()) tempFile.delete()
+                loadPdfDocument(sourceFile).use { doc ->
+                    val priorLayout = pageLayout ?: runCatching {
+                        val raw = doc.documentInformation?.getCustomMetadataValue(META_KEY)
+                        if (!raw.isNullOrBlank()) json.decodeFromString<EmbeddedMetadataPayload>(raw).pageLayout else null
+                    }.getOrNull()
+                    for (pageIndex in 0 until doc.numberOfPages) {
+                        val page = doc.getPage(pageIndex)
+                        val pageAnns = annotations.filter { it.pageIndex == pageIndex }
+                        stripNotePdfMarkedContentFromPage(doc, page)
+                        val existing = page.annotations.filterNot {
+                            it.annotationName?.startsWith("notepdf_") == true
+                        }.toMutableList()
+                        page.annotations = existing
+                        if (pageAnns.isNotEmpty()) {
+                            embedStandardAnnotationsAndAppearances(context, doc, page, pageAnns)
+                        }
+                    }
+                    val info = doc.documentInformation
+                    info.setCustomMetadataValue(
+                        META_KEY,
+                        json.encodeToString(EmbeddedMetadataPayload(2, annotations, pageBackgrounds, priorLayout))
+                    )
+                    doc.documentInformation = info
+                    doc.save(tempFile)
+                }
+                verifiedPageCount = runCatching {
+                    loadPdfDocument(tempFile).use { it.numberOfPages }
+                }.getOrDefault(0)
+            }
             if (!tempFile.exists() || tempFile.length() <= 0L || verifiedPageCount <= 0 || verifiedPageCount != expectedPageCount) {
                 tempFile.delete()
                 return@withContext SaveResult.Error("Cached PDF verification failed before writing original.")
@@ -1648,12 +1735,29 @@ object PdfDocumentEngine {
                 pruneBackupsMax3(backupsDir, safeName)
             }
 
-            // Step 4: If writing back to original SAF/Open-With URI, try direct URI first, then persisted SAF tree URI,
-            // then resolved filesystem path (when permitted) before falling back.
-            if (!skipUriWriteBack && (!originUriString.isNullOrBlank() || !safDocumentUriString.isNullOrBlank())) {
+            // Step 4: If writing back to original SAF/Open-With URI or resolved real filesystem path
+            if (!skipUriWriteBack && (!originUriString.isNullOrBlank() || !safDocumentUriString.isNullOrBlank() || !resolvedPathHint.isNullOrBlank())) {
                 val directUri = originUriString?.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }
                 var resolvedTargetUri: Uri? = directUri
-                var streamSuccess = directUri != null && writeFileToContentUri(context, directUri, tempFile)
+                var streamSuccess = false
+
+                val effectivePathHint = resolvedPathHint?.takeIf { it.isNotBlank() }
+                    ?: directUri?.let { resolveRealPath(context, it) }
+                val hasAllFilesAccess = hasManageAllFilesPermission()
+                // Prefer direct java.io.File write when MANAGE_EXTERNAL_STORAGE is granted & real path exists
+                if (!effectivePathHint.isNullOrBlank()) {
+                    val directFile = File(effectivePathHint)
+                    if (directFile.exists() && (hasAllFilesAccess || directFile.canWrite())) {
+                        streamSuccess = runCatching {
+                            tempFile.copyTo(directFile, overwrite = true)
+                            directFile.length() == tempFile.length()
+                        }.getOrDefault(false)
+                    }
+                }
+
+                if (!streamSuccess && directUri != null) {
+                    streamSuccess = writeFileToContentUri(context, directUri, tempFile)
+                }
 
                 if (!streamSuccess && !safDocumentUriString.isNullOrBlank()) {
                     val safUri = Uri.parse(safDocumentUriString)
@@ -1671,28 +1775,15 @@ object PdfDocumentEngine {
                     }
                 }
 
-                val effectivePathHint = resolvedPathHint?.takeIf { it.isNotBlank() }
-                    ?: directUri?.let { resolveRealPath(context, it) }
-                val hasAllFilesAccess = hasManageAllFilesPermission()
-                if (!streamSuccess && !effectivePathHint.isNullOrBlank()) {
-                    val directFile = File(effectivePathHint)
-                    if (directFile.exists() && (directFile.canWrite() || hasAllFilesAccess)) {
-                        streamSuccess = runCatching {
-                            tempFile.copyTo(directFile, overwrite = true)
-                            directFile.length() == tempFile.length()
-                        }.getOrDefault(false)
-                    }
-                }
-
                 if (!streamSuccess) {
-                    // Original file was NOT modified (permission denied or read-only).
+                    // Original file was NOT modified (permission denied or virtual/cloud read-only stream).
                     // Update internal working copy so work isn't lost, and return NeedsSaveAsFallback for user grant / Save as copy.
                     tempFile.copyTo(sourceFile, overwrite = true)
                     tempFile.delete()
                     return@withContext SaveResult.NeedsSaveAsFallback(
                         originUri = originUriString,
                         reason = if (isExternalOpenWith) {
-                            "External Open-With URI does not grant write permission."
+                            "Limited Mode: External Open-With URI does not grant direct write access."
                         } else {
                             "Missing write permission for original URI."
                         },
@@ -1704,13 +1795,22 @@ object PdfDocumentEngine {
                 tempFile.copyTo(sourceFile, overwrite = true)
                 val writtenHash = sha256Hex(sourceFile)
                 val textOk = verifyTextLayerPreserved(beforeText, sourceFile)
+                val newDiskMod = queryDiskLastModified(
+                    context = context,
+                    resolvedPathHint = effectivePathHint,
+                    originUriString = originUriString,
+                    safDocumentUriString = safDocumentUriString
+                )
                 tempFile.delete()
                 return@withContext SaveResult.Success(
                     replacedOriginalUri = true,
                     fileSize = sourceFile.length(),
-                    savedPath = resolvedPathHint ?: resolvedTargetUri?.toString() ?: originUriString,
+                    savedPath = effectivePathHint ?: resolvedTargetUri?.toString() ?: originUriString,
                     savedHash = writtenHash,
-                    textLayerIntact = textOk
+                    textLayerIntact = textOk,
+                    durationMs = (System.currentTimeMillis() - startMs).coerceAtLeast(1L),
+                    isIncremental = usedIncrementalSave,
+                    newDiskLastModified = newDiskMod
                 )
             }
 
@@ -1730,13 +1830,20 @@ object PdfDocumentEngine {
                 safMirrored = writeFileToContentUri(context, safUri, tempFile)
             }
 
+            val newDiskMod = if (safMirrored) {
+                queryDiskLastModified(context, resolvedPathHint, originUriString, safDocumentUriString)
+            } else null
+
             tempFile.delete()
             onProgress?.invoke(96)
             SaveResult.Success(
                 replacedOriginalUri = safMirrored,
                 fileSize = sourceFile.length(),
                 savedHash = writtenHash,
-                textLayerIntact = textOk
+                textLayerIntact = textOk,
+                durationMs = (System.currentTimeMillis() - startMs).coerceAtLeast(1L),
+                isIncremental = usedIncrementalSave,
+                newDiskLastModified = newDiskMod
             )
         } catch (e: Exception) {
             runCatching {
@@ -1745,6 +1852,114 @@ object PdfDocumentEngine {
             tempFile.delete()
             SaveResult.Error(e.localizedMessage ?: "Unknown save error")
         }
+    }
+
+    private fun markPdfObjectsDirtyForIncrementalSave(doc: PDDocument, dirtyPages: List<PDPage>) {
+        doc.documentCatalog.cosObject.isNeedToBeUpdated = true
+        doc.documentCatalog.pages.cosObject.isNeedToBeUpdated = true
+        doc.documentInformation.cosObject.isNeedToBeUpdated = true
+        doc.document.trailer.isNeedToBeUpdated = true
+        dirtyPages.forEach { page ->
+            page.cosObject.isNeedToBeUpdated = true
+            page.resources?.cosObject?.isNeedToBeUpdated = true
+            markCosTreeUpdated(page.cosObject.getItem(COSName.CONTENTS), depth = 0)
+            markCosTreeUpdated(page.cosObject.getItem(COSName.ANNOTS), depth = 0)
+        }
+    }
+
+    private fun markCosTreeUpdated(item: COSBase?, depth: Int) {
+        if (item == null || depth > 4) return
+        if (item is com.tom_roush.pdfbox.cos.COSUpdateInfo) {
+            item.isNeedToBeUpdated = true
+        }
+        when (item) {
+            is COSArray -> {
+                for (i in 0 until item.size()) {
+                    markCosTreeUpdated(item.getObject(i), depth + 1)
+                }
+            }
+            is COSDictionary -> {
+                for (entry in item.entrySet()) {
+                    val v = entry.value
+                    if (entry.key == COSName.AP || entry.key == COSName.N) {
+                        markCosTreeUpdated(v, depth + 1)
+                    } else if (v is com.tom_roush.pdfbox.cos.COSUpdateInfo) {
+                        v.isNeedToBeUpdated = true
+                    }
+                }
+            }
+        }
+    }
+
+    fun queryDiskLastModified(
+        context: Context,
+        resolvedPathHint: String?,
+        originUriString: String?,
+        safDocumentUriString: String?
+    ): Long? {
+        if (!resolvedPathHint.isNullOrBlank()) {
+            val f = File(resolvedPathHint)
+            if (f.exists()) return f.lastModified().takeIf { it > 0L }
+        }
+        safDocumentUriString?.takeIf { it.isNotBlank() }?.let { raw ->
+            val lm = runCatching {
+                DocumentFile.fromSingleUri(context, Uri.parse(raw))?.lastModified()
+            }.getOrNull()
+            if (lm != null && lm > 0L) return lm
+        }
+        originUriString?.takeIf { it.isNotBlank() }?.let { raw ->
+            val resolved = runCatching { resolveRealPath(context, Uri.parse(raw)) }.getOrNull()
+            if (!resolved.isNullOrBlank()) {
+                val f = File(resolved)
+                if (f.exists()) return f.lastModified().takeIf { it > 0L }
+            }
+            val lm = runCatching {
+                DocumentFile.fromSingleUri(context, Uri.parse(raw))?.lastModified()
+            }.getOrNull()
+            if (lm != null && lm > 0L) return lm
+        }
+        return null
+    }
+
+    /**
+     * Format-Aware Save helper for DOCX / PPTX / Image sources:
+     * Writes `<OriginalStem>.pdf` alongside the original file on disk WITHOUT modifying the source file.
+     * Returns Pair(savedRealPath, savedContentUri) on success, or null if folder isn't directly writable.
+     */
+    suspend fun writeSiblingPdfToSameFolder(
+        context: Context,
+        resolvedPathHint: String?,
+        originUriString: String?,
+        targetPdfName: String,
+        pdfSourceFile: File
+    ): Pair<String?, String?>? = withContext(Dispatchers.IO) {
+        if (!pdfSourceFile.exists()) return@withContext null
+        val cleanName = if (targetPdfName.endsWith(".pdf", true)) targetPdfName else "$targetPdfName.pdf"
+        val effectivePath = resolvedPathHint?.takeIf { it.isNotBlank() }
+            ?: originUriString?.takeIf { it.isNotBlank() }?.let { runCatching { resolveRealPath(context, Uri.parse(it)) }.getOrNull() }
+        if (!effectivePath.isNullOrBlank()) {
+            val parentDir = File(effectivePath).parentFile
+            if (parentDir != null && (parentDir.exists() || parentDir.mkdirs()) &&
+                (parentDir.canWrite() || hasManageAllFilesPermission())
+            ) {
+                val outFile = File(parentDir, cleanName)
+                val ok = runCatching {
+                    pdfSourceFile.copyTo(outFile, overwrite = true)
+                    outFile.exists() && outFile.length() == pdfSourceFile.length()
+                }.getOrDefault(false)
+                if (ok) return@withContext outFile.absolutePath to null
+            }
+        }
+        // Try persisted SAF trees matching folder or file
+        val allPerms = context.contentResolver.persistedUriPermissions.filter { it.isWritePermission }
+        for (perm in allPerms) {
+            val dir = runCatching { DocumentFile.fromTreeUri(context, perm.uri) }.getOrNull() ?: continue
+            val existing = dir.findFile(cleanName)
+            val targetDoc = existing ?: dir.createFile("application/pdf", cleanName.removeSuffix(".pdf")) ?: continue
+            val ok = writeFileToContentUri(context, targetDoc.uri, pdfSourceFile)
+            if (ok) return@withContext null to targetDoc.uri.toString()
+        }
+        null
     }
 
     /**

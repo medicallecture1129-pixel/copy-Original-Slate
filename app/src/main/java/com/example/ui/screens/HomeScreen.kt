@@ -145,6 +145,7 @@ import com.example.ui.components.CreateOrEditFolderDialog
 import com.example.ui.components.FileInfoBottomSheet
 import com.example.ui.components.ImageCropQueueDialog
 import com.example.ui.components.RecordingsLibraryDialog
+import com.example.ui.components.RecoveryKeyRevealDialog
 import com.example.ui.components.RemoteCamSenderDialog
 import com.example.ui.components.SetFolderLockPinDialog
 import com.example.ui.components.SmartImportOptionsDialog
@@ -269,8 +270,18 @@ fun HomeScreen(
         }
     }
     var pendingImportUris by remember { mutableStateOf<List<Uri>?>(null) }
+    var pendingImportMappings by remember { mutableStateOf<List<com.example.viewmodel.ImportFileMappingItem>>(emptyList()) }
+    LaunchedEffect(pendingImportUris) {
+        val uris = pendingImportUris
+        pendingImportMappings = if (uris != null && uris.size >= 2) {
+            viewModel.inspectUrisForDestinationMapping(uris)
+        } else {
+            emptyList()
+        }
+    }
     var pendingImageQueueUris by remember { mutableStateOf<List<Uri>?>(null) }
     var pendingSetPinFolder by remember { mutableStateOf<FolderEntity?>(null) }
+    var revealedRecoveryKey by remember { mutableStateOf<Pair<String, String>?>(null) }
     var fileInfoDoc by remember { mutableStateOf<DocumentEntity?>(null) }
     var relocatingDoc by remember { mutableStateOf<DocumentEntity?>(null) }
 
@@ -361,6 +372,11 @@ fun HomeScreen(
     val inMultiSelect = multiSelectIds.isNotEmpty()
 
     val lockedFolderIds = remember(allFolders) { getLockedFolderHierarchyIds(allFolders) }
+    LaunchedEffect(currentFolderId, lockedFolderIds) {
+        if (currentFolderId != null && currentFolderId in lockedFolderIds) {
+            viewModel.navigateToFolder(null)
+        }
+    }
 
     // Breadcrumb trail calculation
     val breadcrumbs = remember(allFolders, currentFolderId) {
@@ -876,10 +892,8 @@ fun HomeScreen(
                                 onLock = {
                                     if (folder.isLocked) {
                                         onRequestUnlockFolder(folder) { viewModel.toggleLockFolder(folder) }
-                                    } else if (settings.pinHash.isEmpty()) {
-                                        pendingSetPinFolder = folder
                                     } else {
-                                        viewModel.toggleLockFolder(folder)
+                                        pendingSetPinFolder = folder
                                     }
                                 },
                                 onDelete = {
@@ -998,10 +1012,8 @@ fun HomeScreen(
                                 onLock = {
                                     if (folder.isLocked) {
                                         onRequestUnlockFolder(folder) { viewModel.toggleLockFolder(folder) }
-                                    } else if (settings.pinHash.isEmpty()) {
-                                        pendingSetPinFolder = folder
                                     } else {
-                                        viewModel.toggleLockFolder(folder)
+                                        pendingSetPinFolder = folder
                                     }
                                 },
                                 onDelete = {
@@ -1426,6 +1438,12 @@ fun HomeScreen(
                     .padding(horizontal = 8.dp)
                     .navigationBarsPadding()
             ) {
+                Text(
+                    text = s.plusFabSyncRuleHint,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = slateTheme.muted,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                )
                 ListItem(
                     headlineContent = { Text(s.newBlankPdf) },
                     leadingContent = { Icon(AppIcons.NoteAdd, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
@@ -1541,10 +1559,22 @@ fun HomeScreen(
         SetFolderLockPinDialog(
             folderName = folder.name,
             onDismiss = { pendingSetPinFolder = null },
-            onConfirm = { pin ->
-                viewModel.setFolderPinAndLock(folder, pin)
+            onConfirm = { pin, secureAes ->
                 pendingSetPinFolder = null
+                viewModel.lockFolderWithMode(folder, pin, secureAes) { recKey ->
+                    if (!recKey.isNullOrBlank()) {
+                        revealedRecoveryKey = folder.name to recKey
+                    }
+                }
             }
+        )
+    }
+
+    revealedRecoveryKey?.let { (fName, recKey) ->
+        RecoveryKeyRevealDialog(
+            folderName = fName,
+            recoveryKey = recKey,
+            onConfirmed = { revealedRecoveryKey = null }
         )
     }
 
@@ -1553,10 +1583,19 @@ fun HomeScreen(
             fileCount = uris.size,
             allDocs = allDocs.filter { it.folderId !in lockedFolderIds },
             defaultFitSameSize = settings.fitMergedPagesSameSize,
+            initialMappingItems = pendingImportMappings,
+            availableFolders = allFolders.filter { !it.isLocked },
+            currentFolderId = currentFolderId,
             onDismiss = { pendingImportUris = null },
             onOpenSeparate = {
                 pendingImportUris = null
                 viewModel.importPdfsFromUris(uris) { opened ->
+                    onOpenDocument(opened)
+                }
+            },
+            onConfirmSeparateWithMapping = { mapped, folderId ->
+                pendingImportUris = null
+                viewModel.importPdfsWithDestinations(mapped, folderId) { opened ->
                     onOpenDocument(opened)
                 }
             },
@@ -1721,6 +1760,19 @@ private fun FolderGridCard(
                             Text(folder.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (folder.isPinned) ThemedIcon(AppIcons.PushPin, null, modifier = Modifier.size(14.dp), tint = slateTheme.secondary)
                             if (folder.isLocked) ThemedIcon(Icons.Default.Lock, null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.error)
+                            if (folder.isSecureLocked) {
+                                Surface(
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = MaterialTheme.colorScheme.errorContainer
+                                ) {
+                                    Text(
+                                        text = s.aes256Badge,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                     Box {

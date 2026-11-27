@@ -15,13 +15,19 @@ import com.example.data.local.entity.PenPresetEntity
 import com.example.data.local.entity.SavedSignatureEntity
 import com.example.data.local.entity.StudySessionEntity
 import com.example.data.local.entity.TagEntity
+import android.os.StatFs
 import com.example.data.local.entity.TrackedFileEntity
 import com.example.data.local.entity.TrackedOrigin
+import com.example.data.local.entity.TrashEntryEntity
 import com.example.data.local.entity.VersionSnapshotEntity
 import com.example.model.PageAnnotation
 import com.example.model.PageBackgroundSpec
 import com.example.model.PageLayoutConfig
 import com.example.pdf.RealPathResolver
+import com.example.security.VaultCryptoManager
+import com.example.security.VaultFolderKeyRecord
+import com.example.security.VaultIndex
+import com.example.security.VaultIndexEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -30,10 +36,13 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.security.SecureRandom
 import java.text.SimpleDateFormat
+import java.util.Arrays
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 @Serializable
 data class SerializedUndoEntry(
@@ -56,6 +65,49 @@ data class CrashRecoveryBundle(
     val savedAt: Long = System.currentTimeMillis()
 )
 
+@Serializable
+data class TrashedDocRecord(
+    val id: String,
+    val name: String,
+    val folderId: String?,
+    val originUri: String? = null,
+    val sourceKey: String? = null,
+    val resolvedPath: String? = null,
+    val thumbFileName: String? = null,
+    val trashedFileName: String,
+    val pageCount: Int = 1,
+    val sizeBytes: Long = 0L,
+    val isFavorite: Boolean = false,
+    val isReadOnly: Boolean = false,
+    val notes: String = "",
+    val originType: String = DocumentOrigin.WORKSPACE.name,
+    val mimeType: String = "application/pdf",
+    val sourceFormat: String = "PDF"
+)
+
+@Serializable
+data class TrashedFolderRecord(
+    val id: String,
+    val name: String,
+    val parentId: String?,
+    val colorHex: String = "#3B5BDB",
+    val iconName: String = "folder",
+    val iconColorHex: String = "#FFFFFF",
+    val isPinned: Boolean = false
+)
+
+@Serializable
+data class TrashPayload(
+    val docs: List<TrashedDocRecord> = emptyList(),
+    val folders: List<TrashedFolderRecord> = emptyList()
+)
+
+sealed interface TrashActionOutcome {
+    data class Success(val trashId: String, val movedCount: Int = 1) : TrashActionOutcome
+    data class InsufficientSpace(val requiredBytes: Long, val availableBytes: Long) : TrashActionOutcome
+    data class Error(val message: String) : TrashActionOutcome
+}
+
 data class GlobalSearchHit(
     val document: DocumentEntity,
     val pageIndex: Int?,
@@ -69,6 +121,9 @@ class NotePdfRepository(
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
+    /** Session-only AES-256 keys in memory for currently unlocked Secure Lock folders. */
+    private val unlockedVaultKeys = ConcurrentHashMap<String, ByteArray>()
+
     val documentsDir: File by lazy { File(context.filesDir, "documents").apply { mkdirs() } }
     val versionsDir: File by lazy { File(context.filesDir, "versions").apply { mkdirs() } }
     val backupsDir: File by lazy { File(context.filesDir, "backups").apply { mkdirs() } }
@@ -76,6 +131,8 @@ class NotePdfRepository(
     val audioDir: File by lazy { File(context.filesDir, "audio").apply { mkdirs() } }
     val draftsDir: File by lazy { File(context.filesDir, "drafts").apply { mkdirs() } }
     val thumbsDir: File by lazy { File(context.filesDir, "thumbs").apply { mkdirs() } }
+    val fallbackTrashRoot: File by lazy { File(context.filesDir, ".AppTrash").apply { mkdirs() } }
+    val fallbackVaultRoot: File by lazy { File(context.filesDir, ".Vault").apply { mkdirs() } }
 
     // Reactive Flows
     val allFolders: Flow<List<FolderEntity>> = db.folderDao().getAllFolders()
@@ -83,6 +140,7 @@ class NotePdfRepository(
     val recentDocuments: Flow<List<DocumentEntity>> = db.documentDao().getRecentDocuments()
     val favoriteDocuments: Flow<List<DocumentEntity>> = db.documentDao().getFavoriteDocuments()
     val deletedDocuments: Flow<List<DocumentEntity>> = db.documentDao().getDeletedDocuments()
+    val trashEntries: Flow<List<TrashEntryEntity>> = db.trashDao().observeAll()
     val allTags: Flow<List<TagEntity>> = db.tagDao().observeAllTags()
     val allDocumentTagRefs: Flow<List<DocumentTagCrossRef>> = db.tagDao().observeAllDocumentTagRefs()
     val penPresets: Flow<List<PenPresetEntity>> = db.penPresetDao().observeAll()
@@ -553,14 +611,346 @@ class NotePdfRepository(
         newDoc
     }
 
-    suspend fun softDeleteDocument(docId: String) {
-        db.documentDao().softDelete(docId)
-        db.trackedFileDao().deleteById(docId)
+    private fun resolveAppTrashRoot(workspaceTreeUri: String? = null): File {
+        val syncReal = RealPathResolver.resolveTreeRealPath(context, workspaceTreeUri)
+        if (!syncReal.isNullOrBlank()) {
+            val candidate = File(syncReal, ".AppTrash")
+            if ((candidate.exists() || candidate.mkdirs()) && candidate.canWrite()) {
+                return candidate
+            }
+        }
+        return fallbackTrashRoot.apply { mkdirs() }
+    }
+
+    fun resolveVaultRoot(workspaceTreeUri: String? = null): File {
+        val syncReal = RealPathResolver.resolveTreeRealPath(context, workspaceTreeUri)
+        if (!syncReal.isNullOrBlank()) {
+            val candidate = File(syncReal, ".Vault")
+            if ((candidate.exists() || candidate.mkdirs()) && candidate.canWrite()) {
+                return candidate
+            }
+        }
+        return fallbackVaultRoot.apply { mkdirs() }
+    }
+
+    private fun checkAvailableSpaceBytes(dir: File): Long {
+        return runCatching {
+            val probe = if (dir.exists()) dir else context.filesDir
+            val stat = StatFs(probe.absolutePath)
+            stat.availableBytes
+        }.getOrDefault(Long.MAX_VALUE)
+    }
+
+    private fun buildFolderRelativePath(folderId: String?, allFolders: List<FolderEntity>): String {
+        if (folderId == null) return ""
+        val byId = allFolders.associateBy { it.id }
+        val parts = ArrayDeque<String>()
+        var cur: String? = folderId
+        val seen = HashSet<String>()
+        while (cur != null && seen.add(cur)) {
+            val f = byId[cur] ?: break
+            parts.addFirst(f.name)
+            cur = f.parentId
+        }
+        return parts.joinToString("/")
+    }
+
+    suspend fun moveDocumentToAppTrash(
+        docId: String,
+        retentionDays: Int = 30,
+        workspaceTreeUri: String? = null
+    ): TrashActionOutcome = withContext(Dispatchers.IO) {
+        val doc = db.documentDao().getById(docId) ?: return@withContext TrashActionOutcome.Error("Document not found")
+        val srcFile = File(doc.filePath)
+        val requiredBytes = (srcFile.takeIf { it.exists() }?.length() ?: doc.sizeBytes) + 1_048_576L
+        val trashRoot = resolveAppTrashRoot(workspaceTreeUri)
+        val avail = checkAvailableSpaceBytes(trashRoot)
+        if (avail < requiredBytes) {
+            return@withContext TrashActionOutcome.InsufficientSpace(requiredBytes, avail)
+        }
+
+        val trashId = UUID.randomUUID().toString()
+        val trashDir = File(trashRoot, trashId).apply { mkdirs() }
+        val trashedFileName = "${doc.id}.pdf"
+        val destFile = File(trashDir, trashedFileName)
+        if (srcFile.exists()) {
+            srcFile.copyTo(destFile, overwrite = true)
+            if (doc.isSecureLocked) {
+                VaultCryptoManager.secureWipeFile(srcFile)
+            } else {
+                srcFile.delete()
+            }
+        }
+        val thumbName = doc.thumbPath?.let { File(it) }?.takeIf { it.exists() }?.let { thumb ->
+            val dstThumb = File(trashDir, "thumb_${doc.id}.png")
+            runCatching { thumb.copyTo(dstThumb, overwrite = true); thumb.delete(); dstThumb.name }.getOrNull()
+        }
+
+        val allFolders = db.folderDao().getAllSnapshot()
+        val relFolder = buildFolderRelativePath(doc.folderId, allFolders)
+        val relPath = listOf(relFolder, doc.name).filter { it.isNotBlank() }.joinToString("/")
+        val now = System.currentTimeMillis()
+        val expiresAt = now + retentionDays.coerceAtLeast(1) * 24L * 60L * 60L * 1000L
+        val payload = TrashPayload(
+            docs = listOf(
+                TrashedDocRecord(
+                    id = doc.id,
+                    name = doc.name,
+                    folderId = doc.folderId,
+                    originUri = doc.originUri,
+                    sourceKey = doc.sourceKey,
+                    resolvedPath = doc.resolvedPath,
+                    thumbFileName = thumbName,
+                    trashedFileName = trashedFileName,
+                    pageCount = doc.pageCount,
+                    sizeBytes = destFile.takeIf { it.exists() }?.length() ?: doc.sizeBytes,
+                    isFavorite = doc.isFavorite,
+                    isReadOnly = doc.isReadOnly,
+                    notes = doc.notes,
+                    originType = doc.originType,
+                    mimeType = doc.mimeType,
+                    sourceFormat = doc.sourceFormat
+                )
+            )
+        )
+        val updatedDoc = doc.copy(
+            deletedAt = now,
+            filePath = destFile.absolutePath,
+            thumbPath = thumbName?.let { File(trashDir, it).absolutePath } ?: doc.thumbPath,
+            safDocumentUri = null,
+            safLastModified = null,
+            updatedAt = now
+        )
+        db.documentDao().update(updatedDoc)
+        db.trackedFileDao().deleteById(doc.id)
+        db.trashDao().insert(
+            TrashEntryEntity(
+                trashId = trashId,
+                documentId = doc.id,
+                folderId = doc.folderId,
+                originalName = doc.name,
+                originalFolderId = doc.folderId,
+                originalRelativePath = relPath,
+                originalDiskPath = doc.resolvedPath,
+                mimeType = doc.mimeType,
+                sizeBytes = destFile.takeIf { it.exists() }?.length() ?: doc.sizeBytes,
+                pageCount = doc.pageCount,
+                deletedAt = now,
+                expiresAt = expiresAt,
+                isFolder = false,
+                trashDirPath = trashDir.absolutePath,
+                payloadJson = json.encodeToString(payload)
+            )
+        )
+        TrashActionOutcome.Success(trashId = trashId, movedCount = 1)
+    }
+
+    suspend fun moveFolderToAppTrash(
+        folderId: String,
+        retentionDays: Int = 30,
+        workspaceTreeUri: String? = null
+    ): TrashActionOutcome = withContext(Dispatchers.IO) {
+        val allFolders = db.folderDao().getAllSnapshot()
+        val rootFolder = allFolders.find { it.id == folderId }
+            ?: return@withContext TrashActionOutcome.Error("Folder not found")
+        val childrenByParent = allFolders.groupBy { it.parentId }
+        val subtreeFolders = mutableListOf<FolderEntity>()
+        val queue = ArrayDeque<FolderEntity>()
+        val visited = mutableSetOf<String>()
+        queue.add(rootFolder)
+        while (queue.isNotEmpty()) {
+            val cur = queue.removeFirst()
+            if (!visited.add(cur.id)) continue
+            subtreeFolders.add(cur)
+            childrenByParent[cur.id]?.forEach { queue.add(it) }
+        }
+        val docsToTrash = mutableListOf<DocumentEntity>()
+        for (f in subtreeFolders) {
+            docsToTrash.addAll(db.documentDao().getActiveDocumentsInFolderSnapshot(f.id))
+        }
+        val totalBytes = docsToTrash.sumOf { d ->
+            File(d.filePath).takeIf { it.exists() }?.length() ?: d.sizeBytes
+        } + 1_048_576L
+        val trashRoot = resolveAppTrashRoot(workspaceTreeUri)
+        val avail = checkAvailableSpaceBytes(trashRoot)
+        if (avail < totalBytes) {
+            return@withContext TrashActionOutcome.InsufficientSpace(totalBytes, avail)
+        }
+
+        val trashId = UUID.randomUUID().toString()
+        val trashDir = File(trashRoot, trashId).apply { mkdirs() }
+        val trashedDocRecords = mutableListOf<TrashedDocRecord>()
+        val now = System.currentTimeMillis()
+        val expiresAt = now + retentionDays.coerceAtLeast(1) * 24L * 60L * 60L * 1000L
+
+        for (doc in docsToTrash) {
+            val srcFile = File(doc.filePath)
+            val trashedFileName = "${doc.id}.pdf"
+            val destFile = File(trashDir, trashedFileName)
+            if (srcFile.exists()) {
+                srcFile.copyTo(destFile, overwrite = true)
+                srcFile.delete()
+            }
+            val thumbName = doc.thumbPath?.let { File(it) }?.takeIf { it.exists() }?.let { thumb ->
+                val dstThumb = File(trashDir, "thumb_${doc.id}.png")
+                runCatching { thumb.copyTo(dstThumb, overwrite = true); thumb.delete(); dstThumb.name }.getOrNull()
+            }
+            trashedDocRecords.add(
+                TrashedDocRecord(
+                    id = doc.id,
+                    name = doc.name,
+                    folderId = doc.folderId,
+                    originUri = doc.originUri,
+                    sourceKey = doc.sourceKey,
+                    resolvedPath = doc.resolvedPath,
+                    thumbFileName = thumbName,
+                    trashedFileName = trashedFileName,
+                    pageCount = doc.pageCount,
+                    sizeBytes = destFile.takeIf { it.exists() }?.length() ?: doc.sizeBytes,
+                    isFavorite = doc.isFavorite,
+                    isReadOnly = doc.isReadOnly,
+                    notes = doc.notes,
+                    originType = doc.originType,
+                    mimeType = doc.mimeType,
+                    sourceFormat = doc.sourceFormat
+                )
+            )
+            db.documentDao().update(
+                doc.copy(
+                    deletedAt = now,
+                    folderId = null,
+                    filePath = destFile.absolutePath,
+                    thumbPath = thumbName?.let { File(trashDir, it).absolutePath } ?: doc.thumbPath,
+                    safDocumentUri = null,
+                    safLastModified = null,
+                    updatedAt = now
+                )
+            )
+            db.trackedFileDao().deleteById(doc.id)
+        }
+        val trashedFolderRecords = subtreeFolders.map { f ->
+            TrashedFolderRecord(f.id, f.name, f.parentId, f.colorHex, f.iconName, f.iconColorHex, f.isPinned)
+        }
+        for (f in subtreeFolders.reversed()) {
+            db.documentDao().clearFolderForDeletedDocsIn(f.id)
+            db.tagDao().deleteAllForFolder(f.id)
+            db.folderDao().deleteById(f.id)
+        }
+
+        val relPath = buildFolderRelativePath(rootFolder.id, allFolders)
+        val payload = TrashPayload(docs = trashedDocRecords, folders = trashedFolderRecords)
+        db.trashDao().insert(
+            TrashEntryEntity(
+                trashId = trashId,
+                documentId = null,
+                folderId = rootFolder.id,
+                originalName = rootFolder.name,
+                originalFolderId = rootFolder.parentId,
+                originalRelativePath = relPath.ifBlank { rootFolder.name },
+                originalDiskPath = null,
+                mimeType = "inode/directory",
+                sizeBytes = totalBytes - 1_048_576L,
+                pageCount = trashedDocRecords.size,
+                deletedAt = now,
+                expiresAt = expiresAt,
+                isFolder = true,
+                trashDirPath = trashDir.absolutePath,
+                payloadJson = json.encodeToString(payload)
+            )
+        )
+        TrashActionOutcome.Success(trashId = trashId, movedCount = trashedDocRecords.size.coerceAtLeast(1))
+    }
+
+    suspend fun softDeleteDocument(docId: String, retentionDays: Int = 30, workspaceTreeUri: String? = null) {
+        moveDocumentToAppTrash(docId, retentionDays, workspaceTreeUri)
+    }
+
+    suspend fun restoreTrashEntry(trashId: String): TrashActionOutcome = withContext(Dispatchers.IO) {
+        val entry = db.trashDao().getById(trashId) ?: return@withContext TrashActionOutcome.Error("Trash entry missing")
+        val avail = checkAvailableSpaceBytes(documentsDir)
+        if (avail < entry.sizeBytes + 1_048_576L) {
+            return@withContext TrashActionOutcome.InsufficientSpace(entry.sizeBytes + 1_048_576L, avail)
+        }
+        val trashDir = File(entry.trashDirPath)
+        val payload = runCatching { json.decodeFromString<TrashPayload>(entry.payloadJson) }.getOrNull() ?: TrashPayload()
+        val now = System.currentTimeMillis()
+        if (entry.isFolder) {
+            val allExistingFolders = db.folderDao().getAllSnapshot().map { it.id }.toSet()
+            payload.folders.forEach { fr ->
+                val safeParent = fr.parentId?.takeIf { p ->
+                    p in allExistingFolders || payload.folders.any { it.id == p }
+                }
+                db.folderDao().insert(
+                    FolderEntity(
+                        id = fr.id,
+                        name = fr.name,
+                        parentId = safeParent,
+                        colorHex = fr.colorHex,
+                        iconName = fr.iconName,
+                        iconColorHex = fr.iconColorHex,
+                        isPinned = fr.isPinned,
+                        createdAt = now,
+                        updatedAt = now
+                    )
+                )
+            }
+            payload.docs.forEach { dr ->
+                val trashFile = File(trashDir, dr.trashedFileName)
+                val destFile = File(documentsDir, "${dr.id}.pdf")
+                if (trashFile.exists()) {
+                    trashFile.copyTo(destFile, overwrite = true)
+                    trashFile.delete()
+                }
+                val thumbDest = dr.thumbFileName?.let { fn ->
+                    val tf = File(trashDir, fn)
+                    val outThumb = File(thumbsDir, "${dr.id}.png")
+                    if (tf.exists()) runCatching { tf.copyTo(outThumb, overwrite = true); tf.delete(); outThumb.absolutePath }.getOrNull() else null
+                }
+                val existingDoc = db.documentDao().getById(dr.id)
+                val siblingNames = db.documentDao().getActiveDocumentsInFolderSnapshot(dr.folderId)
+                    .filter { it.id != dr.id }
+                    .map { it.name }
+                    .toSet()
+                val safeName = com.example.pdf.PdfDocumentEngine.resolveNonCollidingName(dr.name, siblingNames)
+                val restored = (existingDoc ?: DocumentEntity(id = dr.id, name = safeName, filePath = destFile.absolutePath)).copy(
+                    name = safeName,
+                    folderId = dr.folderId,
+                    filePath = destFile.absolutePath,
+                    thumbPath = thumbDest ?: existingDoc?.thumbPath,
+                    deletedAt = null,
+                    updatedAt = now
+                )
+                db.documentDao().insert(restored)
+                syncTrackedFileForDocument(restored)
+            }
+            runCatching { trashDir.deleteRecursively() }
+            db.trashDao().deleteById(trashId)
+            return@withContext TrashActionOutcome.Success(trashId, payload.docs.size.coerceAtLeast(1))
+        } else {
+            val docId = entry.documentId ?: return@withContext TrashActionOutcome.Error("Missing doc id")
+            restoreDocument(docId)
+            return@withContext TrashActionOutcome.Success(trashId, 1)
+        }
     }
 
     suspend fun restoreDocument(docId: String): DocumentEntity? = withContext(Dispatchers.IO) {
         val doc = db.documentDao().getById(docId) ?: return@withContext null
-        val targetFolderId = doc.folderId?.takeIf { db.folderDao().getById(it) != null }
+        val entry = db.trashDao().getByDocumentId(docId)
+        val trashDir = entry?.let { File(it.trashDirPath) }
+        val srcFile = File(doc.filePath)
+        val restoredWorkFile = File(documentsDir, "${doc.id}.pdf")
+        if (srcFile.exists() && srcFile.absolutePath != restoredWorkFile.absolutePath) {
+            srcFile.copyTo(restoredWorkFile, overwrite = true)
+            srcFile.delete()
+        }
+        val restoredThumbPath = doc.thumbPath?.let { tp ->
+            val srcThumb = File(tp)
+            val dstThumb = File(thumbsDir, "${doc.id}.png")
+            if (srcThumb.exists() && srcThumb.absolutePath != dstThumb.absolutePath) {
+                runCatching { srcThumb.copyTo(dstThumb, overwrite = true); srcThumb.delete(); dstThumb.absolutePath }.getOrDefault(tp)
+            } else tp
+        }
+        val targetFolderId = (entry?.originalFolderId ?: doc.folderId)?.takeIf { db.folderDao().getById(it) != null }
         val siblingNames = db.documentDao().getActiveDocumentsInFolderSnapshot(targetFolderId)
             .filter { it.id != doc.id }
             .map { it.name }
@@ -570,16 +960,51 @@ class NotePdfRepository(
             deletedAt = null,
             folderId = targetFolderId,
             name = safeName,
+            filePath = restoredWorkFile.absolutePath,
+            thumbPath = restoredThumbPath,
             safDocumentUri = null,
             safLastModified = null,
             updatedAt = System.currentTimeMillis()
         )
         db.documentDao().update(restored)
         syncTrackedFileForDocument(restored)
+        if (entry != null) {
+            runCatching { trashDir?.deleteRecursively() }
+            db.trashDao().deleteById(entry.trashId)
+        }
         restored
     }
 
+    suspend fun permanentlyDeleteTrashEntry(trashId: String) = withContext(Dispatchers.IO) {
+        val entry = db.trashDao().getById(trashId) ?: return@withContext
+        val trashDir = File(entry.trashDirPath)
+        runCatching { trashDir.deleteRecursively() }
+        val payload = runCatching { json.decodeFromString<TrashPayload>(entry.payloadJson) }.getOrNull()
+        payload?.docs?.forEach { dr ->
+            db.documentDao().getById(dr.id)?.let { hardDeleteDocument(it) }
+        }
+        entry.documentId?.let { did ->
+            db.documentDao().getById(did)?.let { hardDeleteDocument(it) }
+        }
+        db.trashDao().deleteById(trashId)
+    }
+
+    suspend fun emptyRecycleBin() = withContext(Dispatchers.IO) {
+        val entries = db.trashDao().getAllSnapshot()
+        entries.forEach { entry ->
+            permanentlyDeleteTrashEntry(entry.trashId)
+        }
+        val leftovers = db.documentDao().getExpiredDeleted(Long.MAX_VALUE)
+        leftovers.forEach { hardDeleteDocument(it) }
+        db.trashDao().clearAll()
+    }
+
     suspend fun hardDeleteDocument(doc: DocumentEntity) = withContext(Dispatchers.IO) {
+        val entry = db.trashDao().getByDocumentId(doc.id)
+        if (entry != null) {
+            runCatching { File(entry.trashDirPath).deleteRecursively() }
+            db.trashDao().deleteById(entry.trashId)
+        }
         runCatching { File(doc.filePath).delete() }
         doc.thumbPath?.let { runCatching { File(it).delete() } }
         doc.draftPath?.let { runCatching { File(it).delete() } }
@@ -602,8 +1027,295 @@ class NotePdfRepository(
     }
 
     suspend fun purgeExpiredRecycleBin(retentionDays: Int) = withContext(Dispatchers.IO) {
-        val cutoff = System.currentTimeMillis() - retentionDays * 24L * 60L * 60L * 1000L
+        val now = System.currentTimeMillis()
+        db.trashDao().getExpired(now).forEach { entry ->
+            permanentlyDeleteTrashEntry(entry.trashId)
+        }
+        val cutoff = now - retentionDays * 24L * 60L * 60L * 1000L
         db.documentDao().getExpiredDeleted(cutoff).forEach { hardDeleteDocument(it) }
+    }
+
+    // --- Secure Lock AES-256-GCM Vault helpers ---
+
+    private fun getOrCreateVaultIndexKey(): ByteArray {
+        val prefs = context.getSharedPreferences("slate_vault_index_key", Context.MODE_PRIVATE)
+        val existing = prefs.getString("idx_k", null)
+        if (!existing.isNullOrBlank()) {
+            val decoded = runCatching { android.util.Base64.decode(existing, android.util.Base64.NO_WRAP) }.getOrNull()
+            if (decoded != null && decoded.size == 32) return decoded
+        }
+        val created = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        prefs.edit().putString("idx_k", android.util.Base64.encodeToString(created, android.util.Base64.NO_WRAP)).apply()
+        return created
+    }
+
+    private fun vaultIndexFile(workspaceTreeUri: String? = null): File =
+        File(resolveVaultRoot(workspaceTreeUri), "locked_index.enc")
+
+    fun isSecureFolderUnlocked(folderId: String): Boolean = unlockedVaultKeys.containsKey(folderId)
+
+    fun getUnlockedVaultKeyCopy(folderId: String): ByteArray? = unlockedVaultKeys[folderId]?.copyOf()
+
+    fun lockSecureFoldersAndWipeCache(folderIds: Set<String>? = null) {
+        val keys = if (folderIds == null) unlockedVaultKeys.keys.toList() else folderIds.toList()
+        keys.forEach { fid ->
+            unlockedVaultKeys.remove(fid)?.let { Arrays.fill(it, 0.toByte()) }
+        }
+        context.cacheDir.listFiles()?.forEach { file ->
+            if (file.name.startsWith("vault_open_")) {
+                VaultCryptoManager.secureWipeFile(file)
+            }
+        }
+    }
+
+    suspend fun enableSecureLockOnFolder(
+        folder: FolderEntity,
+        pin: String,
+        workspaceTreeUri: String? = null
+    ): Pair<FolderEntity, String>? = withContext(Dispatchers.IO) {
+        val salt = VaultCryptoManager.generateSaltBase64()
+        val recoveryKey = VaultCryptoManager.generateRecoveryKey()
+        val folderKey = VaultCryptoManager.generateRandomAes256Key()
+        val pinWrapKey = VaultCryptoManager.deriveKey256(pin, salt)
+        val recWrapKey = VaultCryptoManager.deriveKey256(recoveryKey, salt)
+        val wrappedByPin = VaultCryptoManager.wrapVaultKey(folderKey, pinWrapKey)
+        val wrappedByRecovery = VaultCryptoManager.wrapVaultKey(folderKey, recWrapKey)
+        val recHash = VaultCryptoManager.hashSecret(recoveryKey, salt)
+        Arrays.fill(pinWrapKey, 0.toByte())
+        Arrays.fill(recWrapKey, 0.toByte())
+
+        val idxKey = getOrCreateVaultIndexKey()
+        val vaultRoot = resolveVaultRoot(workspaceTreeUri)
+        val idxFile = File(vaultRoot, "locked_index.enc")
+        val currentIdx = VaultCryptoManager.loadVaultIndex(idxFile, idxKey)
+
+        // Recursively encrypt all active docs inside folder subtree
+        val allFolders = db.folderDao().getAllSnapshot()
+        val byParent = allFolders.groupBy { it.parentId }
+        val subtreeIds = mutableListOf<String>()
+        val q = ArrayDeque<String>().apply { add(folder.id) }
+        val seen = HashSet<String>()
+        while (q.isNotEmpty()) {
+            val cur = q.removeFirst()
+            if (!seen.add(cur)) continue
+            subtreeIds.add(cur)
+            byParent[cur]?.forEach { q.add(it.id) }
+        }
+
+        val newEntries = currentIdx.entries.toMutableList()
+        val now = System.currentTimeMillis()
+        for (fid in subtreeIds) {
+            val docs = db.documentDao().getActiveDocumentsInFolderSnapshot(fid)
+            for (doc in docs) {
+                val plainFile = File(doc.filePath)
+                val vaultItemId = doc.vaultItemId ?: UUID.randomUUID().toString()
+                val encFileName = "$vaultItemId.enc"
+                val encFile = File(vaultRoot, encFileName)
+                if (plainFile.exists()) {
+                    val encryptedOk = VaultCryptoManager.encryptFileStreaming(plainFile, encFile, folderKey)
+                    if (!encryptedOk) {
+                        Arrays.fill(folderKey, 0.toByte())
+                        return@withContext null
+                    }
+                    VaultCryptoManager.secureWipeFile(plainFile)
+                }
+                val updatedDoc = doc.copy(
+                    filePath = encFile.absolutePath,
+                    isSecureLocked = true,
+                    vaultItemId = vaultItemId,
+                    updatedAt = now
+                )
+                db.documentDao().update(updatedDoc)
+                db.trackedFileDao().deleteById(doc.id)
+                newEntries.removeAll { it.documentId == doc.id }
+                newEntries.add(
+                    VaultIndexEntry(
+                        documentId = doc.id,
+                        folderId = fid,
+                        vaultItemId = vaultItemId,
+                        encryptedFileName = encFileName,
+                        originalName = doc.name,
+                        mimeType = doc.mimeType,
+                        sourceFormat = doc.sourceFormat,
+                        pageCount = doc.pageCount,
+                        sizeBytes = doc.sizeBytes,
+                        originalDiskPath = doc.resolvedPath,
+                        createdAt = doc.createdAt,
+                        updatedAt = now
+                    )
+                )
+            }
+        }
+
+        val newFolderKeys = currentIdx.folderKeys.filterNot { it.folderId == folder.id } + VaultFolderKeyRecord(
+            folderId = folder.id,
+            saltBase64 = salt,
+            wrappedByPinBase64 = wrappedByPin,
+            wrappedByRecoveryBase64 = wrappedByRecovery,
+            recoveryHashHex = recHash
+        )
+        VaultCryptoManager.saveVaultIndex(
+            idxFile,
+            currentIdx.copy(entries = newEntries, folderKeys = newFolderKeys),
+            idxKey
+        )
+
+        val updatedFolder = folder.copy(
+            isLocked = true,
+            lockMode = "SECURE",
+            isSecureLocked = true,
+            lockSalt = salt,
+            recoveryKeyHash = recHash,
+            updatedAt = now
+        )
+        db.folderDao().update(updatedFolder)
+        Arrays.fill(folderKey, 0.toByte())
+        updatedFolder to recoveryKey
+    }
+
+    suspend fun unlockSecureFolderWithSecret(
+        folderId: String,
+        secret: String,
+        isRecoveryKey: Boolean,
+        workspaceTreeUri: String? = null
+    ): Boolean = withContext(Dispatchers.IO) {
+        val idxKey = getOrCreateVaultIndexKey()
+        val idx = VaultCryptoManager.loadVaultIndex(vaultIndexFile(workspaceTreeUri), idxKey)
+        val rec = idx.folderKeys.find { it.folderId == folderId } ?: return@withContext false
+        if (isRecoveryKey) {
+            val hash = VaultCryptoManager.hashSecret(secret, rec.saltBase64)
+            if (hash != rec.recoveryHashHex) return@withContext false
+        }
+        val wrapKey = VaultCryptoManager.deriveKey256(secret, rec.saltBase64)
+        val unwrapped = try {
+            val blob = if (isRecoveryKey) rec.wrappedByRecoveryBase64 else rec.wrappedByPinBase64
+            VaultCryptoManager.unwrapVaultKey(blob, wrapKey)
+        } finally {
+            Arrays.fill(wrapKey, 0.toByte())
+        } ?: return@withContext false
+        unlockedVaultKeys[folderId] = unwrapped
+        true
+    }
+
+    suspend fun decryptSecureDocToCache(
+        doc: DocumentEntity,
+        owningSecureFolderId: String
+    ): File? = withContext(Dispatchers.IO) {
+        val key = unlockedVaultKeys[owningSecureFolderId] ?: return@withContext null
+        val encFile = File(doc.filePath)
+        if (!encFile.exists()) return@withContext null
+        val cacheOut = File(context.cacheDir, "vault_open_${doc.id}.pdf")
+        val ok = VaultCryptoManager.decryptFileStreaming(encFile, cacheOut, key)
+        if (ok && cacheOut.exists() && cacheOut.length() > 0L) cacheOut else null
+    }
+
+    suspend fun reencryptSecureDocFromCache(
+        doc: DocumentEntity,
+        plainWorkingFile: File,
+        owningSecureFolderId: String,
+        workspaceTreeUri: String? = null
+    ): Boolean = withContext(Dispatchers.IO) {
+        val key = unlockedVaultKeys[owningSecureFolderId] ?: return@withContext false
+        val vaultRoot = resolveVaultRoot(workspaceTreeUri)
+        val vaultId = doc.vaultItemId ?: UUID.randomUUID().toString()
+        val encFile = File(vaultRoot, "$vaultId.enc")
+        val ok = VaultCryptoManager.encryptFileStreaming(plainWorkingFile, encFile, key)
+        if (!ok) return@withContext false
+        val idxKey = getOrCreateVaultIndexKey()
+        val idxFile = vaultIndexFile(workspaceTreeUri)
+        val idx = VaultCryptoManager.loadVaultIndex(idxFile, idxKey)
+        val now = System.currentTimeMillis()
+        val updatedEntries = idx.entries.filterNot { it.documentId == doc.id } + VaultIndexEntry(
+            documentId = doc.id,
+            folderId = doc.folderId ?: owningSecureFolderId,
+            vaultItemId = vaultId,
+            encryptedFileName = encFile.name,
+            originalName = doc.name,
+            mimeType = doc.mimeType,
+            sourceFormat = doc.sourceFormat,
+            pageCount = doc.pageCount,
+            sizeBytes = plainWorkingFile.length(),
+            originalDiskPath = doc.resolvedPath,
+            createdAt = doc.createdAt,
+            updatedAt = now
+        )
+        VaultCryptoManager.saveVaultIndex(idxFile, idx.copy(entries = updatedEntries), idxKey)
+        db.documentDao().update(
+            doc.copy(
+                filePath = encFile.absolutePath,
+                isSecureLocked = true,
+                vaultItemId = vaultId,
+                sizeBytes = plainWorkingFile.length(),
+                updatedAt = now
+            )
+        )
+        true
+    }
+
+    suspend fun disableSecureLockOnFolder(
+        folder: FolderEntity,
+        workspaceTreeUri: String? = null
+    ): Boolean = withContext(Dispatchers.IO) {
+        val key = unlockedVaultKeys[folder.id] ?: return@withContext false
+        val idxKey = getOrCreateVaultIndexKey()
+        val vaultRoot = resolveVaultRoot(workspaceTreeUri)
+        val idxFile = File(vaultRoot, "locked_index.enc")
+        val idx = VaultCryptoManager.loadVaultIndex(idxFile, idxKey)
+        val allFolders = db.folderDao().getAllSnapshot()
+        val byParent = allFolders.groupBy { it.parentId }
+        val subtreeIds = mutableListOf<String>()
+        val q = ArrayDeque<String>().apply { add(folder.id) }
+        val seen = HashSet<String>()
+        while (q.isNotEmpty()) {
+            val cur = q.removeFirst()
+            if (!seen.add(cur)) continue
+            subtreeIds.add(cur)
+            byParent[cur]?.forEach { q.add(it.id) }
+        }
+        val decryptedDocIds = HashSet<String>()
+        for (fid in subtreeIds) {
+            val docs = db.documentDao().getActiveDocumentsInFolderSnapshot(fid)
+            for (doc in docs) {
+                if (doc.isSecureLocked) {
+                    val encFile = File(doc.filePath)
+                    val plainOut = File(documentsDir, "${doc.id}.pdf")
+                    if (encFile.exists()) {
+                        VaultCryptoManager.decryptFileStreaming(encFile, plainOut, key)
+                        VaultCryptoManager.secureWipeFile(encFile)
+                    }
+                    val restored = doc.copy(
+                        filePath = plainOut.absolutePath,
+                        isSecureLocked = false,
+                        vaultItemId = null,
+                        sizeBytes = plainOut.takeIf { it.exists() }?.length() ?: doc.sizeBytes,
+                        updatedAt = System.currentTimeMillis()
+                    )
+                    db.documentDao().update(restored)
+                    syncTrackedFileForDocument(restored)
+                }
+                decryptedDocIds.add(doc.id)
+            }
+        }
+        VaultCryptoManager.saveVaultIndex(
+            idxFile,
+            idx.copy(
+                entries = idx.entries.filterNot { it.documentId in decryptedDocIds },
+                folderKeys = idx.folderKeys.filterNot { it.folderId == folder.id }
+            ),
+            idxKey
+        )
+        lockSecureFoldersAndWipeCache(setOf(folder.id))
+        db.folderDao().update(
+            folder.copy(
+                isLocked = false,
+                lockMode = "SIMPLE",
+                isSecureLocked = false,
+                lockSalt = null,
+                recoveryKeyHash = null,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+        true
     }
 
     suspend fun addBookmark(docId: String, pageIndex: Int, title: String) {
@@ -762,14 +1474,14 @@ class NotePdfRepository(
         runCatching { File(draftsDir, "undo_$docId").deleteRecursively() }
     }
 
-    // Global Unified Search (Section 17.3 #11)
+    // Global Unified Search (Section 17.3 #11) — excludes Secure Locked Vault items
     suspend fun globalSearch(query: String): List<GlobalSearchHit> = withContext(Dispatchers.IO) {
         val q = query.trim()
         if (q.isEmpty()) return@withContext emptyList()
         val hits = mutableListOf<GlobalSearchHit>()
         val seenKeys = mutableSetOf<String>()
 
-        db.documentDao().searchByNameOrNotes(q).forEach { doc ->
+        db.documentDao().searchByNameOrNotes(q).filterNot { it.isSecureLocked }.forEach { doc ->
             val src = if (doc.name.contains(q, ignoreCase = true)) "TITLE" else "NOTE"
             val snippet = if (src == "TITLE") doc.name else doc.notes.take(120)
             if (seenKeys.add("${doc.id}_$src")) {
@@ -778,7 +1490,7 @@ class NotePdfRepository(
         }
 
         db.tagDao().searchDocumentIdsByTag(q).forEach { docId ->
-            db.documentDao().getById(docId)?.takeIf { it.deletedAt == null }?.let { doc ->
+            db.documentDao().getById(docId)?.takeIf { it.deletedAt == null && !it.isSecureLocked }?.let { doc ->
                 if (seenKeys.add("${doc.id}_TAG")) {
                     hits.add(GlobalSearchHit(doc, null, "#$q", "TAG"))
                 }
@@ -786,7 +1498,7 @@ class NotePdfRepository(
         }
 
         db.extrasDao().searchOcr(q).forEach { ocr ->
-            db.documentDao().getById(ocr.documentId)?.takeIf { it.deletedAt == null }?.let { doc ->
+            db.documentDao().getById(ocr.documentId)?.takeIf { it.deletedAt == null && !it.isSecureLocked }?.let { doc ->
                 val idx = ocr.extractedText.indexOf(q, ignoreCase = true).coerceAtLeast(0)
                 val start = (idx - 30).coerceAtLeast(0)
                 val end = (idx + 80).coerceAtMost(ocr.extractedText.length)
@@ -800,7 +1512,7 @@ class NotePdfRepository(
         db.annotationDao().searchAll(q).forEach { annEntity ->
             val ann = runCatching { json.decodeFromString<PageAnnotation>(annEntity.geometryJson) }.getOrNull()
             if (ann != null && ann.text.contains(q, ignoreCase = true)) {
-                db.documentDao().getById(annEntity.documentId)?.takeIf { it.deletedAt == null }?.let { doc ->
+                db.documentDao().getById(annEntity.documentId)?.takeIf { it.deletedAt == null && !it.isSecureLocked }?.let { doc ->
                     if (seenKeys.add("${doc.id}_ANN_${ann.pageIndex}_${ann.id}")) {
                         hits.add(GlobalSearchHit(doc, ann.pageIndex, ann.text.take(120), "COMMENT"))
                     }

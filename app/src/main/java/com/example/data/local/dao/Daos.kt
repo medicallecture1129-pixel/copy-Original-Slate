@@ -19,6 +19,7 @@ import com.example.data.local.entity.SavedSignatureEntity
 import com.example.data.local.entity.StudySessionEntity
 import com.example.data.local.entity.TagEntity
 import com.example.data.local.entity.TrackedFileEntity
+import com.example.data.local.entity.TrashEntryEntity
 import com.example.data.local.entity.VersionSnapshotEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -63,10 +64,10 @@ interface DocumentDao {
     @Query("SELECT * FROM documents WHERE deletedAt IS NULL ORDER BY lastOpenedAt DESC, updatedAt DESC")
     fun getAllActiveDocuments(): Flow<List<DocumentEntity>>
 
-    @Query("SELECT * FROM documents WHERE deletedAt IS NULL ORDER BY lastOpenedAt DESC LIMIT 20")
+    @Query("SELECT * FROM documents WHERE deletedAt IS NULL AND isSecureLocked = 0 ORDER BY lastOpenedAt DESC LIMIT 20")
     fun getRecentDocuments(): Flow<List<DocumentEntity>>
 
-    @Query("SELECT * FROM documents WHERE deletedAt IS NULL AND isFavorite = 1 ORDER BY lastOpenedAt DESC, updatedAt DESC")
+    @Query("SELECT * FROM documents WHERE deletedAt IS NULL AND isFavorite = 1 AND isSecureLocked = 0 ORDER BY lastOpenedAt DESC, updatedAt DESC")
     fun getFavoriteDocuments(): Flow<List<DocumentEntity>>
 
     @Query("SELECT * FROM documents WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
@@ -332,4 +333,31 @@ interface TrackedFileDao {
 
     @Query("DELETE FROM tracked_files WHERE id = :id")
     suspend fun deleteById(id: String)
+}
+
+@Dao
+interface TrashDao {
+    @Query("SELECT * FROM trash_entries ORDER BY deletedAt DESC")
+    fun observeAll(): Flow<List<TrashEntryEntity>>
+
+    @Query("SELECT * FROM trash_entries ORDER BY deletedAt DESC")
+    suspend fun getAllSnapshot(): List<TrashEntryEntity>
+
+    @Query("SELECT * FROM trash_entries WHERE trashId = :trashId LIMIT 1")
+    suspend fun getById(trashId: String): TrashEntryEntity?
+
+    @Query("SELECT * FROM trash_entries WHERE documentId = :docId LIMIT 1")
+    suspend fun getByDocumentId(docId: String): TrashEntryEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entry: TrashEntryEntity)
+
+    @Query("DELETE FROM trash_entries WHERE trashId = :trashId")
+    suspend fun deleteById(trashId: String)
+
+    @Query("SELECT * FROM trash_entries WHERE expiresAt < :now")
+    suspend fun getExpired(now: Long): List<TrashEntryEntity>
+
+    @Query("DELETE FROM trash_entries")
+    suspend fun clearAll()
 }
