@@ -1469,4 +1469,19 @@ object AppIcons {
             }
         }
     }
+
+    val SyncRefresh: ImageVector by lazy {
+        strokeVec("SyncRefresh") {
+            strokePath(2.0f) {
+                moveTo(21f, 12f)
+                arcTo(9f, 9f, 0f, false, false, 6.2f, 5.1f)
+                lineTo(3f, 8f)
+                moveTo(3f, 3f); verticalLineTo(8f); horizontalLineTo(8f)
+                moveTo(3f, 12f)
+                arcTo(9f, 9f, 0f, false, false, 17.8f, 18.9f)
+                lineTo(21f, 16f)
+                moveTo(16f, 16f); horizontalLineTo(21f); verticalLineTo(21f)
+            }
+        }
+    }
 }

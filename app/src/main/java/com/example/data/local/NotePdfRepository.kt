@@ -176,30 +176,119 @@ class NotePdfRepository(
         }
     }
 
-    suspend fun copyFolder(folder: FolderEntity, targetParentId: String?) {
-        val copied = folder.copy(
-            id = UUID.randomUUID().toString(),
-            name = "${folder.name} (Copy)",
-            parentId = targetParentId,
-            createdAt = System.currentTimeMillis(),
-            updatedAt = System.currentTimeMillis()
-        )
-        db.folderDao().insert(copied)
+    suspend fun copyFolder(
+        folder: FolderEntity,
+        targetParentId: String?
+    ): Pair<List<FolderEntity>, List<DocumentEntity>> = withContext(Dispatchers.IO) {
+        val allFolders = db.folderDao().getAllSnapshot()
+        val childrenByParent = allFolders.groupBy { it.parentId }
+        val existingTargetSiblingNames = (childrenByParent[targetParentId] ?: emptyList())
+            .map { it.name.lowercase(Locale.US) }
+            .toMutableSet()
+
+        fun resolveFolderCopyName(baseName: String, existing: MutableSet<String>): String {
+            var candidate = "$baseName (Copy)"
+            if (candidate.lowercase(Locale.US) !in existing) {
+                existing.add(candidate.lowercase(Locale.US))
+                return candidate
+            }
+            var idx = 2
+            while (true) {
+                candidate = "$baseName (Copy $idx)"
+                if (candidate.lowercase(Locale.US) !in existing) {
+                    existing.add(candidate.lowercase(Locale.US))
+                    return candidate
+                }
+                idx++
+            }
+        }
+
+        val copiedFolders = mutableListOf<FolderEntity>()
+        val copiedDocs = mutableListOf<DocumentEntity>()
+        val now = System.currentTimeMillis()
+
+        suspend fun cloneSubtree(srcFolder: FolderEntity, newParentId: String?, isRoot: Boolean) {
+            val copiedName = if (isRoot) {
+                resolveFolderCopyName(srcFolder.name, existingTargetSiblingNames)
+            } else {
+                srcFolder.name
+            }
+            val newFolderId = UUID.randomUUID().toString()
+            val clonedFolder = srcFolder.copy(
+                id = newFolderId,
+                name = copiedName,
+                parentId = newParentId,
+                isPinned = if (isRoot) false else srcFolder.isPinned,
+                safTreeUri = null,
+                createdAt = now,
+                updatedAt = now
+            )
+            db.folderDao().insert(clonedFolder)
+            copiedFolders.add(clonedFolder)
+
+            val docsInSrc = db.documentDao().getActiveDocumentsInFolderSnapshot(srcFolder.id)
+            for (doc in docsInSrc) {
+                val clonedDoc = duplicateDocument(doc, targetFolderId = newFolderId, preserveName = true)
+                copiedDocs.add(clonedDoc)
+            }
+
+            for (child in childrenByParent[srcFolder.id].orEmpty()) {
+                cloneSubtree(child, newFolderId, isRoot = false)
+            }
+        }
+
+        cloneSubtree(folder, targetParentId, isRoot = true)
+        copiedFolders to copiedDocs
     }
 
-    suspend fun deleteFolderRecursively(folderId: String) = withContext(Dispatchers.IO) {
-        val allFolders = mutableListOf<FolderEntity>()
-        suspend fun collect(pid: String) {
-            db.folderDao().getById(pid)?.let { allFolders.add(it) }
+    suspend fun deleteFolderRecursively(folderId: String): List<DocumentEntity> = withContext(Dispatchers.IO) {
+        val allFolders = db.folderDao().getAllSnapshot()
+        val childrenByParent = allFolders.groupBy { it.parentId }
+        val subtreeIds = mutableListOf<String>()
+        val queue = ArrayDeque<String>()
+        val visited = mutableSetOf<String>()
+        queue.add(folderId)
+        while (queue.isNotEmpty()) {
+            val cur = queue.removeFirst()
+            if (!visited.add(cur)) continue
+            subtreeIds.add(cur)
+            childrenByParent[cur]?.forEach { child -> queue.add(child.id) }
         }
-        collect(folderId)
-        // Soft delete docs in folder
-        db.folderDao().deleteById(folderId)
+
+        val softDeletedDocs = mutableListOf<DocumentEntity>()
+        val now = System.currentTimeMillis()
+        for (fid in subtreeIds) {
+            val activeDocs = db.documentDao().getActiveDocumentsInFolderSnapshot(fid)
+            for (doc in activeDocs) {
+                val updated = doc.copy(
+                    deletedAt = now,
+                    folderId = null,
+                    safDocumentUri = null,
+                    safLastModified = null,
+                    updatedAt = now
+                )
+                db.documentDao().update(updated)
+                softDeletedDocs.add(doc)
+            }
+            db.documentDao().clearFolderForDeletedDocsIn(fid)
+            db.tagDao().deleteAllForFolder(fid)
+        }
+        for (fid in subtreeIds.reversed()) {
+            db.folderDao().deleteById(fid)
+        }
+        softDeletedDocs
     }
 
     suspend fun getFolderById(id: String) = db.folderDao().getById(id)
     suspend fun getFolderBySafTreeUri(safUri: String) = db.folderDao().getBySafTreeUri(safUri)
     suspend fun getAllFoldersSnapshot() = db.folderDao().getAllSnapshot()
+    suspend fun clearAllDocumentSafLinks() = db.documentDao().clearAllSafLinks()
+    suspend fun clearDocumentSafLink(docId: String) = db.documentDao().clearSafLink(docId)
+    suspend fun clearAllFolderSafLinks() = withContext(Dispatchers.IO) {
+        db.folderDao().getAllSnapshot().filter { it.safTreeUri != null }.forEach { folder ->
+            db.folderDao().update(folder.copy(safTreeUri = null))
+        }
+    }
     suspend fun getActiveDocsInFolderSnapshot(folderId: String?) = db.documentDao().getActiveDocumentsInFolderSnapshot(folderId)
     suspend fun getAllActiveDocsSnapshot() = db.documentDao().getAllActiveSnapshot()
 
@@ -213,7 +302,8 @@ class NotePdfRepository(
         resolvedPath: String?,
         name: String,
         sizeBytes: Long,
-        pageCount: Int
+        pageCount: Int,
+        allowMetaMatch: Boolean = true
     ): DocumentEntity? {
         if (!sourceKey.isNullOrBlank()) {
             db.documentDao().getBySourceKey(sourceKey)?.let { return it }
@@ -224,7 +314,7 @@ class NotePdfRepository(
         if (!resolvedPath.isNullOrBlank()) {
             db.documentDao().getByResolvedPath(resolvedPath)?.let { return it }
         }
-        if (sizeBytes > 0L) {
+        if (allowMetaMatch && sizeBytes > 0L) {
             db.documentDao().getByMeta(name, sizeBytes, pageCount)?.let { return it }
         }
         return null
@@ -232,7 +322,11 @@ class NotePdfRepository(
     suspend fun insertDocument(doc: DocumentEntity) = db.documentDao().insert(doc)
     suspend fun updateDocument(doc: DocumentEntity) = db.documentDao().update(doc)
 
-    suspend fun duplicateDocument(doc: DocumentEntity): DocumentEntity = withContext(Dispatchers.IO) {
+    suspend fun duplicateDocument(
+        doc: DocumentEntity,
+        targetFolderId: String? = doc.folderId,
+        preserveName: Boolean = false
+    ): DocumentEntity = withContext(Dispatchers.IO) {
         val newId = UUID.randomUUID().toString()
         val srcFile = File(doc.filePath)
         val dstFile = File(documentsDir, "$newId.pdf")
@@ -241,18 +335,35 @@ class NotePdfRepository(
         val copiedThumb = doc.thumbPath?.let { File(it) }?.takeIf { it.exists() }?.let { srcThumb ->
             runCatching { srcThumb.copyTo(newThumbFile, overwrite = true); newThumbFile.absolutePath }.getOrNull()
         }
+        val siblingNames = db.documentDao().getActiveDocumentsInFolderSnapshot(targetFolderId)
+            .map { it.name }.toSet()
+        val baseDesiredName = if (preserveName) {
+            doc.name
+        } else {
+            if (doc.name.endsWith(".pdf", true)) doc.name.dropLast(4) + " (Copy).pdf" else doc.name + " (Copy)"
+        }
+        val finalName = com.example.pdf.PdfDocumentEngine.resolveNonCollidingName(baseDesiredName, siblingNames)
+        val now = System.currentTimeMillis()
         val newDoc = doc.copy(
             id = newId,
-            name = if (doc.name.endsWith(".pdf", true)) doc.name.dropLast(4) + " (Copy).pdf" else doc.name + " (Copy)",
+            name = finalName,
+            folderId = targetFolderId,
             filePath = dstFile.absolutePath,
             originUri = null,
             sourceKey = null,
             resolvedPath = null,
+            safDocumentUri = null,
+            safLastModified = null,
+            driveFileId = null,
+            driveLastHash = null,
+            originType = com.example.data.local.entity.DocumentOrigin.WORKSPACE.name,
+            canWriteBack = true,
+            isReadOnly = false,
             thumbPath = copiedThumb,
             sizeBytes = dstFile.length(),
             lastSavedHash = doc.lastSavedHash,
-            createdAt = System.currentTimeMillis(),
-            updatedAt = System.currentTimeMillis()
+            createdAt = now,
+            updatedAt = now
         )
         db.documentDao().insert(newDoc)
         val anns = getPageAnnotations(doc.id)
@@ -261,12 +372,43 @@ class NotePdfRepository(
     }
 
     suspend fun softDeleteDocument(docId: String) = db.documentDao().softDelete(docId)
-    suspend fun restoreDocument(docId: String) = db.documentDao().restore(docId)
+
+    suspend fun restoreDocument(docId: String): DocumentEntity? = withContext(Dispatchers.IO) {
+        val doc = db.documentDao().getById(docId) ?: return@withContext null
+        val targetFolderId = doc.folderId?.takeIf { db.folderDao().getById(it) != null }
+        val siblingNames = db.documentDao().getActiveDocumentsInFolderSnapshot(targetFolderId)
+            .filter { it.id != doc.id }
+            .map { it.name }
+            .toSet()
+        val safeName = com.example.pdf.PdfDocumentEngine.resolveNonCollidingName(doc.name, siblingNames)
+        val restored = doc.copy(
+            deletedAt = null,
+            folderId = targetFolderId,
+            name = safeName,
+            safDocumentUri = null,
+            safLastModified = null,
+            updatedAt = System.currentTimeMillis()
+        )
+        db.documentDao().update(restored)
+        restored
+    }
 
     suspend fun hardDeleteDocument(doc: DocumentEntity) = withContext(Dispatchers.IO) {
         runCatching { File(doc.filePath).delete() }
         doc.thumbPath?.let { runCatching { File(it).delete() } }
+        doc.draftPath?.let { runCatching { File(it).delete() } }
         clearCrashDraft(doc.id)
+        db.extrasDao().getVersions(doc.id).forEach { snap ->
+            runCatching { File(snap.snapshotPath).delete() }
+        }
+        db.extrasDao().deleteVersionsForDoc(doc.id)
+        db.extrasDao().getAudioNotesForDoc(doc.id).forEach { note ->
+            runCatching { File(note.filePath).delete() }
+        }
+        db.extrasDao().deleteAudioNotesForDoc(doc.id)
+        db.extrasDao().deleteFlashcardsForDoc(doc.id)
+        db.extrasDao().deleteOcrForDoc(doc.id)
+        db.tagDao().deleteAllForDocument(doc.id)
         db.annotationDao().deleteAllForDocument(doc.id)
         db.bookmarkDao().deleteAllForDocument(doc.id)
         db.documentDao().hardDelete(doc.id)

@@ -53,6 +53,7 @@ import com.example.ui.theme.ThemeSoundHapticEngine
 import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.slateThemeBackground
 import com.example.viewmodel.MainViewModel
+import com.example.viewmodel.getLockedFolderHierarchyIds
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -68,9 +69,14 @@ fun GlobalSearchScreen(
     var query by remember { mutableStateOf("") }
     var filterSource by remember { mutableStateOf<String?>(null) }
     val results by viewModel.searchResults.collectAsStateWithLifecycle()
+    val allFolders by viewModel.allFolders.collectAsStateWithLifecycle()
+    val lockedFolderIds = remember(allFolders) { getLockedFolderHierarchyIds(allFolders) }
 
-    val filtered = remember(results, filterSource) {
-        if (filterSource == null) results else results.filter { it.matchSource == filterSource }
+    val filtered = remember(results, filterSource, lockedFolderIds) {
+        results.filter { hit ->
+            hit.document.folderId !in lockedFolderIds &&
+                (filterSource == null || hit.matchSource == filterSource)
+        }
     }
 
     val designSpec = com.example.ui.theme.LocalDesignTheme.current

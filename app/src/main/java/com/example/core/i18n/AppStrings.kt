@@ -236,6 +236,8 @@ interface AppStrings {
     val workspaceFolderPromptDesc: String
     val chooseWorkspaceFolder: String
     val syncWorkspaceNow: String
+    val syncWorkspaceBtn: String
+    val openWithBadge: String
     val deviceConnectionTitle: String
     val deviceConnectionDesc: String
     val googleDriveBackupTitle: String
@@ -705,6 +707,8 @@ object BanglaStrings : AppStrings {
     override val workspaceFolderPromptDesc = "ফোনের একটি ফোল্ডার বেছে নিন। ওই ফোল্ডারের সব PDF স্বয়ংক্রিয়ভাবে SLATE-এ সিঙ্ক হবে ও সেখানেই সেভ থাকবে।"
     override val chooseWorkspaceFolder = "ওয়ার্কস্পেস ফোল্ডার বাছাই করুন"
     override val syncWorkspaceNow = "ফোল্ডার এখনই স্ক্যান করুন"
+    override val syncWorkspaceBtn = "সিঙ্ক করুন"
+    override val openWithBadge = "Open With"
     override val deviceConnectionTitle = "ডিভাইস শেয়ারিং (.slate)"
     override val deviceConnectionDesc = "অন্য ডিভাইসের SLATE অ্যাপে এডিটেবল নোটসহ পাঠাতে .slate ফরম্যাট ব্যবহৃত হয়।"
     override val googleDriveBackupTitle = "Google Drive ব্যাকআপ (ঐচ্ছিক)"
@@ -1169,6 +1173,8 @@ object EnglishStrings : AppStrings {
     override val workspaceFolderPromptDesc = "Pick a folder on phone storage. PDFs inside stay synced with SLATE automatically."
     override val chooseWorkspaceFolder = "Choose Workspace Folder"
     override val syncWorkspaceNow = "Scan Folder Now"
+    override val syncWorkspaceBtn = "Sync Workspace"
+    override val openWithBadge = "Open With"
     override val deviceConnectionTitle = "Device Sharing (.slate)"
     override val deviceConnectionDesc = "Uses the proprietary .slate container so editable annotations & notes open in SLATE on another device."
     override val googleDriveBackupTitle = "Google Drive Backup (Optional)"

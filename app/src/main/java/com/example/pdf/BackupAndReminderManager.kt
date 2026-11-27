@@ -186,6 +186,13 @@ object BackupAndReminderManager {
                 return if (candidate.exists()) candidate.absolutePath else oldPath
             }
 
+            val grantedReadUris = runCatching {
+                app.contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri.toString() }.toSet()
+            }.getOrDefault(emptySet())
+            val grantedWriteUris = runCatching {
+                app.contentResolver.persistedUriPermissions.filter { it.isWritePermission }.map { it.uri.toString() }.toSet()
+            }.getOrDefault(emptySet())
+
             val folders = mutableListOf<FolderEntity>()
             if ("folders" in existingTables) {
                 db.rawQuery("SELECT * FROM folders", null).use { c ->
@@ -200,7 +207,7 @@ object BackupAndReminderManager {
                                 iconColorHex = c.strOrNull("iconColorHex") ?: "#FFFFFF",
                                 isPinned = c.bool("isPinned"),
                                 isLocked = c.bool("isLocked"),
-                                safTreeUri = c.strOrNull("safTreeUri"),
+                                safTreeUri = null,
                                 createdAt = c.lng("createdAt"),
                                 updatedAt = c.lng("updatedAt")
                             )
@@ -217,14 +224,23 @@ object BackupAndReminderManager {
                         val rawResolved = c.strOrNull("resolvedPath")
                         val rawThumb = c.strOrNull("thumbPath")
                         val rawDraft = c.strOrNull("draftPath")
+                        val rawOriginUri = c.strOrNull("originUri")?.takeIf { it in grantedReadUris }
+                        val rawSafUri = c.strOrNull("safDocumentUri")?.takeIf { it in grantedReadUris }
+                        val originType = c.strOrNull("originType") ?: "WORKSPACE"
+                        val recomputedWriteBack = when {
+                            rawSafUri != null -> rawSafUri in grantedWriteUris
+                            rawOriginUri != null -> rawOriginUri in grantedWriteUris
+                            originType == "OPEN_WITH" -> false
+                            else -> true
+                        }
                         documents.add(
                             DocumentEntity(
                                 id = c.str("id"),
                                 name = c.str("name"),
                                 folderId = c.strOrNull("folderId"),
                                 filePath = remapRequiredPath(rawFilePath, app.repository.documentsDir),
-                                originUri = c.strOrNull("originUri"),
-                                sourceKey = c.strOrNull("sourceKey"),
+                                originUri = rawOriginUri,
+                                sourceKey = if (rawSafUri == null && rawOriginUri == null) null else c.strOrNull("sourceKey"),
                                 resolvedPath = remapLocalPath(rawResolved, app.repository.documentsDir),
                                 thumbPath = remapLocalPath(rawThumb, app.repository.thumbsDir),
                                 pageCount = c.integer("pageCount", 1),
@@ -236,14 +252,14 @@ object BackupAndReminderManager {
                                 notes = c.strOrNull("notes") ?: "",
                                 reminderAt = c.lngOrNull("reminderAt"),
                                 deletedAt = c.lngOrNull("deletedAt"),
-                                originType = c.strOrNull("originType") ?: "WORKSPACE",
+                                originType = originType,
                                 mimeType = c.strOrNull("mimeType") ?: "application/pdf",
-                                canWriteBack = c.bool("canWriteBack", true),
+                                canWriteBack = recomputedWriteBack,
                                 lastSavedAt = c.lngOrNull("lastSavedAt"),
                                 lastSavedHash = c.strOrNull("lastSavedHash"),
                                 draftPath = remapLocalPath(rawDraft, app.repository.draftsDir),
-                                safDocumentUri = c.strOrNull("safDocumentUri"),
-                                safLastModified = c.lngOrNull("safLastModified"),
+                                safDocumentUri = rawSafUri,
+                                safLastModified = if (rawSafUri != null) c.lngOrNull("safLastModified") else null,
                                 driveFileId = c.strOrNull("driveFileId"),
                                 driveLastHash = c.strOrNull("driveLastHash"),
                                 createdAt = c.lng("createdAt"),

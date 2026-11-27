@@ -23,14 +23,18 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +60,7 @@ import com.example.ui.theme.SlateAlertDialog
 import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.contrastContentColorFor
 import com.example.viewmodel.MainViewModel
+import com.example.viewmodel.getLockedFolderHierarchyIds
 import java.io.File
 import android.graphics.Color as AndroidColor
 
@@ -67,11 +72,25 @@ fun RecentScreen(
 ) {
     val s = LocalAppStrings.current
     val context = LocalContext.current
-    val recents by viewModel.recentDocs.collectAsStateWithLifecycle()
+    val allRecents by viewModel.recentDocs.collectAsStateWithLifecycle()
+    val allFolders by viewModel.allFolders.collectAsStateWithLifecycle()
+    val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
+    val mergeProgress by viewModel.mergeProgress.collectAsStateWithLifecycle()
+    val lockedFolderIds = remember(allFolders) { getLockedFolderHierarchyIds(allFolders) }
+    val recents = remember(allRecents, lockedFolderIds) {
+        allRecents.filter { it.folderId !in lockedFolderIds }
+    }
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val slateTheme = LocalSlateTheme.current
     val bgColor = settings.homeBgColorArgb?.let { Color(it) } ?: Color.Transparent
     val contentColor = contrastContentColorFor(settings.homeBgColorArgb, slateTheme.text)
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(statusBanner) {
+        statusBanner?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearStatusBanner()
+        }
+    }
 
     var renamingDoc by remember { mutableStateOf<DocumentEntity?>(null) }
     var movingDoc by remember { mutableStateOf<DocumentEntity?>(null) }
@@ -85,6 +104,7 @@ fun RecentScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = bgColor,
         contentColor = contentColor,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Column {
                 TopAppBar(
@@ -104,44 +124,50 @@ fun RecentScreen(
             }
         }
     ) { padding ->
-        if (recents.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(padding).padding(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ThemedIcon(AppIcons.History, null, slot = SlateIconSlot.RECENT, modifier = Modifier.size(48.dp), tint = contentColor.copy(alpha = 0.65f))
-                    Text(s.recentFiles, style = MaterialTheme.typography.titleMedium, color = contentColor)
-                }
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            if (mergeProgress != null) {
+                LinearProgressIndicator(progress = { mergeProgress ?: 0f }, modifier = Modifier.fillMaxWidth())
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(recents, key = { it.id }) { doc ->
-                    DocumentCardItem(
-                        doc = doc,
-                        isGrid = false,
-                        isSelected = false,
-                        renderCache = viewModel.renderCache,
-                        onClick = { onOpenDocument(doc) },
-                        onLongClick = { notesTagsDoc = doc },
-                        onFavorite = { viewModel.toggleFavorite(doc) },
-                        onRename = { renamingDoc = doc },
-                        onDuplicate = { viewModel.duplicateDocument(doc) },
-                        onMove = { movingDoc = doc },
-                        onShare = { PdfDocumentEngine.shareFile(context, File(doc.filePath)) },
-                        onSplit = { splitDoc = doc },
-                        onCompress = { viewModel.compressDocument(doc) },
-                        onProtect = { passwordDialogState = doc to true },
-                        onUnlock = { passwordDialogState = doc to false },
-                        onTagsNotes = { notesTagsDoc = doc },
-                        onReminder = { reminderDoc = doc },
-                        onPrint = { PdfDocumentEngine.printPdfFile(context, File(doc.filePath), doc.name) },
-                        onDelete = { viewModel.softDeleteDocument(doc) }
-                    )
+            if (recents.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ThemedIcon(AppIcons.History, null, slot = SlateIconSlot.RECENT, modifier = Modifier.size(48.dp), tint = contentColor.copy(alpha = 0.65f))
+                        Text(s.recentFiles, style = MaterialTheme.typography.titleMedium, color = contentColor)
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(recents, key = { it.id }) { doc ->
+                        DocumentCardItem(
+                            doc = doc,
+                            isGrid = false,
+                            isSelected = false,
+                            renderCache = viewModel.renderCache,
+                            onClick = { onOpenDocument(doc) },
+                            onLongClick = { notesTagsDoc = doc },
+                            onFavorite = { viewModel.toggleFavorite(doc) },
+                            onRename = { renamingDoc = doc },
+                            onDuplicate = { viewModel.duplicateDocument(doc) },
+                            onMove = { movingDoc = doc },
+                            onShare = { PdfDocumentEngine.shareFile(context, File(doc.filePath)) },
+                            onSplit = { splitDoc = doc },
+                            onCompress = { viewModel.compressDocument(doc) },
+                            onProtect = { passwordDialogState = doc to true },
+                            onUnlock = { passwordDialogState = doc to false },
+                            onTagsNotes = { notesTagsDoc = doc },
+                            onReminder = { reminderDoc = doc },
+                            onPrint = { PdfDocumentEngine.printPdfFile(context, File(doc.filePath), doc.name) },
+                            onSendToDevice = { viewModel.shareDocumentAsSlate(context, doc) },
+                            onDelete = { viewModel.softDeleteDocument(doc) }
+                        )
+                    }
                 }
             }
         }
@@ -172,11 +198,25 @@ fun FavoritesScreen(
 ) {
     val s = LocalAppStrings.current
     val context = LocalContext.current
-    val favorites by viewModel.favoriteDocs.collectAsStateWithLifecycle()
+    val allFavorites by viewModel.favoriteDocs.collectAsStateWithLifecycle()
+    val allFolders by viewModel.allFolders.collectAsStateWithLifecycle()
+    val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
+    val mergeProgress by viewModel.mergeProgress.collectAsStateWithLifecycle()
+    val lockedFolderIds = remember(allFolders) { getLockedFolderHierarchyIds(allFolders) }
+    val favorites = remember(allFavorites, lockedFolderIds) {
+        allFavorites.filter { it.folderId !in lockedFolderIds }
+    }
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val slateTheme = LocalSlateTheme.current
     val bgColor = settings.homeBgColorArgb?.let { Color(it) } ?: Color.Transparent
     val contentColor = contrastContentColorFor(settings.homeBgColorArgb, slateTheme.text)
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(statusBanner) {
+        statusBanner?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearStatusBanner()
+        }
+    }
 
     var renamingDoc by remember { mutableStateOf<DocumentEntity?>(null) }
     var movingDoc by remember { mutableStateOf<DocumentEntity?>(null) }
@@ -190,6 +230,7 @@ fun FavoritesScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = bgColor,
         contentColor = contentColor,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Column {
                 TopAppBar(
@@ -209,44 +250,50 @@ fun FavoritesScreen(
             }
         }
     ) { padding ->
-        if (favorites.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(padding).padding(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ThemedIcon(Icons.Default.Star, null, slot = SlateIconSlot.FAVORITES, modifier = Modifier.size(48.dp), tint = contentColor.copy(alpha = 0.65f))
-                    Text(s.navFavorites, style = MaterialTheme.typography.titleMedium, color = contentColor)
-                }
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            if (mergeProgress != null) {
+                LinearProgressIndicator(progress = { mergeProgress ?: 0f }, modifier = Modifier.fillMaxWidth())
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(favorites, key = { it.id }) { doc ->
-                    DocumentCardItem(
-                        doc = doc,
-                        isGrid = false,
-                        isSelected = false,
-                        renderCache = viewModel.renderCache,
-                        onClick = { onOpenDocument(doc) },
-                        onLongClick = { notesTagsDoc = doc },
-                        onFavorite = { viewModel.toggleFavorite(doc) },
-                        onRename = { renamingDoc = doc },
-                        onDuplicate = { viewModel.duplicateDocument(doc) },
-                        onMove = { movingDoc = doc },
-                        onShare = { PdfDocumentEngine.shareFile(context, File(doc.filePath)) },
-                        onSplit = { splitDoc = doc },
-                        onCompress = { viewModel.compressDocument(doc) },
-                        onProtect = { passwordDialogState = doc to true },
-                        onUnlock = { passwordDialogState = doc to false },
-                        onTagsNotes = { notesTagsDoc = doc },
-                        onReminder = { reminderDoc = doc },
-                        onPrint = { PdfDocumentEngine.printPdfFile(context, File(doc.filePath), doc.name) },
-                        onDelete = { viewModel.softDeleteDocument(doc) }
-                    )
+            if (favorites.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ThemedIcon(Icons.Default.Star, null, slot = SlateIconSlot.FAVORITES, modifier = Modifier.size(48.dp), tint = contentColor.copy(alpha = 0.65f))
+                        Text(s.navFavorites, style = MaterialTheme.typography.titleMedium, color = contentColor)
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(favorites, key = { it.id }) { doc ->
+                        DocumentCardItem(
+                            doc = doc,
+                            isGrid = false,
+                            isSelected = false,
+                            renderCache = viewModel.renderCache,
+                            onClick = { onOpenDocument(doc) },
+                            onLongClick = { notesTagsDoc = doc },
+                            onFavorite = { viewModel.toggleFavorite(doc) },
+                            onRename = { renamingDoc = doc },
+                            onDuplicate = { viewModel.duplicateDocument(doc) },
+                            onMove = { movingDoc = doc },
+                            onShare = { PdfDocumentEngine.shareFile(context, File(doc.filePath)) },
+                            onSplit = { splitDoc = doc },
+                            onCompress = { viewModel.compressDocument(doc) },
+                            onProtect = { passwordDialogState = doc to true },
+                            onUnlock = { passwordDialogState = doc to false },
+                            onTagsNotes = { notesTagsDoc = doc },
+                            onReminder = { reminderDoc = doc },
+                            onPrint = { PdfDocumentEngine.printPdfFile(context, File(doc.filePath), doc.name) },
+                            onSendToDevice = { viewModel.shareDocumentAsSlate(context, doc) },
+                            onDelete = { viewModel.softDeleteDocument(doc) }
+                        )
+                    }
                 }
             }
         }
@@ -290,7 +337,7 @@ private fun DocListActionDialogs(
     val allFolders by viewModel.allFolders.collectAsStateWithLifecycle()
 
     renamingDoc?.let { doc ->
-        var name by remember(doc.id) { mutableStateOf(doc.name.removeSuffix(".pdf")) }
+        var name by remember(doc.id) { mutableStateOf(doc.name.replace(Regex("\\.pdf$", RegexOption.IGNORE_CASE), "")) }
         SlateAlertDialog(
             onDismissRequest = onDismissRename,
             properties = DialogProperties(decorFitsSystemWindows = !isImmersive),

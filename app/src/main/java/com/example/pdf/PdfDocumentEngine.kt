@@ -1510,11 +1510,16 @@ object PdfDocumentEngine {
                 }
             }
 
-            // 2. Direct child match or shallow BFS (max depth 3, capped visits)
-            treeRoot.findFile(targetName)?.takeIf { it.isFile && it.canWrite() }?.let { return it.uri }
+            // 2. Shallow BFS matching parent directory hint when provided, or direct child match
+            val parentHint = relPathSegments.dropLast(1).lastOrNull()
+            treeRoot.findFile(targetName)?.takeIf {
+                it.isFile && it.canWrite() && (parentHint == null || treeRoot.name.equals(parentHint, ignoreCase = true))
+            }?.let { return it.uri }
+
             val queue = ArrayDeque<Pair<DocumentFile, Int>>()
             queue.add(treeRoot to 0)
             var visited = 0
+            var fallbackCandidate: Uri? = null
             while (queue.isNotEmpty() && visited < 120) {
                 val (dir, depth) = queue.removeFirst()
                 if (depth >= 3) continue
@@ -1522,12 +1527,20 @@ object PdfDocumentEngine {
                 for (child in children) {
                     visited++
                     if (child.isFile && child.name.equals(targetName, ignoreCase = true) && child.canWrite()) {
-                        return child.uri
+                        if (parentHint == null || dir.name.equals(parentHint, ignoreCase = true)) {
+                            return child.uri
+                        }
+                        if (fallbackCandidate == null) {
+                            fallbackCandidate = child.uri
+                        }
                     }
                     if (child.isDirectory && depth + 1 < 3) {
                         queue.add(child to depth + 1)
                     }
                 }
+            }
+            if (fallbackCandidate != null && parentHint == null) {
+                return fallbackCandidate
             }
         }
         return null
@@ -5592,6 +5605,31 @@ $ctSlides
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(Intent.createChooser(intent, file.name))
+    }
+
+    fun shareFiles(context: Context, files: List<File>, mimeType: String = "application/pdf") {
+        val existing = files.filter { it.exists() }
+        if (existing.isEmpty()) return
+        if (existing.size == 1) {
+            shareFile(context, existing.first(), mimeType)
+            return
+        }
+        val uris = ArrayList<Uri>(existing.size)
+        for (file in existing) {
+            uris.add(
+                androidx.core.content.FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    file
+                )
+            )
+        }
+        val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = mimeType
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, "${existing.size} files"))
     }
 
     fun parsePageRanges(rangeText: String, totalPages: Int): List<Int> {

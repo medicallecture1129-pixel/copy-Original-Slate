@@ -110,6 +110,15 @@ interface DocumentDao {
     @Query("DELETE FROM documents WHERE id = :id")
     suspend fun hardDelete(id: String)
 
+    @Query("UPDATE documents SET folderId = NULL WHERE deletedAt IS NOT NULL AND folderId = :folderId")
+    suspend fun clearFolderForDeletedDocsIn(folderId: String)
+
+    @Query("UPDATE documents SET safDocumentUri = NULL, safLastModified = NULL WHERE safDocumentUri IS NOT NULL")
+    suspend fun clearAllSafLinks()
+
+    @Query("UPDATE documents SET safDocumentUri = NULL, safLastModified = NULL WHERE id = :id")
+    suspend fun clearSafLink(id: String)
+
     @Query("SELECT * FROM documents WHERE deletedAt IS NOT NULL AND deletedAt < :cutoff")
     suspend fun getExpiredDeleted(cutoff: Long): List<DocumentEntity>
 
@@ -181,6 +190,12 @@ interface TagDao {
 
     @Query("SELECT documentId FROM document_tags dt INNER JOIN tags t ON dt.tagId = t.id WHERE t.name LIKE '%' || :query || '%'")
     suspend fun searchDocumentIdsByTag(query: String): List<String>
+
+    @Query("DELETE FROM document_tags WHERE documentId = :docId")
+    suspend fun deleteAllForDocument(docId: String)
+
+    @Query("DELETE FROM folder_tags WHERE folderId = :folderId")
+    suspend fun deleteAllForFolder(folderId: String)
 
     @Query("DELETE FROM tags WHERE id = :tagId")
     suspend fun deleteTag(tagId: String)
@@ -258,6 +273,21 @@ interface ExtrasDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertStudySession(session: StudySessionEntity)
+
+    @Query("SELECT * FROM audio_notes WHERE documentId = :docId ORDER BY createdAt DESC")
+    suspend fun getAudioNotesForDoc(docId: String): List<AudioNoteEntity>
+
+    @Query("DELETE FROM audio_notes WHERE documentId = :docId")
+    suspend fun deleteAudioNotesForDoc(docId: String)
+
+    @Query("DELETE FROM flashcards WHERE documentId = :docId")
+    suspend fun deleteFlashcardsForDoc(docId: String)
+
+    @Query("DELETE FROM version_snapshots WHERE documentId = :docId")
+    suspend fun deleteVersionsForDoc(docId: String)
+
+    @Query("DELETE FROM page_ocr_text WHERE documentId = :docId")
+    suspend fun deleteOcrForDoc(docId: String)
 
     // OCR Page Text
     @Insert(onConflict = OnConflictStrategy.REPLACE)

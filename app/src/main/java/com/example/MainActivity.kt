@@ -118,6 +118,7 @@ import kotlinx.serialization.Serializable
 
 sealed interface PendingIntentCommand {
     data class OpenPdfUri(val uri: Uri) : PendingIntentCommand
+    data class ImportOrOpenMultipleUris(val uris: List<Uri>) : PendingIntentCommand
     data class ImportThemeUri(val uri: Uri) : PendingIntentCommand
     data class OpenDocId(val docId: String) : PendingIntentCommand
     data object NewBlankPdf : PendingIntentCommand
@@ -296,6 +297,27 @@ class MainActivity : FragmentActivity() {
                     }
                 }
             }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                val streamUris = IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+                    ?.filterNotNull()
+                    ?: buildList {
+                        intent.clipData?.let { clip ->
+                            for (i in 0 until clip.itemCount) {
+                                clip.getItemAt(i)?.uri?.let(::add)
+                            }
+                        }
+                    }
+                if (streamUris.size == 1) {
+                    val uri = streamUris.first()
+                    pendingIntentState.value = if (isSlateThemeUri(uri)) {
+                        PendingIntentCommand.ImportThemeUri(uri)
+                    } else {
+                        PendingIntentCommand.OpenPdfUri(uri)
+                    }
+                } else if (streamUris.size > 1) {
+                    pendingIntentState.value = PendingIntentCommand.ImportOrOpenMultipleUris(streamUris)
+                }
+            }
             "com.aistudio.notepdf.ACTION_NEW_PDF" -> {
                 pendingIntentState.value = PendingIntentCommand.NewBlankPdf
             }
@@ -370,15 +392,26 @@ private fun NotePdfRootApp(
             when (pendingCommand) {
                 is PendingIntentCommand.OpenPdfUri -> {
                     mainViewModel.openExternalPdfUri(pendingCommand.uri) { doc ->
-                        navController.navigate(EditorRoute(doc.id, doc.lastOpenedPage))
+                        navController.navigate(EditorRoute(doc.id, doc.lastOpenedPage)) {
+                            launchSingleTop = true
+                        }
+                    }
+                }
+                is PendingIntentCommand.ImportOrOpenMultipleUris -> {
+                    mainViewModel.importPdfsFromUris(pendingCommand.uris) { doc ->
+                        navController.navigate(EditorRoute(doc.id, doc.lastOpenedPage)) {
+                            launchSingleTop = true
+                        }
                     }
                 }
                 is PendingIntentCommand.ImportThemeUri -> {
                     mainViewModel.importThemeBundleFromUri(pendingCommand.uri)
-                    navController.navigate(ThemeStoreRoute)
+                    navController.navigate(ThemeStoreRoute) { launchSingleTop = true }
                 }
                 is PendingIntentCommand.OpenDocId -> {
-                    navController.navigate(EditorRoute(pendingCommand.docId, -1))
+                    navController.navigate(EditorRoute(pendingCommand.docId, -1)) {
+                        launchSingleTop = true
+                    }
                 }
                 PendingIntentCommand.NewBlankPdf -> {
                     val defTpl = runCatching { PageTemplate.valueOf(settings.defaultPagePattern) }.getOrDefault(PageTemplate.RULED)
@@ -389,18 +422,20 @@ private fun NotePdfRootApp(
                         template = defTpl,
                         cover = NotebookCoverStyle.CLASSIC_BLUE
                     ) { doc ->
-                        navController.navigate(EditorRoute(doc.id, 0))
+                        navController.navigate(EditorRoute(doc.id, 0)) { launchSingleTop = true }
                     }
                 }
                 PendingIntentCommand.OpenScanner -> {
-                    navController.navigate(ScannerRoute)
+                    navController.navigate(ScannerRoute) { launchSingleTop = true }
                 }
                 PendingIntentCommand.OpenLastFile -> {
                     val last = recentDocs.firstOrNull()
                     if (last != null) {
-                        navController.navigate(EditorRoute(last.id, last.lastOpenedPage))
+                        navController.navigate(EditorRoute(last.id, last.lastOpenedPage)) {
+                            launchSingleTop = true
+                        }
                     } else {
-                        navController.navigate(HomeRoute)
+                        navController.navigate(HomeRoute) { launchSingleTop = true }
                     }
                 }
             }

@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
@@ -46,6 +47,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -90,6 +92,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -161,12 +164,22 @@ import com.example.viewmodel.MainViewModel
 import com.example.viewmodel.SmartFilter
 import com.example.viewmodel.SortField
 import com.example.viewmodel.SortOrder
+import com.example.viewmodel.descendantFolderIds
+import com.example.viewmodel.getLockedFolderHierarchyIds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private data class PendingMergePasswordPrompt(
+    val sources: List<MergeInputSource>,
+    val missingPasswordIndex: Int,
+    val label: String,
+    val outputName: String,
+    val fitSameSize: Boolean
+)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -252,9 +265,13 @@ fun HomeScreen(
         }
     }
 
-    // #02: Navigate up through nested folders on hardware/gesture Back press
-    BackHandler(enabled = currentFolderId != null) {
-        viewModel.navigateUpToParentFolder()
+    // #02: Clear active smartFilter first, then navigate up through nested folders on Back press
+    BackHandler(enabled = smartFilter != SmartFilter.NONE || currentFolderId != null) {
+        if (smartFilter != SmartFilter.NONE) {
+            viewModel.setSmartFilter(SmartFilter.NONE, null)
+        } else {
+            viewModel.navigateUpToParentFolder()
+        }
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -290,11 +307,16 @@ fun HomeScreen(
     var reminderDoc by remember { mutableStateOf<DocumentEntity?>(null) }
     var mergeDocsList by remember { mutableStateOf<List<DocumentEntity>?>(null) }
     var duplicateGroups by remember { mutableStateOf<List<List<DocumentEntity>>?>(null) }
-    var mergePasswordPrompt by remember { mutableStateOf<Triple<List<MergeInputSource>, Int, String>?>(null) }
+    var mergePasswordPrompt by remember { mutableStateOf<PendingMergePasswordPrompt?>(null) }
 
-    // Multi-select state
+    // Multi-select state (cleared when folder or smart filter changes)
     var multiSelectIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(currentFolderId, smartFilter) {
+        multiSelectIds = emptySet()
+    }
     val inMultiSelect = multiSelectIds.isNotEmpty()
+
+    val lockedFolderIds = remember(allFolders) { getLockedFolderHierarchyIds(allFolders) }
 
     // Breadcrumb trail calculation
     val breadcrumbs = remember(allFolders, currentFolderId) {
@@ -314,18 +336,18 @@ fun HomeScreen(
             .sortedWith(compareByDescending<FolderEntity> { it.isPinned }.thenBy { it.name.lowercase() })
     }
 
-    val visibleDocs = remember(allDocs, currentFolderId, smartFilter, selectedTagFilterId, docTagRefs, sortField, sortOrder) {
+    val visibleDocs = remember(allDocs, currentFolderId, smartFilter, selectedTagFilterId, docTagRefs, sortField, sortOrder, lockedFolderIds) {
         val base = when (smartFilter) {
             SmartFilter.NONE -> allDocs.filter { it.folderId == currentFolderId }
             SmartFilter.THIS_WEEK -> {
                 val weekAgo = System.currentTimeMillis() - 7L * 24 * 3600_000L
-                allDocs.filter { it.lastOpenedAt >= weekAgo }
+                allDocs.filter { it.lastOpenedAt >= weekAgo && it.folderId !in lockedFolderIds }
             }
-            SmartFilter.FAVORITES -> allDocs.filter { it.isFavorite }
-            SmartFilter.LARGE_FILES -> allDocs.filter { it.sizeBytes >= 1024 * 1024 }
+            SmartFilter.FAVORITES -> allDocs.filter { it.isFavorite && it.folderId !in lockedFolderIds }
+            SmartFilter.LARGE_FILES -> allDocs.filter { it.sizeBytes >= 1024 * 1024 && it.folderId !in lockedFolderIds }
             SmartFilter.BY_TAG -> {
                 val ids = docTagRefs.filter { it.tagId == selectedTagFilterId }.map { it.documentId }.toSet()
-                allDocs.filter { it.id in ids }
+                allDocs.filter { it.id in ids && it.folderId !in lockedFolderIds }
             }
         }
         val cmp: Comparator<DocumentEntity> = when (sortField) {
@@ -362,6 +384,16 @@ fun HomeScreen(
                     },
                     actions = {
                         val selectedDocs = allDocs.filter { it.id in multiSelectIds }
+                        val allVisibleIds = visibleDocs.map { it.id }.toSet()
+                        IconButton(onClick = {
+                            multiSelectIds = if (allVisibleIds.isNotEmpty() && multiSelectIds.containsAll(allVisibleIds)) {
+                                emptySet()
+                            } else {
+                                allVisibleIds
+                            }
+                        }) {
+                            Icon(AppIcons.SelectAll, contentDescription = "Select All")
+                        }
                         if (selectedDocs.size >= 2) {
                             IconButton(onClick = { mergeDocsList = selectedDocs }) {
                                 Icon(AppIcons.CallMerge, contentDescription = s.mergePdfs)
@@ -377,7 +409,7 @@ fun HomeScreen(
                             Icon(AppIcons.ContentCopy, contentDescription = s.copy)
                         }
                         IconButton(onClick = {
-                            selectedDocs.firstOrNull()?.let { PdfDocumentEngine.shareFile(context, File(it.filePath)) }
+                            PdfDocumentEngine.shareFiles(context, selectedDocs.map { File(it.filePath) })
                         }) {
                             Icon(Icons.Default.Share, contentDescription = s.share)
                         }
@@ -402,6 +434,14 @@ fun HomeScreen(
                         ),
                         title = { Text(s.homeTitle, style = MaterialTheme.typography.titleLarge) },
                         actions = {
+                            if (!settings.workspaceTreeUri.isNullOrBlank()) {
+                                IconButton(onClick = {
+                                    ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                    viewModel.syncWorkspaceFolderNow(silent = false)
+                                }, modifier = Modifier.testTag("home_sync_btn")) {
+                                    ThemedIcon(AppIcons.SyncRefresh, contentDescription = s.syncWorkspaceBtn)
+                                }
+                            }
                             IconButton(onClick = {
                                 ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
                                 onOpenSearch()
@@ -435,8 +475,8 @@ fun HomeScreen(
                                     DropdownMenuItem(text = { Text("${s.sortSize} (${s.descending})") }, onClick = { showSortMenu = false; viewModel.setSort(SortField.SIZE, SortOrder.DESC) })
                                     DropdownMenuItem(text = { Text(s.duplicateCheck) }, onClick = {
                                         showSortMenu = false
-                                        val docs = allDocs
-                                        duplicateGroups = docs.groupBy { "${it.sizeBytes}_${it.pageCount}" }.values.filter { it.size > 1 && it.first().sizeBytes > 0 }
+                                        val unlockedDocs = allDocs.filter { it.folderId !in lockedFolderIds }
+                                        duplicateGroups = unlockedDocs.groupBy { "${it.sizeBytes}_${it.pageCount}" }.values.filter { it.size > 1 && it.first().sizeBytes > 0 }
                                     })
                                 }
                             }
@@ -701,8 +741,16 @@ fun HomeScreen(
                 }
             }
 
+            PullToRefreshBox(
+                isRefreshing = isSyncingWorkspace,
+                onRefresh = { viewModel.syncWorkspaceFolderNow(silent = false) },
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            ) {
             if (visibleFolders.isEmpty() && visibleDocs.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(AppIcons.Description, null, modifier = Modifier.size(64.dp), tint = homeContentColor.copy(alpha = 0.55f))
                         Text(s.emptyFolderTitle, style = MaterialTheme.typography.titleMedium, color = homeContentColor)
@@ -744,7 +792,13 @@ fun HomeScreen(
                                         movingFolder = folder
                                     }
                                 },
-                                onCopy = { viewModel.copyFolder(folder, currentFolderId) },
+                                onCopy = {
+                                    if (folder.isLocked) {
+                                        onRequestUnlockFolder(folder) { viewModel.copyFolder(folder, currentFolderId) }
+                                    } else {
+                                        viewModel.copyFolder(folder, currentFolderId)
+                                    }
+                                },
                                 onPin = { viewModel.togglePinFolder(folder) },
                                 onLock = {
                                     if (folder.isLocked) {
@@ -841,7 +895,13 @@ fun HomeScreen(
                                         movingFolder = folder
                                     }
                                 },
-                                onCopy = { viewModel.copyFolder(folder, currentFolderId) },
+                                onCopy = {
+                                    if (folder.isLocked) {
+                                        onRequestUnlockFolder(folder) { viewModel.copyFolder(folder, currentFolderId) }
+                                    } else {
+                                        viewModel.copyFolder(folder, currentFolderId)
+                                    }
+                                },
                                 onPin = { viewModel.togglePinFolder(folder) },
                                 onLock = {
                                     if (folder.isLocked) {
@@ -904,6 +964,7 @@ fun HomeScreen(
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -988,7 +1049,7 @@ fun HomeScreen(
     }
 
     renamingDoc?.let { doc ->
-        var name by remember { mutableStateOf(doc.name.removeSuffix(".pdf")) }
+        var name by remember(doc.id) { mutableStateOf(doc.name.replace(Regex("\\.pdf$", RegexOption.IGNORE_CASE), "")) }
         SlateAlertDialog(
             onDismissRequest = { renamingDoc = null },
             properties = DialogProperties(decorFitsSystemWindows = !isImmersive),
@@ -1018,8 +1079,9 @@ fun HomeScreen(
     }
 
     movingFolder?.let { folder ->
+        val excludedIds = remember(folder.id, allFolders) { descendantFolderIds(allFolders, folder.id) }
         FolderPickerDialog(
-            folders = allFolders.filter { it.id != folder.id },
+            folders = allFolders.filter { it.id !in excludedIds },
             title = s.move,
             onSelect = { targetId ->
                 viewModel.moveFolder(folder, targetId)
@@ -1196,7 +1258,9 @@ fun HomeScreen(
                         targetFolderId = currentFolderId,
                         fitSameSize = fitSame,
                         onSuccess = { created -> onOpenDocument(created) },
-                        onPasswordNeeded = { idx, lbl -> mergePasswordPrompt = Triple(sources, idx, lbl) }
+                        onPasswordNeeded = { idx, lbl ->
+                            mergePasswordPrompt = PendingMergePasswordPrompt(sources, idx, lbl, outName, fitSame)
+                        }
                     )
                 }) { Text(s.mergePdfs) }
             },
@@ -1204,22 +1268,24 @@ fun HomeScreen(
         )
     }
 
-    mergePasswordPrompt?.let { (sources, idx, label) ->
+    mergePasswordPrompt?.let { prompt ->
         var pwd by remember { mutableStateOf("") }
         SlateAlertDialog(
             onDismissRequest = { mergePasswordPrompt = null },
             properties = DialogProperties(decorFitsSystemWindows = !isImmersive),
             title = {
                 EnforceImmersiveStickyIfFullscreen(isImmersive)
-                Text("Password Required: $label")
+                Text("Password Required: ${prompt.label}")
             },
             text = { OutlinedTextField(value = pwd, onValueChange = { pwd = it }, label = { Text("PDF Password") }, singleLine = true) },
             confirmButton = {
                 Button(onClick = {
-                    val updated = sources.mapIndexed { i, src -> if (i == idx) src.copy(password = pwd) else src }
+                    val updated = prompt.sources.mapIndexed { i, src ->
+                        if (i == prompt.missingPasswordIndex) src.copy(password = pwd) else src
+                    }
                     mergePasswordPrompt = null
-                    viewModel.mergeDocuments(updated, "Merged_Notes.pdf", currentFolderId, false, onOpenDocument) { ni, nl ->
-                        mergePasswordPrompt = Triple(updated, ni, nl)
+                    viewModel.mergeDocuments(updated, prompt.outputName, currentFolderId, prompt.fitSameSize, onOpenDocument) { ni, nl ->
+                        mergePasswordPrompt = PendingMergePasswordPrompt(updated, ni, nl, prompt.outputName, prompt.fitSameSize)
                     }
                 }) { Text(s.confirm) }
             },
@@ -1307,11 +1373,52 @@ fun HomeScreen(
                 Text(s.duplicateCheck)
             },
             text = {
-                if (groups.isEmpty()) Text("No duplicate PDFs found.")
-                else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    groups.forEach { grp ->
-                        Text("Duplicate (${grp.first().pageCount}p, ${grp.first().sizeBytes / 1024} KB):", fontWeight = FontWeight.Bold)
-                        grp.forEach { d -> Text("• ${d.name}", style = MaterialTheme.typography.bodySmall) }
+                if (groups.isEmpty()) {
+                    Text("No duplicate PDFs found.")
+                } else {
+                    Column(
+                        modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        groups.forEach { grp ->
+                            Text(
+                                "Duplicate (${grp.first().pageCount}p, ${grp.first().sizeBytes / 1024} KB):",
+                                fontWeight = FontWeight.Bold
+                            )
+                            grp.forEach { d ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        d.name,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(onClick = {
+                                        duplicateGroups = null
+                                        onOpenDocument(d)
+                                    }) { Text("Open") }
+                                    IconButton(
+                                        onClick = {
+                                            viewModel.softDeleteDocument(d)
+                                            duplicateGroups = groups.map { it.filterNot { x -> x.id == d.id } }
+                                                .filter { it.size > 1 }
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Delete,
+                                            contentDescription = s.delete,
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -1333,7 +1440,7 @@ fun HomeScreen(
     pendingImportUris?.let { uris ->
         SmartImportOptionsDialog(
             fileCount = uris.size,
-            allDocs = allDocs,
+            allDocs = allDocs.filter { it.folderId !in lockedFolderIds },
             defaultFitSameSize = settings.fitMergedPagesSameSize,
             onDismiss = { pendingImportUris = null },
             onOpenSeparate = {
@@ -1674,6 +1781,20 @@ fun DocumentCardItem(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
                         )
+                        if (doc.originType == com.example.data.local.entity.DocumentOrigin.OPEN_WITH.name) {
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                modifier = Modifier.padding(top = 3.dp)
+                            ) {
+                                Text(
+                                    text = s.openWithBadge,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                            }
+                        }
                     }
                     DocumentMenuBox(menu, { menu = it }, doc, onRename, onDuplicate, onMove, onShare, onSplit, onCompress, onProtect, onUnlock, onTagsNotes, onReminder, onPrint, onDelete, onSendToDevice)
                 }
@@ -1713,6 +1834,20 @@ fun DocumentCardItem(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (doc.originType == com.example.data.local.entity.DocumentOrigin.OPEN_WITH.name) {
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            modifier = Modifier.padding(top = 3.dp)
+                        ) {
+                            Text(
+                                text = s.openWithBadge,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
                     if (sourceMissing) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1796,6 +1931,20 @@ internal fun FolderPickerDialog(
 ) {
     val s = LocalAppStrings.current
     val isImmersive = LocalImmersiveFullscreen.current
+    val folderPaths = remember(folders) {
+        val byId = folders.associateBy { it.id }
+        folders.map { f ->
+            val chain = mutableListOf<String>()
+            var cur: FolderEntity? = f
+            var guard = 0
+            while (cur != null && guard < 16) {
+                chain.add(0, cur.name)
+                cur = cur.parentId?.let { byId[it] }
+                guard++
+            }
+            f to chain.joinToString(" > ")
+        }.sortedBy { it.second.lowercase() }
+    }
     SlateAlertDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(decorFitsSystemWindows = !isImmersive),
@@ -1810,7 +1959,7 @@ internal fun FolderPickerDialog(
                         Text("${s.navHome} (Root)")
                     }
                 }
-                items(folders, key = { it.id }) { f ->
+                items(folderPaths, key = { it.first.id }) { (f, pathLabel) ->
                     TextButton(onClick = { onSelect(f.id) }, modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1823,7 +1972,7 @@ internal fun FolderPickerDialog(
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Text(f.name)
+                            Text(pathLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

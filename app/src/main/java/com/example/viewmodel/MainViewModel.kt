@@ -96,6 +96,32 @@ enum class SortField { NAME, DATE, SIZE }
 enum class SortOrder { ASC, DESC }
 enum class SmartFilter { NONE, THIS_WEEK, FAVORITES, LARGE_FILES, BY_TAG }
 
+fun descendantFolderIds(allFolders: List<FolderEntity>, rootId: String): Set<String> {
+    val childrenByParent = allFolders.groupBy { it.parentId }
+    val result = linkedSetOf<String>()
+    val queue = ArrayDeque<String>()
+    queue.add(rootId)
+    while (queue.isNotEmpty()) {
+        val cur = queue.removeFirst()
+        if (!result.add(cur)) continue
+        childrenByParent[cur]?.forEach { queue.add(it.id) }
+    }
+    return result
+}
+
+fun getLockedFolderHierarchyIds(allFolders: List<FolderEntity>): Set<String> {
+    val childrenByParent = allFolders.groupBy { it.parentId }
+    val locked = linkedSetOf<String>()
+    val queue = ArrayDeque<String>()
+    allFolders.filter { it.isLocked }.forEach { queue.add(it.id) }
+    while (queue.isNotEmpty()) {
+        val cur = queue.removeFirst()
+        if (!locked.add(cur)) continue
+        childrenByParent[cur]?.forEach { queue.add(it.id) }
+    }
+    return locked
+}
+
 data class ThemeCustomizationSnapshot(
     val selectedPaletteId: String,
     val themeMode: ThemeMode,
@@ -285,6 +311,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private suspend fun mirrorDocIfWorkspaceLinked(doc: DocumentEntity): DocumentEntity {
+        if (doc.originType == DocumentOrigin.OPEN_WITH.name) return doc
+        val s = settingsRepository.settingsFlow.first()
+        if (!s.workspaceTreeUri.isNullOrBlank()) {
+            return WorkspaceSyncManager.mirrorDocumentToWorkspaceTree(app, s.workspaceTreeUri, doc, repository)
+        }
+        return doc
+    }
+
     fun createFolder(name: String, colorHex: String, iconName: String, iconColorHex: String = "#FFFFFF") {
         if (name.isBlank()) return
         viewModelScope.launch {
@@ -297,8 +332,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun renameFolder(folder: FolderEntity, newName: String) {
-        if (newName.isBlank()) return
-        viewModelScope.launch { repository.updateFolder(folder.copy(name = newName.trim())) }
+        val trimmed = newName.trim()
+        if (trimmed.isBlank()) return
+        viewModelScope.launch {
+            val updated = folder.copy(name = trimmed)
+            repository.updateFolder(updated)
+            val s = settingsRepository.settingsFlow.first()
+            if (!s.workspaceTreeUri.isNullOrBlank()) {
+                WorkspaceSyncManager.renameSafFolder(app, s.workspaceTreeUri, updated, trimmed, repository)
+            }
+        }
     }
 
     fun updateFolderDetails(
@@ -308,16 +351,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         iconName: String,
         iconColorHex: String
     ) {
-        if (newName.isBlank()) return
+        val trimmed = newName.trim()
+        if (trimmed.isBlank()) return
         viewModelScope.launch {
-            repository.updateFolder(
-                folder.copy(
-                    name = newName.trim(),
-                    colorHex = colorHex,
-                    iconName = iconName,
-                    iconColorHex = iconColorHex
-                )
+            val updated = folder.copy(
+                name = trimmed,
+                colorHex = colorHex,
+                iconName = iconName,
+                iconColorHex = iconColorHex
             )
+            repository.updateFolder(updated)
+            if (trimmed != folder.name) {
+                val s = settingsRepository.settingsFlow.first()
+                if (!s.workspaceTreeUri.isNullOrBlank()) {
+                    WorkspaceSyncManager.renameSafFolder(app, s.workspaceTreeUri, updated, trimmed, repository)
+                }
+            }
         }
     }
 
@@ -348,16 +397,46 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun moveFolder(folder: FolderEntity, targetParentId: String?) {
-        if (folder.id == targetParentId) return
-        viewModelScope.launch { repository.updateFolder(folder.copy(parentId = targetParentId)) }
+        if (folder.id == targetParentId || folder.parentId == targetParentId) return
+        viewModelScope.launch {
+            val allFolders = repository.getAllFoldersSnapshot()
+            val invalidTargets = descendantFolderIds(allFolders, folder.id)
+            if (targetParentId != null && targetParentId in invalidTargets) return@launch
+            val oldParentId = folder.parentId
+            val updated = folder.copy(parentId = targetParentId)
+            repository.updateFolder(updated)
+            val s = settingsRepository.settingsFlow.first()
+            if (!s.workspaceTreeUri.isNullOrBlank()) {
+                WorkspaceSyncManager.moveSafFolder(app, s.workspaceTreeUri, updated, oldParentId, targetParentId, repository)
+            }
+        }
     }
 
     fun copyFolder(folder: FolderEntity, targetParentId: String?) {
-        viewModelScope.launch { repository.copyFolder(folder, targetParentId) }
+        viewModelScope.launch {
+            val allFolders = repository.getAllFoldersSnapshot()
+            val invalidTargets = descendantFolderIds(allFolders, folder.id)
+            if (targetParentId != null && targetParentId in invalidTargets) return@launch
+            val (copiedFolders, copiedDocs) = repository.copyFolder(folder, targetParentId)
+            val s = settingsRepository.settingsFlow.first()
+            if (!s.workspaceTreeUri.isNullOrBlank()) {
+                for (f in copiedFolders) {
+                    WorkspaceSyncManager.mirrorFolderToWorkspaceTree(app, s.workspaceTreeUri, f, repository)
+                }
+                for (d in copiedDocs) {
+                    WorkspaceSyncManager.mirrorDocumentToWorkspaceTree(app, s.workspaceTreeUri, d, repository)
+                }
+            }
+            refreshStorageStats()
+        }
     }
 
     fun deleteFolder(folder: FolderEntity) {
-        viewModelScope.launch { repository.deleteFolderRecursively(folder.id) }
+        viewModelScope.launch {
+            repository.deleteFolderRecursively(folder.id)
+            WorkspaceSyncManager.deleteSafFolder(app, folder)
+            refreshStorageStats()
+        }
     }
 
     fun createBlankPdf(
@@ -494,22 +573,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             var failedCount = 0
             val total = uris.size.coerceAtLeast(1)
             uris.forEachIndexed { idx, uri ->
-                // Take persistent SAF read+write permissions so in-place Save replaces the exact original file across restarts
-                val rwFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                val rwTaken = runCatching {
-                    app.contentResolver.takePersistableUriPermission(uri, rwFlags)
-                    true
-                }.getOrDefault(false)
-                if (!rwTaken) {
-                    runCatching {
-                        app.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }
-                }
                 val doc = copyUriToInternalDocument(
                     uri = uri,
-                    originUri = uri.toString(),
+                    originUri = null,
                     folderId = _currentFolderId.value,
-                    deduplicate = true,
+                    deduplicate = false,
                     originType = DocumentOrigin.IMPORTED,
                     onConversionProgress = { pct ->
                         _mergeProgress.value = ((idx + pct) / total).coerceIn(0.02f, 0.99f)
@@ -646,12 +714,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             pageCount = res.totalPages,
                             sizeBytes = targetFile.length(),
                             thumbPath = newThumb,
+                            lastSavedHash = PdfDocumentEngine.sha256Hex(targetFile),
                             updatedAt = System.currentTimeMillis()
                         )
                         repository.updateDocument(updated)
+                        val finalDoc = mirrorDocIfWorkspaceLinked(updated)
                         refreshStorageStats()
                         _mergeProgress.value = null
-                        onDone(updated)
+                        onDone(finalDoc)
                     }
                     is MergeOutcome.PasswordRequired -> {
                         _mergeProgress.value = null
@@ -710,15 +780,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             thumbPath = thumbPath,
                             pageCount = res.totalPages,
                             sizeBytes = outFile.length(),
-                            originType = DocumentOrigin.IMPORTED.name,
+                            originType = DocumentOrigin.WORKSPACE.name,
                             canWriteBack = true,
                             lastSavedAt = System.currentTimeMillis(),
                             lastSavedHash = PdfDocumentEngine.sha256Hex(outFile)
                         )
                         repository.insertDocument(doc)
+                        val finalDoc = mirrorDocIfWorkspaceLinked(doc)
                         refreshStorageStats()
                         _mergeProgress.value = null
-                        onDone(doc)
+                        onDone(finalDoc)
                     }
                     is MergeOutcome.PasswordRequired -> {
                         _mergeProgress.value = null
@@ -889,33 +960,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             isOfficeFile -> "application/pdf"
             else -> detectedMime
         }
-        val matchedTreeUri = if (!PdfDocumentEngine.canWriteToUri(app, uri)) {
+        val isOpenWith = originType == DocumentOrigin.OPEN_WITH
+        val effectiveOriginUri = if (isOpenWith) originUri else null
+        val matchedTreeUri = if (isOpenWith && !PdfDocumentEngine.canWriteToUri(app, uri)) {
             PdfDocumentEngine.findWritableTreeDocumentUri(app, rawDisplayName, resolvedPath)
         } else null
-        val effectiveSafDocUri = matchedTreeUri?.toString()
-        val hasAllFilesAccess = PdfDocumentEngine.hasManageAllFilesPermission() &&
+        val effectiveSafDocUri = if (isOpenWith) matchedTreeUri?.toString() else null
+        val hasAllFilesAccess = isOpenWith && PdfDocumentEngine.hasManageAllFilesPermission() &&
             !resolvedPath.isNullOrBlank() &&
             File(resolvedPath).exists()
-        val writable = !isOfficeFile && (PdfDocumentEngine.canWriteToUri(app, uri) || matchedTreeUri != null || hasAllFilesAccess)
+        val writable = if (!isOpenWith) {
+            true
+        } else {
+            !isOfficeFile && (PdfDocumentEngine.canWriteToUri(app, uri) || matchedTreeUri != null || hasAllFilesAccess)
+        }
 
-        if (deduplicate) {
+        if (deduplicate && isOpenWith) {
             val quickMatch = repository.findExistingDocument(
                 sourceKey = sourceKey,
-                originUri = originUri,
+                originUri = effectiveOriginUri,
                 resolvedPath = resolvedPath,
                 name = rawDisplayName,
                 sizeBytes = -1L,
-                pageCount = -1
+                pageCount = -1,
+                allowMetaMatch = false
             )
-            if (quickMatch != null && File(quickMatch.filePath).exists()) {
-                val upgradedOrigin = if (originType == DocumentOrigin.IMPORTED) DocumentOrigin.IMPORTED.name else quickMatch.originType
+            if (quickMatch != null && quickMatch.originType == DocumentOrigin.OPEN_WITH.name && File(quickMatch.filePath).exists()) {
                 var targetDoc = quickMatch.copy(
                     lastOpenedAt = System.currentTimeMillis(),
-                    originUri = originUri ?: quickMatch.originUri,
+                    originUri = effectiveOriginUri ?: quickMatch.originUri,
                     safDocumentUri = effectiveSafDocUri ?: quickMatch.safDocumentUri,
                     sourceKey = quickMatch.sourceKey ?: sourceKey,
                     resolvedPath = resolvedPath ?: quickMatch.resolvedPath,
-                    originType = upgradedOrigin,
                     mimeType = mime,
                     canWriteBack = writable || quickMatch.canWriteBack
                 )
@@ -930,9 +1006,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             directFile.lastModified() <= savedAt + 1500L &&
                             !quickMatch.lastSavedHash.isNullOrBlank() -> {
                             quickMatch.lastSavedHash
-                        }
-                        directFile != null && estimatedSize > 0L && estimatedSize == quickMatch.sizeBytes && !quickMatch.lastSavedHash.isNullOrBlank() -> {
-                            directFile.inputStream().buffered(65_536).use { fastCopyStreamWithSha256(it, null) }
                         }
                         directFile != null -> {
                             directFile.inputStream().buffered(65_536).use { fastCopyStreamWithSha256(it, null) }
@@ -1021,25 +1094,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         val fileHash = streamComputedHash ?: PdfDocumentEngine.sha256Hex(outFile)
 
-        if (deduplicate) {
+        if (deduplicate && isOpenWith) {
             val metaMatch = repository.findExistingDocument(
                 sourceKey = sourceKey,
-                originUri = originUri,
+                originUri = effectiveOriginUri,
                 resolvedPath = resolvedPath,
                 name = rawDisplayName,
                 sizeBytes = fileSize,
-                pageCount = pageCount
+                pageCount = pageCount,
+                allowMetaMatch = true
             )
-            if (metaMatch != null && File(metaMatch.filePath).exists()) {
+            if (metaMatch != null && metaMatch.originType == DocumentOrigin.OPEN_WITH.name && File(metaMatch.filePath).exists()) {
                 outFile.delete()
-                val upgradedOrigin = if (originType == DocumentOrigin.IMPORTED) DocumentOrigin.IMPORTED.name else metaMatch.originType
                 val updated = metaMatch.copy(
                     lastOpenedAt = System.currentTimeMillis(),
-                    originUri = originUri ?: metaMatch.originUri,
+                    originUri = effectiveOriginUri ?: metaMatch.originUri,
                     safDocumentUri = effectiveSafDocUri ?: metaMatch.safDocumentUri,
                     sourceKey = metaMatch.sourceKey ?: sourceKey,
                     resolvedPath = resolvedPath ?: metaMatch.resolvedPath,
-                    originType = upgradedOrigin,
                     mimeType = mime,
                     canWriteBack = writable || metaMatch.canWriteBack
                 )
@@ -1054,7 +1126,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             rawDisplayName
         }
-        val finalDisplayName = if (originType == DocumentOrigin.IMPORTED && originUri == null) {
+        val finalDisplayName = if (!isOpenWith) {
             val existingNames = repository.getActiveDocsInFolderSnapshot(folderId).map { it.name }.toSet()
             PdfDocumentEngine.resolveNonCollidingName(normalizedDisplayName, existingNames)
         } else {
@@ -1067,19 +1139,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             app, outFile, renderCache, embeddedAnns, File(repository.thumbsDir, "$id.png"),
             nightMode = false, page0Background = embeddedMeta.pageBackgrounds[0]
         )
-        val verifiedExternalPath = if (!isOfficeFile && !isImageFile) {
+        val verifiedExternalPath = if (isOpenWith && !isOfficeFile && !isImageFile) {
             resolvedPath?.takeIf { File(it).exists() }
         } else {
             null
         }
-        val doc = DocumentEntity(
+        var doc = DocumentEntity(
             id = id,
             name = finalDisplayName,
             folderId = folderId,
             filePath = outFile.absolutePath,
-            originUri = if (isOfficeFile || isImageFile) null else originUri,
-            safDocumentUri = if (isOfficeFile || isImageFile) null else effectiveSafDocUri,
-            sourceKey = sourceKey,
+            originUri = if (!isOpenWith || isOfficeFile || isImageFile) null else effectiveOriginUri,
+            safDocumentUri = if (!isOpenWith || isOfficeFile || isImageFile) null else effectiveSafDocUri,
+            sourceKey = if (isOpenWith) sourceKey else null,
             resolvedPath = verifiedExternalPath,
             thumbPath = thumbPath,
             pageCount = pageCount,
@@ -1103,6 +1175,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+        if (!isOpenWith) {
+            doc = mirrorDocIfWorkspaceLinked(doc)
+        }
         doc
     }
 
@@ -1111,7 +1186,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _mergeProgress.value = 0.05f
             try {
                 val id = UUID.randomUUID().toString()
-                val name = title.ifBlank { "Images Note" }.let { if (it.endsWith(".pdf", true)) it else "$it.pdf" }
+                val desired = title.ifBlank { "Images Note" }.let { if (it.endsWith(".pdf", true)) it else "$it.pdf" }
+                val existingNames = repository.getActiveDocsInFolderSnapshot(_currentFolderId.value).map { it.name }.toSet()
+                val name = PdfDocumentEngine.resolveNonCollidingName(desired, existingNames)
                 val outFile = File(repository.documentsDir, "$id.pdf")
                 if (PdfDocumentEngine.createPdfFromImageUris(app, uris, outFile) { _mergeProgress.value = it }) {
                     val thumbPath = PdfDocumentEngine.generateAnnotatedThumbnail(
@@ -1124,11 +1201,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         filePath = outFile.absolutePath,
                         thumbPath = thumbPath,
                         pageCount = PdfDocumentEngine.getPageCount(outFile),
-                        sizeBytes = outFile.length()
+                        sizeBytes = outFile.length(),
+                        originType = DocumentOrigin.WORKSPACE.name,
+                        canWriteBack = true,
+                        lastSavedAt = System.currentTimeMillis(),
+                        lastSavedHash = PdfDocumentEngine.sha256Hex(outFile)
                     )
                     repository.insertDocument(doc)
+                    val finalDoc = mirrorDocIfWorkspaceLinked(doc)
                     refreshStorageStats()
-                    onCreated(doc)
+                    onCreated(finalDoc)
                 } else {
                     outFile.delete()
                 }
@@ -1143,7 +1225,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _mergeProgress.value = 0.1f
             try {
                 val id = UUID.randomUUID().toString()
-                val name = title.ifBlank { "Scan_${System.currentTimeMillis() % 10000}" }.let { if (it.endsWith(".pdf", true)) it else "$it.pdf" }
+                val desired = title.ifBlank { "Scan_${System.currentTimeMillis() % 10000}" }.let { if (it.endsWith(".pdf", true)) it else "$it.pdf" }
+                val existingNames = repository.getActiveDocsInFolderSnapshot(_currentFolderId.value).map { it.name }.toSet()
+                val name = PdfDocumentEngine.resolveNonCollidingName(desired, existingNames)
                 val outFile = File(repository.documentsDir, "$id.pdf")
                 if (PdfDocumentEngine.createPdfFromBitmaps(bitmaps, outFile)) {
                     _mergeProgress.value = 0.85f
@@ -1157,11 +1241,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         filePath = outFile.absolutePath,
                         thumbPath = thumbPath,
                         pageCount = PdfDocumentEngine.getPageCount(outFile),
-                        sizeBytes = outFile.length()
+                        sizeBytes = outFile.length(),
+                        originType = DocumentOrigin.WORKSPACE.name,
+                        canWriteBack = true,
+                        lastSavedAt = System.currentTimeMillis(),
+                        lastSavedHash = PdfDocumentEngine.sha256Hex(outFile)
                     )
                     repository.insertDocument(doc)
+                    val finalDoc = mirrorDocIfWorkspaceLinked(doc)
                     refreshStorageStats()
-                    onCreated(doc)
+                    onCreated(finalDoc)
                 } else {
                     outFile.delete()
                 }
@@ -1182,7 +1271,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _mergeProgress.value = 0.05f
             val id = UUID.randomUUID().toString()
-            val cleanName = outputName.ifBlank { "Merged.pdf" }.let { if (it.endsWith(".pdf", true)) it else "$it.pdf" }
+            val desired = outputName.ifBlank { "Merged.pdf" }.let { if (it.endsWith(".pdf", true)) it else "$it.pdf" }
+            val existingNames = repository.getActiveDocsInFolderSnapshot(targetFolderId).map { it.name }.toSet()
+            val cleanName = PdfDocumentEngine.resolveNonCollidingName(desired, existingNames)
             val outFile = File(repository.documentsDir, "$id.pdf")
             when (val res = PdfDocumentEngine.mergePdfs(app, sources, outFile, fitSameSize) { _mergeProgress.value = it }) {
                 is MergeOutcome.Success -> {
@@ -1196,15 +1287,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         filePath = outFile.absolutePath,
                         thumbPath = thumbPath,
                         pageCount = res.totalPages,
-                        sizeBytes = outFile.length()
+                        sizeBytes = outFile.length(),
+                        originType = DocumentOrigin.WORKSPACE.name,
+                        canWriteBack = true,
+                        lastSavedAt = System.currentTimeMillis(),
+                        lastSavedHash = PdfDocumentEngine.sha256Hex(outFile)
                     )
                     repository.insertDocument(doc)
+                    val finalDoc = mirrorDocIfWorkspaceLinked(doc)
                     _mergeProgress.value = null
                     refreshStorageStats()
                     if (res.skippedFiles.isNotEmpty()) {
                         _statusBanner.value = "Skipped corrupt: ${res.skippedFiles.joinToString()}"
                     }
-                    onSuccess(doc)
+                    onSuccess(finalDoc)
                 }
                 is MergeOutcome.PasswordRequired -> {
                     _mergeProgress.value = null
@@ -1224,26 +1320,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _mergeProgress.value = 0.08f
             try {
-                val base = doc.name.removeSuffix(".pdf")
+                val base = doc.name.replace(Regex("\\.pdf$", RegexOption.IGNORE_CASE), "")
+                val existingNames = repository.getActiveDocsInFolderSnapshot(doc.folderId).map { it.name }.toMutableSet()
                 if (!rangeText.isNullOrBlank()) {
                     val id = UUID.randomUUID().toString()
                     val out = File(repository.documentsDir, "$id.pdf")
                     if (PdfDocumentEngine.splitPdfByRange(File(doc.filePath), rangeText, out)) {
                         _mergeProgress.value = 0.8f
+                        val safeName = PdfDocumentEngine.resolveNonCollidingName("${base}_split.pdf", existingNames)
+                        existingNames.add(safeName)
                         val thumbPath = PdfDocumentEngine.generateAnnotatedThumbnail(
                             app, out, renderCache, emptyList(), File(repository.thumbsDir, "$id.png")
                         )
-                        repository.insertDocument(
-                            DocumentEntity(
-                                id = id,
-                                name = "${base}_split.pdf",
-                                folderId = doc.folderId,
-                                filePath = out.absolutePath,
-                                thumbPath = thumbPath,
-                                pageCount = PdfDocumentEngine.getPageCount(out),
-                                sizeBytes = out.length()
-                            )
+                        val created = DocumentEntity(
+                            id = id,
+                            name = safeName,
+                            folderId = doc.folderId,
+                            filePath = out.absolutePath,
+                            thumbPath = thumbPath,
+                            pageCount = PdfDocumentEngine.getPageCount(out),
+                            sizeBytes = out.length(),
+                            originType = DocumentOrigin.WORKSPACE.name,
+                            canWriteBack = true,
+                            lastSavedAt = System.currentTimeMillis(),
+                            lastSavedHash = PdfDocumentEngine.sha256Hex(out)
                         )
+                        repository.insertDocument(created)
+                        mirrorDocIfWorkspaceLinked(created)
                     } else {
                         out.delete()
                     }
@@ -1253,20 +1356,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         val id = UUID.randomUUID().toString()
                         val dest = File(repository.documentsDir, "$id.pdf")
                         f.renameTo(dest)
+                        val safeName = PdfDocumentEngine.resolveNonCollidingName("${base}_part${idx + 1}.pdf", existingNames)
+                        existingNames.add(safeName)
                         val thumbPath = PdfDocumentEngine.generateAnnotatedThumbnail(
                             app, dest, renderCache, emptyList(), File(repository.thumbsDir, "$id.png")
                         )
-                        repository.insertDocument(
-                            DocumentEntity(
-                                id = id,
-                                name = "${base}_part${idx + 1}.pdf",
-                                folderId = doc.folderId,
-                                filePath = dest.absolutePath,
-                                thumbPath = thumbPath,
-                                pageCount = PdfDocumentEngine.getPageCount(dest),
-                                sizeBytes = dest.length()
-                            )
+                        val created = DocumentEntity(
+                            id = id,
+                            name = safeName,
+                            folderId = doc.folderId,
+                            filePath = dest.absolutePath,
+                            thumbPath = thumbPath,
+                            pageCount = PdfDocumentEngine.getPageCount(dest),
+                            sizeBytes = dest.length(),
+                            originType = DocumentOrigin.WORKSPACE.name,
+                            canWriteBack = true,
+                            lastSavedAt = System.currentTimeMillis(),
+                            lastSavedHash = PdfDocumentEngine.sha256Hex(dest)
                         )
+                        repository.insertDocument(created)
+                        mirrorDocIfWorkspaceLinked(created)
                         _mergeProgress.value = 0.2f + 0.78f * ((idx + 1f) / files.size.coerceAtLeast(1))
                     }
                 }
@@ -1279,10 +1388,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun renameDocument(doc: DocumentEntity, newName: String) {
         if (newName.isBlank()) return
-        val clean = if (newName.trim().endsWith(".pdf", true)) newName.trim() else "${newName.trim()}.pdf"
+        val desired = if (newName.trim().endsWith(".pdf", true)) newName.trim() else "${newName.trim()}.pdf"
         viewModelScope.launch {
-            repository.updateDocument(doc.copy(name = clean, updatedAt = System.currentTimeMillis()))
-            WorkspaceSyncManager.renameSafDocument(app, doc, clean)
+            val siblingNames = repository.getActiveDocsInFolderSnapshot(doc.folderId)
+                .filter { it.id != doc.id }
+                .map { it.name }
+                .toSet()
+            val clean = PdfDocumentEngine.resolveNonCollidingName(desired, siblingNames)
+            val updated = doc.copy(name = clean, updatedAt = System.currentTimeMillis())
+            repository.updateDocument(updated)
+            if (doc.originType != DocumentOrigin.OPEN_WITH.name) {
+                WorkspaceSyncManager.renameSafDocument(app, updated, clean, repository)
+            }
         }
     }
 
@@ -1291,12 +1408,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun moveDocument(doc: DocumentEntity, targetFolderId: String?) {
-        viewModelScope.launch { repository.updateDocument(doc.copy(folderId = targetFolderId, updatedAt = System.currentTimeMillis())) }
+        if (doc.folderId == targetFolderId) return
+        viewModelScope.launch {
+            val oldFolderId = doc.folderId
+            val siblingNames = repository.getActiveDocsInFolderSnapshot(targetFolderId)
+                .filter { it.id != doc.id }
+                .map { it.name }
+                .toSet()
+            val cleanName = PdfDocumentEngine.resolveNonCollidingName(doc.name, siblingNames)
+            val updated = doc.copy(
+                folderId = targetFolderId,
+                name = cleanName,
+                updatedAt = System.currentTimeMillis()
+            )
+            repository.updateDocument(updated)
+            if (doc.originType != DocumentOrigin.OPEN_WITH.name) {
+                val s = settingsRepository.settingsFlow.first()
+                if (!s.workspaceTreeUri.isNullOrBlank()) {
+                    if (cleanName != doc.name && !doc.safDocumentUri.isNullOrBlank()) {
+                        val renamed = WorkspaceSyncManager.renameSafDocument(app, updated, cleanName, repository)
+                        WorkspaceSyncManager.moveSafDocument(app, s.workspaceTreeUri, renamed, oldFolderId, targetFolderId, repository)
+                    } else {
+                        WorkspaceSyncManager.moveSafDocument(app, s.workspaceTreeUri, updated, oldFolderId, targetFolderId, repository)
+                    }
+                }
+            }
+        }
     }
 
     fun duplicateDocument(doc: DocumentEntity) {
         viewModelScope.launch {
-            repository.duplicateDocument(doc)
+            val newDoc = repository.duplicateDocument(doc)
+            mirrorDocIfWorkspaceLinked(newDoc)
             refreshStorageStats()
         }
     }
@@ -1304,12 +1447,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun softDeleteDocument(doc: DocumentEntity) {
         viewModelScope.launch {
             repository.softDeleteDocument(doc.id)
-            WorkspaceSyncManager.deleteSafDocument(app, doc)
+            if (doc.originType != DocumentOrigin.OPEN_WITH.name) {
+                WorkspaceSyncManager.deleteSafDocument(app, doc)
+                repository.clearDocumentSafLink(doc.id)
+            }
         }
     }
 
     fun restoreDocument(doc: DocumentEntity) {
-        viewModelScope.launch { repository.restoreDocument(doc.id) }
+        viewModelScope.launch {
+            val restored = repository.restoreDocument(doc.id)
+            if (restored != null) {
+                mirrorDocIfWorkspaceLinked(restored)
+            }
+        }
     }
 
     fun hardDeleteDocument(doc: DocumentEntity) {
@@ -1334,7 +1485,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val ok = PdfDocumentEngine.compressPdf(app, file, renderCache, onProgress = { _mergeProgress.value = it })
                 if (ok) {
                     renderCache.invalidateFile(file.absolutePath)
-                    repository.updateDocument(doc.copy(sizeBytes = file.length(), updatedAt = System.currentTimeMillis()))
+                    val updated = doc.copy(
+                        sizeBytes = file.length(),
+                        lastSavedHash = PdfDocumentEngine.sha256Hex(file),
+                        updatedAt = System.currentTimeMillis()
+                    )
+                    repository.updateDocument(updated)
+                    mirrorDocIfWorkspaceLinked(updated)
                     refreshStorageStats()
                 }
             } finally {
@@ -1347,7 +1504,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val file = File(doc.filePath)
             val ok = PdfDocumentEngine.protectPdfWithPassword(file, password)
-            if (!ok) _statusBanner.value = "Failed to protect PDF"
+            if (ok) {
+                val updated = doc.copy(
+                    sizeBytes = file.length(),
+                    lastSavedHash = PdfDocumentEngine.sha256Hex(file),
+                    updatedAt = System.currentTimeMillis()
+                )
+                repository.updateDocument(updated)
+                mirrorDocIfWorkspaceLinked(updated)
+            } else {
+                _statusBanner.value = "Failed to protect PDF"
+            }
         }
     }
 
@@ -1355,7 +1522,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val file = File(doc.filePath)
             val ok = PdfDocumentEngine.unlockPdfWithPassword(file, password)
-            if (!ok) _statusBanner.value = "Incorrect password"
+            if (ok) {
+                val updated = doc.copy(
+                    sizeBytes = file.length(),
+                    lastSavedHash = PdfDocumentEngine.sha256Hex(file),
+                    updatedAt = System.currentTimeMillis()
+                )
+                repository.updateDocument(updated)
+                mirrorDocIfWorkspaceLinked(updated)
+            } else {
+                _statusBanner.value = "Incorrect password"
+            }
         }
     }
 
@@ -1386,7 +1563,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun runGlobalSearch(query: String) {
         viewModelScope.launch {
+            val lockedIds = getLockedFolderHierarchyIds(repository.getAllFoldersSnapshot())
             _searchResults.value = repository.globalSearch(query)
+                .filter { it.document.folderId !in lockedIds }
         }
     }
 
@@ -1794,7 +1973,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun linkWorkspaceTree(uri: Uri) {
         WorkspaceSyncManager.takePersistableTreePermission(app, uri)
         viewModelScope.launch {
-            settingsRepository.setWorkspaceTreeUri(uri.toString())
+            val oldTree = settingsRepository.settingsFlow.first().workspaceTreeUri
+            val newTree = uri.toString()
+            if (oldTree != null && oldTree != newTree) {
+                repository.clearAllDocumentSafLinks()
+                repository.clearAllFolderSafLinks()
+            }
+            settingsRepository.setWorkspaceTreeUri(newTree)
             syncWorkspaceFolderNow(silent = false)
         }
     }

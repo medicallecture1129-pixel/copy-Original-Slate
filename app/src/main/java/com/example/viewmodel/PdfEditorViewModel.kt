@@ -68,6 +68,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -471,6 +474,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     private var autoSaveJob: Job? = null
     private var draftDebounceJob: Job? = null
     private var searchJob: Job? = null
+    private val saveMutex = Mutex()
     private var studyStartTimeMs = System.currentTimeMillis()
     private val visitedPages = mutableSetOf<Int>()
 
@@ -659,7 +663,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     /**
-     * Periodic private draft autosave every 10–60s (NEVER mutates original external or workspace PDF until explicit Save).
+     * Periodic auto-save: saves editable annotations/changes to internal PDF and mirrors to SAF workspace.
      */
     private fun startAutoSaveLoop() {
         autoSaveJob?.cancel()
@@ -668,16 +672,34 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 val s = settingsRepository.settingsFlow.first()
                 val intervalMs = s.autoSaveIntervalSec.coerceIn(10, 60) * 1000L
                 delay(intervalMs)
-                if (s.autoSaveEnabled && _hasUnsavedChanges.value && _document.value != null) {
-                    saveDraftSnapshotNow()
+                val doc = _document.value
+                if (s.autoSaveEnabled && _hasUnsavedChanges.value && doc != null && !doc.isReadOnly) {
+                    saveDocumentInternal(
+                        isAutoSave = true,
+                        overrideSaveMode = SaveMode.EDITABLE,
+                        showProgressDialog = false
+                    )
                 }
             }
         }
     }
 
     fun onAppBackgrounded() {
-        if (_hasUnsavedChanges.value && _document.value != null) {
-            viewModelScope.launch { saveDraftSnapshotNow() }
+        val doc = _document.value ?: return
+        if (!_hasUnsavedChanges.value) return
+        viewModelScope.launch {
+            withContext(NonCancellable) {
+                val s = settingsRepository.settingsFlow.first()
+                if (s.autoSaveEnabled && !doc.isReadOnly) {
+                    saveDocumentInternal(
+                        isAutoSave = true,
+                        overrideSaveMode = SaveMode.EDITABLE,
+                        showProgressDialog = false
+                    )
+                } else {
+                    saveDraftSnapshotNow()
+                }
+            }
         }
     }
 
@@ -3513,163 +3535,195 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         showProgressDialog: Boolean = false,
         onCompleted: ((SaveResult) -> Unit)? = null
     ) {
-        val doc = _document.value ?: run {
+        if (_document.value == null) {
             onCompleted?.invoke(SaveResult.Error("No document open"))
             return
         }
         viewModelScope.launch {
-            _saveState.value = EditorSaveState.SAVING
-            if (showProgressDialog && !isAutoSave) {
-                _saveProgressPercent.value = 5
-            }
-            val s = settingsRepository.settingsFlow.first()
-            val mode = overrideSaveMode ?: s.saveMode
-            val file = File(doc.filePath)
-            val isExternalOpenWith = doc.originType == DocumentOrigin.OPEN_WITH.name
-            val isImageDoc = doc.mimeType.startsWith("image/", ignoreCase = true)
+            val res = saveDocumentInternal(
+                isAutoSave = isAutoSave,
+                overrideSaveMode = overrideSaveMode,
+                showProgressDialog = showProgressDialog
+            )
+            onCompleted?.invoke(res)
+        }
+    }
 
-            val res: SaveResult = if (isImageDoc) {
-                if (isAutoSave || doc.originUri.isNullOrBlank()) {
-                    PdfDocumentEngine.saveAnnotatedPdfSafely(
-                        context = app,
-                        sourceFile = file,
-                        annotations = _annotations.value,
-                        saveMode = SaveMode.EDITABLE,
-                        originUriString = null,
-                        resolvedPathHint = doc.resolvedPath,
-                        keepBackup = s.keepBackupBeforeReplace,
-                        backupsDir = repository.backupsDir,
-                        docName = doc.name,
-                        isExternalOpenWith = isExternalOpenWith,
-                        skipUriWriteBack = true,
-                        pageBackgrounds = _pageBackgrounds.value,
-                        safDocumentUriString = null,
-                        onProgress = if (showProgressDialog && !isAutoSave) { pct -> _saveProgressPercent.value = pct } else null
-                    )
-                } else {
-                    // Save internal working PDF metadata cleanly first, then overwrite original image URI via openOutputStream(uri, "wt")
-                    PdfDocumentEngine.saveAnnotatedPdfSafely(
-                        context = app,
-                        sourceFile = file,
-                        annotations = _annotations.value,
-                        saveMode = SaveMode.EDITABLE,
-                        originUriString = null,
-                        resolvedPathHint = doc.resolvedPath,
-                        keepBackup = s.keepBackupBeforeReplace,
-                        backupsDir = repository.backupsDir,
-                        docName = doc.name,
-                        isExternalOpenWith = isExternalOpenWith,
-                        skipUriWriteBack = true,
-                        pageBackgrounds = _pageBackgrounds.value,
-                        safDocumentUriString = null,
-                        pageLayout = _docPageLayout.value,
-                        onProgress = if (showProgressDialog && !isAutoSave) { pct -> _saveProgressPercent.value = (pct / 2).coerceIn(5, 55) } else null
-                    )
-                    if (showProgressDialog && !isAutoSave) _saveProgressPercent.value = 75
-                    PdfDocumentEngine.saveAnnotatedImageSafely(
-                        context = app,
-                        sourcePdfFile = file,
-                        renderCache = renderCache,
-                        annotations = _annotations.value,
-                        pageBackgrounds = _pageBackgrounds.value,
-                        mimeType = doc.mimeType,
-                        originUriString = doc.originUri,
-                        isExternalOpenWith = isExternalOpenWith,
-                        docNameHint = doc.name,
-                        resolvedPathHint = doc.resolvedPath
-                    )
-                }
-            } else {
+    private suspend fun saveDocumentInternal(
+        isAutoSave: Boolean,
+        overrideSaveMode: SaveMode?,
+        showProgressDialog: Boolean
+    ): SaveResult = saveMutex.withLock {
+        val doc = _document.value ?: return@withLock SaveResult.Error("No document open")
+        val file = File(doc.filePath)
+        if (isAutoSave && !_hasUnsavedChanges.value) {
+            return@withLock SaveResult.Success(
+                replacedOriginalUri = false,
+                fileSize = if (file.exists()) file.length() else doc.sizeBytes,
+                savedPath = doc.filePath,
+                savedHash = doc.lastSavedHash.orEmpty(),
+                savedAt = doc.lastSavedAt ?: System.currentTimeMillis()
+            )
+        }
+
+        _saveState.value = EditorSaveState.SAVING
+        if (showProgressDialog && !isAutoSave) {
+            _saveProgressPercent.value = 5
+        }
+        val s = settingsRepository.settingsFlow.first()
+        val mode = overrideSaveMode ?: s.saveMode
+        val isExternalOpenWith = doc.originType == DocumentOrigin.OPEN_WITH.name
+        val isImageDoc = doc.mimeType.startsWith("image/", ignoreCase = true)
+
+        val res: SaveResult = if (isImageDoc) {
+            if (isAutoSave || doc.originUri.isNullOrBlank()) {
                 PdfDocumentEngine.saveAnnotatedPdfSafely(
                     context = app,
                     sourceFile = file,
                     annotations = _annotations.value,
-                    saveMode = mode,
-                    originUriString = doc.originUri,
+                    saveMode = SaveMode.EDITABLE,
+                    originUriString = null,
                     resolvedPathHint = doc.resolvedPath,
                     keepBackup = s.keepBackupBeforeReplace,
                     backupsDir = repository.backupsDir,
                     docName = doc.name,
                     isExternalOpenWith = isExternalOpenWith,
-                    skipUriWriteBack = isAutoSave,
+                    skipUriWriteBack = true,
                     pageBackgrounds = _pageBackgrounds.value,
-                    safDocumentUriString = doc.safDocumentUri,
+                    safDocumentUriString = null,
                     pageLayout = _docPageLayout.value,
                     onProgress = if (showProgressDialog && !isAutoSave) { pct -> _saveProgressPercent.value = pct } else null
                 )
+            } else {
+                PdfDocumentEngine.saveAnnotatedPdfSafely(
+                    context = app,
+                    sourceFile = file,
+                    annotations = _annotations.value,
+                    saveMode = SaveMode.EDITABLE,
+                    originUriString = null,
+                    resolvedPathHint = doc.resolvedPath,
+                    keepBackup = s.keepBackupBeforeReplace,
+                    backupsDir = repository.backupsDir,
+                    docName = doc.name,
+                    isExternalOpenWith = isExternalOpenWith,
+                    skipUriWriteBack = true,
+                    pageBackgrounds = _pageBackgrounds.value,
+                    safDocumentUriString = null,
+                    pageLayout = _docPageLayout.value,
+                    onProgress = if (showProgressDialog && !isAutoSave) { pct -> _saveProgressPercent.value = (pct / 2).coerceIn(5, 55) } else null
+                )
+                if (showProgressDialog && !isAutoSave) _saveProgressPercent.value = 75
+                PdfDocumentEngine.saveAnnotatedImageSafely(
+                    context = app,
+                    sourcePdfFile = file,
+                    renderCache = renderCache,
+                    annotations = _annotations.value,
+                    pageBackgrounds = _pageBackgrounds.value,
+                    mimeType = doc.mimeType,
+                    originUriString = doc.originUri,
+                    isExternalOpenWith = isExternalOpenWith,
+                    docNameHint = doc.name,
+                    resolvedPathHint = doc.resolvedPath
+                )
             }
+        } else {
+            PdfDocumentEngine.saveAnnotatedPdfSafely(
+                context = app,
+                sourceFile = file,
+                annotations = _annotations.value,
+                saveMode = mode,
+                originUriString = doc.originUri,
+                resolvedPathHint = doc.resolvedPath,
+                keepBackup = s.keepBackupBeforeReplace,
+                backupsDir = repository.backupsDir,
+                docName = doc.name,
+                isExternalOpenWith = isExternalOpenWith,
+                skipUriWriteBack = isAutoSave,
+                pageBackgrounds = _pageBackgrounds.value,
+                safDocumentUriString = doc.safDocumentUri,
+                pageLayout = _docPageLayout.value,
+                onProgress = if (showProgressDialog && !isAutoSave) { pct -> _saveProgressPercent.value = pct } else null
+            )
+        }
 
-            when (res) {
-                is SaveResult.Success -> {
-                    if (showProgressDialog && !isAutoSave) _saveProgressPercent.value = 97
-                    _hasUnsavedChanges.value = false
-                    _saveState.value = EditorSaveState.SAVED
-                    repository.clearCrashDraft(doc.id)
-                    if (!isImageDoc && mode == SaveMode.FLATTEN && !isAutoSave) {
-                        _annotations.value = emptyList()
-                        repository.savePageAnnotations(doc.id, emptyList())
-                        renderCache.invalidateFile(file.absolutePath)
-                        val cleanDest = File(app.cacheDir, "clean_render_${doc.id}.pdf")
-                        PdfDocumentEngine.createCleanRenderFile(file, cleanDest)
-                        renderCache.invalidateFile(cleanDest.absolutePath)
-                        _cleanRenderFile.value = cleanDest
-                        _pdfPageRevision.value++
-                    } else {
-                        repository.savePageAnnotations(doc.id, _annotations.value)
-                        renderCache.invalidateFile(file.absolutePath)
-                    }
-                    val thumbSrcFile = _cleanRenderFile.value?.takeIf { it.exists() } ?: file
-                    val newThumb = PdfDocumentEngine.generateAnnotatedThumbnail(
-                        app, thumbSrcFile, renderCache, _annotations.value,
-                        File(repository.thumbsDir, "${doc.id}.png"), _nightMode.value,
-                        _pageBackgrounds.value[0]
-                    ) ?: doc.thumbPath
-                    var updatedDoc = doc.copy(
-                        pageCount = _pageCount.value,
-                        sizeBytes = if (file.exists()) file.length() else res.fileSize,
-                        lastOpenedPage = _currentPageIndex.value,
-                        thumbPath = newThumb,
-                        lastSavedAt = res.savedAt,
-                        lastSavedHash = res.savedHash.ifBlank { doc.lastSavedHash },
-                        draftPath = null,
-                        updatedAt = res.savedAt
-                    )
-                    if (!s.workspaceTreeUri.isNullOrBlank() &&
-                        updatedDoc.originType == DocumentOrigin.WORKSPACE.name
-                    ) {
-                        updatedDoc = com.example.sync.WorkspaceSyncManager.mirrorDocumentToWorkspaceTree(
-                            app, s.workspaceTreeUri, updatedDoc, repository
-                        )
-                    } else {
-                        repository.updateDocument(updatedDoc)
-                    }
-                    _document.value = updatedDoc
-                    if (!isAutoSave) {
-                        repository.recordVersionSnapshot(updatedDoc, _annotations.value, "Manual save", s.maxVersionHistory)
-                        _saveEvent.value = res
-                    }
-                    if (showProgressDialog && !isAutoSave) {
-                        _saveProgressPercent.value = 100
-                        delay(350L)
-                        _saveProgressPercent.value = null
-                    }
-                    onCompleted?.invoke(res)
+        when (res) {
+            is SaveResult.Success -> {
+                if (showProgressDialog && !isAutoSave) _saveProgressPercent.value = 97
+                _hasUnsavedChanges.value = false
+                _saveState.value = EditorSaveState.SAVED
+                repository.clearCrashDraft(doc.id)
+                if (!isImageDoc && mode == SaveMode.FLATTEN && !isAutoSave) {
+                    _annotations.value = emptyList()
+                    repository.savePageAnnotations(doc.id, emptyList())
+                    renderCache.invalidateFile(file.absolutePath)
+                    val cleanDest = File(app.cacheDir, "clean_render_${doc.id}.pdf")
+                    PdfDocumentEngine.createCleanRenderFile(file, cleanDest)
+                    renderCache.invalidateFile(cleanDest.absolutePath)
+                    _cleanRenderFile.value = cleanDest
+                    _pdfPageRevision.value++
+                } else {
+                    repository.savePageAnnotations(doc.id, _annotations.value)
+                    renderCache.invalidateFile(file.absolutePath)
                 }
-                is SaveResult.NeedsSaveAsFallback -> {
+                val thumbSrcFile = _cleanRenderFile.value?.takeIf { it.exists() } ?: file
+                val newThumb = PdfDocumentEngine.generateAnnotatedThumbnail(
+                    app, thumbSrcFile, renderCache, _annotations.value,
+                    File(repository.thumbsDir, "${doc.id}.png"), _nightMode.value,
+                    _pageBackgrounds.value[0]
+                ) ?: doc.thumbPath
+                var updatedDoc = doc.copy(
+                    pageCount = _pageCount.value,
+                    sizeBytes = if (file.exists()) file.length() else res.fileSize,
+                    lastOpenedPage = _currentPageIndex.value,
+                    thumbPath = newThumb,
+                    lastSavedAt = res.savedAt,
+                    lastSavedHash = res.savedHash.ifBlank { doc.lastSavedHash },
+                    draftPath = null,
+                    updatedAt = res.savedAt
+                )
+                if (!s.workspaceTreeUri.isNullOrBlank() &&
+                    updatedDoc.originType != DocumentOrigin.OPEN_WITH.name
+                ) {
+                    updatedDoc = com.example.sync.WorkspaceSyncManager.mirrorDocumentToWorkspaceTree(
+                        app, s.workspaceTreeUri, updatedDoc, repository
+                    )
+                } else {
+                    repository.updateDocument(updatedDoc)
+                }
+                _document.value = updatedDoc
+                if (!isAutoSave) {
+                    repository.recordVersionSnapshot(updatedDoc, _annotations.value, "Manual save", s.maxVersionHistory)
+                    _saveEvent.value = res
+                }
+                if (showProgressDialog && !isAutoSave) {
+                    _saveProgressPercent.value = 100
+                    delay(350L)
+                    _saveProgressPercent.value = null
+                }
+                res
+            }
+            is SaveResult.NeedsSaveAsFallback -> {
+                _saveProgressPercent.value = null
+                if (isAutoSave) {
+                    _saveState.value = EditorSaveState.UNSAVED
+                } else {
                     val readOnlyUpdated = doc.copy(canWriteBack = false)
                     repository.updateDocument(readOnlyUpdated)
                     _document.value = readOnlyUpdated
                     _saveState.value = EditorSaveState.FAILED
-                    _saveProgressPercent.value = null
-                    if (!isAutoSave) _saveEvent.value = res
-                    onCompleted?.invoke(res)
+                    _saveEvent.value = res
                 }
-                is SaveResult.Error -> {
+                res
+            }
+            is SaveResult.Error -> {
+                _saveProgressPercent.value = null
+                if (isAutoSave) {
+                    _saveState.value = EditorSaveState.UNSAVED
+                } else {
                     _saveState.value = EditorSaveState.FAILED
-                    _saveProgressPercent.value = null
-                    if (!isAutoSave) _saveEvent.value = res
-                    onCompleted?.invoke(res)
+                    _saveEvent.value = res
                 }
+                res
             }
         }
     }
@@ -4264,5 +4318,8 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         draftDebounceJob?.cancel()
         runCatching { textToSpeech?.stop(); textToSpeech?.shutdown() }
         clearUndoRedoStacks(deleteFiles = !_hasUnsavedChanges.value)
+        _document.value?.id?.let { id ->
+            runCatching { File(app.cacheDir, "clean_render_$id.pdf").delete() }
+        }
     }
 }
