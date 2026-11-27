@@ -13,6 +13,7 @@ import com.example.data.local.dao.ExtrasDao
 import com.example.data.local.dao.FolderDao
 import com.example.data.local.dao.PenPresetDao
 import com.example.data.local.dao.TagDao
+import com.example.data.local.dao.TrackedFileDao
 import com.example.data.local.entity.AnnotationEntity
 import com.example.data.local.entity.AudioNoteEntity
 import com.example.data.local.entity.BookmarkEntity
@@ -26,6 +27,7 @@ import com.example.data.local.entity.PenPresetEntity
 import com.example.data.local.entity.SavedSignatureEntity
 import com.example.data.local.entity.StudySessionEntity
 import com.example.data.local.entity.TagEntity
+import com.example.data.local.entity.TrackedFileEntity
 import com.example.data.local.entity.VersionSnapshotEntity
 
 @Database(
@@ -43,9 +45,10 @@ import com.example.data.local.entity.VersionSnapshotEntity
         FlashcardEntity::class,
         VersionSnapshotEntity::class,
         StudySessionEntity::class,
-        PageOcrEntity::class
+        PageOcrEntity::class,
+        TrackedFileEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -56,6 +59,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun tagDao(): TagDao
     abstract fun penPresetDao(): PenPresetDao
     abstract fun extrasDao(): ExtrasDao
+    abstract fun trackedFileDao(): TrackedFileDao
 
     companion object {
         @Volatile
@@ -95,13 +99,45 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `tracked_files` (
+                        `id` TEXT NOT NULL,
+                        `documentId` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `originKind` TEXT NOT NULL,
+                        `realPath` TEXT,
+                        `contentUri` TEXT,
+                        `safDocumentUri` TEXT,
+                        `mimeType` TEXT NOT NULL,
+                        `syncEngine` TEXT NOT NULL,
+                        `pageCount` INTEGER NOT NULL,
+                        `sizeBytes` INTEGER NOT NULL,
+                        `diskLastModified` INTEGER NOT NULL,
+                        `isMissing` INTEGER NOT NULL,
+                        `lastOpenedAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_tracked_files_documentId` ON `tracked_files` (`documentId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_tracked_files_originKind` ON `tracked_files` (`originKind`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_tracked_files_isMissing` ON `tracked_files` (`isMissing`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_tracked_files_lastOpenedAt` ON `tracked_files` (`lastOpenedAt`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_tracked_files_realPath` ON `tracked_files` (`realPath`)")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "notepdf_database.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { INSTANCE = it }
             }
         }
     }

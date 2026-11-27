@@ -24,6 +24,7 @@ import com.example.data.local.entity.FolderEntity
 import com.example.data.local.entity.PenPresetEntity
 import com.example.data.local.entity.StudySessionEntity
 import com.example.data.local.entity.TagEntity
+import com.example.data.local.entity.TrackedFileEntity
 import androidx.core.graphics.ColorUtils
 import com.example.data.preferences.AppLockType
 import com.example.data.preferences.AppSettings
@@ -71,10 +72,12 @@ import com.example.pdf.MergeInputSource
 import com.example.pdf.MergeOutcome
 import com.example.pdf.PdfDocumentEngine
 import com.example.pdf.PdfRenderCache
+import com.example.pdf.RealPathResolver
 import com.example.sync.DriveAuthOutcome
 import com.example.sync.DriveSyncOutcome
 import com.example.sync.GoogleDriveSyncManager
 import com.example.sync.SlatePackageManager
+import com.example.sync.WorkspaceFileObserverManager
 import com.example.sync.WorkspaceSyncManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -94,7 +97,7 @@ import java.util.UUID
 
 enum class SortField { NAME, DATE, SIZE }
 enum class SortOrder { ASC, DESC }
-enum class SmartFilter { NONE, THIS_WEEK, FAVORITES, LARGE_FILES, BY_TAG }
+enum class SmartFilter { NONE, SYNCED, EXTERNAL, THIS_WEEK, FAVORITES, LARGE_FILES, BY_TAG }
 
 fun descendantFolderIds(allFolders: List<FolderEntity>, rootId: String): Set<String> {
     val childrenByParent = allFolders.groupBy { it.parentId }
@@ -213,6 +216,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val studySessions: StateFlow<List<StudySessionEntity>> = repository.studySessions
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val trackedFiles: StateFlow<List<TrackedFileEntity>> = repository.allTrackedFiles
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val recentTrackedFiles: StateFlow<List<TrackedFileEntity>> = repository.recentTrackedFiles
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     private val _currentFolderId = MutableStateFlow<String?>(null)
     val currentFolderId: StateFlow<String?> = _currentFolderId.asStateFlow()
 
@@ -255,6 +264,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _pendingDriveResolution = MutableStateFlow<IntentSender?>(null)
     val pendingDriveResolution: StateFlow<IntentSender?> = _pendingDriveResolution.asStateFlow()
 
+    private val workspaceObserverManager = WorkspaceFileObserverManager(
+        context = app,
+        scope = viewModelScope,
+        onWorkspaceChanged = {
+            performWorkspaceSync(silent = true)
+        },
+        onExternalMediaChanged = {
+            val s = settingsRepository.settingsFlow.first()
+            repository.refreshAllTrackedFiles(s.workspaceTreeUri)
+        }
+    )
+
     init {
         viewModelScope.launch {
             try {
@@ -263,11 +284,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 repository.purgeExpiredRecycleBin(s.recycleBinDays)
                 refreshStorageStats()
                 settingsRepository.ensureDeviceIdentity("${Build.MANUFACTURER} ${Build.MODEL}")
+                repository.refreshAllTrackedFiles(s.workspaceTreeUri)
                 syncWorkspaceFolderNow(silent = true)
+                startOrUpdateWorkspaceObservers(s.workspaceTreeUri)
             } finally {
                 _appReady.value = true
             }
         }
+    }
+
+    override fun onCleared() {
+        workspaceObserverManager.stop()
+        super.onCleared()
+    }
+
+    private fun startOrUpdateWorkspaceObservers(treeUriString: String?) {
+        val realRoot = RealPathResolver.resolveTreeRealPath(app, treeUriString)
+        workspaceObserverManager.start(realRoot)
     }
 
     fun clearStatusBanner() { _statusBanner.value = null }
@@ -1980,7 +2013,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 repository.clearAllFolderSafLinks()
             }
             settingsRepository.setWorkspaceTreeUri(newTree)
-            syncWorkspaceFolderNow(silent = false)
+            startOrUpdateWorkspaceObservers(newTree)
+            performWorkspaceSync(silent = false)
         }
     }
 
@@ -1988,31 +2022,146 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setWorkspacePromptDismissed(true) }
     }
 
-    fun syncWorkspaceFolderNow(silent: Boolean = false) {
+    fun completeOnboarding(limitedMode: Boolean = false) {
+        viewModelScope.launch {
+            if (limitedMode) {
+                settingsRepository.setWorkspacePromptDismissed(true)
+            }
+            settingsRepository.setOnboardingCompleted(true)
+        }
+    }
+
+    fun setAlwaysReplaceOriginalOnOpenWith(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setAlwaysReplaceOriginalOnOpenWith(enabled) }
+    }
+
+    fun refreshTrackedFilesAvailability() {
         viewModelScope.launch {
             val s = settingsRepository.settingsFlow.first()
-            val treeUri = s.workspaceTreeUri ?: return@launch
-            if (!WorkspaceSyncManager.hasValidTreePermission(app, treeUri)) {
-                if (!silent) _statusBanner.value = "Workspace folder permission expired; please re-link in Settings."
-                return@launch
-            }
-            _isSyncingWorkspace.value = true
-            val summary = WorkspaceSyncManager.syncWorkspace(app, treeUri, repository, renderCache)
-            _isSyncingWorkspace.value = false
-            refreshStorageStats()
-            if (!silent) {
-                if (summary.error != null) {
-                    _statusBanner.value = summary.error
-                } else {
-                    _statusBanner.value = "Workspace synced (+${summary.addedCount} / updated ${summary.updatedCount})"
+            repository.refreshAllTrackedFiles(s.workspaceTreeUri)
+        }
+    }
+
+    fun relocateMissingDocument(doc: DocumentEntity, newUri: Uri, onRelinked: ((DocumentEntity) -> Unit)? = null) {
+        viewModelScope.launch {
+            val st = activeStrings()
+            val rwFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            val rwTaken = runCatching {
+                app.contentResolver.takePersistableUriPermission(newUri, rwFlags)
+                true
+            }.getOrDefault(false)
+            if (!rwTaken) {
+                runCatching {
+                    app.contentResolver.takePersistableUriPermission(newUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
+            }
+            val relinked = withContext(Dispatchers.IO) {
+                val resolvedPath = RealPathResolver.resolveRealPath(app, newUri)
+                val displayName = resolveUriDisplayName(newUri) ?: doc.name
+                val rawMime = app.contentResolver.getType(newUri).orEmpty()
+                val detectedFmt = PdfDocumentEngine.detectImportFormat(app, newUri, displayName, rawMime)
+                val targetFile = File(doc.filePath)
+                val tmpFile = File(app.cacheDir, "relink_${UUID.randomUUID()}.pdf")
+                val prepared = when (detectedFmt) {
+                    DetectedImportFormat.PDF -> runCatching {
+                        app.contentResolver.openInputStream(newUri)?.use { input ->
+                            FileOutputStream(tmpFile).use { output -> input.copyTo(output) }
+                        } != null
+                    }.getOrDefault(false)
+                    DetectedImportFormat.IMAGE -> PdfDocumentEngine.createPdfFromSingleImageUri(app, newUri, tmpFile)
+                    DetectedImportFormat.DOCX, DetectedImportFormat.DOC -> PdfDocumentEngine.convertWordToPdf(app, newUri, tmpFile)
+                    DetectedImportFormat.PPTX, DetectedImportFormat.PPT -> PdfDocumentEngine.convertPptToPdf(app, newUri, tmpFile)
+                    else -> runCatching {
+                        app.contentResolver.openInputStream(newUri)?.use { input ->
+                            FileOutputStream(tmpFile).use { output -> input.copyTo(output) }
+                        } != null
+                    }.getOrDefault(false)
+                }
+                if (!prepared || !tmpFile.exists() || tmpFile.length() == 0L) {
+                    tmpFile.delete()
+                    return@withContext null
+                }
+                val pageCount = PdfDocumentEngine.getPageCount(tmpFile).coerceAtLeast(1)
+                tmpFile.copyTo(targetFile, overwrite = true)
+                tmpFile.delete()
+                renderCache.invalidateFile(targetFile.absolutePath)
+
+                val newHash = PdfDocumentEngine.sha256Hex(targetFile)
+                val sizeBytes = targetFile.length()
+                val sourceKey = PdfDocumentEngine.computeSourceKey(newUri, resolvedPath, displayName, sizeBytes)
+                val matchedTreeUri = if (!PdfDocumentEngine.canWriteToUri(app, newUri)) {
+                    PdfDocumentEngine.findWritableTreeDocumentUri(app, displayName, resolvedPath)
+                } else null
+                val canWrite = PdfDocumentEngine.canWriteToUri(app, newUri) ||
+                    matchedTreeUri != null ||
+                    (PdfDocumentEngine.hasManageAllFilesPermission() &&
+                        !resolvedPath.isNullOrBlank() &&
+                        File(resolvedPath).exists())
+                val anns = repository.getPageAnnotations(doc.id)
+                val newThumb = PdfDocumentEngine.generateAnnotatedThumbnail(
+                    app, targetFile, renderCache, anns, File(repository.thumbsDir, "${doc.id}.png")
+                )
+                repository.relinkDocumentSource(
+                    doc = doc,
+                    newName = if (detectedFmt == DetectedImportFormat.PDF) displayName else doc.name,
+                    newOriginUri = newUri.toString(),
+                    newResolvedPath = resolvedPath,
+                    newSourceKey = sourceKey,
+                    newSafDocUri = matchedTreeUri?.toString(),
+                    canWriteBack = canWrite,
+                    newPageCount = pageCount,
+                    newSizeBytes = sizeBytes,
+                    newHash = newHash,
+                    newThumbPath = newThumb
+                )
+            }
+            if (relinked != null) {
+                refreshStorageStats()
+                _statusBanner.value = st.relinkSuccessMsg
+                onRelinked?.invoke(relinked)
+            } else {
+                _statusBanner.value = st.relinkFailedMsg
+            }
+        }
+    }
+
+    fun syncWorkspaceFolderNow(silent: Boolean = false) {
+        viewModelScope.launch {
+            performWorkspaceSync(silent)
+        }
+    }
+
+    private suspend fun performWorkspaceSync(silent: Boolean) {
+        val s = settingsRepository.settingsFlow.first()
+        val treeUri = s.workspaceTreeUri
+        if (treeUri == null) {
+            repository.refreshAllTrackedFiles(null)
+            return
+        }
+        startOrUpdateWorkspaceObservers(treeUri)
+        if (!WorkspaceSyncManager.hasValidTreePermission(app, treeUri)) {
+            if (!silent) _statusBanner.value = "Workspace folder permission expired; please re-link in Settings."
+            return
+        }
+        _isSyncingWorkspace.value = true
+        val summary = WorkspaceSyncManager.syncWorkspace(app, treeUri, repository, renderCache)
+        _isSyncingWorkspace.value = false
+        refreshStorageStats()
+        if (!silent) {
+            if (summary.error != null) {
+                _statusBanner.value = summary.error
+            } else {
+                _statusBanner.value = "Workspace synced (+${summary.addedCount} / updated ${summary.updatedCount})"
             }
         }
     }
 
     fun onAppResumed() {
         viewModelScope.launch {
-            syncWorkspaceFolderNow(silent = true)
+            val s = settingsRepository.settingsFlow.first()
+            startOrUpdateWorkspaceObservers(s.workspaceTreeUri)
+            performWorkspaceSync(silent = true)
+            repository.refreshAllTrackedFiles(s.workspaceTreeUri)
         }
     }
 

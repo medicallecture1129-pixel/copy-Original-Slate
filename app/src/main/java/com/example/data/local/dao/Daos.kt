@@ -18,6 +18,7 @@ import com.example.data.local.entity.PenPresetEntity
 import com.example.data.local.entity.SavedSignatureEntity
 import com.example.data.local.entity.StudySessionEntity
 import com.example.data.local.entity.TagEntity
+import com.example.data.local.entity.TrackedFileEntity
 import com.example.data.local.entity.VersionSnapshotEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -298,4 +299,37 @@ interface ExtrasDao {
 
     @Query("SELECT * FROM page_ocr_text WHERE extractedText LIKE '%' || :query || '%'")
     suspend fun searchOcr(query: String): List<PageOcrEntity>
+}
+
+@Dao
+interface TrackedFileDao {
+    @Query("SELECT * FROM tracked_files ORDER BY lastOpenedAt DESC, updatedAt DESC")
+    fun observeAll(): Flow<List<TrackedFileEntity>>
+
+    @Query("SELECT * FROM tracked_files ORDER BY lastOpenedAt DESC LIMIT 20")
+    fun observeRecentTop20(): Flow<List<TrackedFileEntity>>
+
+    @Query("SELECT * FROM tracked_files WHERE originKind = :originKind ORDER BY updatedAt DESC")
+    fun observeByOrigin(originKind: String): Flow<List<TrackedFileEntity>>
+
+    @Query("SELECT COUNT(*) FROM tracked_files WHERE isMissing = 1")
+    fun observeMissingCount(): Flow<Int>
+
+    @Query("SELECT * FROM tracked_files WHERE id = :id")
+    suspend fun getById(id: String): TrackedFileEntity?
+
+    @Query("SELECT * FROM tracked_files")
+    suspend fun getAllSnapshot(): List<TrackedFileEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: TrackedFileEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<TrackedFileEntity>)
+
+    @Query("UPDATE tracked_files SET isMissing = :missing, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun markMissing(id: String, missing: Boolean, updatedAt: Long = System.currentTimeMillis())
+
+    @Query("DELETE FROM tracked_files WHERE id = :id")
+    suspend fun deleteById(id: String)
 }

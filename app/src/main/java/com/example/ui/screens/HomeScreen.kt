@@ -124,8 +124,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.i18n.LocalAppStrings
+import androidx.compose.foundation.layout.FlowRow
 import com.example.data.local.entity.DocumentEntity
+import com.example.data.local.entity.DocumentOrigin
 import com.example.data.local.entity.FolderEntity
+import com.example.data.local.entity.TrackedFileEntity
 import com.example.data.preferences.SlateFolderStyle
 import com.example.data.preferences.SlateIconSlot
 import com.example.data.preferences.PaletteTarget
@@ -136,8 +139,10 @@ import com.example.model.PageTemplate
 import com.example.pdf.MergeInputSource
 import com.example.pdf.PdfDocumentEngine
 import com.example.pdf.PdfRenderCache
+import com.example.pdf.RealPathResolver
 import com.example.ui.components.CreateBlankPdfDialog
 import com.example.ui.components.CreateOrEditFolderDialog
+import com.example.ui.components.FileInfoBottomSheet
 import com.example.ui.components.ImageCropQueueDialog
 import com.example.ui.components.RecordingsLibraryDialog
 import com.example.ui.components.RemoteCamSenderDialog
@@ -210,6 +215,22 @@ fun HomeScreen(
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
     val mergeProgress by viewModel.mergeProgress.collectAsStateWithLifecycle()
     val isSyncingWorkspace by viewModel.isSyncingWorkspace.collectAsStateWithLifecycle()
+    val trackedFiles by viewModel.trackedFiles.collectAsStateWithLifecycle()
+    val trackedMap = remember(trackedFiles) { trackedFiles.associateBy { it.documentId } }
+    val allFoldersMap = remember(allFolders) { allFolders.associateBy { it.id } }
+    val syncRootReal = remember(settings.workspaceTreeUri) {
+        RealPathResolver.resolveTreeRealPath(context, settings.workspaceTreeUri)
+    }
+    val syncRootName = remember(syncRootReal, settings.workspaceTreeUri) {
+        when {
+            !syncRootReal.isNullOrBlank() -> File(syncRootReal).name.takeIf { it.isNotBlank() } ?: "Sync Root"
+            !settings.workspaceTreeUri.isNullOrBlank() -> {
+                Uri.parse(settings.workspaceTreeUri).lastPathSegment?.substringAfter(':')?.substringAfterLast('/')
+                    ?.takeIf { it.isNotBlank() } ?: "Sync Root"
+            }
+            else -> null
+        }
+    }
     val isImmersive = LocalImmersiveFullscreen.current
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -250,6 +271,29 @@ fun HomeScreen(
     var pendingImportUris by remember { mutableStateOf<List<Uri>?>(null) }
     var pendingImageQueueUris by remember { mutableStateOf<List<Uri>?>(null) }
     var pendingSetPinFolder by remember { mutableStateOf<FolderEntity?>(null) }
+    var fileInfoDoc by remember { mutableStateOf<DocumentEntity?>(null) }
+    var relocatingDoc by remember { mutableStateOf<DocumentEntity?>(null) }
+
+    val openSinglePersistableContract = remember {
+        object : ActivityResultContracts.OpenDocument() {
+            override fun createIntent(context: Context, input: Array<String>): Intent {
+                return super.createIntent(context, input).apply {
+                    addFlags(
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                    )
+                }
+            }
+        }
+    }
+    val relocateLauncher = rememberLauncherForActivityResult(openSinglePersistableContract) { uri ->
+        val target = relocatingDoc
+        relocatingDoc = null
+        if (target != null && uri != null) {
+            viewModel.relocateMissingDocument(target, uri)
+        }
+    }
 
     val pdfImportLauncher = rememberLauncherForActivityResult(openPersistableDocumentContract) { uris ->
         if (uris.isNotEmpty()) {
@@ -339,6 +383,12 @@ fun HomeScreen(
     val visibleDocs = remember(allDocs, currentFolderId, smartFilter, selectedTagFilterId, docTagRefs, sortField, sortOrder, lockedFolderIds) {
         val base = when (smartFilter) {
             SmartFilter.NONE -> allDocs.filter { it.folderId == currentFolderId }
+            SmartFilter.SYNCED -> allDocs.filter {
+                it.originType != DocumentOrigin.OPEN_WITH.name && it.folderId !in lockedFolderIds
+            }
+            SmartFilter.EXTERNAL -> allDocs.filter {
+                it.originType == DocumentOrigin.OPEN_WITH.name && it.folderId !in lockedFolderIds
+            }
             SmartFilter.THIS_WEEK -> {
                 val weekAgo = System.currentTimeMillis() - 7L * 24 * 3600_000L
                 allDocs.filter { it.lastOpenedAt >= weekAgo && it.folderId !in lockedFolderIds }
@@ -684,7 +734,19 @@ fun HomeScreen(
                     selected = smartFilter == SmartFilter.NONE && currentFolderId == null,
                     onClick = { viewModel.navigateToFolder(null) },
                     shape = chipShape,
-                    label = { Text("All") }
+                    label = { Text(s.filterAll) }
+                )
+                FilterChip(
+                    selected = smartFilter == SmartFilter.SYNCED,
+                    onClick = { viewModel.setSmartFilter(SmartFilter.SYNCED) },
+                    shape = chipShape,
+                    label = { Text(s.filterSynced) }
+                )
+                FilterChip(
+                    selected = smartFilter == SmartFilter.EXTERNAL,
+                    onClick = { viewModel.setSmartFilter(SmartFilter.EXTERNAL) },
+                    shape = chipShape,
+                    label = { Text(s.filterExternal) }
                 )
                 FilterChip(
                     selected = smartFilter == SmartFilter.THIS_WEEK,
@@ -714,8 +776,8 @@ fun HomeScreen(
                 }
             }
 
-            // Breadcrumb Navigation (Home > Class > Physics)
-            if (smartFilter == SmartFilter.NONE && breadcrumbs.isNotEmpty()) {
+            // Breadcrumb Navigation (Sync Root > Folder > Subfolder)
+            if (smartFilter == SmartFilter.NONE && (syncRootName != null || breadcrumbs.isNotEmpty())) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -723,12 +785,23 @@ fun HomeScreen(
                         .padding(horizontal = 16.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = s.navHome,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier.clickable { viewModel.navigateToFolder(null) }
-                    )
+                    ) {
+                        Icon(
+                            AppIcons.Folder,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = syncRootName ?: s.navHome,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     breadcrumbs.forEach { folder ->
                         Icon(AppIcons.ChevronRight, null, tint = homeContentColor.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
                         Text(
@@ -828,11 +901,25 @@ fun HomeScreen(
                         }
                         items(visibleDocs, key = { "d_${it.id}" }) { doc ->
                             val isSel = doc.id in multiSelectIds
+                            val tracked = trackedMap[doc.id]
+                            val folderChain = remember(doc.folderId, allFoldersMap) {
+                                buildFolderChainNames(doc.folderId, allFoldersMap)
+                            }
+                            val compactLoc = remember(tracked?.realPath, doc.resolvedPath, doc.originUri, syncRootName, folderChain) {
+                                RealPathResolver.formatCompactLocationLabel(
+                                    resolvedPath = tracked?.realPath ?: doc.resolvedPath,
+                                    originUri = doc.originUri,
+                                    syncRootName = syncRootName,
+                                    folderChainNames = folderChain
+                                )
+                            }
                             DocumentCardItem(
                                 doc = doc,
                                 isGrid = true,
                                 isSelected = isSel,
                                 renderCache = viewModel.renderCache,
+                                trackedInfo = tracked,
+                                folderPathLabel = compactLoc,
                                 onClick = {
                                     if (inMultiSelect) {
                                         multiSelectIds = if (isSel) multiSelectIds - doc.id else multiSelectIds + doc.id
@@ -856,7 +943,12 @@ fun HomeScreen(
                                 onReminder = { reminderDoc = doc },
                                 onPrint = { PdfDocumentEngine.printPdfFile(context, File(doc.filePath), doc.name) },
                                 onSendToDevice = { viewModel.shareDocumentAsSlate(context, doc) },
-                                onDelete = { viewModel.softDeleteDocument(doc) }
+                                onDelete = { viewModel.softDeleteDocument(doc) },
+                                onFileInfo = { fileInfoDoc = doc },
+                                onLocateMissing = {
+                                    relocatingDoc = doc
+                                    relocateLauncher.launch(arrayOf("application/pdf", "*/*"))
+                                }
                             )
                         }
                     }
@@ -931,11 +1023,25 @@ fun HomeScreen(
                         }
                         items(visibleDocs, key = { "dl_${it.id}" }) { doc ->
                             val isSel = doc.id in multiSelectIds
+                            val tracked = trackedMap[doc.id]
+                            val folderChain = remember(doc.folderId, allFoldersMap) {
+                                buildFolderChainNames(doc.folderId, allFoldersMap)
+                            }
+                            val compactLoc = remember(tracked?.realPath, doc.resolvedPath, doc.originUri, syncRootName, folderChain) {
+                                RealPathResolver.formatCompactLocationLabel(
+                                    resolvedPath = tracked?.realPath ?: doc.resolvedPath,
+                                    originUri = doc.originUri,
+                                    syncRootName = syncRootName,
+                                    folderChainNames = folderChain
+                                )
+                            }
                             DocumentCardItem(
                                 doc = doc,
                                 isGrid = false,
                                 isSelected = isSel,
                                 renderCache = viewModel.renderCache,
+                                trackedInfo = tracked,
+                                folderPathLabel = compactLoc,
                                 onClick = {
                                     if (inMultiSelect) {
                                         multiSelectIds = if (isSel) multiSelectIds - doc.id else multiSelectIds + doc.id
@@ -959,7 +1065,12 @@ fun HomeScreen(
                                 onReminder = { reminderDoc = doc },
                                 onPrint = { PdfDocumentEngine.printPdfFile(context, File(doc.filePath), doc.name) },
                                 onSendToDevice = { viewModel.shareDocumentAsSlate(context, doc) },
-                                onDelete = { viewModel.softDeleteDocument(doc) }
+                                onDelete = { viewModel.softDeleteDocument(doc) },
+                                onFileInfo = { fileInfoDoc = doc },
+                                onLocateMissing = {
+                                    relocatingDoc = doc
+                                    relocateLauncher.launch(arrayOf("application/pdf", "*/*"))
+                                }
                             )
                         }
                     }
@@ -1476,6 +1587,22 @@ fun HomeScreen(
             }
         )
     }
+
+    fileInfoDoc?.let { doc ->
+        FileInfoBottomSheet(
+            doc = doc,
+            trackedInfo = trackedMap[doc.id],
+            allFolders = allFolders,
+            workspaceTreeUri = settings.workspaceTreeUri,
+            appLanguage = settings.language,
+            onDismiss = { fileInfoDoc = null },
+            onOpenInAppFolder = { targetFolderId ->
+                fileInfoDoc = null
+                viewModel.navigateToFolder(targetFolderId)
+            },
+            onShowMessage = { msg -> viewModel.showBanner(msg) }
+        )
+    }
 }
 
 @Composable
@@ -1634,7 +1761,47 @@ private fun formatFileSizeCompact(bytes: Long): String = when {
     else -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+internal fun buildFolderChainNames(
+    folderId: String?,
+    allFoldersById: Map<String, FolderEntity>
+): List<String> {
+    val result = mutableListOf<String>()
+    var cur = folderId
+    var guard = 0
+    while (cur != null && guard < 16) {
+        val f = allFoldersById[cur] ?: break
+        result.add(0, f.name)
+        cur = f.parentId
+        guard++
+    }
+    return result
+}
+
+@Composable
+private fun MiniSemanticChip(
+    text: String,
+    accent: Color,
+    onClick: (() -> Unit)? = null
+) {
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = accent.copy(alpha = 0.14f),
+        border = BorderStroke(0.8.dp, accent.copy(alpha = 0.38f)),
+        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = accent,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun DocumentCardItem(
     doc: DocumentEntity,
@@ -1656,7 +1823,11 @@ fun DocumentCardItem(
     onReminder: () -> Unit,
     onPrint: () -> Unit,
     onDelete: () -> Unit,
-    onSendToDevice: (() -> Unit)? = null
+    onSendToDevice: (() -> Unit)? = null,
+    trackedInfo: TrackedFileEntity? = null,
+    folderPathLabel: String? = null,
+    onFileInfo: (() -> Unit)? = null,
+    onLocateMissing: (() -> Unit)? = null
 ) {
     val s = LocalAppStrings.current
     var menu by remember { mutableStateOf(false) }
@@ -1672,23 +1843,39 @@ fun DocumentCardItem(
             }
         }
     }
-    val sourceMissing = remember(doc.filePath, doc.resolvedPath, doc.originType) {
-        !File(doc.filePath).exists() ||
-            (doc.originType == com.example.data.local.entity.DocumentOrigin.OPEN_WITH.name &&
-                doc.resolvedPath != null &&
-                !File(doc.resolvedPath).exists())
+    val effectiveRealPath = trackedInfo?.realPath ?: doc.resolvedPath
+    val sourceMissing = remember(trackedInfo?.isMissing, doc.filePath, effectiveRealPath, doc.originType) {
+        trackedInfo?.isMissing ?: (
+            !File(doc.filePath).exists() ||
+                (doc.originType == DocumentOrigin.OPEN_WITH.name &&
+                    !effectiveRealPath.isNullOrBlank() &&
+                    !File(effectiveRealPath).exists())
+            )
     }
+    val isExternal = doc.originType == DocumentOrigin.OPEN_WITH.name
+    val missingRed = Color(0xFFEF4444)
+    val syncedEmerald = Color(0xFF10B981)
+    val externalAmber = Color(0xFFF59E0B)
+    val vectorCyan = Color(0xFF0EA5E9)
 
     val designSpec = LocalDesignTheme.current
     val slateTheme = LocalSlateTheme.current
+    val cardBorderColor = when {
+        isSelected -> slateTheme.accent
+        sourceMissing -> missingRed.copy(alpha = 0.72f)
+        else -> slateTheme.border
+    }
     AppCard(
         innerPadding = 0.dp,
-        borderColor = if (isSelected) slateTheme.accent else slateTheme.border,
+        borderColor = cardBorderColor,
         modifier = Modifier
             .fillMaxWidth()
             .then(
-                if (isSelected) Modifier.border(2.dp, slateTheme.accent, RoundedCornerShape(designSpec.cardRadiusDp))
-                else Modifier
+                when {
+                    isSelected -> Modifier.border(2.dp, slateTheme.accent, RoundedCornerShape(designSpec.cardRadiusDp))
+                    sourceMissing -> Modifier.border(1.25.dp, missingRed.copy(alpha = 0.65f), RoundedCornerShape(designSpec.cardRadiusDp))
+                    else -> Modifier
+                }
             )
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .testTag("doc_card_${doc.id}")
@@ -1734,7 +1921,7 @@ fun DocumentCardItem(
                     }
                     if (sourceMissing) {
                         Surface(
-                            color = MaterialTheme.colorScheme.errorContainer,
+                            color = missingRed.copy(alpha = 0.92f),
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
                         ) {
@@ -1743,8 +1930,8 @@ fun DocumentCardItem(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Icon(AppIcons.Warning, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(12.dp))
-                                Text(s.missingSourceFile, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                                Icon(AppIcons.Warning, null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                Text(s.missingFileTag, style = MaterialTheme.typography.labelSmall, color = Color.White)
                             }
                         }
                     }
@@ -1773,7 +1960,7 @@ fun DocumentCardItem(
                     }
                 }
                 Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(doc.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             "${s.pagesCount(doc.pageCount)} • ${formatFileSizeCompact(doc.sizeBytes)} • ${dateFmt.format(Date(doc.updatedAt))}",
@@ -1781,22 +1968,25 @@ fun DocumentCardItem(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
                         )
-                        if (doc.originType == com.example.data.local.entity.DocumentOrigin.OPEN_WITH.name) {
-                            Surface(
-                                shape = RoundedCornerShape(4.dp),
-                                color = MaterialTheme.colorScheme.tertiaryContainer,
-                                modifier = Modifier.padding(top = 3.dp)
-                            ) {
-                                Text(
-                                    text = s.openWithBadge,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                                )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (sourceMissing) {
+                                MiniSemanticChip(text = s.missingFileTag, accent = missingRed)
+                                if (onLocateMissing != null) {
+                                    MiniSemanticChip(text = s.locateFileBtn, accent = syncedEmerald, onClick = onLocateMissing)
+                                }
+                            } else if (isExternal) {
+                                MiniSemanticChip(text = s.openWithBadge, accent = externalAmber)
+                                MiniSemanticChip(text = s.badgeExternal, accent = externalAmber)
+                            } else {
+                                MiniSemanticChip(text = s.badgeSynced, accent = syncedEmerald)
+                                MiniSemanticChip(text = s.badgeVector, accent = vectorCyan)
                             }
                         }
                     }
-                    DocumentMenuBox(menu, { menu = it }, doc, onRename, onDuplicate, onMove, onShare, onSplit, onCompress, onProtect, onUnlock, onTagsNotes, onReminder, onPrint, onDelete, onSendToDevice)
+                    DocumentMenuBox(menu, { menu = it }, doc, onRename, onDuplicate, onMove, onShare, onSplit, onCompress, onProtect, onUnlock, onTagsNotes, onReminder, onPrint, onDelete, onSendToDevice, onFileInfo)
                 }
             }
         } else {
@@ -1827,35 +2017,36 @@ fun DocumentCardItem(
                     }
                 }
                 Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(doc.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        "${s.pagesCount(doc.pageCount)} • ${formatFileSizeCompact(doc.sizeBytes)} • ${dateFmt.format(Date(doc.updatedAt))}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (doc.originType == com.example.data.local.entity.DocumentOrigin.OPEN_WITH.name) {
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = MaterialTheme.colorScheme.tertiaryContainer,
-                            modifier = Modifier.padding(top = 3.dp)
-                        ) {
-                            Text(
-                                text = s.openWithBadge,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                            )
-                        }
+                    val metaParts = buildList {
+                        add(s.pagesCount(doc.pageCount))
+                        add(formatFileSizeCompact(doc.sizeBytes))
+                        if (!folderPathLabel.isNullOrBlank()) add(folderPathLabel)
+                        else add(dateFmt.format(Date(doc.updatedAt)))
                     }
-                    if (sourceMissing) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(top = 2.dp)
-                        ) {
-                            Icon(AppIcons.Warning, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(12.dp))
-                            Text(s.missingSourceFile, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                    Text(
+                        metaParts.joinToString(" • "),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (sourceMissing) {
+                            MiniSemanticChip(text = s.missingFileTag, accent = missingRed)
+                            if (onLocateMissing != null) {
+                                MiniSemanticChip(text = s.locateFileBtn, accent = syncedEmerald, onClick = onLocateMissing)
+                            }
+                        } else if (isExternal) {
+                            MiniSemanticChip(text = s.openWithBadge, accent = externalAmber)
+                            MiniSemanticChip(text = s.badgeExternal, accent = externalAmber)
+                        } else {
+                            MiniSemanticChip(text = s.badgeSynced, accent = syncedEmerald)
+                            MiniSemanticChip(text = s.badgeVector, accent = vectorCyan)
                         }
                     }
                 }
@@ -1872,7 +2063,7 @@ fun DocumentCardItem(
                         selected = doc.isFavorite
                     )
                 }
-                DocumentMenuBox(menu, { menu = it }, doc, onRename, onDuplicate, onMove, onShare, onSplit, onCompress, onProtect, onUnlock, onTagsNotes, onReminder, onPrint, onDelete, onSendToDevice)
+                DocumentMenuBox(menu, { menu = it }, doc, onRename, onDuplicate, onMove, onShare, onSplit, onCompress, onProtect, onUnlock, onTagsNotes, onReminder, onPrint, onDelete, onSendToDevice, onFileInfo)
             }
         }
     }
@@ -1895,7 +2086,8 @@ private fun DocumentMenuBox(
     onReminder: () -> Unit,
     onPrint: () -> Unit,
     onDelete: () -> Unit,
-    onSendToDevice: (() -> Unit)? = null
+    onSendToDevice: (() -> Unit)? = null,
+    onFileInfo: (() -> Unit)? = null
 ) {
     val s = LocalAppStrings.current
     Box {
@@ -1903,6 +2095,9 @@ private fun DocumentMenuBox(
             ThemedIcon(Icons.Default.MoreVert, contentDescription = "More")
         }
         SlateDropdownMenu(expanded = expanded, onDismissRequest = { onToggle(false) }) {
+            if (onFileInfo != null) {
+                DropdownMenuItem(text = { Text(s.fileInfoMenu) }, onClick = { onToggle(false); onFileInfo() })
+            }
             DropdownMenuItem(text = { Text(s.rename) }, onClick = { onToggle(false); onRename() })
             DropdownMenuItem(text = { Text(s.duplicate) }, onClick = { onToggle(false); onDuplicate() })
             DropdownMenuItem(text = { Text(s.move) }, onClick = { onToggle(false); onMove() })

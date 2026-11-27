@@ -484,6 +484,49 @@ interface AppStrings {
     val themeEraserSubToolsLabel: String
     val themeActiveStylesSummaryTitle: String
     val themeEditInTabBtn: String
+    // v4 Step 1: Onboarding, Synced/External, Recent Locate Missing, File Info
+    val onboardingWelcomeSetup: String
+    val onboardingTwoStepsBadge: String
+    val onboardingStep1Title: String
+    val onboardingRequiredBadge: String
+    val onboardingGrantedBadge: String
+    val onboardingStep1Desc: String
+    val onboardingStep2Title: String
+    val onboardingTwoWaySyncBadge: String
+    val onboardingStep2Desc: String
+    val onboardingSyncRootLabel: String
+    val onboardingSyncRootEmpty: String
+    val onboardingFallbackTitle: String
+    val onboardingIfDeniedBadge: String
+    val onboardingFallbackDesc: String
+    val onboardingContinueBtn: String
+    val onboardingSkipLimitedBtn: String
+    val filterAll: String
+    val filterSynced: String
+    val filterExternal: String
+    val badgeSynced: String
+    val badgeExternal: String
+    val badgeVector: String
+    val badgeAutoSaved: String
+    val recentLast20Title: String
+    val missingFileTag: String
+    val locateFileBtn: String
+    val smartRelinkTitle: String
+    val smartRelinkDesc: String
+    val relinkSuccessMsg: String
+    val relinkFailedMsg: String
+    val fileInfoMenu: String
+    val fileInfoTypeLabel: String
+    val fileInfoSizePagesLabel: String
+    val fileInfoLastEditedLabel: String
+    val fileInfoSyncEngineLabel: String
+    val fileInfoVirtualSourceNote: String
+    val fileInfoOpenLocation: String
+    val fileInfoCopyPath: String
+    val fileInfoPathCopied: String
+    val fileInfoLocationUnavailable: String
+    val alwaysReplaceOriginalLabel: String
+    val alwaysReplaceOriginalDesc: String
 }
 
 object BanglaStrings : AppStrings {
@@ -950,6 +993,48 @@ object BanglaStrings : AppStrings {
     override val themeEraserSubToolsLabel = "ইরেজার মোড"
     override val themeActiveStylesSummaryTitle = "সক্রিয় স্টাইল সারসংক্ষেপ (Icons ও Look ট্যাব থেকে)"
     override val themeEditInTabBtn = "পরিবর্তন"
+    override val onboardingWelcomeSetup = "Welcome Setup"
+    override val onboardingTwoStepsBadge = "২টি ধাপ"
+    override val onboardingStep1Title = "Step 1: All Files Access (অটো-সেভ)"
+    override val onboardingRequiredBadge = "প্রয়োজনীয়"
+    override val onboardingGrantedBadge = "অনুমতি আছে"
+    override val onboardingStep1Desc = "অ্যাপ নিজেই পারমিশন নিচ্ছে যাতে Phone Manager থেকে Open With করা যেকোনো ফাইল এডিট করলে সরাসরি মূল লোকেশনেই অটো-সেভ হয়। Phone Manager-এর পারমিশন লাগবে না।"
+    override val onboardingStep2Title = "Step 2: Sync Folder নির্বাচন"
+    override val onboardingTwoWaySyncBadge = "Two-Way Sync"
+    override val onboardingStep2Desc = "যে ফোল্ডারটি অ্যাপের File Manager ও Phone Manager-এর সাথে রিয়েল-টাইম সিঙ্ক থাকবে তা বেছে নিন।"
+    override val onboardingSyncRootLabel = "Sync Root"
+    override val onboardingSyncRootEmpty = "কোনো Sync Folder এখনো নির্বাচন করা হয়নি"
+    override val onboardingFallbackTitle = "Fallback: Limited Mode"
+    override val onboardingIfDeniedBadge = "না দিলে"
+    override val onboardingFallbackDesc = "পারমিশন না দিলে শুধু Sync Folder-এ অটো-সেভ হবে; বাইরের ফাইলে Save As / Choose Location দেখাবে।"
+    override val onboardingContinueBtn = "সেটআপ সম্পন্ন করুন"
+    override val onboardingSkipLimitedBtn = "Limited Mode-এ চালিয়ে যান"
+    override val filterAll = "All"
+    override val filterSynced = "Synced"
+    override val filterExternal = "External"
+    override val badgeSynced = "Synced"
+    override val badgeExternal = "External"
+    override val badgeVector = "Vector"
+    override val badgeAutoSaved = "Auto-Saved"
+    override val recentLast20Title = "সাম্প্রতিক ফাইল (সর্বশেষ ২০)"
+    override val missingFileTag = "ফাইল পাওয়া যায়নি"
+    override val locateFileBtn = "Locate File"
+    override val smartRelinkTitle = "Smart Re-Link"
+    override val smartRelinkDesc = "\"Locate File\" চাপলে নতুন লোকেশন দেখিয়ে দিলে পুরোনো ফেভারিট ও রিসেন্ট হিস্ট্রি অক্ষত থাকে।"
+    override val relinkSuccessMsg = "ফাইল সফলভাবে রি-লিংক হয়েছে (ইতিহাস অক্ষত)"
+    override val relinkFailedMsg = "নির্বাচিত ফাইলটি রি-লিংক করা যায়নি"
+    override val fileInfoMenu = "File Info"
+    override val fileInfoTypeLabel = "Type"
+    override val fileInfoSizePagesLabel = "Size / Pages"
+    override val fileInfoLastEditedLabel = "Last Edited"
+    override val fileInfoSyncEngineLabel = "Sync Engine"
+    override val fileInfoVirtualSourceNote = "ভার্চুয়াল/ক্লাউড সোর্স হলে দেখাবে: \"Unknown (Opened from Downloads)\""
+    override val fileInfoOpenLocation = "Open Location"
+    override val fileInfoCopyPath = "Copy Path"
+    override val fileInfoPathCopied = "ফাইলের পথ ক্লিপবোর্ডে কপি হয়েছে"
+    override val fileInfoLocationUnavailable = "ভার্চুয়াল উৎসের ফোল্ডার সরাসরি খোলা যায় না"
+    override val alwaysReplaceOriginalLabel = "সবসময় Original রিপ্লেস (Open With)"
+    override val alwaysReplaceOriginalDesc = "ডায়ালগ ছাড়াই মূল লোকেশনে অটো-সেভ"
 }
 
 object EnglishStrings : AppStrings {
@@ -1416,6 +1501,48 @@ object EnglishStrings : AppStrings {
     override val themeEraserSubToolsLabel = "Eraser Modes"
     override val themeActiveStylesSummaryTitle = "Active Styles Summary (From Icons & Look Tabs)"
     override val themeEditInTabBtn = "Edit"
+    override val onboardingWelcomeSetup = "Welcome Setup"
+    override val onboardingTwoStepsBadge = "2 Steps"
+    override val onboardingStep1Title = "Step 1: All Files Access (Auto-Save)"
+    override val onboardingRequiredBadge = "Required"
+    override val onboardingGrantedBadge = "Granted"
+    override val onboardingStep1Desc = "The app requests direct permission so any file opened via Open With from Phone Manager auto-saves straight back to its original path without needing extra Phone Manager grants."
+    override val onboardingStep2Title = "Step 2: Choose Sync Folder"
+    override val onboardingTwoWaySyncBadge = "Two-Way Sync"
+    override val onboardingStep2Desc = "Select the folder that stays in real-time two-way sync between the app's File Manager and your Phone Manager."
+    override val onboardingSyncRootLabel = "Sync Root"
+    override val onboardingSyncRootEmpty = "No Sync Folder selected yet"
+    override val onboardingFallbackTitle = "Fallback: Limited Mode"
+    override val onboardingIfDeniedBadge = "If Denied"
+    override val onboardingFallbackDesc = "If denied, only the Sync Folder auto-saves; external files will prompt Save As / Choose Location."
+    override val onboardingContinueBtn = "Continue"
+    override val onboardingSkipLimitedBtn = "Continue in Limited Mode"
+    override val filterAll = "All"
+    override val filterSynced = "Synced"
+    override val filterExternal = "External"
+    override val badgeSynced = "Synced"
+    override val badgeExternal = "External"
+    override val badgeVector = "Vector"
+    override val badgeAutoSaved = "Auto-Saved"
+    override val recentLast20Title = "Recent Files (Last 20)"
+    override val missingFileTag = "Missing File"
+    override val locateFileBtn = "Locate File"
+    override val smartRelinkTitle = "Smart Re-Link"
+    override val smartRelinkDesc = "Tap \"Locate File\" to point to the moved or renamed file while keeping favorites, notes, and recent history intact."
+    override val relinkSuccessMsg = "File re-linked successfully (history preserved)"
+    override val relinkFailedMsg = "Could not re-link selected file"
+    override val fileInfoMenu = "File Info"
+    override val fileInfoTypeLabel = "Type"
+    override val fileInfoSizePagesLabel = "Size / Pages"
+    override val fileInfoLastEditedLabel = "Last Edited"
+    override val fileInfoSyncEngineLabel = "Sync Engine"
+    override val fileInfoVirtualSourceNote = "Virtual/cloud sources display: \"Unknown (Opened from Downloads)\""
+    override val fileInfoOpenLocation = "Open Location"
+    override val fileInfoCopyPath = "Copy Path"
+    override val fileInfoPathCopied = "Path copied to clipboard"
+    override val fileInfoLocationUnavailable = "Folder location is unavailable for virtual streams"
+    override val alwaysReplaceOriginalLabel = "Always replace original on Open With"
+    override val alwaysReplaceOriginalDesc = "Auto-save directly to original path without dialog"
 }
 
 fun toBanglaDigits(number: Int): String = toBanglaDigits(number.toString())

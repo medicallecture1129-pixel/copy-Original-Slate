@@ -1,0 +1,1901 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ideal Note-Taking &amp; File Management Spec v4 (HTML + CSS)</title>
+  <style>
+    :root {
+      /* Exact Dark Emerald / Midnight Navy Palette Matching Current App Screenshots */
+      --bg-canvas: #050b14;
+      --bg-app-top: #072824;
+      --bg-app-mid: #0a1422;
+      --bg-app-bot: #0c1322;
+      --surface-card: rgba(18, 31, 46, 0.80);
+      --surface-modal: #0f1b29;
+      --border-teal: rgba(45, 212, 191, 0.20);
+      --border-teal-strong: rgba(16, 185, 129, 0.58);
+      --border-subtle: rgba(148, 163, 184, 0.16);
+
+      /* Accent & Semantic Colors */
+      --emerald: #10b981;
+      --emerald-bright: #22c55e;
+      --emerald-soft: rgba(16, 185, 129, 0.16);
+      --chip-active-bg: #221f45;
+      --chip-active-border: rgba(167, 139, 250, 0.45);
+      --folder-blue: #4678f5;
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.15);
+      --purple: #a78bfa;
+      --purple-soft: rgba(167, 139, 250, 0.16);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.16);
+
+      /* Fonts */
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --font-sans: 'Segoe UI', 'Noto Sans Bengali', Roboto, system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at 12% 6%, rgba(16, 185, 129, 0.17), transparent 36%),
+        radial-gradient(circle at 88% 18%, rgba(56, 189, 248, 0.11), transparent 35%),
+        var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.55;
+      padding: 24px 16px 64px;
+    }
+
+    .page-wrap {
+      max-width: 1420px;
+      margin: 0 auto;
+    }
+
+    /* Hero Header */
+    .hero-banner {
+      background: linear-gradient(135deg, rgba(8, 43, 39, 0.94), rgba(13, 23, 38, 0.97));
+      border: 1px solid var(--border-teal-strong);
+      border-radius: 22px;
+      padding: 24px 28px;
+      margin-bottom: 22px;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.48);
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--emerald-soft);
+      border: 1px solid var(--border-teal-strong);
+      color: #6ee7b7;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 999px;
+      letter-spacing: 0.3px;
+    }
+
+    .hero-banner h1 {
+      font-size: 24px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-top: 10px;
+    }
+
+    .hero-banner p {
+      color: #cbd5e1;
+      font-size: 14px;
+      max-width: 1020px;
+      margin-top: 6px;
+    }
+
+    .pill-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .summary-chip {
+      font-size: 12px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(15, 27, 41, 0.85);
+      border: 1px solid var(--border-teal);
+      color: #a7f3d0;
+      font-weight: 600;
+    }
+
+    .override-callout {
+      margin-top: 14px;
+      background: rgba(16, 185, 129, 0.10);
+      border-left: 4px solid var(--emerald);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 13.5px;
+      color: #e2e8f0;
+    }
+
+    .override-callout strong {
+      color: #6ee7b7;
+    }
+
+    /* Pure CSS Tabs */
+    .tab-input {
+      display: none;
+    }
+
+    .tab-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 24px;
+      padding: 10px;
+      background: rgba(15, 27, 41, 0.88);
+      border: 1px solid var(--border-teal);
+      border-radius: 16px;
+    }
+
+    .tab-label {
+      cursor: pointer;
+      padding: 9px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+      transition: all 0.18s ease;
+      user-select: none;
+    }
+
+    .tab-label:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    #tab-all:checked ~ .tab-bar label[for="tab-all"],
+    #tab-core:checked ~ .tab-bar label[for="tab-core"],
+    #tab-dialogs:checked ~ .tab-bar label[for="tab-dialogs"],
+    #tab-security:checked ~ .tab-bar label[for="tab-security"],
+    #tab-spec:checked ~ .tab-bar label[for="tab-spec"] {
+      background: var(--chip-active-bg);
+      color: #e9d5ff;
+      border-color: var(--chip-active-border);
+      box-shadow: 0 4px 14px rgba(124, 58, 237, 0.20);
+    }
+
+    #tab-core:checked ~ .content-root .group-dialogs,
+    #tab-core:checked ~ .content-root .group-security,
+    #tab-core:checked ~ .content-root .group-spec {
+      display: none;
+    }
+
+    #tab-dialogs:checked ~ .content-root .group-core,
+    #tab-dialogs:checked ~ .content-root .group-security,
+    #tab-dialogs:checked ~ .content-root .group-spec {
+      display: none;
+    }
+
+    #tab-security:checked ~ .content-root .group-core,
+    #tab-security:checked ~ .content-root .group-dialogs,
+    #tab-security:checked ~ .content-root .group-spec {
+      display: none;
+    }
+
+    #tab-spec:checked ~ .content-root .group-core,
+    #tab-spec:checked ~ .content-root .group-dialogs,
+    #tab-spec:checked ~ .content-root .group-security {
+      display: none;
+    }
+
+    /* Section Headings */
+    .section-heading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 28px 0 14px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-teal);
+    }
+
+    .section-heading span.num {
+      display: inline-grid;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: var(--emerald-soft);
+      border: 1px solid var(--border-teal-strong);
+      color: #6ee7b7;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .section-heading h2 {
+      font-size: 18px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    /* Phone Grid */
+    .phones-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+      gap: 24px;
+      align-items: start;
+    }
+
+    .phone-wrapper {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .phone-caption {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 6px;
+    }
+
+    .phone-caption h3 {
+      font-size: 14px;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+
+    .phone-caption .tag {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--emerald-soft);
+      color: #6ee7b7;
+      border: 1px solid var(--border-teal);
+    }
+
+    .phone-caption .tag.new-v4 {
+      background: var(--cyan-soft);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+    }
+
+    /* Android Phone Frame */
+    .phone-frame {
+      position: relative;
+      width: 100%;
+      max-width: 375px;
+      min-height: 700px;
+      margin: 0 auto;
+      background:
+        radial-gradient(circle at 22% 6%, rgba(16, 185, 129, 0.22), transparent 42%),
+        linear-gradient(180deg, var(--bg-app-top) 0%, var(--bg-app-mid) 36%, var(--bg-app-bot) 100%);
+      border: 2px solid rgba(51, 65, 85, 0.78);
+      border-radius: 30px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.58);
+    }
+
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 18px 4px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+
+    .status-icons {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+    }
+
+    .app-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 16px 12px;
+    }
+
+    .app-title {
+      font-size: 19px;
+      font-weight: 600;
+      color: #f8fafc;
+      letter-spacing: -0.2px;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #cbd5e1;
+      font-size: 14px;
+    }
+
+    .icon-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      color: #cbd5e1;
+    }
+
+    .trash-count {
+      position: absolute;
+      top: -4px;
+      right: -5px;
+      background: var(--danger);
+      color: #fff;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 4px;
+      border-radius: 999px;
+    }
+
+    .phone-body {
+      flex: 1;
+      padding: 0 14px 86px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    /* Filter Chips */
+    .chips-row {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+
+    .chip {
+      white-space: nowrap;
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #94a3b8;
+      background: rgba(15, 23, 42, 0.35);
+    }
+
+    .chip.active {
+      background: var(--chip-active-bg);
+      border-color: var(--chip-active-border);
+      color: #f1f5f9;
+      font-weight: 600;
+    }
+
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: #94a3b8;
+      background: rgba(15, 27, 41, 0.65);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 6px 10px;
+    }
+
+    .breadcrumb .bc-current {
+      color: #6ee7b7;
+      font-weight: 600;
+    }
+
+    .app-sec-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--emerald);
+      margin-top: 2px;
+    }
+
+    .app-sec-label::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: rgba(16, 185, 129, 0.25);
+    }
+
+    /* Folder Cards */
+    .folders-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .folder-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface-card);
+      border: 1px solid var(--border-teal);
+      border-radius: 15px;
+      padding: 10px 10px 10px 12px;
+      margin-top: 4px;
+    }
+
+    .folder-card::before {
+      content: "";
+      position: absolute;
+      top: -5px;
+      left: 10px;
+      width: 44px;
+      height: 5px;
+      background: var(--folder-blue);
+      border-radius: 6px 6px 0 0;
+      opacity: 0.9;
+    }
+
+    .folder-card.locked-folder::before {
+      background: var(--purple);
+    }
+
+    .folder-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .folder-icon-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--folder-blue);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    .folder-icon-badge.locked {
+      background: linear-gradient(135deg, #7c3aed, #a78bfa);
+    }
+
+    .folder-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #f1f5f9;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .folder-sub {
+      font-size: 10px;
+      color: var(--text-secondary);
+    }
+
+    /* Document Grid */
+    .docs-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .doc-grid-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-teal);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .doc-thumb {
+      position: relative;
+      height: 108px;
+      background: linear-gradient(155deg, #06221b, #0c1b29);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .doc-thumb.math {
+      background: linear-gradient(155deg, #0b162a, #171e36);
+    }
+
+    .doc-thumb-tag {
+      background: #eab308;
+      color: #111827;
+      font-size: 8.5px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 3px;
+      margin-bottom: 5px;
+    }
+
+    .doc-thumb-title {
+      font-size: 10px;
+      font-weight: 700;
+      color: #86efac;
+    }
+
+    .star-pill {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+
+    .doc-grid-info {
+      padding: 9px 10px 10px;
+    }
+
+    .doc-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 4px;
+    }
+
+    .doc-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .doc-meta {
+      font-size: 10px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 6px;
+    }
+
+    .mini-badge {
+      font-size: 9.5px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 6px;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: rgba(30, 41, 59, 0.65);
+      color: #cbd5e1;
+    }
+
+    .mini-badge.synced {
+      background: var(--emerald-soft);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+
+    .mini-badge.external {
+      background: var(--amber-soft);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+    }
+
+    .mini-badge.missing {
+      background: var(--danger-soft);
+      border-color: rgba(239, 68, 68, 0.50);
+      color: #fca5a5;
+    }
+
+    .mini-badge.locked {
+      background: var(--purple-soft);
+      border-color: rgba(167, 139, 250, 0.50);
+      color: #ddd6fe;
+    }
+
+    .mini-badge.info {
+      background: var(--cyan-soft);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+    }
+
+    /* Recent List */
+    .recent-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .recent-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface-card);
+      border: 1px solid var(--border-teal);
+      border-radius: 16px;
+      padding: 10px 12px;
+    }
+
+    .recent-thumb {
+      width: 40px;
+      height: 52px;
+      border-radius: 8px;
+      background: linear-gradient(155deg, #062b22, #101f33);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: grid;
+      place-items: center;
+      font-size: 9px;
+      font-weight: 700;
+      color: #86efac;
+      flex-shrink: 0;
+    }
+
+    .recent-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .recent-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #cbd5e1;
+      font-size: 14px;
+    }
+
+    /* Glass Cards */
+    .glass-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-teal);
+      border-radius: 16px;
+      padding: 12px 13px;
+    }
+
+    .glass-card.highlight {
+      border-color: var(--border-teal-strong);
+      background: linear-gradient(155deg, rgba(16, 185, 129, 0.14), rgba(18, 31, 46, 0.85));
+    }
+
+    .glass-card.warn {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: linear-gradient(155deg, rgba(245, 158, 11, 0.11), rgba(18, 31, 46, 0.85));
+    }
+
+    .glass-card.danger {
+      border-color: rgba(239, 68, 68, 0.48);
+      background: linear-gradient(155deg, rgba(239, 68, 68, 0.12), rgba(18, 31, 46, 0.88));
+    }
+
+    .card-header-flex {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+
+    .card-title-sm {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .card-desc-xs {
+      font-size: 11px;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+
+    .btn-primary-app {
+      width: 100%;
+      margin-top: 9px;
+      padding: 9px 12px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #031912;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .btn-outline-app {
+      width: 100%;
+      margin-top: 8px;
+      padding: 8px 12px;
+      border-radius: 11px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--border-teal-strong);
+      color: #6ee7b7;
+      font-size: 11.5px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    /* Editor Tabs & Canvas Mockup (NEW v4) */
+    .editor-tabs-bar {
+      display: flex;
+      gap: 6px;
+      padding: 0 12px 8px;
+      overflow-x: auto;
+    }
+
+    .ed-tab {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 11px;
+      background: rgba(15, 27, 41, 0.72);
+      border: 1px solid var(--border-subtle);
+      color: #94a3b8;
+      white-space: nowrap;
+    }
+
+    .ed-tab.active {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: var(--emerald);
+      color: #f8fafc;
+      font-weight: 600;
+    }
+
+    .unsaved-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--amber);
+    }
+
+    .autosave-pill {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #a7f3d0;
+    }
+
+    .pdf-canvas-box {
+      background: #f8fafc;
+      color: #0f172a;
+      border-radius: 12px;
+      padding: 14px;
+      min-height: 225px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 2px solid var(--border-teal);
+    }
+
+    .stroke-demo {
+      border-bottom: 2px dashed #2563eb;
+      padding-bottom: 6px;
+      color: #1d4ed8;
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    .editor-toolbar {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      background: rgba(15, 27, 41, 0.94);
+      border: 1px solid var(--border-teal);
+      border-radius: 14px;
+      padding: 8px;
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+
+    /* FAB & Bottom Nav */
+    .fab-btn {
+      position: absolute;
+      right: 16px;
+      bottom: 78px;
+      width: 46px;
+      height: 46px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #10b981, #15803d);
+      color: #052e16;
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+      font-weight: 800;
+      box-shadow: 0 8px 20px rgba(16, 185, 129, 0.35);
+      border: 1px solid rgba(110, 231, 183, 0.45);
+    }
+
+    .bottom-nav {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: rgba(11, 19, 32, 0.94);
+      border: 1px solid var(--border-teal);
+      border-radius: 22px;
+      padding: 6px;
+    }
+
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 5px 4px;
+      border-radius: 16px;
+      font-size: 10px;
+      color: #94a3b8;
+    }
+
+    .nav-item.active {
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+      font-weight: 600;
+    }
+
+    /* Modals & Dialogs */
+    .modal-backdrop {
+      flex: 1;
+      background: rgba(4, 9, 17, 0.72);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 13px;
+      gap: 10px;
+    }
+
+    .dialog-box {
+      background: var(--surface-modal);
+      border: 1px solid rgba(45, 212, 191, 0.28);
+      border-radius: 20px;
+      padding: 14px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+    }
+
+    .dialog-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .dialog-head h4 {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .option-btn {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 11px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(15, 23, 42, 0.55);
+      color: #e2e8f0;
+      font-size: 11.5px;
+      font-weight: 500;
+      margin-bottom: 7px;
+    }
+
+    .option-btn.recommended {
+      border-color: var(--emerald);
+      background: rgba(16, 185, 129, 0.10);
+      color: #34d399;
+      font-weight: 600;
+    }
+
+    .option-sub {
+      display: block;
+      font-size: 10px;
+      color: #94a3b8;
+      font-weight: 400;
+      margin-top: 2px;
+    }
+
+    .mapper-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 6px 0 8px;
+      font-size: 11px;
+    }
+
+    .mapper-table th,
+    .mapper-table td {
+      text-align: left;
+      padding: 6px 5px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    .mapper-table th {
+      color: #6ee7b7;
+      font-size: 10px;
+      text-transform: uppercase;
+    }
+
+    .dest-pill {
+      display: inline-block;
+      padding: 3px 7px;
+      border-radius: 7px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--border-teal);
+      color: #cbd5e1;
+      font-size: 10px;
+    }
+
+    .bulk-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .bulk-chip {
+      font-size: 10px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+      font-weight: 600;
+    }
+
+    .bottom-sheet {
+      margin-top: auto;
+      background: var(--surface-modal);
+      border-top: 1px solid var(--border-teal-strong);
+      border-radius: 20px;
+      padding: 11px 14px 14px;
+    }
+
+    .sheet-handle {
+      width: 36px;
+      height: 4px;
+      border-radius: 999px;
+      background: #475569;
+      margin: 0 auto 10px;
+    }
+
+    .info-kv {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.10);
+      font-size: 11px;
+    }
+
+    .info-kv span:first-child {
+      color: var(--text-secondary);
+    }
+
+    .info-kv span:last-child {
+      color: #f1f5f9;
+      font-weight: 600;
+      text-align: right;
+    }
+
+    .path-box {
+      margin: 7px 0;
+      padding: 7px 9px;
+      border-radius: 10px;
+      background: rgba(6, 13, 22, 0.78);
+      border: 1px solid var(--border-teal);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: #6ee7b7;
+      word-break: break-all;
+    }
+
+    .fab-menu-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 2px;
+      font-size: 11.5px;
+      color: #f1f5f9;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+    }
+
+    .setting-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .setting-row:last-child {
+      border-bottom: none;
+    }
+
+    .toggle-pill {
+      width: 34px;
+      height: 19px;
+      border-radius: 999px;
+      background: var(--emerald);
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .toggle-pill::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #ffffff;
+    }
+
+    /* Engineering Spec & Prompt */
+    .spec-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 18px;
+      margin-top: 12px;
+    }
+
+    .spec-card {
+      background: rgba(14, 24, 38, 0.92);
+      border: 1px solid var(--border-teal);
+      border-radius: 16px;
+      padding: 18px 20px;
+    }
+
+    .spec-card h3 {
+      font-size: 15px;
+      color: #6ee7b7;
+      margin-bottom: 10px;
+    }
+
+    .spec-card ul {
+      padding-left: 18px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+
+    .spec-card li {
+      margin-bottom: 7px;
+    }
+
+    .spec-card code {
+      background: rgba(16, 185, 129, 0.12);
+      color: #a7f3d0;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+
+    .prompt-box {
+      margin-top: 22px;
+      background: #07101c;
+      border: 1px solid var(--border-teal-strong);
+      border-radius: 16px;
+      padding: 20px;
+    }
+
+    .prompt-box h3 {
+      font-size: 16px;
+      color: #34d399;
+      margin-bottom: 10px;
+    }
+
+    .prompt-pre {
+      white-space: pre-wrap;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.65;
+      color: #e2e8f0;
+      background: rgba(15, 27, 41, 0.68);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="page-wrap">
+    <!-- HEADER -->
+    <header class="hero-banner">
+      <span class="hero-badge">IDEAL NOTE-TAKING &amp; FILE MANAGEMENT SPEC — v4 FINAL (COMPLETE)</span>
+      <h1>Android Note-Taking / PDF Editor — Complete Ideal File Management Architecture</h1>
+      <p>
+        এই ডকুমেন্টে আপনার বর্তমান ডার্ক-টিল UI, ১৮ পাতার স্পেক (Part 1, 2, 3), আপনার নিজস্ব All Files Access ওভাররাইড এবং আদর্শ নোট-টেকিং অ্যাপের জন্য প্রয়োজনীয় ৭টি নতুন টেকনিক্যাল আপগ্রেড একসাথে সমন্বয় করা হয়েছে।
+      </p>
+      <div class="pill-summary">
+        <span class="summary-chip">✓ Direct All Files Access Auto-Save</span>
+        <span class="summary-chip">✓ Incremental Auto-Save (100+ MB Ready)</span>
+        <span class="summary-chip">✓ Editable Vector PDF Annotations</span>
+        <span class="summary-chip">✓ Format-Aware DOCX/PPTX/Image Save</span>
+        <span class="summary-chip">✓ UUID Safe .AppTrash Recycle Bin</span>
+        <span class="summary-chip">✓ Locate Missing File &amp; Conflict Dialog</span>
+        <span class="summary-chip">✓ Tink AES-256-GCM Lock + Zip Backup</span>
+      </div>
+      <div class="override-callout">
+        <strong>সর্বোচ্চ অগ্রাধিকার নিয়ম (User Override + Ideal Architecture):</strong>
+        অ্যাপ ইনস্টল ও প্রথমবার ওপেন করলেই অ্যাপ <strong>নিজেই</strong> ইউজারের কাছে <code>MANAGE_EXTERNAL_STORAGE</code> এবং Sync Folder চাইবে। <code>Open With</code> ফাইলের জন্য Phone Manager-এর পারমিশনের ওপর নির্ভর করবে না। বড় PDF (যেমন ১১৭ MB / ৭১০ পাতা) বারবার পুরো রি-রাইট না করে <strong>Debounced Incremental Auto-Save</strong> ও <strong>Editable Vector Annotations</strong> হিসেবে সরাসরি মূল ফাইলে সেভ হবে।
+      </div>
+    </header>
+
+    <!-- PURE CSS TABS -->
+    <input class="tab-input" type="radio" name="view-tab" id="tab-all" checked />
+    <input class="tab-input" type="radio" name="view-tab" id="tab-core" />
+    <input class="tab-input" type="radio" name="view-tab" id="tab-dialogs" />
+    <input class="tab-input" type="radio" name="view-tab" id="tab-security" />
+    <input class="tab-input" type="radio" name="view-tab" id="tab-spec" />
+
+    <nav class="tab-bar" aria-label="Section Filter">
+      <label class="tab-label" for="tab-all">সবকিছু একসাথে (All v4)</label>
+      <label class="tab-label" for="tab-core">মূল স্ক্রিন ও এডিটর অটো-সেভ</label>
+      <label class="tab-label" for="tab-dialogs">Save Options, Format Rules, Conflict ও Info</label>
+      <label class="tab-label" for="tab-security">Recycle Bin, Secure Lock, Backup ও Settings</label>
+      <label class="tab-label" for="tab-spec">AI Studio Complete Spec &amp; Master Prompt</label>
+    </nav>
+
+    <main class="content-root">
+      <!-- GROUP 1: CORE SCREENS & EDITOR AUTO-SAVE -->
+      <section class="group-core">
+        <div class="section-heading">
+          <span class="num">1</span>
+          <h2>মূল স্ক্রিনসমূহ — Onboarding, Home, Recent (Locate সহ) ও Editor Auto-Save</h2>
+        </div>
+
+        <div class="phones-grid">
+          <!-- PHONE 1: ONBOARDING -->
+          <div class="phone-wrapper">
+            <div class="phone-caption">
+              <h3>1. First-Launch Onboarding</h3>
+              <span class="tag">User Permission Rule</span>
+            </div>
+            <div class="phone-frame">
+              <div class="status-bar">
+                <span>7:49 ✓</span>
+                <div class="status-icons"><span>Wi-Fi</span><span>5G</span><span>56%</span></div>
+              </div>
+              <div class="app-topbar">
+                <span class="app-title">Welcome Setup</span>
+                <span class="mini-badge synced">2 Steps</span>
+              </div>
+              <div class="phone-body">
+                <div class="glass-card highlight">
+                  <div class="card-header-flex">
+                    <span class="card-title-sm">Step 1: All Files Access (অটো-সেভ)</span>
+                    <span class="mini-badge synced">Required</span>
+                  </div>
+                  <p class="card-desc-xs">
+                    অ্যাপ নিজেই পারমিশন নিচ্ছে যাতে Phone Manager থেকে <strong>Open With</strong> করা যেকোনো ফাইল এডিট করলে সরাসরি মূল লোকেশনেই অটো-সেভ হয়। Phone Manager-এর পারমিশন লাগবে না।
+                  </p>
+                  <div class="btn-primary-app">Grant All Files Access</div>
+                </div>
+
+                <div class="glass-card">
+                  <div class="card-header-flex">
+                    <span class="card-title-sm">Step 2: Sync Folder নির্বাচন</span>
+                    <span class="mini-badge">Two-Way Sync</span>
+                  </div>
+                  <p class="card-desc-xs">
+                    যে ফোল্ডারটি অ্যাপের File Manager ও Phone Manager-এর সাথে রিয়েল-টাইম সিঙ্ক থাকবে তা বেছে নিন।
+                  </p>
+                  <div class="path-box">Sync Root: Internal Storage / 1</div>
+                  <div class="btn-outline-app">Choose Sync Folder</div>
+                </div>
+
+                <div class="glass-card warn">
+                  <div class="card-header-flex">
+                    <span class="card-title-sm">Fallback: Limited Mode</span>
+                    <span class="mini-badge external">If Denied</span>
+                  </div>
+                  <p class="card-desc-xs">
+                    পারমিশন না দিলে শুধু Sync Folder-এ অটো-সেভ হবে; বাইরের ফাইলে Save As / Choose Location দেখাবে।
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PHONE 2: HOME (FILES) -->
+          <div class="phone-wrapper">
+            <div class="phone-caption">
+              <h3>2. Home (Files) — Synced &amp; External</h3>
+              <span class="tag">Breadcrumb + Chips</span>
+            </div>
+            <div class="phone-frame">
+              <div class="status-bar">
+                <span>7:49 ✓</span>
+                <div class="status-icons"><span>Wi-Fi</span><span>5G</span><span>54%</span></div>
+              </div>
+              <div class="app-topbar">
+                <span class="app-title">Files</span>
+                <div class="topbar-actions">
+                  <span class="icon-btn">↻</span>
+                  <span class="icon-btn">⌕</span>
+                  <span class="icon-btn">◐</span>
+                  <span class="icon-btn">☷</span>
+                  <span class="icon-btn">☰</span>
+                  <span class="icon-btn">🗑<span class="trash-count">2</span></span>
+                </div>
+              </div>
+              <div class="phone-body">
+                <div class="chips-row">
+                  <span class="chip active">All</span>
+                  <span class="chip">Synced</span>
+                  <span class="chip">External</span>
+                  <span class="chip">Opened This Week</span>
+                  <span class="chip">Favorites</span>
+                  <span class="chip">Large Files</span>
+                </div>
+
+                <div class="breadcrumb">
+                  <span>📁 1</span><span>›</span><span class="bc-current">Chemistry</span>
+                </div>
+
+                <div class="app-sec-label">Folders (2)</div>
+                <div class="folders-row">
+                  <div class="folder-card">
+                    <div class="folder-left">
+                      <div class="folder-icon-badge">📁</div>
+                      <div>
+                        <div class="folder-name">1st</div>
+                        <div class="folder-sub">Synced</div>
+                      </div>
+                    </div>
+                    <span>⋮</span>
+                  </div>
+                  <div class="folder-card locked-folder">
+                    <div class="folder-left">
+                      <div class="folder-icon-badge locked">🔒</div>
+                      <div>
+                        <div class="folder-name">Vault</div>
+                        <div class="folder-sub">AES-256</div>
+                      </div>
+                    </div>
+                    <span>⋮</span>
+                  </div>
+                </div>
+
+                <div class="app-sec-label">Documents (2)</div>
+                <div class="docs-grid">
+                  <div class="doc-grid-card">
+                    <div class="doc-thumb">
+                      <span class="star-pill">☆</span>
+                      <span class="doc-thumb-tag">SYNCED</span>
+                      <span class="doc-thumb-title">Organic Chemistry</span>
+                    </div>
+                    <div class="doc-grid-info">
+                      <div class="doc-title-row">
+                        <span class="doc-title">Organic.pdf</span>
+                        <span>⋮</span>
+                      </div>
+                      <div class="doc-meta">174 p • 41.7 MB</div>
+                      <div class="badge-row">
+                        <span class="mini-badge synced">Synced</span>
+                        <span class="mini-badge info">Vector</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="doc-grid-card">
+                    <div class="doc-thumb math">
+                      <span class="star-pill">★</span>
+                      <span class="doc-thumb-tag">EXTERNAL</span>
+                      <span class="doc-thumb-title">Higher Math</span>
+                    </div>
+                    <div class="doc-grid-info">
+                      <div class="doc-title-row">
+                        <span class="doc-title">Formula.pdf</span>
+                        <span>⋮</span>
+                      </div>
+                      <div class="doc-meta">Downloads/Math</div>
+                      <div class="badge-row">
+                        <span class="mini-badge">Open With</span>
+                        <span class="mini-badge external">External</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="fab-btn">+</div>
+              <div class="bottom-nav">
+                <div class="nav-item active"><span>⌂</span><span>Home</span></div>
+                <div class="nav-item"><span>◷</span><span>Recent</span></div>
+                <div class="nav-item"><span>☆</span><span>Favorites</span></div>
+                <div class="nav-item"><span>⚙</span><span>Settings</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PHONE 3: RECENT (WITH LOCATE MISSING FILE) -->
+          <div class="phone-wrapper">
+            <div class="phone-caption">
+              <h3>3. Recent (Last 20 + Locate Missing)</h3>
+              <span class="tag new-v4">v4 Locate Feature</span>
+            </div>
+            <div class="phone-frame">
+              <div class="status-bar">
+                <span>7:49 ✓</span>
+                <div class="status-icons"><span>Wi-Fi</span><span>5G</span><span>54%</span></div>
+              </div>
+              <div class="app-topbar">
+                <span class="app-title">Recent Files (Last 20)</span>
+              </div>
+              <div class="phone-body">
+                <div class="recent-list">
+                  <div class="recent-card">
+                    <div class="recent-thumb">PDF</div>
+                    <div class="recent-info">
+                      <div class="doc-title">Differentiation.pdf</div>
+                      <div class="doc-meta">710 pages • 117.0 MB • 1/Math</div>
+                      <div class="badge-row">
+                        <span class="mini-badge synced">Synced</span>
+                        <span class="mini-badge info">Auto-Saved</span>
+                      </div>
+                    </div>
+                    <div class="recent-actions"><span>★</span><span>⋮</span></div>
+                  </div>
+
+                  <div class="recent-card">
+                    <div class="recent-thumb">PDF</div>
+                    <div class="recent-info">
+                      <div class="doc-title">Organic.pdf</div>
+                      <div class="doc-meta">174 pages • Downloads/Chem</div>
+                      <div class="badge-row">
+                        <span class="mini-badge">Open With</span>
+                        <span class="mini-badge external">External</span>
+                      </div>
+                    </div>
+                    <div class="recent-actions"><span>☆</span><span>⋮</span></div>
+                  </div>
+
+                  <div class="recent-card" style="border-color: rgba(239, 68, 68, 0.45);">
+                    <div class="recent-thumb">PDF</div>
+                    <div class="recent-info">
+                      <div class="doc-title">Trigonometry_1.pdf</div>
+                      <div class="doc-meta">Moved/Renamed in Phone Manager</div>
+                      <div class="badge-row">
+                        <span class="mini-badge missing">ফাইল পাওয়া যায়নি</span>
+                        <span class="mini-badge synced">Locate File</span>
+                      </div>
+                    </div>
+                    <div class="recent-actions"><span>🗑</span><span>⋮</span></div>
+                  </div>
+                </div>
+
+                <div class="glass-card" style="margin-top:auto;">
+                  <div class="card-title-sm">Smart Re-Link</div>
+                  <p class="card-desc-xs">
+                    "Locate File" চাপলে নতুন লোকেশন দেখিয়ে দিলে পুরোনো ফেভারিট ও রিসেন্ট হিস্ট্রি অক্ষত থাকে।
+                  </p>
+                </div>
+              </div>
+              <div class="bottom-nav">
+                <div class="nav-item"><span>⌂</span><span>Home</span></div>
+                <div class="nav-item active"><span>◷</span><span>Recent</span></div>
+                <div class="nav-item"><span>☆</span><span>Favorites</span></div>
+                <div class="nav-item"><span>⚙</span><span>Settings</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PHONE 4: EDITOR MULTI-TAB & INCREMENTAL AUTO-SAVE (NEW IN v4) -->
+          <div class="phone-wrapper">
+            <div class="phone-caption">
+              <h3>4. Editor: Multi-Tab &amp; Incremental Auto-Save</h3>
+              <span class="tag new-v4">NEW in v4</span>
+            </div>
+            <div class="phone-frame">
+              <div class="status-bar">
+                <span>7:50 ✓</span>
+                <div class="status-icons"><span>Wi-Fi</span><span>5G</span><span>54%</span></div>
+              </div>
+              <div class="app-topbar" style="padding-bottom:6px;">
+                <span class="app-title" style="font-size:16px;">← Editor</span>
+                <div class="topbar-actions" style="font-size:12px;">
+                  <span>🔍 Text</span>
+                  <span>🔖</span>
+                  <span>Export Flat</span>
+                  <span>⋮</span>
+                </div>
+              </div>
+
+              <div class="editor-tabs-bar">
+                <div class="ed-tab active"><span class="unsaved-dot"></span><span>Differentiation.pdf</span></div>
+                <div class="ed-tab"><span>Organic.pdf</span></div>
+                <div class="ed-tab"><span>Note_1.pdf</span></div>
+              </div>
+
+              <div class="phone-body">
+                <div class="autosave-pill">
+                  <span>✓ Incremental Auto-Saved (14 ms)</span>
+                  <span>Page 112 / 710</span>
+                </div>
+
+                <div class="pdf-canvas-box">
+                  <div>
+                    <div style="font-size:11px; color:#64748b; margin-bottom:6px;">Chapter 9: Differentiation</div>
+                    <div class="stroke-demo">d/dx (sin x) = cos x  ← Editable Vector Stroke</div>
+                  </div>
+                  <div style="font-size:10px; color:#475569; background:#e2e8f0; padding:6px 8px; border-radius:6px;">
+                    নোট নেওয়ার ৩ সেকেন্ড পর শুধু নতুন ভেক্টর স্ট্রোকটুকু PDF-এর শেষে ইনক্রিমেন্টাল সেভ হয় — ১১৭ MB পুরো ফাইল বারবার রি-রাইট হয় না! পরে ইরেজার দিয়ে মোছাও যাবে।
+                  </div>
+                </div>
+
+                <div class="editor-toolbar">
+                  <span>✒️ Pen</span>
+                  <span>🖍️ Highlight</span>
+                  <span>🧽 Eraser</span>
+                  <span>↩ Undo</span>
+                  <span>💾 Save As</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- GROUP 2: SAVE OPTIONS, FORMAT RULES, CONFLICT & FILE INFO -->
+      <section class="group-dialogs">
+        <div class="section-heading">
+          <span class="num">2</span>
+          <h2>Save Options, Format-Aware Rules, Conflict Dialog ও File Info</h2>
+        </div>
+
+        <div class="phones-grid">
+          <!-- PHONE 5: FORMAT-AWARE SAVE OPTIONS & CONFLICT DIALOG -->
+          <div class="phone-wrapper">
+            <div class="phone-caption">
+              <h3>5. Format-Aware Save &amp; Conflict Alert</h3>
+              <span class="tag new-v4">v4 Updated</span>
+            </div>
+            <div class="phone-frame">
+              <div class="status-bar">
+                <span>7:50 ✓</span>
+                <div class="status-icons"><span>Wi-Fi</span><span>5G</span><span>54%</span></div>
+              </div>
+              <div class="modal-backdrop">
+                <div class="dialog-box">
+                  <div class="dialog-head">
+                    <h4>Save Options (Format-Aware)</h4>
+                    <span>✕</span>
+                  </div>
+                  <div class="option-btn recommended">
+                    <div>
+                      Replace original (PDF Origin)
+                      <span class="option-sub">Direct File API incremental auto-save</span>
+                    </div>
+                    <span>✓</span>
+                  </div>
+                  <div class="option-btn">
+                    <div>
+                      DOCX / PPTX / Image Rule
+                      <span class="option-sub">মূল ফাইল অক্ষত রেখে একই ফোল্ডারে &lt;Name&gt;.pdf সেভ</span>
+                    </div>
+                    <span class="mini-badge info">.pdf</span>
+                  </div>
+                  <div class="option-btn">
+                    <div>
+                      Save to Sync Folder / Choose Location
+                      <span class="option-sub">Internal Storage/1 অথবা অন্য External ফোল্ডার</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="glass-card danger">
+                  <div class="card-header-flex">
+                    <span class="card-title-sm">⚠ Conflict Detected (lastModified বদলেছে)</span>
+                  </div>
+                  <p class="card-desc-xs">
+                    এডিট করার সময় ফাইলটি বাইরে থেকে পরিবর্তিত হয়েছে। কী করবেন?
+                  </p>
+                  <div class="bulk-actions">
+                    <span class="bulk-chip">Overwrite</span>
+                    <span class="bulk-chip">Save as Copy</span>
+                    <span class="bulk-chip">Reload Disk</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PHONE 6: MULTI-FILE SEPARATE MAPPER & FAB RULES -->
+          <div class="phone-wrapper">
+            <div class="phone-caption">
+              <h3>6. Multi-File Mapper &amp; + FAB Rules</h3>
+              <span class="tag">Sec 5.3 + 14(খ,ঙ)</span>
+            </div>
+            <div class="phone-frame">
+              <div class="status-bar">
+                <span>7:50 ✓</span>
+                <div class="status-icons"><span>Wi-Fi</span><span>5G</span><span>54%</span></div>
+              </div>
+              <div class="phone-body" style="padding-top:10px;">
+                <div class="dialog-box">
+                  <div class="dialog-head">
+                    <h4>Open as Separate Files (3)</h4>
+                    <span>✕</span>
+                  </div>
+                  <table class="mapper-table">
+                    <thead>
+                      <tr><th>ফাইল</th><th>গন্তব্য (Default: Origin)</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><strong>a.pdf</strong></td><td><span class="dest-pill">Original location ▾</span></td></tr>
+                      <tr><td><strong>b.pdf</strong></td><td><span class="dest-pill">1 / Chemistry ▾</span></td></tr>
+                      <tr><td><strong>c.docx</strong></td><td><span class="dest-pill">Same folder (c.pdf) ▾</span></td></tr>
+                    </tbody>
+                  </table>
+                  <div class="bulk-actions">
+                    <span class="bulk-chip">সবগুলো Original-এ</span>
+                    <span class="bulk-chip">সবগুলো এক ফোল্ডারে</span>
+                    <span class="bulk-chip">বেছে ভাগ করুন</span>
+                  </div>
+                </div>
+
+                <div class="glass-card" style="margin-top:4px;">
+                  <div class="card-title-sm" style="margin-bottom:5px;">+ FAB Menu Rules (v4 Final)</div>
+                  <div class="fab-menu-item">
+                    <span>📄 New Blank Notebook</span>
+                    <span class="mini-badge synced">Standard .pdf in Sync</span>
+                  </div>
+                  <div class="fab-menu-item">
+                    <span>📂 Open File (Multi)</span>
+                    <span class="mini-badge">Separate / Merge / Add</span>
+                  </div>
+                  <div class="fab-menu-item">
+                    <span>📷 Scan / PDF from Images</span>
+                    <span class="mini-badge">Save Location Picker</span>
+                  </div>
+                  <div class="fab-menu-item" style="border-bottom:none;">
+                    <span>📁 New Folder</span>
+                    <span class="mini-badge synced">Sync Folder Only</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PHONE 7: FILE INFO -->
+          <div class="phone-wrapper">
+            <div class="phone-caption">
+              <h3>7. File Info (⋮ Menu)</h3>
+              <span class="tag">Section 13</span>
+            </div>
+            <div class="phone-frame">
+              <div class="status-bar">
+                <span>7:50 ✓</span>
+                <div class="status-icons"><span>Wi-Fi</span><span>5G</span><span>54%</span></div>
+              </div>
+              <div class="modal-backdrop">
+                <div class="bottom-sheet" style="margin-top:0; border:1px solid var(--border-teal-strong);">
+                  <div class="sheet-handle"></div>
+                  <div class="card-header-flex">
+                    <span class="card-title-sm">File Info — Differentiation.pdf</span>
+                    <span class="mini-badge synced">Synced</span>
+                  </div>
+                  <div class="info-kv"><span>Type</span><span>PDF (Editable Vector Layer)</span></div>
+                  <div class="info-kv"><span>Size / Pages</span><span>117.0 MB • 710 Pages</span></div>
+                  <div class="info-kv"><span>Last Edited</span><span>27 Nov, 7:45 PM</span></div>
+                  <div class="info-kv"><span>Sync Engine</span><span>FileObserver (Real-Time)</span></div>
+                  <div class="path-box">Internal Storage / 1 / Math / Differentiation.pdf</div>
+                  <p class="card-desc-xs" style="font-size:10px; color:#94a3b8;">
+                    ভার্চুয়াল/ক্লাউড সোর্স হলে দেখাবে: "Unknown (Opened from Downloads)"
+                  </p>
+                  <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:4px;">
+                    <div class="btn-outline-app">Open Location</div>
+                    <div class="btn-primary-app">Copy Path</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- GROUP 3: RECYCLE BIN, SECURE LOCK & SETTINGS + BACKUP -->
+      <section class="group-security">
+        <div class="section-heading">
+          <span class="num">3</span>
+          <h2>UUID-Safe Recycle Bin, Secure Lock ও Settings (One-Tap Backup সহ)</h2>
+        </div>
+
+        <div class="phones-grid">
+          <!-- PHONE 8: RECYCLE BIN -->
+          <div class="phone-wrapper">
+            <div class="phone-caption">
+              <h3>8. Recycle Bin (.AppTrash/&lt;uuid&gt;/)</h3>
+              <span class="tag new-v4">v4 Collision-Safe</span>
+            </div>
+            <div class="phone-frame">
+              <div class="status-bar">
+                <span>7:50 ✓</span>
+                <div class="status-icons"><span>Wi-Fi</span><span>5G</span><span>54%</span></div>
+              </div>
+              <div class="app-topbar">
+                <span class="app-title">← Recycle Bin</span>
+                <span class="mini-badge missing">Empty Bin</span>
+              </div>
+              <div class="phone-body">
+                <div class="glass-card">
+                  <p class="card-desc-xs">
+                    প্রতিটি ডিলিটেড ফাইল <code>1/.AppTrash/&lt;trashId&gt;/</code>-এ মুভ হয়—ফলে দুটি আলাদা ফোল্ডারে একই নামের <code>Note.pdf</code> ডিলিট করলেও কনফ্লিক্ট হবে না।
+                  </p>
+                </div>
+
+                <div class="recent-list">
+                  <div class="recent-card">
+                    <div class="recent-thumb">PDF</div>
+                    <div class="recent-info">
+                      <div class="doc-title">Note.pdf</div>
+                      <div class="doc-meta">From: 1/Chemistry • 29d left</div>
+                      <div class="badge-row">
+                        <span class="mini-badge synced">Restore</span>
+                        <span class="mini-badge missing">Delete</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="recent-card">
+                    <div class="recent-thumb">PDF</div>
+                    <div class="recent-info">
+                      <div class="doc-title">Note.pdf</div>
+                      <div class="doc-meta">From: 1/Physics • 25d left</div>
+                      <div class="badge-row">
+                        <span class="mini-badge synced">Restore</span>
+                        <span class="mini-badge missing">Delete</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="glass-card warn" style="margin-top:auto;">
+                  <p class="card-desc-xs">
+                    <strong>নোট:</strong> Phone Manager থেকে ডিলিট করলে ফোনের নিজস্ব Recycle Bin-এ যায় (Android API সীমাবদ্ধতা)।
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PHONE 9: SECURE LOCK -->
+          <div class="phone-wrapper">
+            <div class="phone-caption">
+              <h3>9. Secure Lock (AES-256-GCM)</h3>
+              <span class="tag">Sec 17 + Sec 25</span>
+            </div>
+            <div class="phone-frame">
+              <div class="status-bar">
+                <span>7:50 ✓</span>
+                <div class="status-icons"><span>Wi-Fi</span><span>5G</span><span>54%</span></div>
+              </div>
+              <div class="app-topbar">
+                <span class="app-title">← Folder Lock</span>
+                <span class="mini-badge locked">FLAG_SECURE</span>
+              </div>
+              <div class="phone-body">
+                <div class="glass-card">
+                  <div class="card-header-flex">
+                    <span class="card-title-sm">Simple Lock</span>
+                    <span class="mini-badge external">শুধু অ্যাপের ভেতরে সুরক্ষা</span>
+                  </div>
+                  <p class="card-desc-xs">শুধু UI পর্দা—Phone Manager দিয়ে ফাইল পড়া যায়।</p>
+                </div>
+
+                <div class="glass-card highlight">
+                  <div class="card-header-flex">
+                    <span class="card-title-sm">Secure Lock (Tink StreamingAead)</span>
+                    <span class="mini-badge synced">Recommended</span>
+                  </div>
+                  <p class="card-desc-xs">
+                    ১০০+ MB ফাইলেও মেমরি-সেফ এনক্রিপশন। র‍্যান্ডম নাম (<code>a8f3c2.enc</code>) + এনক্রিপ্টেড ইনডেক্স। খোলার সময় private <code>cacheDir</code>-এ ডিক্রিপ্ট → সেভে রি-এনক্রিপ্ট → cache secure delete। Search ও Recent থেকে লুকানো থাকবে।
+                  </p>
+                  <div class="path-box">Recovery Key: RK-9F4A-88C2-M71P</div>
+                  <div class="btn-primary-app">Enable Secure Lock</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PHONE 10: SETTINGS + BACKUP -->
+          <div class="phone-wrapper">
+            <div class="phone-caption">
+              <h3>10. Settings &amp; One-Tap Backup</h3>
+              <span class="tag new-v4">v4 Backup Added</span>
+            </div>
+            <div class="phone-frame">
+              <div class="status-bar">
+                <span>7:50 ✓</span>
+                <div class="status-icons"><span>Wi-Fi</span><span>5G</span><span>54%</span></div>
+              </div>
+              <div class="app-topbar">
+                <span class="app-title">Settings</span>
+              </div>
+              <div class="phone-body">
+                <div class="glass-card">
+                  <div class="setting-row">
+                    <div>
+                      <div class="card-title-sm">All Files Access</div>
+                      <div class="card-desc-xs">Direct Open With Auto-Save Active</div>
+                    </div>
+                    <span class="mini-badge synced">Granted</span>
+                  </div>
+                  <div class="setting-row">
+                    <div>
+                      <div class="card-title-sm">Sync Folder</div>
+                      <div class="card-desc-xs">Internal Storage / 1</div>
+                    </div>
+                    <span class="mini-badge">Change</span>
+                  </div>
+                  <div class="setting-row">
+                    <div>
+                      <div class="card-title-sm">সবসময় Original রিপ্লেস</div>
+                      <div class="card-desc-xs">ডায়ালগ ছাড়াই অটো-সেভ</div>
+                    </div>
+                    <div class="toggle-pill"></div>
+                  </div>
+                  <div class="setting-row">
+                    <div>
+                      <div class="card-title-sm">Incremental Auto-Save (3s)</div>
+                      <div class="card-desc-xs">বড় PDF-এ দ্রুত ভেক্টর সেভ</div>
+                    </div>
+                    <div class="toggle-pill"></div>
+                  </div>
+                  <div class="setting-row">
+                    <div>
+                      <div class="card-title-sm">Recycle Bin Retention</div>
+                      <div class="card-desc-xs">৩০ দিন পর স্থায়ী ডিলিট</div>
+                    </div>
+                    <span class="mini-badge">30d</span>
+                  </div>
+                </div>
+
+                <div class="glass-card highlight">
+                  <div class="card-title-sm">Backup &amp; Restore (.zip)</div>
+                  <p class="card-desc-xs">Sync Folder + DB + Vault Index একসাথে এক্সপোর্ট বা রিস্টোর করুন।</p>
+                  <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                    <div class="btn-primary-app">Export Backup</div>
+                    <div class="btn-outline-app">Restore Zip</div>
+                  </div>
+                </div>
+              </div>
+              <div class="bottom-nav">
+                <div class="nav-item"><span>⌂</span><span>Home</span></div>
+                <div class="nav-item"><span>◷</span><span>Recent</span></div>
+                <div class="nav-item"><span>☆</span><span>Favorites</span></div>
+                <div class="nav-item active"><span>⚙</span><span>Settings</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- GROUP 4: COMPLETE ENGINEERING SPEC & MASTER PROMPT FOR AI STUDIO -->
+      <section class="group-spec">
+        <div class="section-heading">
+          <span class="num">4</span>
+          <h2>AI Studio Engineering Spec &amp; Master Prompt (v4 Final — All-In-One)</h2>
+        </div>
+
+        <div class="spec-grid">
+          <div class="spec-card">
+            <h3>1. Direct Permissions &amp; Open With Auto-Save</h3>
+            <ul>
+              <li>Declare <code>MANAGE_EXTERNAL_STORAGE</code> + <code>ACTION_VIEW</code> / <code>ACTION_EDIT</code> intent-filters in <code>AndroidManifest.xml</code>.</li>
+              <li>First launch asks user directly for All Files Access (<code>ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION</code>) + Sync Folder selection. Never rely on Phone Manager granting write permission.</li>
+              <li><code>RealPathResolver</code> converts incoming URIs (<code>primary:...</code>, SD card ID, <code>file://</code>, <code>MediaStore._data</code>) to real paths for direct <code>java.io.File</code> read/write.</li>
+              <li>Limited Mode fallback only when user explicitly denies All Files Access or URI is a non-local virtual stream (<code>msf:123</code>, Drive, WhatsApp).</li>
+            </ul>
+          </div>
+
+          <div class="spec-card">
+            <h3>2. Ideal Note-Taking Save &amp; Annotation Engine</h3>
+            <ul>
+              <li><strong>Debounced Auto-Save:</strong> Auto-save every 3s of inactivity + <code>onPause</code> + tab switch via background Coroutine/<code>WorkManager</code> queue (never block UI thread).</li>
+              <li><strong>Incremental PDF Save:</strong> For large PDFs (100+ MB / 700+ pages), append changed vector annotation objects using PDF incremental update rather than rewriting the whole file on every stroke.</li>
+              <li><strong>Editable Vector Annotations:</strong> Store ink strokes/highlights/text as standard editable PDF vector annotations so users can erase/modify them later; also offer separate <code>Export Flattened PDF</code>.</li>
+              <li><strong>Conflict Check:</strong> Verify disk <code>lastModified</code> before overwrite; if altered externally, show <code>Overwrite / Save as Copy / Reload</code>.</li>
+            </ul>
+          </div>
+
+          <div class="spec-card">
+            <h3>3. Format-Aware Rules, Search &amp; Missing Re-Link</h3>
+            <ul>
+              <li><strong>PDF:</strong> Direct in-place incremental overwrite at Origin path.</li>
+              <li><strong>DOCX / PPTX / Image:</strong> Convert to PDF upon opening for annotation; save as <code>&lt;OriginalName&gt;.pdf</code> in the same origin folder (keeping original untouched).</li>
+              <li><strong>New Blank Notebook &amp; New Folder:</strong> Always create inside current Sync Folder only; save notebooks as standard <code>.pdf</code> with embedded template metadata so Phone Manager can open them too.</li>
+              <li><strong>In-Document Search &amp; Missing Locate:</strong> Provide text search, page jump &amp; bookmarks inside PDF editor; add <code>Locate File</code> action on Missing External/Recent items to re-link moved/renamed files without losing history.</li>
+            </ul>
+          </div>
+
+          <div class="spec-card">
+            <h3>4. Two-Way Sync, UUID Trash, Secure Lock &amp; Backup</h3>
+            <ul>
+              <li><strong>Two-Way Sync:</strong> Recursive <code>FileObserver</code> on Sync Folder + <code>onResume</code>/<code>ContentObserver</code>/Refresh incremental scan (<code>lastModified</code> + <code>sizeBytes</code>).</li>
+              <li><strong>UUID-Safe Recycle Bin:</strong> Move deleted items to <code>&lt;SyncFolder&gt;/.AppTrash/&lt;trashId&gt;/</code> so identically named files from different folders never collide; 30-day auto-purge, Restore, Empty Bin, storage space check.</li>
+              <li><strong>Secure Lock:</strong> Google Tink <code>StreamingAead</code> (AES-256-GCM), randomized <code>.enc</code> names + encrypted metadata index, Argon2/PBKDF2 + Android Keystore + <code>BiometricPrompt</code>, Recovery Key, <code>FLAG_SECURE</code>, private cache decrypt &amp; secure delete.</li>
+              <li><strong>Backup &amp; Restore:</strong> One-tap export/import <code>.zip</code> in Settings (Sync Folder + Room DB + encrypted lock index).</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="prompt-box">
+          <h3>AI Studio Master Prompt (v4 — এই পুরো HTML ফাইলটি AI Studio-কে দিন)</h3>
+          <div class="prompt-pre">Update my Android Note-taking / PDF Editor app (Kotlin, Jetpack Compose, Material 3, Room DB) using the exact dark emerald/navy UI design system shown in the HTML/CSS mockups above and this v4 Ideal File Management &amp; Note-Taking Specification:
+
+1. DIRECT PERMISSIONS &amp; OPEN WITH AUTO-SAVE (HIGHEST PRIORITY):
+- Do NOT rely on Phone Manager granting write permission for Open With files.
+- On first launch after install, present the 2-step Onboarding screen asking the user directly for:
+  (a) All Files Access (MANAGE_EXTERNAL_STORAGE via Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, checked with Environment.isExternalStorageManager())
+  (b) Sync Folder selection (e.g., Internal Storage/1).
+- When opening any local file via Open With (ACTION_VIEW / ACTION_EDIT), resolve its real storage path via RealPathResolver (parsing SAF document IDs like primary:..., SD card volumes, file://, or MediaStore _data) and auto-save directly to that exact original location via java.io.File API (crash-safe temp/incremental write).
+- Only show Save as Copy / Choose Location fallback if All Files Access was denied (Limited Mode) or the URI is an unresolvable cloud/virtual provider (msf:..., Drive, WhatsApp stream).
+
+2. IDEAL NOTE-TAKING SAVE ENGINE (LARGE PDF + VECTOR ANNOTATIONS):
+- Implement debounced background auto-save (3s inactivity + onPause + tab switch) using Coroutines/WorkManager so UI never freezes even on 100+ MB / 700+ page PDFs.
+- Use Incremental PDF Save (appending modified vector annotation objects rather than rewriting the entire 100+ MB file on every edit) and store pen/highlighter/text edits as Editable Vector PDF Annotations (so they remain erasable/editable on reopen). Provide a separate "Export Flattened PDF" option.
+- Detect external modification conflicts via lastModified before saving and show Overwrite / Save as Copy / Reload Disk File dialog.
+
+3. FORMAT-AWARE SAVE RULES:
+- PDF origin: Direct replace/incremental update in original path.
+- DOCX / PPTX / Image origin: Convert to PDF in-app for annotation, keep original untouched, and save as &lt;OriginalName&gt;.pdf in the same origin folder (or Sync Folder if chosen).
+- New Blank PDF / Notebook &amp; New Folder (+ FAB): Create strictly inside current Sync Folder inside File Manager (no external picker). Save notebooks as standard .pdf with embedded page-template metadata so Phone Manager can preview them too.
+- Support Multi-file "Import N Files" (Open as Separate Files with per-file destination mapper &amp; bulk buttons / Merge All / Add All to Existing).
+
+4. TWO-WAY SYNC, HOME/RECENT/FILE INFO &amp; MISSING RE-LINK:
+- Room DB (tracked_files + trash_entries + locked_index).
+- Use recursive FileObserver on Sync Folder for near real-time two-way sync with Phone Manager, plus onResume, ContentObserver, and Manual Refresh incremental scan as fallback.
+- Home screen: Sync Folder tree + breadcrumbs + filter chips (All, Synced, External, Opened This Week, Favorites, Large Files).
+- Recent screen: Top 20 combined Synced + External files with badges; if an External file was moved/deleted outside, show "Missing" badge + "Locate File" button to re-link without losing history.
+- File Info (⋮ menu): Show Name, Type, Size, Pages, Last Edited, parsed Internal Storage path (or "Unknown (Opened from Downloads)"), Status badge, Open Location, Copy Path.
+- Add in-document PDF text search, page jump, bookmarks, and multi-tab unsaved dot indicators.
+
+5. UUID-SAFE RECYCLE BIN, SECURE LOCK &amp; BACKUP:
+- App Delete moves files/folder trees into &lt;SyncFolder&gt;/.AppTrash/&lt;trashId&gt;/ (UUID subfolder to prevent same-filename collisions), checks free space, supports Restore &amp; Empty Bin, auto-purges after 30 days (configurable), and includes Settings note about Phone Manager's native bin.
+- Secure Lock (Critical with Full Access): Distinguish Simple Lock ("App UI only") from Secure Lock using Google Tink StreamingAead (AES-256-GCM), randomized .enc filenames, encrypted metadata index, Argon2/PBKDF2 + Android Keystore + BiometricPrompt, Recovery Key generation, private cache decrypt &amp; secure delete, FLAG_SECURE, and exclusion from Search/Recent.
+- Settings: All Files Access status/button, Change Sync Folder, "Always replace original on Open With" toggle (ON by default), Auto-Save toggle, Recycle Bin retention, Secure Lock timeout, and One-Tap Export/Restore Backup (.zip).</div>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

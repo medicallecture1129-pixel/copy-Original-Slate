@@ -83,6 +83,7 @@ import com.example.ui.screens.FavoritesScreen
 import com.example.ui.screens.GlobalSearchScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LockScreen
+import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.PdfEditorScreen
 import com.example.ui.screens.RecentScreen
 import com.example.ui.screens.RecycleBinScreen
@@ -386,9 +387,9 @@ private fun NotePdfRootApp(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Execute incoming Open-With / Shortcut / Widget intents cleanly after dual splash gate opens
-    LaunchedEffect(pendingCommand, splashGateOpen) {
-        if (pendingCommand != null && splashGateOpen) {
+    // Execute incoming Open-With / Shortcut / Widget intents cleanly after splash & onboarding gates open
+    LaunchedEffect(pendingCommand, splashGateOpen, settings.onboardingCompleted) {
+        if (pendingCommand != null && splashGateOpen && settings.onboardingCompleted) {
             when (pendingCommand) {
                 is PendingIntentCommand.OpenPdfUri -> {
                     mainViewModel.openExternalPdfUri(pendingCommand.uri) { doc ->
@@ -453,6 +454,14 @@ private fun NotePdfRootApp(
             expectedPinHash = settings.pinHash,
             biometricEnabled = settings.biometricEnabled,
             onUnlocked = { appUnlocked = true }
+        )
+        return
+    }
+
+    if (!settings.onboardingCompleted) {
+        OnboardingScreen(
+            viewModel = mainViewModel,
+            onComplete = { limited -> mainViewModel.completeOnboarding(limited) }
         )
         return
     }
@@ -731,13 +740,21 @@ private fun NotePdfRootApp(
                     composable<RecentRoute> {
                         RecentScreen(
                             viewModel = mainViewModel,
-                            onOpenDocument = { doc -> navController.navigate(EditorRoute(doc.id, doc.lastOpenedPage)) }
+                            onOpenDocument = { doc -> navController.navigate(EditorRoute(doc.id, doc.lastOpenedPage)) },
+                            onNavigateToHomeFolder = { folderId ->
+                                mainViewModel.navigateToFolder(folderId)
+                                navigateTopLevel(HomeRoute)
+                            }
                         )
                     }
                     composable<FavoritesRoute> {
                         FavoritesScreen(
                             viewModel = mainViewModel,
-                            onOpenDocument = { doc -> navController.navigate(EditorRoute(doc.id, doc.lastOpenedPage)) }
+                            onOpenDocument = { doc -> navController.navigate(EditorRoute(doc.id, doc.lastOpenedPage)) },
+                            onNavigateToHomeFolder = { folderId ->
+                                mainViewModel.navigateToFolder(folderId)
+                                navigateTopLevel(HomeRoute)
+                            }
                         )
                     }
                     composable<SettingsRoute> {

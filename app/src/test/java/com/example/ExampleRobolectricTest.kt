@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.height
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.entity.DocumentEntity
@@ -60,15 +61,30 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `main activity launches and reaches home screen without crash`() {
+  fun `main activity launches and reaches onboarding or home without crash`() {
     assertNotNull(composeRule.activity)
     composeRule.mainClock.advanceTimeBy(1200)
     composeRule.waitForIdle()
   }
 
   @Test
+  fun `onboarding gate completes in limited mode and reveals home navigation`() {
+    val app = ApplicationProvider.getApplicationContext<NotePdfApp>()
+    runBlocking { app.settingsRepository.setOnboardingCompleted(false) }
+    composeRule.waitUntil(timeoutMillis = 5000L) {
+      composeRule.onAllNodesWithText("Welcome Setup").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeRule.onNodeWithText("Continue in Limited Mode").performScrollTo().performClick()
+    composeRule.waitUntil(timeoutMillis = 5000L) {
+      composeRule.onAllNodesWithText("Settings").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeRule.onNodeWithTag("bottom_nav_bar").assertIsDisplayed()
+  }
+
+  @Test
   fun `bottom navigation stays compact across all icon packs and dock styles and theme store tabs open without crash`() {
     val app = ApplicationProvider.getApplicationContext<NotePdfApp>()
+    runBlocking { app.settingsRepository.setOnboardingCompleted(true) }
     composeRule.waitUntil(timeoutMillis = 5000L) {
       composeRule.onAllNodesWithText("Settings").fetchSemanticsNodes().isNotEmpty()
     }

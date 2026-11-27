@@ -10,6 +10,39 @@ enum class DocumentOrigin {
     IMPORTED
 }
 
+enum class TrackedOrigin {
+    SYNCED,
+    EXTERNAL
+}
+
+@Entity(
+    tableName = "tracked_files",
+    indices = [
+        Index("documentId"),
+        Index("originKind"),
+        Index("isMissing"),
+        Index("lastOpenedAt"),
+        Index("realPath")
+    ]
+)
+data class TrackedFileEntity(
+    @PrimaryKey val id: String,
+    val documentId: String,
+    val name: String,
+    val originKind: String = TrackedOrigin.SYNCED.name,
+    val realPath: String? = null,
+    val contentUri: String? = null,
+    val safDocumentUri: String? = null,
+    val mimeType: String = "application/pdf",
+    val syncEngine: String = "App Storage",
+    val pageCount: Int = 1,
+    val sizeBytes: Long = 0L,
+    val diskLastModified: Long = 0L,
+    val isMissing: Boolean = false,
+    val lastOpenedAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
 @Entity(
     tableName = "folders",
     indices = [Index("safTreeUri")]

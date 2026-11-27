@@ -32,6 +32,7 @@ import com.example.data.local.entity.PenPresetEntity
 import com.example.data.local.entity.SavedSignatureEntity
 import com.example.data.local.entity.StudySessionEntity
 import com.example.data.local.entity.TagEntity
+import com.example.data.local.entity.TrackedFileEntity
 import com.example.data.local.entity.VersionSnapshotEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -470,6 +471,33 @@ object BackupAndReminderManager {
                 }
             }
 
+            val trackedFiles = mutableListOf<TrackedFileEntity>()
+            if ("tracked_files" in existingTables) {
+                db.rawQuery("SELECT * FROM tracked_files", null).use { c ->
+                    while (c.moveToNext()) {
+                        trackedFiles.add(
+                            TrackedFileEntity(
+                                id = c.str("id"),
+                                documentId = c.str("documentId"),
+                                name = c.str("name"),
+                                originKind = c.strOrNull("originKind") ?: "SYNCED",
+                                realPath = c.strOrNull("realPath"),
+                                contentUri = c.strOrNull("contentUri"),
+                                safDocumentUri = c.strOrNull("safDocumentUri"),
+                                mimeType = c.strOrNull("mimeType") ?: "application/pdf",
+                                syncEngine = c.strOrNull("syncEngine") ?: "App Storage",
+                                pageCount = c.integer("pageCount", 1),
+                                sizeBytes = c.lng("sizeBytes"),
+                                diskLastModified = c.lng("diskLastModified"),
+                                isMissing = c.bool("isMissing", false),
+                                lastOpenedAt = c.lng("lastOpenedAt"),
+                                updatedAt = c.lng("updatedAt")
+                            )
+                        )
+                    }
+                }
+            }
+
             val liveDb = app.database
             liveDb.withTransaction {
                 folders.forEach { liveDb.folderDao().insert(it) }
@@ -486,7 +514,11 @@ object BackupAndReminderManager {
                 snapshots.forEach { liveDb.extrasDao().insertVersion(it) }
                 studySessions.forEach { liveDb.extrasDao().insertStudySession(it) }
                 pageOcrs.forEach { liveDb.extrasDao().upsertOcrText(it) }
+                if (trackedFiles.isNotEmpty()) {
+                    liveDb.trackedFileDao().upsertAll(trackedFiles)
+                }
             }
+            app.repository.refreshAllTrackedFiles(null)
         } finally {
             runCatching { db.close() }
         }

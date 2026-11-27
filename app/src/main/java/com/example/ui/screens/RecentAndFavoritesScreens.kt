@@ -1,5 +1,11 @@
 package com.example.ui.screens
 
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color as AndroidColor
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,6 +58,9 @@ import com.example.core.i18n.LocalAppStrings
 import com.example.data.local.entity.DocumentEntity
 import com.example.data.preferences.SlateIconSlot
 import com.example.pdf.PdfDocumentEngine
+import com.example.pdf.RealPathResolver
+import com.example.ui.components.FileInfoBottomSheet
+import com.example.ui.theme.AppCard
 import com.example.ui.theme.AppIcons
 import com.example.ui.theme.EnforceImmersiveStickyIfFullscreen
 import com.example.ui.theme.FolderColorPalette
@@ -62,29 +72,48 @@ import com.example.ui.theme.contrastContentColorFor
 import com.example.viewmodel.MainViewModel
 import com.example.viewmodel.getLockedFolderHierarchyIds
 import java.io.File
-import android.graphics.Color as AndroidColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecentScreen(
     viewModel: MainViewModel,
-    onOpenDocument: (DocumentEntity) -> Unit
+    onOpenDocument: (DocumentEntity) -> Unit,
+    onNavigateToHomeFolder: ((String?) -> Unit)? = null
 ) {
     val s = LocalAppStrings.current
     val context = LocalContext.current
     val allRecents by viewModel.recentDocs.collectAsStateWithLifecycle()
     val allFolders by viewModel.allFolders.collectAsStateWithLifecycle()
+    val trackedFiles by viewModel.trackedFiles.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
     val mergeProgress by viewModel.mergeProgress.collectAsStateWithLifecycle()
     val lockedFolderIds = remember(allFolders) { getLockedFolderHierarchyIds(allFolders) }
     val recents = remember(allRecents, lockedFolderIds) {
-        allRecents.filter { it.folderId !in lockedFolderIds }
+        allRecents.filter { it.folderId !in lockedFolderIds }.take(20)
     }
+    val trackedMap = remember(trackedFiles) { trackedFiles.associateBy { it.documentId } }
+    val allFoldersMap = remember(allFolders) { allFolders.associateBy { it.id } }
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val syncRootReal = remember(settings.workspaceTreeUri) {
+        RealPathResolver.resolveTreeRealPath(context, settings.workspaceTreeUri)
+    }
+    val syncRootName = remember(syncRootReal, settings.workspaceTreeUri) {
+        when {
+            !syncRootReal.isNullOrBlank() -> File(syncRootReal).name.takeIf { it.isNotBlank() } ?: "Sync Root"
+            !settings.workspaceTreeUri.isNullOrBlank() -> {
+                Uri.parse(settings.workspaceTreeUri).lastPathSegment?.substringAfter(':')?.substringAfterLast('/')
+                    ?.takeIf { it.isNotBlank() } ?: "Sync Root"
+            }
+            else -> null
+        }
+    }
     val slateTheme = LocalSlateTheme.current
     val bgColor = settings.homeBgColorArgb?.let { Color(it) } ?: Color.Transparent
     val contentColor = contrastContentColorFor(settings.homeBgColorArgb, slateTheme.text)
     val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) {
+        viewModel.refreshTrackedFilesAvailability()
+    }
     LaunchedEffect(statusBanner) {
         statusBanner?.let {
             snackbarHostState.showSnackbar(it)
@@ -98,6 +127,29 @@ fun RecentScreen(
     var passwordDialogState by remember { mutableStateOf<Pair<DocumentEntity, Boolean>?>(null) }
     var notesTagsDoc by remember { mutableStateOf<DocumentEntity?>(null) }
     var reminderDoc by remember { mutableStateOf<DocumentEntity?>(null) }
+    var fileInfoDoc by remember { mutableStateOf<DocumentEntity?>(null) }
+    var relocatingDoc by remember { mutableStateOf<DocumentEntity?>(null) }
+
+    val openSinglePersistableContract = remember {
+        object : ActivityResultContracts.OpenDocument() {
+            override fun createIntent(context: Context, input: Array<String>): Intent {
+                return super.createIntent(context, input).apply {
+                    addFlags(
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                    )
+                }
+            }
+        }
+    }
+    val relocateLauncher = rememberLauncherForActivityResult(openSinglePersistableContract) { uri ->
+        val target = relocatingDoc
+        relocatingDoc = null
+        if (target != null && uri != null) {
+            viewModel.relocateMissingDocument(target, uri)
+        }
+    }
 
     val designSpec = com.example.ui.theme.LocalDesignTheme.current
     Scaffold(
@@ -108,7 +160,7 @@ fun RecentScreen(
         topBar = {
             Column {
                 TopAppBar(
-                    title = { Text(s.recentFiles) },
+                    title = { Text(s.recentLast20Title) },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = slateTheme.surface,
                         scrolledContainerColor = slateTheme.solidSurface,
@@ -145,11 +197,25 @@ fun RecentScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(recents, key = { it.id }) { doc ->
+                        val tracked = trackedMap[doc.id]
+                        val folderChain = remember(doc.folderId, allFoldersMap) {
+                            buildFolderChainNames(doc.folderId, allFoldersMap)
+                        }
+                        val compactLoc = remember(tracked?.realPath, doc.resolvedPath, doc.originUri, syncRootName, folderChain) {
+                            RealPathResolver.formatCompactLocationLabel(
+                                resolvedPath = tracked?.realPath ?: doc.resolvedPath,
+                                originUri = doc.originUri,
+                                syncRootName = syncRootName,
+                                folderChainNames = folderChain
+                            )
+                        }
                         DocumentCardItem(
                             doc = doc,
                             isGrid = false,
                             isSelected = false,
                             renderCache = viewModel.renderCache,
+                            trackedInfo = tracked,
+                            folderPathLabel = compactLoc,
                             onClick = { onOpenDocument(doc) },
                             onLongClick = { notesTagsDoc = doc },
                             onFavorite = { viewModel.toggleFavorite(doc) },
@@ -165,8 +231,34 @@ fun RecentScreen(
                             onReminder = { reminderDoc = doc },
                             onPrint = { PdfDocumentEngine.printPdfFile(context, File(doc.filePath), doc.name) },
                             onSendToDevice = { viewModel.shareDocumentAsSlate(context, doc) },
-                            onDelete = { viewModel.softDeleteDocument(doc) }
+                            onDelete = { viewModel.softDeleteDocument(doc) },
+                            onFileInfo = { fileInfoDoc = doc },
+                            onLocateMissing = {
+                                relocatingDoc = doc
+                                relocateLauncher.launch(arrayOf("application/pdf", "*/*"))
+                            }
                         )
+                    }
+                    item(key = "smart_relink_card") {
+                        AppCard(
+                            innerPadding = 12.dp,
+                            containerColor = slateTheme.surface2,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = s.smartRelinkTitle,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = slateTheme.text
+                                )
+                                Text(
+                                    text = s.smartRelinkDesc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = slateTheme.muted
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -188,25 +280,60 @@ fun RecentScreen(
         reminderDoc = reminderDoc,
         onDismissReminder = { reminderDoc = null }
     )
+
+    fileInfoDoc?.let { doc ->
+        FileInfoBottomSheet(
+            doc = doc,
+            trackedInfo = trackedMap[doc.id],
+            allFolders = allFolders,
+            workspaceTreeUri = settings.workspaceTreeUri,
+            appLanguage = settings.language,
+            onDismiss = { fileInfoDoc = null },
+            onOpenInAppFolder = onNavigateToHomeFolder?.let { navFn ->
+                { targetFolderId ->
+                    fileInfoDoc = null
+                    navFn(targetFolderId)
+                }
+            },
+            onShowMessage = { msg -> viewModel.showBanner(msg) }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FavoritesScreen(
     viewModel: MainViewModel,
-    onOpenDocument: (DocumentEntity) -> Unit
+    onOpenDocument: (DocumentEntity) -> Unit,
+    onNavigateToHomeFolder: ((String?) -> Unit)? = null
 ) {
     val s = LocalAppStrings.current
     val context = LocalContext.current
     val allFavorites by viewModel.favoriteDocs.collectAsStateWithLifecycle()
     val allFolders by viewModel.allFolders.collectAsStateWithLifecycle()
+    val trackedFiles by viewModel.trackedFiles.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
     val mergeProgress by viewModel.mergeProgress.collectAsStateWithLifecycle()
     val lockedFolderIds = remember(allFolders) { getLockedFolderHierarchyIds(allFolders) }
     val favorites = remember(allFavorites, lockedFolderIds) {
         allFavorites.filter { it.folderId !in lockedFolderIds }
     }
+    val trackedMap = remember(trackedFiles) { trackedFiles.associateBy { it.documentId } }
+    val allFoldersMap = remember(allFolders) { allFolders.associateBy { it.id } }
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val syncRootReal = remember(settings.workspaceTreeUri) {
+        RealPathResolver.resolveTreeRealPath(context, settings.workspaceTreeUri)
+    }
+    val syncRootName = remember(syncRootReal, settings.workspaceTreeUri) {
+        when {
+            !syncRootReal.isNullOrBlank() -> File(syncRootReal).name.takeIf { it.isNotBlank() } ?: "Sync Root"
+            !settings.workspaceTreeUri.isNullOrBlank() -> {
+                Uri.parse(settings.workspaceTreeUri).lastPathSegment?.substringAfter(':')?.substringAfterLast('/')
+                    ?.takeIf { it.isNotBlank() } ?: "Sync Root"
+            }
+            else -> null
+        }
+    }
     val slateTheme = LocalSlateTheme.current
     val bgColor = settings.homeBgColorArgb?.let { Color(it) } ?: Color.Transparent
     val contentColor = contrastContentColorFor(settings.homeBgColorArgb, slateTheme.text)
@@ -224,6 +351,29 @@ fun FavoritesScreen(
     var passwordDialogState by remember { mutableStateOf<Pair<DocumentEntity, Boolean>?>(null) }
     var notesTagsDoc by remember { mutableStateOf<DocumentEntity?>(null) }
     var reminderDoc by remember { mutableStateOf<DocumentEntity?>(null) }
+    var fileInfoDoc by remember { mutableStateOf<DocumentEntity?>(null) }
+    var relocatingDoc by remember { mutableStateOf<DocumentEntity?>(null) }
+
+    val openSinglePersistableContract = remember {
+        object : ActivityResultContracts.OpenDocument() {
+            override fun createIntent(context: Context, input: Array<String>): Intent {
+                return super.createIntent(context, input).apply {
+                    addFlags(
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                    )
+                }
+            }
+        }
+    }
+    val relocateLauncher = rememberLauncherForActivityResult(openSinglePersistableContract) { uri ->
+        val target = relocatingDoc
+        relocatingDoc = null
+        if (target != null && uri != null) {
+            viewModel.relocateMissingDocument(target, uri)
+        }
+    }
 
     val favDesign = com.example.ui.theme.LocalDesignTheme.current
     Scaffold(
@@ -271,11 +421,25 @@ fun FavoritesScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(favorites, key = { it.id }) { doc ->
+                        val tracked = trackedMap[doc.id]
+                        val folderChain = remember(doc.folderId, allFoldersMap) {
+                            buildFolderChainNames(doc.folderId, allFoldersMap)
+                        }
+                        val compactLoc = remember(tracked?.realPath, doc.resolvedPath, doc.originUri, syncRootName, folderChain) {
+                            RealPathResolver.formatCompactLocationLabel(
+                                resolvedPath = tracked?.realPath ?: doc.resolvedPath,
+                                originUri = doc.originUri,
+                                syncRootName = syncRootName,
+                                folderChainNames = folderChain
+                            )
+                        }
                         DocumentCardItem(
                             doc = doc,
                             isGrid = false,
                             isSelected = false,
                             renderCache = viewModel.renderCache,
+                            trackedInfo = tracked,
+                            folderPathLabel = compactLoc,
                             onClick = { onOpenDocument(doc) },
                             onLongClick = { notesTagsDoc = doc },
                             onFavorite = { viewModel.toggleFavorite(doc) },
@@ -291,7 +455,12 @@ fun FavoritesScreen(
                             onReminder = { reminderDoc = doc },
                             onPrint = { PdfDocumentEngine.printPdfFile(context, File(doc.filePath), doc.name) },
                             onSendToDevice = { viewModel.shareDocumentAsSlate(context, doc) },
-                            onDelete = { viewModel.softDeleteDocument(doc) }
+                            onDelete = { viewModel.softDeleteDocument(doc) },
+                            onFileInfo = { fileInfoDoc = doc },
+                            onLocateMissing = {
+                                relocatingDoc = doc
+                                relocateLauncher.launch(arrayOf("application/pdf", "*/*"))
+                            }
                         )
                     }
                 }
@@ -314,6 +483,24 @@ fun FavoritesScreen(
         reminderDoc = reminderDoc,
         onDismissReminder = { reminderDoc = null }
     )
+
+    fileInfoDoc?.let { doc ->
+        FileInfoBottomSheet(
+            doc = doc,
+            trackedInfo = trackedMap[doc.id],
+            allFolders = allFolders,
+            workspaceTreeUri = settings.workspaceTreeUri,
+            appLanguage = settings.language,
+            onDismiss = { fileInfoDoc = null },
+            onOpenInAppFolder = onNavigateToHomeFolder?.let { navFn ->
+                { targetFolderId ->
+                    fileInfoDoc = null
+                    navFn(targetFolderId)
+                }
+            },
+            onShowMessage = { msg -> viewModel.showBanner(msg) }
+        )
+    }
 }
 
 @Composable

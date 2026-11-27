@@ -3649,8 +3649,6 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         when (res) {
             is SaveResult.Success -> {
                 if (showProgressDialog && !isAutoSave) _saveProgressPercent.value = 97
-                _hasUnsavedChanges.value = false
-                _saveState.value = EditorSaveState.SAVED
                 repository.clearCrashDraft(doc.id)
                 if (!isImageDoc && mode == SaveMode.FLATTEN && !isAutoSave) {
                     _annotations.value = emptyList()
@@ -3691,6 +3689,8 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                     repository.updateDocument(updatedDoc)
                 }
                 _document.value = updatedDoc
+                _hasUnsavedChanges.value = false
+                _saveState.value = EditorSaveState.SAVED
                 if (!isAutoSave) {
                     repository.recordVersionSnapshot(updatedDoc, _annotations.value, "Manual save", s.maxVersionHistory)
                     _saveEvent.value = res

@@ -11,6 +11,7 @@ import com.example.data.local.entity.DocumentOrigin
 import com.example.data.local.entity.FolderEntity
 import com.example.pdf.PdfDocumentEngine
 import com.example.pdf.PdfRenderCache
+import com.example.pdf.RealPathResolver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -225,6 +226,7 @@ object WorkspaceSyncManager {
                                     context, localFile, renderCache, embeddedAnns,
                                     File(repository.thumbsDir, "$id.png")
                                 )
+                                val resolvedDiskPath = RealPathResolver.resolveRealPath(context, child.uri)
                                 val docEntity = DocumentEntity(
                                     id = id,
                                     name = child.name,
@@ -232,6 +234,7 @@ object WorkspaceSyncManager {
                                     filePath = localFile.absolutePath,
                                     originUri = null,
                                     sourceKey = "saf:$safUriStr",
+                                    resolvedPath = resolvedDiskPath,
                                     thumbPath = thumbPath,
                                     pageCount = pageCount,
                                     sizeBytes = localFile.length(),
@@ -329,6 +332,7 @@ object WorkspaceSyncManager {
             }
         }
 
+        repository.refreshAllTrackedFiles(treeUriString)
         return WorkspaceSyncSummary(added, updated, renamed, deleted)
     }
 
@@ -381,10 +385,12 @@ object WorkspaceSyncManager {
             return doc
         }
         val hash = PdfDocumentEngine.sha256Hex(localFile)
+        val resolvedDiskPath = doc.resolvedPath ?: RealPathResolver.resolveRealPath(context, created.uri)
         val updated = doc.copy(
             name = created.name ?: safeName,
             safDocumentUri = created.uri.toString(),
             safLastModified = created.lastModified(),
+            resolvedPath = resolvedDiskPath,
             lastSavedHash = doc.lastSavedHash ?: hash,
             sourceKey = doc.sourceKey ?: "saf:${created.uri}"
         )

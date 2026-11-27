@@ -855,6 +855,8 @@ data class AppSettings(
     val highlighterPaletteCustomized: Boolean = false,
     val workspaceTreeUri: String? = null,
     val workspacePromptDismissed: Boolean = false,
+    val onboardingCompleted: Boolean = false,
+    val alwaysReplaceOriginalOnOpenWith: Boolean = true,
     val deviceId: String = "",
     val deviceName: String = "",
     val googleDriveBackupEnabled: Boolean = false,
@@ -1016,6 +1018,8 @@ class SettingsRepository(private val context: Context) {
         val HL_PALETTE_CUSTOMIZED = booleanPreferencesKey("hl_palette_customized")
         val WORKSPACE_TREE_URI = stringPreferencesKey("workspace_tree_uri")
         val WORKSPACE_PROMPT_DISMISSED = booleanPreferencesKey("workspace_prompt_dismissed")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val ALWAYS_REPLACE_ORIGINAL_OPEN_WITH = booleanPreferencesKey("always_replace_original_open_with")
         val DEVICE_ID = stringPreferencesKey("device_id")
         val DEVICE_NAME = stringPreferencesKey("device_name")
         val GOOGLE_DRIVE_BACKUP_ENABLED = booleanPreferencesKey("google_drive_backup_enabled")
@@ -1182,6 +1186,8 @@ class SettingsRepository(private val context: Context) {
             highlighterPaletteCustomized = p[Keys.HL_PALETTE_CUSTOMIZED] ?: false,
             workspaceTreeUri = p[Keys.WORKSPACE_TREE_URI]?.takeIf { it.isNotBlank() },
             workspacePromptDismissed = p[Keys.WORKSPACE_PROMPT_DISMISSED] ?: false,
+            onboardingCompleted = p[Keys.ONBOARDING_COMPLETED] ?: false,
+            alwaysReplaceOriginalOnOpenWith = p[Keys.ALWAYS_REPLACE_ORIGINAL_OPEN_WITH] ?: true,
             deviceId = p[Keys.DEVICE_ID] ?: "",
             deviceName = p[Keys.DEVICE_NAME] ?: "",
             googleDriveBackupEnabled = false,
@@ -1704,6 +1710,14 @@ class SettingsRepository(private val context: Context) {
         it[Keys.GOOGLE_DRIVE_BACKUP_ENABLED] = enabled
         if (email != null) it[Keys.GOOGLE_DRIVE_EMAIL] = email
         else if (!enabled) it[Keys.GOOGLE_DRIVE_EMAIL] = ""
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) = context.dataStore.edit {
+        it[Keys.ONBOARDING_COMPLETED] = completed
+    }
+
+    suspend fun setAlwaysReplaceOriginalOnOpenWith(enabled: Boolean) = context.dataStore.edit {
+        it[Keys.ALWAYS_REPLACE_ORIGINAL_OPEN_WITH] = enabled
     }
 
     suspend fun addRecentColor(colorArgb: Int) {

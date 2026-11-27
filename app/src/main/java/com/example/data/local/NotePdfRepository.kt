@@ -1,10 +1,12 @@
 package com.example.data.local
 
 import android.content.Context
+import android.net.Uri
 import com.example.data.local.entity.AnnotationEntity
 import com.example.data.local.entity.AudioNoteEntity
 import com.example.data.local.entity.BookmarkEntity
 import com.example.data.local.entity.DocumentEntity
+import com.example.data.local.entity.DocumentOrigin
 import com.example.data.local.entity.DocumentTagCrossRef
 import com.example.data.local.entity.FlashcardEntity
 import com.example.data.local.entity.FolderEntity
@@ -13,10 +15,13 @@ import com.example.data.local.entity.PenPresetEntity
 import com.example.data.local.entity.SavedSignatureEntity
 import com.example.data.local.entity.StudySessionEntity
 import com.example.data.local.entity.TagEntity
+import com.example.data.local.entity.TrackedFileEntity
+import com.example.data.local.entity.TrackedOrigin
 import com.example.data.local.entity.VersionSnapshotEntity
 import com.example.model.PageAnnotation
 import com.example.model.PageBackgroundSpec
 import com.example.model.PageLayoutConfig
+import com.example.pdf.RealPathResolver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -84,6 +89,8 @@ class NotePdfRepository(
     val savedSignatures: Flow<List<SavedSignatureEntity>> = db.extrasDao().observeSignatures()
     val allFlashcards: Flow<List<FlashcardEntity>> = db.extrasDao().observeAllFlashcards()
     val studySessions: Flow<List<StudySessionEntity>> = db.extrasDao().observeStudySessions()
+    val allTrackedFiles: Flow<List<TrackedFileEntity>> = db.trackedFileDao().observeAll()
+    val recentTrackedFiles: Flow<List<TrackedFileEntity>> = db.trackedFileDao().observeRecentTop20()
 
     fun getFoldersIn(parentId: String?) = db.folderDao().getFoldersInParent(parentId)
     fun getDocumentsIn(folderId: String?) = db.documentDao().getActiveDocumentsInFolder(folderId)
@@ -268,6 +275,7 @@ class NotePdfRepository(
                     updatedAt = now
                 )
                 db.documentDao().update(updated)
+                db.trackedFileDao().deleteById(doc.id)
                 softDeletedDocs.add(doc)
             }
             db.documentDao().clearFolderForDeletedDocsIn(fid)
@@ -319,8 +327,181 @@ class NotePdfRepository(
         }
         return null
     }
-    suspend fun insertDocument(doc: DocumentEntity) = db.documentDao().insert(doc)
-    suspend fun updateDocument(doc: DocumentEntity) = db.documentDao().update(doc)
+    suspend fun insertDocument(doc: DocumentEntity) {
+        db.documentDao().insert(doc)
+        syncTrackedFileForDocument(doc)
+    }
+
+    suspend fun updateDocument(doc: DocumentEntity) {
+        db.documentDao().update(doc)
+        syncTrackedFileForDocument(doc)
+    }
+
+    suspend fun syncTrackedFileForDocument(
+        doc: DocumentEntity,
+        syncEngineHint: String? = null,
+        isMissingOverride: Boolean? = null
+    ) = withContext(Dispatchers.IO) {
+        if (doc.deletedAt != null) {
+            db.trackedFileDao().deleteById(doc.id)
+            return@withContext
+        }
+        val existing = db.trackedFileDao().getById(doc.id)
+        val isExternal = doc.originType == DocumentOrigin.OPEN_WITH.name
+        val originKind = if (isExternal) TrackedOrigin.EXTERNAL.name else TrackedOrigin.SYNCED.name
+        val resolvedRealPath = doc.resolvedPath?.takeIf { it.isNotBlank() }
+            ?: doc.safDocumentUri?.let { safStr ->
+                runCatching { RealPathResolver.resolveRealPath(context, Uri.parse(safStr)) }.getOrNull()
+            }
+            ?: doc.originUri?.let { origStr ->
+                runCatching { RealPathResolver.resolveRealPath(context, Uri.parse(origStr)) }.getOrNull()
+            }
+            ?: existing?.realPath
+        val syncEngine = syncEngineHint ?: when {
+            isExternal && !resolvedRealPath.isNullOrBlank() -> "Direct File API"
+            isExternal -> "Open With (SAF Stream)"
+            !doc.safDocumentUri.isNullOrBlank() && !resolvedRealPath.isNullOrBlank() -> "FileObserver (Real-Time)"
+            !doc.safDocumentUri.isNullOrBlank() -> "SAF Tree"
+            else -> "App Storage"
+        }
+        val diskLastMod = resolvedRealPath?.let { p ->
+            File(p).takeIf { it.exists() }?.lastModified()
+        } ?: doc.safLastModified ?: doc.lastSavedAt ?: doc.updatedAt
+        val missing = isMissingOverride ?: computeDocumentMissing(doc, resolvedRealPath)
+        val entry = TrackedFileEntity(
+            id = doc.id,
+            documentId = doc.id,
+            name = doc.name,
+            originKind = originKind,
+            realPath = resolvedRealPath,
+            contentUri = doc.originUri,
+            safDocumentUri = doc.safDocumentUri,
+            mimeType = doc.mimeType,
+            syncEngine = syncEngine,
+            pageCount = doc.pageCount,
+            sizeBytes = doc.sizeBytes,
+            diskLastModified = diskLastMod,
+            isMissing = missing,
+            lastOpenedAt = doc.lastOpenedAt,
+            updatedAt = doc.updatedAt
+        )
+        db.trackedFileDao().upsert(entry)
+    }
+
+    private fun computeDocumentMissing(doc: DocumentEntity, resolvedRealPath: String?): Boolean {
+        val internalExists = File(doc.filePath).exists()
+        if (!internalExists) return true
+        if (doc.originType == DocumentOrigin.OPEN_WITH.name) {
+            if (!doc.resolvedPath.isNullOrBlank()) {
+                return !File(doc.resolvedPath).exists()
+            }
+            if (!resolvedRealPath.isNullOrBlank()) {
+                return !File(resolvedRealPath).exists()
+            }
+            if (!doc.originUri.isNullOrBlank()) {
+                return !RealPathResolver.isSourceAccessible(
+                    context = context,
+                    resolvedPath = null,
+                    originUri = doc.originUri,
+                    localFilePath = doc.filePath
+                )
+            }
+        }
+        return false
+    }
+
+    suspend fun refreshAllTrackedFiles(workspaceTreeUri: String? = null) = withContext(Dispatchers.IO) {
+        val activeDocs = db.documentDao().getAllActiveSnapshot()
+        val activeIds = activeDocs.map { it.id }.toSet()
+        val existingTracked = db.trackedFileDao().getAllSnapshot()
+        for (stale in existingTracked) {
+            if (stale.id !in activeIds) {
+                db.trackedFileDao().deleteById(stale.id)
+            }
+        }
+        val syncRootReal = RealPathResolver.resolveTreeRealPath(context, workspaceTreeUri)
+        val updatedItems = activeDocs.map { doc ->
+            val prev = existingTracked.find { it.id == doc.id }
+            val isExternal = doc.originType == DocumentOrigin.OPEN_WITH.name
+            val originKind = if (isExternal) TrackedOrigin.EXTERNAL.name else TrackedOrigin.SYNCED.name
+            val resolvedRealPath = doc.resolvedPath?.takeIf { it.isNotBlank() }
+                ?: doc.safDocumentUri?.let { safStr ->
+                    runCatching { RealPathResolver.resolveRealPath(context, Uri.parse(safStr)) }.getOrNull()
+                }
+                ?: doc.originUri?.let { origStr ->
+                    runCatching { RealPathResolver.resolveRealPath(context, Uri.parse(origStr)) }.getOrNull()
+                }
+                ?: prev?.realPath
+            val syncEngine = when {
+                isExternal && !resolvedRealPath.isNullOrBlank() -> "Direct File API"
+                isExternal -> "Open With (SAF Stream)"
+                !doc.safDocumentUri.isNullOrBlank() && (!syncRootReal.isNullOrBlank() || !resolvedRealPath.isNullOrBlank()) ->
+                    "FileObserver (Real-Time)"
+                !doc.safDocumentUri.isNullOrBlank() -> "SAF Tree"
+                else -> "App Storage"
+            }
+            val diskLastMod = resolvedRealPath?.let { p ->
+                File(p).takeIf { it.exists() }?.lastModified()
+            } ?: doc.safLastModified ?: doc.lastSavedAt ?: doc.updatedAt
+            val missing = computeDocumentMissing(doc, resolvedRealPath)
+            TrackedFileEntity(
+                id = doc.id,
+                documentId = doc.id,
+                name = doc.name,
+                originKind = originKind,
+                realPath = resolvedRealPath,
+                contentUri = doc.originUri,
+                safDocumentUri = doc.safDocumentUri,
+                mimeType = doc.mimeType,
+                syncEngine = syncEngine,
+                pageCount = doc.pageCount,
+                sizeBytes = doc.sizeBytes,
+                diskLastModified = diskLastMod,
+                isMissing = missing,
+                lastOpenedAt = doc.lastOpenedAt,
+                updatedAt = doc.updatedAt
+            )
+        }
+        if (updatedItems.isNotEmpty()) {
+            db.trackedFileDao().upsertAll(updatedItems)
+        }
+    }
+
+    suspend fun getTrackedFileById(id: String): TrackedFileEntity? =
+        db.trackedFileDao().getById(id)
+
+    suspend fun relinkDocumentSource(
+        doc: DocumentEntity,
+        newName: String,
+        newOriginUri: String,
+        newResolvedPath: String?,
+        newSourceKey: String?,
+        newSafDocUri: String?,
+        canWriteBack: Boolean,
+        newPageCount: Int,
+        newSizeBytes: Long,
+        newHash: String,
+        newThumbPath: String?
+    ): DocumentEntity = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val updated = doc.copy(
+            name = newName,
+            originUri = newOriginUri,
+            resolvedPath = newResolvedPath,
+            sourceKey = newSourceKey ?: doc.sourceKey,
+            safDocumentUri = newSafDocUri ?: doc.safDocumentUri,
+            canWriteBack = canWriteBack,
+            pageCount = newPageCount,
+            sizeBytes = newSizeBytes,
+            lastSavedAt = now,
+            lastSavedHash = newHash,
+            thumbPath = newThumbPath ?: doc.thumbPath,
+            updatedAt = now
+        )
+        db.documentDao().update(updated)
+        syncTrackedFileForDocument(updated, isMissingOverride = false)
+        updated
+    }
 
     suspend fun duplicateDocument(
         doc: DocumentEntity,
@@ -366,12 +547,16 @@ class NotePdfRepository(
             updatedAt = now
         )
         db.documentDao().insert(newDoc)
+        syncTrackedFileForDocument(newDoc)
         val anns = getPageAnnotations(doc.id)
         if (anns.isNotEmpty()) savePageAnnotations(newId, anns)
         newDoc
     }
 
-    suspend fun softDeleteDocument(docId: String) = db.documentDao().softDelete(docId)
+    suspend fun softDeleteDocument(docId: String) {
+        db.documentDao().softDelete(docId)
+        db.trackedFileDao().deleteById(docId)
+    }
 
     suspend fun restoreDocument(docId: String): DocumentEntity? = withContext(Dispatchers.IO) {
         val doc = db.documentDao().getById(docId) ?: return@withContext null
@@ -390,6 +575,7 @@ class NotePdfRepository(
             updatedAt = System.currentTimeMillis()
         )
         db.documentDao().update(restored)
+        syncTrackedFileForDocument(restored)
         restored
     }
 
@@ -411,6 +597,7 @@ class NotePdfRepository(
         db.tagDao().deleteAllForDocument(doc.id)
         db.annotationDao().deleteAllForDocument(doc.id)
         db.bookmarkDao().deleteAllForDocument(doc.id)
+        db.trackedFileDao().deleteById(doc.id)
         db.documentDao().hardDelete(doc.id)
     }
 

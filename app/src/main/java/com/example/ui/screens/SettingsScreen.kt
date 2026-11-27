@@ -82,6 +82,7 @@ import com.example.model.PageLayoutConfig
 import com.example.model.PageOrientation
 import com.example.model.PageSizeOption
 import com.example.model.PageTemplate
+import com.example.pdf.RealPathResolver
 import com.example.ui.components.AnimatedPaperStagePreview
 import com.example.ui.components.PageLayoutDialog
 import com.example.ui.components.pageSizeSpec
@@ -614,27 +615,40 @@ fun SettingsScreen(
                 }
             }
 
-            // 8. SAF Workspace Folder Sync
+            // 8. SAF Workspace Folder Sync & Open With Direct Replace Rule
             item {
                 SettingsCard(s.workspaceFolderTitle) {
                     val linkedUriLabel = remember(settings.workspaceTreeUri) {
-                        settings.workspaceTreeUri?.let {
-                            runCatching { Uri.parse(it).lastPathSegment ?: it }.getOrDefault(it)
+                        val uriStr = settings.workspaceTreeUri ?: return@remember null
+                        val real = RealPathResolver.resolveTreeRealPath(context, uriStr)
+                        if (!real.isNullOrBlank()) {
+                            RealPathResolver.formatRealPathToReadable(real)
+                        } else {
+                            runCatching { Uri.parse(uriStr).lastPathSegment ?: uriStr }.getOrDefault(uriStr)
                         }
                     }
                     if (!linkedUriLabel.isNullOrBlank()) {
                         Text(
-                            "Linked Folder: $linkedUriLabel",
+                            "Sync Root: $linkedUriLabel",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
                     } else {
                         Text(
-                            "No workspace folder linked yet",
+                            s.onboardingSyncRootEmpty,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    SettingsToggleRow(
+                        label = s.alwaysReplaceOriginalLabel,
+                        checked = settings.alwaysReplaceOriginalOnOpenWith
+                    ) { viewModel.setAlwaysReplaceOriginalOnOpenWith(it) }
+                    Text(
+                        text = s.alwaysReplaceOriginalDesc,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     if (isSyncingWorkspace) {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
