@@ -104,6 +104,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -314,7 +315,9 @@ fun TooltipIconButton(
                 val iconDp = (buttonSize * 0.56f).coerceIn(14.dp, 20.dp)
                 if (customContent != null) {
                     Box(
-                        modifier = Modifier.size((buttonSize * 0.76f).coerceIn(20.dp, 29.dp)),
+                        modifier = Modifier
+                            .size((buttonSize * 0.76f).coerceIn(20.dp, 29.dp))
+                            .graphicsLayer(alpha = if (enabled) 1f else 0.36f),
                         contentAlignment = Alignment.Center
                     ) {
                         customContent()
@@ -448,11 +451,17 @@ fun EditorLeftSmallBar(
                     )
                     Box {
                         TooltipIconButton(
-                            icon = Icons.Default.MoreVert,
                             tooltip = s.moreOptions,
                             selected = moreMenuExpanded,
                             buttonSize = btnSize,
                             testTagName = "editor_more_btn",
+                            customContent = {
+                                SlateToolSvgIcon(
+                                    kind = SlateToolIconKind.MORE_MENU,
+                                    isSelected = moreMenuExpanded,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            },
                             onClick = onOpenMore
                         )
                         if (moreMenuContent != null) {
@@ -516,11 +525,17 @@ fun EditorLeftSmallBar(
                 )
                 Box {
                     TooltipIconButton(
-                        icon = Icons.Default.MoreVert,
                         tooltip = s.moreOptions,
                         selected = moreMenuExpanded,
                         buttonSize = btnSize,
                         testTagName = "editor_more_btn",
+                        customContent = {
+                            SlateToolSvgIcon(
+                                kind = SlateToolIconKind.MORE_MENU,
+                                isSelected = moreMenuExpanded,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        },
                         onClick = onOpenMore
                     )
                     if (moreMenuContent != null) {
@@ -548,12 +563,14 @@ fun EditorRightPageBar(
     showThumbnailSidebar: Boolean,
     canUndo: Boolean,
     canRedo: Boolean,
+    isFullscreen: Boolean = false,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onAddBlankPage: () -> Unit,
     onPrevPage: () -> Unit,
     onToggleThumbnailSidebar: () -> Unit,
     onNextPage: () -> Unit,
+    onTogglePresentation: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val s = LocalAppStrings.current
@@ -589,26 +606,38 @@ fun EditorRightPageBar(
                     .padding(horizontal = 4.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
-                val btnSize = ((maxWidth - 8.dp) / 6.9f).coerceIn(22.dp, 34.dp)
+                val btnSize = ((maxWidth - 8.dp) / if (onTogglePresentation != null) 7.9f else 6.9f).coerceIn(21.dp, 33.dp)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     TooltipIconButton(
-                        icon = AppIcons.Undo,
                         tooltip = s.undo,
                         enabled = canUndo,
                         buttonSize = btnSize,
                         testTagName = "editor_undo_btn",
+                        customContent = {
+                            SlateToolSvgIcon(
+                                kind = SlateToolIconKind.UNDO_ARROW,
+                                isSelected = false,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        },
                         onClick = onUndo
                     )
                     TooltipIconButton(
-                        icon = AppIcons.Redo,
                         tooltip = s.redo,
                         enabled = canRedo,
                         buttonSize = btnSize,
                         testTagName = "editor_redo_btn",
+                        customContent = {
+                            SlateToolSvgIcon(
+                                kind = SlateToolIconKind.REDO_ARROW,
+                                isSelected = false,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        },
                         onClick = onRedo
                     )
                     TooltipIconButton(
@@ -641,16 +670,26 @@ fun EditorRightPageBar(
                         ),
                         modifier = Modifier.testTag("editor_page_pill")
                     ) {
-                        Text(
-                            text = pageLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false,
-                            color = if (showThumbnailSidebar) slateTheme.accent else slateTheme.text,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            SlateToolSvgIcon(
+                                kind = SlateToolIconKind.THUMBNAILS_SIDEBAR,
+                                isSelected = showThumbnailSidebar,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = pageLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                color = if (showThumbnailSidebar) slateTheme.accent else slateTheme.text
+                            )
+                        }
                     }
                     TooltipIconButton(
                         icon = AppIcons.KeyboardArrowRight,
@@ -660,6 +699,22 @@ fun EditorRightPageBar(
                         testTagName = "editor_next_page_btn",
                         onClick = onNextPage
                     )
+                    if (onTogglePresentation != null) {
+                        TooltipIconButton(
+                            tooltip = s.presentationMode,
+                            selected = isFullscreen,
+                            buttonSize = btnSize,
+                            testTagName = "editor_fullscreen_btn",
+                            customContent = {
+                                SlateToolSvgIcon(
+                                    kind = SlateToolIconKind.FULLSCREEN_EXPAND,
+                                    isSelected = isFullscreen,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            },
+                            onClick = onTogglePresentation
+                        )
+                    }
                 }
             }
         } else {
@@ -672,19 +727,31 @@ fun EditorRightPageBar(
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 TooltipIconButton(
-                    icon = AppIcons.Undo,
                     tooltip = s.undo,
                     enabled = canUndo,
                     buttonSize = btnSize,
                     testTagName = "editor_undo_btn",
+                    customContent = {
+                        SlateToolSvgIcon(
+                            kind = SlateToolIconKind.UNDO_ARROW,
+                            isSelected = false,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    },
                     onClick = onUndo
                 )
                 TooltipIconButton(
-                    icon = AppIcons.Redo,
                     tooltip = s.redo,
                     enabled = canRedo,
                     buttonSize = btnSize,
                     testTagName = "editor_redo_btn",
+                    customContent = {
+                        SlateToolSvgIcon(
+                            kind = SlateToolIconKind.REDO_ARROW,
+                            isSelected = false,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    },
                     onClick = onRedo
                 )
                 TooltipIconButton(
@@ -717,15 +784,25 @@ fun EditorRightPageBar(
                     ),
                     modifier = Modifier.testTag("editor_page_pill")
                 ) {
-                    Text(
-                        text = pageLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false,
-                        color = if (showThumbnailSidebar) slateTheme.accent else slateTheme.text,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        SlateToolSvgIcon(
+                            kind = SlateToolIconKind.THUMBNAILS_SIDEBAR,
+                            isSelected = showThumbnailSidebar,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = pageLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            color = if (showThumbnailSidebar) slateTheme.accent else slateTheme.text
+                        )
+                    }
                 }
                 TooltipIconButton(
                     icon = AppIcons.KeyboardArrowRight,
@@ -735,6 +812,22 @@ fun EditorRightPageBar(
                     testTagName = "editor_next_page_btn",
                     onClick = onNextPage
                 )
+                if (onTogglePresentation != null) {
+                    TooltipIconButton(
+                        tooltip = s.presentationMode,
+                        selected = isFullscreen,
+                        buttonSize = btnSize,
+                        testTagName = "editor_fullscreen_btn",
+                        customContent = {
+                            SlateToolSvgIcon(
+                                kind = SlateToolIconKind.FULLSCREEN_EXPAND,
+                                isSelected = isFullscreen,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        },
+                        onClick = onTogglePresentation
+                    )
+                }
             }
         }
     }
@@ -995,7 +1088,7 @@ fun EditorCenterToolBar(
                                 kind = SlateToolIconKind.SHAPES_DEFAULT,
                                 dynamicColor = Color(shapeColorArgb),
                                 isSelected = shapeSel,
-                                shapeKind = shapeKind,
+                                shapeKind = null,
                                 modifier = Modifier.fillMaxSize()
                             )
                         } else {

@@ -84,637 +84,299 @@ data class SlateThemePreset(
 
 val PresetSlateThemes: List<SlateThemePreset> = listOf(
     SlateThemePreset(
-        id = "cyber-hud",
-        name = "Cyber Neon HUD",
-        badge = "Sci-Fi Glow",
-        category = SlateThemeCategory.CYBER,
-        radii = SlateThemeRadii(11f, 7f, 8f, 10f, 14f),
-        light = SlateThemePaletteColors(
-            bgBase = 0xFFEEF6FF.toInt(),
-            glow1 = 0xFF00AEFF.toInt(), glow1Alpha = 0.24f, glow1X = 0.10f, glow1Y = 0.08f,
-            glow2 = 0xFFFF2E93.toInt(), glow2Alpha = 0.20f, glow2X = 0.90f, glow2Y = 0.85f,
-            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.76f,
-            surface2 = 0xFFE0F2FE.toInt(), surface2Alpha = 0.72f,
-            border = 0xFF0084FF.toInt(), borderAlpha = 0.36f,
-            dockBg = 0xFFF8FCFF.toInt(), dockBgAlpha = 0.85f,
-            dockBorder = 0xFF0084FF.toInt(), dockBorderAlpha = 0.42f,
-            dockActiveBg = 0xFF0077FF.toInt(), dockActiveAlpha = 0.14f,
-            text = 0xFF07132B.toInt(), muted = 0xFF3B537D.toInt(),
-            accent = 0xFF0077FF.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFFE6007A.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
-        ),
-        dark = SlateThemePaletteColors(
-            bgBase = 0xFF060816.toInt(),
-            glow1 = 0xFFFF2E93.toInt(), glow1Alpha = 0.22f, glow1X = 0.82f, glow1Y = 0.10f,
-            glow2 = 0xFF00F0FF.toInt(), glow2Alpha = 0.20f, glow2X = 0.15f, glow2Y = 0.88f,
-            surface = 0xFF0D1228.toInt(), surfaceAlpha = 0.82f,
-            surface2 = 0xFF151D3E.toInt(), surface2Alpha = 0.78f,
-            border = 0xFF00F0FF.toInt(), borderAlpha = 0.35f,
-            dockBg = 0xFF0B1024.toInt(), dockBgAlpha = 0.88f,
-            dockBorder = 0xFF00F0FF.toInt(), dockBorderAlpha = 0.42f,
-            dockActiveBg = 0xFF00F0FF.toInt(), dockActiveAlpha = 0.16f,
-            text = 0xFFE8F8FF.toInt(), muted = 0xFF7F97C4.toInt(),
-            accent = 0xFF00F0FF.toInt(), accentFg = 0xFF031521.toInt(),
-            secondary = 0xFFFF2E93.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
-        )
-    ),
-    SlateThemePreset(
-        id = "midnight-aurora",
-        name = "Midnight Aurora",
-        badge = "Northern Lights",
+        id = "sage",
+        name = "Sage Emerald",
+        badge = "Green • Signature",
         category = SlateThemeCategory.AURORA,
-        radii = SlateThemeRadii(18f, 12f, 999f, 999f, 24f),
+        radii = SlateThemeRadii(16f, 12f, 999f, 18f, 22f),
         light = SlateThemePaletteColors(
-            bgBase = 0xFFECFDF7.toInt(),
-            glow1 = 0xFF10B981.toInt(), glow1Alpha = 0.25f, glow1X = 0.12f, glow1Y = 0.10f,
-            glow2 = 0xFF6366F1.toInt(), glow2Alpha = 0.22f, glow2X = 0.88f, glow2Y = 0.82f,
-            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.78f,
-            surface2 = 0xFFD1FAE5.toInt(), surface2Alpha = 0.65f,
-            border = 0xFF059669.toInt(), borderAlpha = 0.34f,
-            dockBg = 0xFFF6FFFB.toInt(), dockBgAlpha = 0.88f,
-            dockBorder = 0xFF059669.toInt(), dockBorderAlpha = 0.38f,
-            dockActiveBg = 0xFF059669.toInt(), dockActiveAlpha = 0.15f,
-            text = 0xFF052E22.toInt(), muted = 0xFF2D6A58.toInt(),
-            accent = 0xFF059669.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFF4F46E5.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
+            bgBase = 0xFFF4FAF8.toInt(),
+            glow1 = 0xFF38B58A.toInt(), glow1Alpha = 0.14f, glow1X = 0.14f, glow1Y = 0.10f,
+            glow2 = 0xFF58B8D6.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.86f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFFE7F5F0.toInt(),
+            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.86f,
+            surface2 = 0xFFEEFAF5.toInt(), surface2Alpha = 0.92f,
+            border = 0xFF1B8A65.toInt(), borderAlpha = 0.24f,
+            dockBg = 0xFFFFFFFF.toInt(), dockBgAlpha = 0.95f,
+            dockBorder = 0xFF1B8A65.toInt(), dockBorderAlpha = 0.28f,
+            dockActiveBg = 0xFF1B8A65.toInt(), dockActiveAlpha = 0.12f,
+            text = 0xFF0F2620.toInt(), muted = 0xFF4C6962.toInt(),
+            accent = 0xFF1B8A65.toInt(), accentFg = 0xFFFFFFFF.toInt(),
+            secondary = 0xFF217FA0.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
         ),
         dark = SlateThemePaletteColors(
-            bgBase = 0xFF060C18.toInt(),
-            glow1 = 0xFF10B981.toInt(), glow1Alpha = 0.28f, glow1X = 0.18f, glow1Y = 0.04f,
-            glow2 = 0xFF818CF8.toInt(), glow2Alpha = 0.26f, glow2X = 0.85f, glow2Y = 0.90f,
-            surface = 0xFF0E182C.toInt(), surfaceAlpha = 0.80f,
-            surface2 = 0xFF172644.toInt(), surface2Alpha = 0.78f,
-            border = 0xFF34D399.toInt(), borderAlpha = 0.30f,
-            dockBg = 0xFF0B1424.toInt(), dockBgAlpha = 0.88f,
-            dockBorder = 0xFF34D399.toInt(), dockBorderAlpha = 0.36f,
-            dockActiveBg = 0xFF34D399.toInt(), dockActiveAlpha = 0.18f,
-            text = 0xFFECFDF5.toInt(), muted = 0xFF86A6BF.toInt(),
-            accent = 0xFF34D399.toInt(), accentFg = 0xFF03261B.toInt(),
-            secondary = 0xFF818CF8.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
+            bgBase = 0xFF0D161D.toInt(),
+            glow1 = 0xFF38B58A.toInt(), glow1Alpha = 0.16f, glow1X = 0.16f, glow1Y = 0.08f,
+            glow2 = 0xFF58B8D6.toInt(), glow2Alpha = 0.11f, glow2X = 0.86f, glow2Y = 0.88f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFF0C1D1B.toInt(),
+            surface = 0xFF14222A.toInt(), surfaceAlpha = 0.80f,
+            surface2 = 0xFF1A2C36.toInt(), surface2Alpha = 0.86f,
+            border = 0xFF66CCAA.toInt(), borderAlpha = 0.28f,
+            dockBg = 0xFF0D171E.toInt(), dockBgAlpha = 0.92f,
+            dockBorder = 0xFF66CCAA.toInt(), dockBorderAlpha = 0.32f,
+            dockActiveBg = 0xFF38B58A.toInt(), dockActiveAlpha = 0.16f,
+            text = 0xFFEDF4F2.toInt(), muted = 0xFF98AEA9.toInt(),
+            accent = 0xFF38B58A.toInt(), accentFg = 0xFF072219.toInt(),
+            secondary = 0xFF58B8D6.toInt(), secondaryFg = 0xFF061B26.toInt()
         )
     ),
     SlateThemePreset(
-        id = "quantum-violet",
-        name = "Quantum Violet",
-        badge = "Plasma Nebula",
-        category = SlateThemeCategory.NEBULA,
-        radii = SlateThemeRadii(18f, 12f, 999f, 16f, 22f),
+        id = "rose",
+        name = "Soft Rose",
+        badge = "Red • Minimal",
+        category = SlateThemeCategory.MINIMAL,
+        radii = SlateThemeRadii(16f, 12f, 999f, 18f, 22f),
         light = SlateThemePaletteColors(
-            bgBase = 0xFFF5F1FF.toInt(),
-            glow1 = 0xFF7C3AED.toInt(), glow1Alpha = 0.22f, glow1X = 0.12f, glow1Y = 0.10f,
-            glow2 = 0xFFEC4899.toInt(), glow2Alpha = 0.20f, glow2X = 0.88f, glow2Y = 0.85f,
-            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.78f,
-            surface2 = 0xFFEDE9FE.toInt(), surface2Alpha = 0.72f,
-            border = 0xFF7C3AED.toInt(), borderAlpha = 0.34f,
-            dockBg = 0xFFFCF9FF.toInt(), dockBgAlpha = 0.88f,
-            dockBorder = 0xFF7C3AED.toInt(), dockBorderAlpha = 0.38f,
-            dockActiveBg = 0xFF7C3AED.toInt(), dockActiveAlpha = 0.15f,
-            text = 0xFF1E103C.toInt(), muted = 0xFF5A4685.toInt(),
-            accent = 0xFF7C3AED.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFFEC4899.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
+            bgBase = 0xFFFCF6F7.toInt(),
+            glow1 = 0xFFD96B78.toInt(), glow1Alpha = 0.13f, glow1X = 0.14f, glow1Y = 0.10f,
+            glow2 = 0xFFE29688.toInt(), glow2Alpha = 0.09f, glow2X = 0.86f, glow2Y = 0.86f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFFF9EEF0.toInt(),
+            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.85f,
+            surface2 = 0xFFFDF2F4.toInt(), surface2Alpha = 0.92f,
+            border = 0xFFB84A58.toInt(), borderAlpha = 0.24f,
+            dockBg = 0xFFFFFCFD.toInt(), dockBgAlpha = 0.95f,
+            dockBorder = 0xFFB84A58.toInt(), dockBorderAlpha = 0.28f,
+            dockActiveBg = 0xFFB84A58.toInt(), dockActiveAlpha = 0.12f,
+            text = 0xFF2B171B.toInt(), muted = 0xFF74565C.toInt(),
+            accent = 0xFFB84A58.toInt(), accentFg = 0xFFFFFFFF.toInt(),
+            secondary = 0xFFC96F62.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
         ),
         dark = SlateThemePaletteColors(
-            bgBase = 0xFF0B0718.toInt(),
-            glow1 = 0xFFA855F7.toInt(), glow1Alpha = 0.28f, glow1X = 0.15f, glow1Y = 0.08f,
-            glow2 = 0xFFF472B6.toInt(), glow2Alpha = 0.22f, glow2X = 0.85f, glow2Y = 0.88f,
-            surface = 0xFF160F2C.toInt(), surfaceAlpha = 0.82f,
-            surface2 = 0xFF241844.toInt(), surface2Alpha = 0.78f,
-            border = 0xFFA855F7.toInt(), borderAlpha = 0.36f,
-            dockBg = 0xFF120C24.toInt(), dockBgAlpha = 0.90f,
-            dockBorder = 0xFFA855F7.toInt(), dockBorderAlpha = 0.42f,
-            dockActiveBg = 0xFFA855F7.toInt(), dockActiveAlpha = 0.20f,
-            text = 0xFFF5F0FF.toInt(), muted = 0xFFA695CC.toInt(),
-            accent = 0xFFA855F7.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFFF472B6.toInt(), secondaryFg = 0xFF2B091C.toInt()
+            bgBase = 0xFF141013.toInt(),
+            glow1 = 0xFFD96B78.toInt(), glow1Alpha = 0.15f, glow1X = 0.16f, glow1Y = 0.08f,
+            glow2 = 0xFFE29688.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.88f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFF1A1114.toInt(),
+            surface = 0xFF22171B.toInt(), surfaceAlpha = 0.78f,
+            surface2 = 0xFF2D1E23.toInt(), surface2Alpha = 0.86f,
+            border = 0xFFD96B78.toInt(), borderAlpha = 0.28f,
+            dockBg = 0xFF181013.toInt(), dockBgAlpha = 0.92f,
+            dockBorder = 0xFFD96B78.toInt(), dockBorderAlpha = 0.32f,
+            dockActiveBg = 0xFFD96B78.toInt(), dockActiveAlpha = 0.16f,
+            text = 0xFFF4ECEE.toInt(), muted = 0xFFB099A0.toInt(),
+            accent = 0xFFD96B78.toInt(), accentFg = 0xFF230C10.toInt(),
+            secondary = 0xFFE29688.toInt(), secondaryFg = 0xFF230C10.toInt()
         )
     ),
     SlateThemePreset(
-        id = "solaris-nova",
-        name = "Solaris Nova",
-        badge = "Radiant Flare",
+        id = "apricot",
+        name = "Muted Apricot",
+        badge = "Orange • Calm",
         category = SlateThemeCategory.SOLAR,
-        radii = SlateThemeRadii(14f, 9f, 999f, 12f, 16f),
+        radii = SlateThemeRadii(16f, 12f, 999f, 18f, 22f),
         light = SlateThemePaletteColors(
-            bgBase = 0xFFFFF8ED.toInt(),
-            glow1 = 0xFFF59E0B.toInt(), glow1Alpha = 0.26f, glow1X = 0.12f, glow1Y = 0.08f,
-            glow2 = 0xFFE11D48.toInt(), glow2Alpha = 0.18f, glow2X = 0.88f, glow2Y = 0.86f,
-            surface = 0xFFFFFDF8.toInt(), surfaceAlpha = 0.80f,
-            surface2 = 0xFFFEF3C7.toInt(), surface2Alpha = 0.70f,
-            border = 0xFFD97706.toInt(), borderAlpha = 0.36f,
-            dockBg = 0xFFFFFBF2.toInt(), dockBgAlpha = 0.90f,
-            dockBorder = 0xFFD97706.toInt(), dockBorderAlpha = 0.40f,
-            dockActiveBg = 0xFFD97706.toInt(), dockActiveAlpha = 0.15f,
-            text = 0xFF2A1404.toInt(), muted = 0xFF7C4A21.toInt(),
-            accent = 0xFFD97706.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFFE11D48.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
+            bgBase = 0xFFFCF7F2.toInt(),
+            glow1 = 0xFFDF925A.toInt(), glow1Alpha = 0.13f, glow1X = 0.14f, glow1Y = 0.10f,
+            glow2 = 0xFFD4B06A.toInt(), glow2Alpha = 0.09f, glow2X = 0.86f, glow2Y = 0.86f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFFFAF0E6.toInt(),
+            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.86f,
+            surface2 = 0xFFFEF6EE.toInt(), surface2Alpha = 0.92f,
+            border = 0xFFB86B32.toInt(), borderAlpha = 0.24f,
+            dockBg = 0xFFFFFDFA.toInt(), dockBgAlpha = 0.95f,
+            dockBorder = 0xFFB86B32.toInt(), dockBorderAlpha = 0.28f,
+            dockActiveBg = 0xFFB86B32.toInt(), dockActiveAlpha = 0.12f,
+            text = 0xFF2B1D12.toInt(), muted = 0xFF735C4B.toInt(),
+            accent = 0xFFB86B32.toInt(), accentFg = 0xFFFFFFFF.toInt(),
+            secondary = 0xFFA6833C.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
         ),
         dark = SlateThemePaletteColors(
-            bgBase = 0xFF120906.toInt(),
-            glow1 = 0xFFFBBF24.toInt(), glow1Alpha = 0.22f, glow1X = 0.82f, glow1Y = 0.10f,
-            glow2 = 0xFFFB7185.toInt(), glow2Alpha = 0.22f, glow2X = 0.15f, glow2Y = 0.86f,
-            surface = 0xFF1C100C.toInt(), surfaceAlpha = 0.84f,
-            surface2 = 0xFF2E1A12.toInt(), surface2Alpha = 0.78f,
-            border = 0xFFFBBF24.toInt(), borderAlpha = 0.34f,
-            dockBg = 0xFF180E0A.toInt(), dockBgAlpha = 0.90f,
-            dockBorder = 0xFFFBBF24.toInt(), dockBorderAlpha = 0.40f,
-            dockActiveBg = 0xFFFBBF24.toInt(), dockActiveAlpha = 0.18f,
-            text = 0xFFFFF7ED.toInt(), muted = 0xFFC29C82.toInt(),
-            accent = 0xFFFBBF24.toInt(), accentFg = 0xFF261202.toInt(),
-            secondary = 0xFFFB7185.toInt(), secondaryFg = 0xFF2B060E.toInt()
+            bgBase = 0xFF15110E.toInt(),
+            glow1 = 0xFFDF925A.toInt(), glow1Alpha = 0.15f, glow1X = 0.16f, glow1Y = 0.08f,
+            glow2 = 0xFFD4B06A.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.88f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFF1B140F.toInt(),
+            surface = 0xFF231B15.toInt(), surfaceAlpha = 0.78f,
+            surface2 = 0xFF2E231B.toInt(), surface2Alpha = 0.86f,
+            border = 0xFFDF925A.toInt(), borderAlpha = 0.28f,
+            dockBg = 0xFF19130F.toInt(), dockBgAlpha = 0.92f,
+            dockBorder = 0xFFDF925A.toInt(), dockBorderAlpha = 0.32f,
+            dockActiveBg = 0xFFDF925A.toInt(), dockActiveAlpha = 0.16f,
+            text = 0xFFF5EFE9.toInt(), muted = 0xFFB4A193.toInt(),
+            accent = 0xFFDF925A.toInt(), accentFg = 0xFF261406.toInt(),
+            secondary = 0xFFD4B06A.toInt(), secondaryFg = 0xFF211A06.toInt()
         )
     ),
     SlateThemePreset(
-        id = "hyper-cobalt",
-        name = "Hyper Cobalt",
-        badge = "Orbital Deck",
-        category = SlateThemeCategory.CYBER,
-        radii = SlateThemeRadii(16f, 10f, 999f, 999f, 999f),
+        id = "ochre",
+        name = "Champagne Ochre",
+        badge = "Yellow • Warm",
+        category = SlateThemeCategory.PAPER,
+        radii = SlateThemeRadii(16f, 12f, 999f, 18f, 22f),
         light = SlateThemePaletteColors(
-            bgBase = 0xFFEEF4FF.toInt(),
-            glow1 = 0xFF2563EB.toInt(), glow1Alpha = 0.22f, glow1X = 0.15f, glow1Y = 0.10f,
-            glow2 = 0xFF06B6D4.toInt(), glow2Alpha = 0.22f, glow2X = 0.85f, glow2Y = 0.88f,
-            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.80f,
-            surface2 = 0xFFDBEAFE.toInt(), surface2Alpha = 0.72f,
-            border = 0xFF2563EB.toInt(), borderAlpha = 0.34f,
-            dockBg = 0xFFF5F9FF.toInt(), dockBgAlpha = 0.90f,
-            dockBorder = 0xFF2563EB.toInt(), dockBorderAlpha = 0.38f,
-            dockActiveBg = 0xFF2563EB.toInt(), dockActiveAlpha = 0.14f,
-            text = 0xFF0A1938.toInt(), muted = 0xFF3D5A8A.toInt(),
-            accent = 0xFF2563EB.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFF0891B2.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
+            bgBase = 0xFFFCFAF2.toInt(),
+            glow1 = 0xFFD4B059.toInt(), glow1Alpha = 0.13f, glow1X = 0.14f, glow1Y = 0.10f,
+            glow2 = 0xFF8EBF74.toInt(), glow2Alpha = 0.09f, glow2X = 0.86f, glow2Y = 0.86f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFFF8F4E4.toInt(),
+            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.86f,
+            surface2 = 0xFFFCF9ED.toInt(), surface2Alpha = 0.92f,
+            border = 0xFF9B7824.toInt(), borderAlpha = 0.24f,
+            dockBg = 0xFFFFFEF9.toInt(), dockBgAlpha = 0.95f,
+            dockBorder = 0xFF9B7824.toInt(), dockBorderAlpha = 0.28f,
+            dockActiveBg = 0xFF9B7824.toInt(), dockActiveAlpha = 0.12f,
+            text = 0xFF252212.toInt(), muted = 0xFF6B664B.toInt(),
+            accent = 0xFF9B7824.toInt(), accentFg = 0xFFFFFFFF.toInt(),
+            secondary = 0xFF5B8A42.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
         ),
         dark = SlateThemePaletteColors(
-            bgBase = 0xFF040919.toInt(),
-            glow1 = 0xFF3B82F6.toInt(), glow1Alpha = 0.28f, glow1X = 0.20f, glow1Y = 0.05f,
-            glow2 = 0xFF22D3EE.toInt(), glow2Alpha = 0.20f, glow2X = 0.85f, glow2Y = 0.90f,
-            surface = 0xFF0B1530.toInt(), surfaceAlpha = 0.82f,
-            surface2 = 0xFF12224A.toInt(), surface2Alpha = 0.78f,
-            border = 0xFF3B82F6.toInt(), borderAlpha = 0.38f,
-            dockBg = 0xFF0A122A.toInt(), dockBgAlpha = 0.90f,
-            dockBorder = 0xFF3B82F6.toInt(), dockBorderAlpha = 0.42f,
-            dockActiveBg = 0xFF3B82F6.toInt(), dockActiveAlpha = 0.20f,
-            text = 0xFFEFF6FF.toInt(), muted = 0xFF84A4D4.toInt(),
-            accent = 0xFF3B82F6.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFF22D3EE.toInt(), secondaryFg = 0xFF031E26.toInt()
+            bgBase = 0xFF14130F.toInt(),
+            glow1 = 0xFFD4B059.toInt(), glow1Alpha = 0.14f, glow1X = 0.16f, glow1Y = 0.08f,
+            glow2 = 0xFF8EBF74.toInt(), glow2Alpha = 0.09f, glow2X = 0.86f, glow2Y = 0.88f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFF191710.toInt(),
+            surface = 0xFF201E15.toInt(), surfaceAlpha = 0.78f,
+            surface2 = 0xFF2A271C.toInt(), surface2Alpha = 0.86f,
+            border = 0xFFD4B059.toInt(), borderAlpha = 0.28f,
+            dockBg = 0xFF16150F.toInt(), dockBgAlpha = 0.92f,
+            dockBorder = 0xFFD4B059.toInt(), dockBorderAlpha = 0.32f,
+            dockActiveBg = 0xFFD4B059.toInt(), dockActiveAlpha = 0.16f,
+            text = 0xFFF4F2E8.toInt(), muted = 0xFFADA994.toInt(),
+            accent = 0xFFD4B059.toInt(), accentFg = 0xFF211A06.toInt(),
+            secondary = 0xFF8EBF74.toInt(), secondaryFg = 0xFF0E1D07.toInt()
         )
     ),
     SlateThemePreset(
-        id = "crimson-matrix",
-        name = "Crimson Matrix",
-        badge = "Tactical HUD",
-        category = SlateThemeCategory.CYBER,
-        radii = SlateThemeRadii(9f, 6f, 7f, 8f, 12f),
-        light = SlateThemePaletteColors(
-            bgBase = 0xFFFFF2F4.toInt(),
-            glow1 = 0xFFDC2626.toInt(), glow1Alpha = 0.20f, glow1X = 0.12f, glow1Y = 0.10f,
-            glow2 = 0xFFF59E0B.toInt(), glow2Alpha = 0.20f, glow2X = 0.88f, glow2Y = 0.85f,
-            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.80f,
-            surface2 = 0xFFFEE2E2.toInt(), surface2Alpha = 0.72f,
-            border = 0xFFDC2626.toInt(), borderAlpha = 0.36f,
-            dockBg = 0xFFFFF8F9.toInt(), dockBgAlpha = 0.90f,
-            dockBorder = 0xFFDC2626.toInt(), dockBorderAlpha = 0.40f,
-            dockActiveBg = 0xFFDC2626.toInt(), dockActiveAlpha = 0.14f,
-            text = 0xFF2A080D.toInt(), muted = 0xFF7D3F48.toInt(),
-            accent = 0xFFDC2626.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFFEA580C.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
-        ),
-        dark = SlateThemePaletteColors(
-            bgBase = 0xFF110509.toInt(),
-            glow1 = 0xFFFF2A54.toInt(), glow1Alpha = 0.24f, glow1X = 0.82f, glow1Y = 0.08f,
-            glow2 = 0xFFFB923C.toInt(), glow2Alpha = 0.18f, glow2X = 0.15f, glow2Y = 0.88f,
-            surface = 0xFF1C0A10.toInt(), surfaceAlpha = 0.84f,
-            surface2 = 0xFF2E101A.toInt(), surface2Alpha = 0.78f,
-            border = 0xFFFF2A54.toInt(), borderAlpha = 0.38f,
-            dockBg = 0xFF18090E.toInt(), dockBgAlpha = 0.90f,
-            dockBorder = 0xFFFF2A54.toInt(), dockBorderAlpha = 0.42f,
-            dockActiveBg = 0xFFFF2A54.toInt(), dockActiveAlpha = 0.18f,
-            text = 0xFFFFF0F3.toInt(), muted = 0xFFBF8492.toInt(),
-            accent = 0xFFFF2A54.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFFFB923C.toInt(), secondaryFg = 0xFF260E02.toInt()
-        )
-    ),
-    SlateThemePreset(
-        id = "bio-jade",
-        name = "Bio-Luminescent Jade",
-        badge = "Deep Ocean",
+        id = "sky",
+        name = "Glacial Sky",
+        badge = "Sky • Crisp",
         category = SlateThemeCategory.AURORA,
-        radii = SlateThemeRadii(20f, 14f, 999f, 999f, 26f),
+        radii = SlateThemeRadii(16f, 12f, 999f, 18f, 22f),
         light = SlateThemePaletteColors(
-            bgBase = 0xFFEBFCF9.toInt(),
-            glow1 = 0xFF0D9488.toInt(), glow1Alpha = 0.24f, glow1X = 0.12f, glow1Y = 0.10f,
-            glow2 = 0xFF65A30D.toInt(), glow2Alpha = 0.20f, glow2X = 0.88f, glow2Y = 0.85f,
-            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.78f,
-            surface2 = 0xFFCCFBF1.toInt(), surface2Alpha = 0.70f,
-            border = 0xFF0D9488.toInt(), borderAlpha = 0.34f,
-            dockBg = 0xFFF4FFFD.toInt(), dockBgAlpha = 0.88f,
-            dockBorder = 0xFF0D9488.toInt(), dockBorderAlpha = 0.38f,
-            dockActiveBg = 0xFF0D9488.toInt(), dockActiveAlpha = 0.15f,
-            text = 0xFF062A28.toInt(), muted = 0xFF346964.toInt(),
-            accent = 0xFF0D9488.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFF65A30D.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
+            bgBase = 0xFFF4F9FD.toInt(),
+            glow1 = 0xFF4AAAD8.toInt(), glow1Alpha = 0.14f, glow1X = 0.14f, glow1Y = 0.10f,
+            glow2 = 0xFF6C8CE6.toInt(), glow2Alpha = 0.09f, glow2X = 0.86f, glow2Y = 0.86f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFFE8F3FB.toInt(),
+            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.86f,
+            surface2 = 0xFFF0F8FF.toInt(), surface2Alpha = 0.92f,
+            border = 0xFF1B78A6.toInt(), borderAlpha = 0.24f,
+            dockBg = 0xFFFFFFFF.toInt(), dockBgAlpha = 0.95f,
+            dockBorder = 0xFF1B78A6.toInt(), dockBorderAlpha = 0.28f,
+            dockActiveBg = 0xFF1B78A6.toInt(), dockActiveAlpha = 0.12f,
+            text = 0xFF102333.toInt(), muted = 0xFF4F677B.toInt(),
+            accent = 0xFF1B78A6.toInt(), accentFg = 0xFFFFFFFF.toInt(),
+            secondary = 0xFF3D5BB8.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
         ),
         dark = SlateThemePaletteColors(
-            bgBase = 0xFF041212.toInt(),
-            glow1 = 0xFF2DD4BF.toInt(), glow1Alpha = 0.24f, glow1X = 0.18f, glow1Y = 0.08f,
-            glow2 = 0xFFA3E635.toInt(), glow2Alpha = 0.18f, glow2X = 0.85f, glow2Y = 0.88f,
-            surface = 0xFF091E1E.toInt(), surfaceAlpha = 0.82f,
-            surface2 = 0xFF103030.toInt(), surface2Alpha = 0.78f,
-            border = 0xFF2DD4BF.toInt(), borderAlpha = 0.34f,
-            dockBg = 0xFF081919.toInt(), dockBgAlpha = 0.90f,
-            dockBorder = 0xFF2DD4BF.toInt(), dockBorderAlpha = 0.40f,
-            dockActiveBg = 0xFF2DD4BF.toInt(), dockActiveAlpha = 0.18f,
-            text = 0xFFE8FFFB.toInt(), muted = 0xFF7CB3AD.toInt(),
-            accent = 0xFF2DD4BF.toInt(), accentFg = 0xFF03211D.toInt(),
-            secondary = 0xFFA3E635.toInt(), secondaryFg = 0xFF142402.toInt()
+            bgBase = 0xFF0E151E.toInt(),
+            glow1 = 0xFF4AAAD8.toInt(), glow1Alpha = 0.16f, glow1X = 0.16f, glow1Y = 0.08f,
+            glow2 = 0xFF6C8CE6.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.88f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFF0D1A24.toInt(),
+            surface = 0xFF131F2C.toInt(), surfaceAlpha = 0.78f,
+            surface2 = 0xFF1A2A3A.toInt(), surface2Alpha = 0.86f,
+            border = 0xFF4AAAD8.toInt(), borderAlpha = 0.28f,
+            dockBg = 0xFF0C141D.toInt(), dockBgAlpha = 0.92f,
+            dockBorder = 0xFF4AAAD8.toInt(), dockBorderAlpha = 0.32f,
+            dockActiveBg = 0xFF4AAAD8.toInt(), dockActiveAlpha = 0.16f,
+            text = 0xFFEDF4FA.toInt(), muted = 0xFF96ACC0.toInt(),
+            accent = 0xFF4AAAD8.toInt(), accentFg = 0xFF061B26.toInt(),
+            secondary = 0xFF6C8CE6.toInt(), secondaryFg = 0xFF09112B.toInt()
         )
     ),
     SlateThemePreset(
-        id = "synthwave-sunset",
-        name = "Synthwave Sunset",
-        badge = "Vapor Glow",
+        id = "indigo",
+        name = "Nordic Indigo",
+        badge = "Blue • Focus",
+        category = SlateThemeCategory.MINIMAL,
+        radii = SlateThemeRadii(16f, 12f, 999f, 18f, 22f),
+        light = SlateThemePaletteColors(
+            bgBase = 0xFFF5F7FC.toInt(),
+            glow1 = 0xFF6E8EE6.toInt(), glow1Alpha = 0.13f, glow1X = 0.14f, glow1Y = 0.10f,
+            glow2 = 0xFF9C85DE.toInt(), glow2Alpha = 0.09f, glow2X = 0.86f, glow2Y = 0.86f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFFEBEFFB.toInt(),
+            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.86f,
+            surface2 = 0xFFF2F5FF.toInt(), surface2Alpha = 0.92f,
+            border = 0xFF3D5BB8.toInt(), borderAlpha = 0.24f,
+            dockBg = 0xFFFFFFFF.toInt(), dockBgAlpha = 0.95f,
+            dockBorder = 0xFF3D5BB8.toInt(), dockBorderAlpha = 0.28f,
+            dockActiveBg = 0xFF3D5BB8.toInt(), dockActiveAlpha = 0.12f,
+            text = 0xFF151C33.toInt(), muted = 0xFF545D7B.toInt(),
+            accent = 0xFF3D5BB8.toInt(), accentFg = 0xFFFFFFFF.toInt(),
+            secondary = 0xFF6B4EC2.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
+        ),
+        dark = SlateThemePaletteColors(
+            bgBase = 0xFF0F131D.toInt(),
+            glow1 = 0xFF6E8EE6.toInt(), glow1Alpha = 0.16f, glow1X = 0.16f, glow1Y = 0.08f,
+            glow2 = 0xFF9C85DE.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.88f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFF101524.toInt(),
+            surface = 0xFF161B2C.toInt(), surfaceAlpha = 0.78f,
+            surface2 = 0xFF1E253A.toInt(), surface2Alpha = 0.86f,
+            border = 0xFF6E8EE6.toInt(), borderAlpha = 0.28f,
+            dockBg = 0xFF0E121E.toInt(), dockBgAlpha = 0.92f,
+            dockBorder = 0xFF6E8EE6.toInt(), dockBorderAlpha = 0.32f,
+            dockActiveBg = 0xFF6E8EE6.toInt(), dockActiveAlpha = 0.16f,
+            text = 0xFFEEF1FA.toInt(), muted = 0xFF9BA4C2.toInt(),
+            accent = 0xFF6E8EE6.toInt(), accentFg = 0xFF09112B.toInt(),
+            secondary = 0xFF9C85DE.toInt(), secondaryFg = 0xFF1A0F33.toInt()
+        )
+    ),
+    SlateThemePreset(
+        id = "lavender",
+        name = "Dusty Lavender",
+        badge = "Violet • Soft",
         category = SlateThemeCategory.NEBULA,
-        radii = SlateThemeRadii(13f, 9f, 999f, 12f, 16f),
+        radii = SlateThemeRadii(16f, 12f, 999f, 18f, 22f),
         light = SlateThemePaletteColors(
-            bgBase = 0xFFFFE8D6.toInt(),
-            glow1 = 0xFFFFE8D6.toInt(), glow1Alpha = 1f, glow1X = 0f, glow1Y = 0f,
-            glow2 = 0xFFEDE9FE.toInt(), glow2Alpha = 1f, glow2X = 1f, glow2Y = 1f,
-            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFFFCE7F3.toInt(),
-            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.78f,
-            surface2 = 0xFFFFEDD5.toInt(), surface2Alpha = 0.72f,
-            border = 0xFFEA580C.toInt(), borderAlpha = 0.34f,
-            dockBg = 0xFFFFF9F6.toInt(), dockBgAlpha = 0.88f,
-            dockBorder = 0xFFEA580C.toInt(), dockBorderAlpha = 0.38f,
-            dockActiveBg = 0xFFEA580C.toInt(), dockActiveAlpha = 0.14f,
-            text = 0xFF290E24.toInt(), muted = 0xFF78426C.toInt(),
-            accent = 0xFFEA580C.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFF9333EA.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
+            bgBase = 0xFFF8F6FC.toInt(),
+            glow1 = 0xFFA689E1.toInt(), glow1Alpha = 0.13f, glow1X = 0.14f, glow1Y = 0.10f,
+            glow2 = 0xFFD285B9.toInt(), glow2Alpha = 0.09f, glow2X = 0.86f, glow2Y = 0.86f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFFF2EEFB.toInt(),
+            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.86f,
+            surface2 = 0xFFF7F3FF.toInt(), surface2Alpha = 0.92f,
+            border = 0xFF6D4EC2.toInt(), borderAlpha = 0.24f,
+            dockBg = 0xFFFFFDFF.toInt(), dockBgAlpha = 0.95f,
+            dockBorder = 0xFF6D4EC2.toInt(), dockBorderAlpha = 0.28f,
+            dockActiveBg = 0xFF6D4EC2.toInt(), dockActiveAlpha = 0.12f,
+            text = 0xFF211736.toInt(), muted = 0xFF635580.toInt(),
+            accent = 0xFF6D4EC2.toInt(), accentFg = 0xFFFFFFFF.toInt(),
+            secondary = 0xFFA64B8A.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
         ),
         dark = SlateThemePaletteColors(
-            bgBase = 0xFF12081C.toInt(),
-            glow1 = 0xFFFF6B35.toInt(), glow1Alpha = 0.24f, glow1X = 0.80f, glow1Y = 0.10f,
-            glow2 = 0xFFE879F9.toInt(), glow2Alpha = 0.24f, glow2X = 0.18f, glow2Y = 0.88f,
-            surface = 0xFF1D0E2C.toInt(), surfaceAlpha = 0.82f,
-            surface2 = 0xFF2E1644.toInt(), surface2Alpha = 0.78f,
-            border = 0xFFFF6B35.toInt(), borderAlpha = 0.36f,
-            dockBg = 0xFF180B24.toInt(), dockBgAlpha = 0.90f,
-            dockBorder = 0xFFE879F9.toInt(), dockBorderAlpha = 0.40f,
-            dockActiveBg = 0xFFFF6B35.toInt(), dockActiveAlpha = 0.20f,
-            text = 0xFFFDF2FF.toInt(), muted = 0xFFBA90CC.toInt(),
-            accent = 0xFFFF6B35.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFFE879F9.toInt(), secondaryFg = 0xFF2B0733.toInt()
+            bgBase = 0xFF13101B.toInt(),
+            glow1 = 0xFFA689E1.toInt(), glow1Alpha = 0.15f, glow1X = 0.16f, glow1Y = 0.08f,
+            glow2 = 0xFFD285B9.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.88f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFF171222.toInt(),
+            surface = 0xFF1E182B.toInt(), surfaceAlpha = 0.78f,
+            surface2 = 0xFF282039.toInt(), surface2Alpha = 0.86f,
+            border = 0xFFA689E1.toInt(), borderAlpha = 0.28f,
+            dockBg = 0xFF14101D.toInt(), dockBgAlpha = 0.92f,
+            dockBorder = 0xFFA689E1.toInt(), dockBorderAlpha = 0.32f,
+            dockActiveBg = 0xFFA689E1.toInt(), dockActiveAlpha = 0.16f,
+            text = 0xFFF2EEF9.toInt(), muted = 0xFFAA9EC2.toInt(),
+            accent = 0xFFA689E1.toInt(), accentFg = 0xFF1A0F33.toInt(),
+            secondary = 0xFFD285B9.toInt(), secondaryFg = 0xFF29091F.toInt()
         )
     ),
     SlateThemePreset(
-        id = "arctic-prism",
-        name = "Arctic Prism",
-        badge = "Crystal Glass",
-        category = SlateThemeCategory.AURORA,
-        radii = SlateThemeRadii(22f, 14f, 999f, 999f, 999f),
+        id = "mono",
+        name = "Monochrome Ink",
+        badge = "Neutral • E-Ink",
+        category = SlateThemeCategory.AMOLED,
+        radii = SlateThemeRadii(14f, 10f, 999f, 16f, 20f),
         light = SlateThemePaletteColors(
-            bgBase = 0xFFDFF6FF.toInt(),
-            glow1 = 0xFFDFF6FF.toInt(), glow1Alpha = 1f, glow1X = 0f, glow1Y = 0f,
-            glow2 = 0xFFFAE8FF.toInt(), glow2Alpha = 1f, glow2X = 1f, glow2Y = 1f,
-            bgType = SlateBgType.LINEAR, linearAngleDeg = 145f, linearMid = 0xFFEEF2FF.toInt(),
-            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.68f,
-            surface2 = 0xFFFFFFFF.toInt(), surface2Alpha = 0.48f,
-            border = 0xFF0284C7.toInt(), borderAlpha = 0.32f,
-            dockBg = 0xFFFFFFFF.toInt(), dockBgAlpha = 0.76f,
-            dockBorder = 0xFFFFFFFF.toInt(), dockBorderAlpha = 0.92f,
-            dockActiveBg = 0xFF0284C7.toInt(), dockActiveAlpha = 0.14f,
-            text = 0xFF081C36.toInt(), muted = 0xFF426085.toInt(),
-            accent = 0xFF0284C7.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFF6366F1.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
+            bgBase = 0xFFFFFFFF.toInt(),
+            glow1 = 0xFF18181B.toInt(), glow1Alpha = 0.05f, glow1X = 0.14f, glow1Y = 0.10f,
+            glow2 = 0xFF71717A.toInt(), glow2Alpha = 0.04f, glow2X = 0.86f, glow2Y = 0.86f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFFF4F4F5.toInt(),
+            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.92f,
+            surface2 = 0xFFF4F4F5.toInt(), surface2Alpha = 0.96f,
+            border = 0xFF18181B.toInt(), borderAlpha = 0.22f,
+            dockBg = 0xFFFFFFFF.toInt(), dockBgAlpha = 0.98f,
+            dockBorder = 0xFF18181B.toInt(), dockBorderAlpha = 0.28f,
+            dockActiveBg = 0xFF18181B.toInt(), dockActiveAlpha = 0.10f,
+            text = 0xFF09090B.toInt(), muted = 0xFF52525B.toInt(),
+            accent = 0xFF18181B.toInt(), accentFg = 0xFFFFFFFF.toInt(),
+            secondary = 0xFF52525B.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
         ),
         dark = SlateThemePaletteColors(
-            bgBase = 0xFF07111E.toInt(),
-            glow1 = 0xFF38BDF8.toInt(), glow1Alpha = 0.24f, glow1X = 0.15f, glow1Y = 0.10f,
-            glow2 = 0xFF818CF8.toInt(), glow2Alpha = 0.22f, glow2X = 0.85f, glow2Y = 0.88f,
-            surface = 0xFF0E1D30.toInt(), surfaceAlpha = 0.68f,
-            surface2 = 0xFF19304E.toInt(), surface2Alpha = 0.65f,
-            border = 0xFF38BDF8.toInt(), borderAlpha = 0.34f,
-            dockBg = 0xFF0C182A.toInt(), dockBgAlpha = 0.80f,
-            dockBorder = 0xFF38BDF8.toInt(), dockBorderAlpha = 0.38f,
-            dockActiveBg = 0xFF38BDF8.toInt(), dockActiveAlpha = 0.18f,
-            text = 0xFFF0F9FF.toInt(), muted = 0xFF8AB0D4.toInt(),
-            accent = 0xFF38BDF8.toInt(), accentFg = 0xFF041D2E.toInt(),
-            secondary = 0xFF818CF8.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
-        )
-    ),
-    SlateThemePreset(
-        id = "emerald-cybergrid",
-        name = "Emerald Cybergrid",
-        badge = "Terminal HUD",
-        category = SlateThemeCategory.CYBER,
-        headingMono = true,
-        radii = SlateThemeRadii(8f, 5f, 6f, 8f, 10f),
-        light = SlateThemePaletteColors(
-            bgBase = 0xFFEBFBF2.toInt(),
-            glow1 = 0xFF10B981.toInt(), glow1Alpha = 0.22f, glow1X = 0.12f, glow1Y = 0.10f,
-            glow2 = 0xFF06B6D4.toInt(), glow2Alpha = 0.18f, glow2X = 0.88f, glow2Y = 0.85f,
-            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.80f,
-            surface2 = 0xFFD1FAE5.toInt(), surface2Alpha = 0.72f,
-            border = 0xFF059669.toInt(), borderAlpha = 0.38f,
-            dockBg = 0xFFF4FFF8.toInt(), dockBgAlpha = 0.90f,
-            dockBorder = 0xFF059669.toInt(), dockBorderAlpha = 0.42f,
-            dockActiveBg = 0xFF059669.toInt(), dockActiveAlpha = 0.15f,
-            text = 0xFF042414.toInt(), muted = 0xFF2D694C.toInt(),
-            accent = 0xFF059669.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFF0284C7.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
-        ),
-        dark = SlateThemePaletteColors(
-            bgBase = 0xFF030D08.toInt(),
-            glow1 = 0xFF10B981.toInt(), glow1Alpha = 0.22f, glow1X = 0.20f, glow1Y = 0.08f,
-            glow2 = 0xFF22D3EE.toInt(), glow2Alpha = 0.16f, glow2X = 0.85f, glow2Y = 0.90f,
-            surface = 0xFF081910.toInt(), surfaceAlpha = 0.84f,
-            surface2 = 0xFF0E2A1B.toInt(), surface2Alpha = 0.80f,
-            border = 0xFF10B981.toInt(), borderAlpha = 0.38f,
-            dockBg = 0xFF07150E.toInt(), dockBgAlpha = 0.92f,
-            dockBorder = 0xFF10B981.toInt(), dockBorderAlpha = 0.42f,
-            dockActiveBg = 0xFF10B981.toInt(), dockActiveAlpha = 0.18f,
-            text = 0xFFE6FFEF.toInt(), muted = 0xFF6EB38C.toInt(),
-            accent = 0xFF10B981.toInt(), accentFg = 0xFF021F13.toInt(),
-            secondary = 0xFF22D3EE.toInt(), secondaryFg = 0xFF031E24.toInt()
-        )
-    ),
-    SlateThemePreset(
-        id = "sakura-neon",
-        name = "Sakura Neon",
-        badge = "Tokyo Night",
-        category = SlateThemeCategory.NEBULA,
-        radii = SlateThemeRadii(20f, 14f, 999f, 999f, 24f),
-        light = SlateThemePaletteColors(
-            bgBase = 0xFFFFF0F7.toInt(),
-            glow1 = 0xFFEC4899.toInt(), glow1Alpha = 0.22f, glow1X = 0.15f, glow1Y = 0.10f,
-            glow2 = 0xFF38BDF8.toInt(), glow2Alpha = 0.22f, glow2X = 0.85f, glow2Y = 0.88f,
-            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.78f,
-            surface2 = 0xFFFCE7F3.toInt(), surface2Alpha = 0.74f,
-            border = 0xFFDB2777.toInt(), borderAlpha = 0.34f,
-            dockBg = 0xFFFFF6FB.toInt(), dockBgAlpha = 0.88f,
-            dockBorder = 0xFFDB2777.toInt(), dockBorderAlpha = 0.38f,
-            dockActiveBg = 0xFFDB2777.toInt(), dockActiveAlpha = 0.14f,
-            text = 0xFF32081F.toInt(), muted = 0xFF824466.toInt(),
-            accent = 0xFFDB2777.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFF0284C7.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
-        ),
-        dark = SlateThemePaletteColors(
-            bgBase = 0xFF120814.toInt(),
-            glow1 = 0xFFFF4D94.toInt(), glow1Alpha = 0.24f, glow1X = 0.18f, glow1Y = 0.08f,
-            glow2 = 0xFF38BDF8.toInt(), glow2Alpha = 0.22f, glow2X = 0.85f, glow2Y = 0.88f,
-            surface = 0xFF1D0F22.toInt(), surfaceAlpha = 0.82f,
-            surface2 = 0xFF2E1836.toInt(), surface2Alpha = 0.78f,
-            border = 0xFFFF4D94.toInt(), borderAlpha = 0.36f,
-            dockBg = 0xFF180C1C.toInt(), dockBgAlpha = 0.90f,
-            dockBorder = 0xFFFF4D94.toInt(), dockBorderAlpha = 0.40f,
-            dockActiveBg = 0xFFFF4D94.toInt(), dockActiveAlpha = 0.18f,
-            text = 0xFFFFF0F7.toInt(), muted = 0xFFC28EB0.toInt(),
-            accent = 0xFFFF4D94.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFF38BDF8.toInt(), secondaryFg = 0xFF031E2C.toInt()
-        )
-    ),
-    SlateThemePreset(
-        id = "cosmic-indigo",
-        name = "Cosmic Indigo",
-        badge = "Celestial",
-        category = SlateThemeCategory.AURORA,
-        radii = SlateThemeRadii(16f, 11f, 999f, 14f, 20f),
-        light = SlateThemePaletteColors(
-            bgBase = 0xFFF0F2FF.toInt(),
-            glow1 = 0xFF4338CA.toInt(), glow1Alpha = 0.22f, glow1X = 0.12f, glow1Y = 0.10f,
-            glow2 = 0xFFD97706.toInt(), glow2Alpha = 0.20f, glow2X = 0.88f, glow2Y = 0.85f,
-            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.78f,
-            surface2 = 0xFFE0E7FF.toInt(), surface2Alpha = 0.72f,
-            border = 0xFF4338CA.toInt(), borderAlpha = 0.34f,
-            dockBg = 0xFFF6F8FF.toInt(), dockBgAlpha = 0.88f,
-            dockBorder = 0xFF4338CA.toInt(), dockBorderAlpha = 0.38f,
-            dockActiveBg = 0xFF4338CA.toInt(), dockActiveAlpha = 0.14f,
-            text = 0xFF111338.toInt(), muted = 0xFF484C82.toInt(),
-            accent = 0xFF4338CA.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFFD97706.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
-        ),
-        dark = SlateThemePaletteColors(
-            bgBase = 0xFF060718.toInt(),
-            glow1 = 0xFF818CF8.toInt(), glow1Alpha = 0.26f, glow1X = 0.18f, glow1Y = 0.06f,
-            glow2 = 0xFFFCD34D.toInt(), glow2Alpha = 0.18f, glow2X = 0.86f, glow2Y = 0.88f,
-            surface = 0xFF0F122B.toInt(), surfaceAlpha = 0.82f,
-            surface2 = 0xFF191E44.toInt(), surface2Alpha = 0.78f,
-            border = 0xFF818CF8.toInt(), borderAlpha = 0.34f,
-            dockBg = 0xFF0D1026.toInt(), dockBgAlpha = 0.90f,
-            dockBorder = 0xFF818CF8.toInt(), dockBorderAlpha = 0.38f,
-            dockActiveBg = 0xFF818CF8.toInt(), dockActiveAlpha = 0.18f,
-            text = 0xFFEEF2FF.toInt(), muted = 0xFF9197C9.toInt(),
-            accent = 0xFF818CF8.toInt(), accentFg = 0xFF0B0E2E.toInt(),
-            secondary = 0xFFFCD34D.toInt(), secondaryFg = 0xFF261A02.toInt()
-        )
-    ),
-    SlateThemePreset(
-        id = "plasma-lime",
-        name = "Plasma Lime",
-        badge = "Volt Cyber",
-        category = SlateThemeCategory.CYBER,
-        radii = SlateThemeRadii(14f, 9f, 999f, 12f, 18f),
-        light = SlateThemePaletteColors(
-            bgBase = 0xFFF3FCE9.toInt(),
-            glow1 = 0xFF84CC16.toInt(), glow1Alpha = 0.25f, glow1X = 0.12f, glow1Y = 0.10f,
-            glow2 = 0xFF7C3AED.toInt(), glow2Alpha = 0.18f, glow2X = 0.88f, glow2Y = 0.85f,
-            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.80f,
-            surface2 = 0xFFECFCCB.toInt(), surface2Alpha = 0.74f,
-            border = 0xFF4D7C0F.toInt(), borderAlpha = 0.36f,
-            dockBg = 0xFFF8FFF0.toInt(), dockBgAlpha = 0.90f,
-            dockBorder = 0xFF4D7C0F.toInt(), dockBorderAlpha = 0.40f,
-            dockActiveBg = 0xFF65A30D.toInt(), dockActiveAlpha = 0.15f,
-            text = 0xFF132404.toInt(), muted = 0xFF456625.toInt(),
-            accent = 0xFF4D7C0F.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFF7C3AED.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
-        ),
-        dark = SlateThemePaletteColors(
-            bgBase = 0xFF080C07.toInt(),
-            glow1 = 0xFFA3E635.toInt(), glow1Alpha = 0.22f, glow1X = 0.80f, glow1Y = 0.10f,
-            glow2 = 0xFFC084FC.toInt(), glow2Alpha = 0.22f, glow2X = 0.15f, glow2Y = 0.88f,
-            surface = 0xFF10180E.toInt(), surfaceAlpha = 0.84f,
-            surface2 = 0xFF1B2817.toInt(), surface2Alpha = 0.80f,
-            border = 0xFFA3E635.toInt(), borderAlpha = 0.36f,
-            dockBg = 0xFF0D140B.toInt(), dockBgAlpha = 0.90f,
-            dockBorder = 0xFFA3E635.toInt(), dockBorderAlpha = 0.40f,
-            dockActiveBg = 0xFFA3E635.toInt(), dockActiveAlpha = 0.18f,
-            text = 0xFFF3FFE5.toInt(), muted = 0xFF8FB376.toInt(),
-            accent = 0xFFA3E635.toInt(), accentFg = 0xFF142402.toInt(),
-            secondary = 0xFFC084FC.toInt(), secondaryFg = 0xFF200738.toInt()
-        )
-    ),
-    SlateThemePreset(
-        id = "obsidian-frost",
-        name = "Obsidian Frost",
-        badge = "Stealth Luxe",
-        category = SlateThemeCategory.AURORA,
-        radii = SlateThemeRadii(15f, 10f, 999f, 14f, 18f),
-        light = SlateThemePaletteColors(
-            bgBase = 0xFFF1F5F9.toInt(),
-            glow1 = 0xFF0EA5E9.toInt(), glow1Alpha = 0.20f, glow1X = 0.20f, glow1Y = 0.08f,
-            glow2 = 0xFF64748B.toInt(), glow2Alpha = 0.18f, glow2X = 0.85f, glow2Y = 0.90f,
-            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.78f,
-            surface2 = 0xFFE2E8F0.toInt(), surface2Alpha = 0.72f,
-            border = 0xFF0EA5E9.toInt(), borderAlpha = 0.30f,
-            dockBg = 0xFFF8FAFC.toInt(), dockBgAlpha = 0.88f,
-            dockBorder = 0xFF0EA5E9.toInt(), dockBorderAlpha = 0.34f,
-            dockActiveBg = 0xFF0EA5E9.toInt(), dockActiveAlpha = 0.14f,
-            text = 0xFF0F172A.toInt(), muted = 0xFF475569.toInt(),
-            accent = 0xFF0284C7.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFF334155.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
-        ),
-        dark = SlateThemePaletteColors(
-            bgBase = 0xFF07080C.toInt(),
-            glow1 = 0xFF94A3B8.toInt(), glow1Alpha = 0.20f, glow1X = 0.50f, glow1Y = 0.00f,
-            glow2 = 0xFF38BDF8.toInt(), glow2Alpha = 0.18f, glow2X = 0.85f, glow2Y = 0.88f,
-            surface = 0xFF11131A.toInt(), surfaceAlpha = 0.84f,
-            surface2 = 0xFF1C202C.toInt(), surface2Alpha = 0.78f,
-            border = 0xFF94A3B8.toInt(), borderAlpha = 0.28f,
-            dockBg = 0xFF0F1118.toInt(), dockBgAlpha = 0.90f,
-            dockBorder = 0xFF38BDF8.toInt(), dockBorderAlpha = 0.32f,
-            dockActiveBg = 0xFF38BDF8.toInt(), dockActiveAlpha = 0.16f,
-            text = 0xFFF8FAFC.toInt(), muted = 0xFF94A3B8.toInt(),
-            accent = 0xFFE2E8F0.toInt(), accentFg = 0xFF090B10.toInt(),
-            secondary = 0xFF38BDF8.toInt(), secondaryFg = 0xFF041D2E.toInt()
-        )
-    ),
-    SlateThemePreset(
-        id = "amber-reactor",
-        name = "Amber Reactor",
-        badge = "Mech HUD",
-        category = SlateThemeCategory.SOLAR,
-        radii = SlateThemeRadii(9f, 6f, 7f, 9f, 12f),
-        light = SlateThemePaletteColors(
-            bgBase = 0xFFFFF5ED.toInt(),
-            glow1 = 0xFFEA580C.toInt(), glow1Alpha = 0.22f, glow1X = 0.12f, glow1Y = 0.08f,
-            glow2 = 0xFF0891B2.toInt(), glow2Alpha = 0.18f, glow2X = 0.88f, glow2Y = 0.86f,
-            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.80f,
-            surface2 = 0xFFFFEDD5.toInt(), surface2Alpha = 0.72f,
-            border = 0xFFEA580C.toInt(), borderAlpha = 0.36f,
-            dockBg = 0xFFFFF8F2.toInt(), dockBgAlpha = 0.90f,
-            dockBorder = 0xFFEA580C.toInt(), dockBorderAlpha = 0.40f,
-            dockActiveBg = 0xFFEA580C.toInt(), dockActiveAlpha = 0.15f,
-            text = 0xFF291103.toInt(), muted = 0xFF7C492C.toInt(),
-            accent = 0xFFEA580C.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFF0891B2.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
-        ),
-        dark = SlateThemePaletteColors(
-            bgBase = 0xFF100B07.toInt(),
-            glow1 = 0xFFFF7B00.toInt(), glow1Alpha = 0.24f, glow1X = 0.18f, glow1Y = 0.08f,
-            glow2 = 0xFF00E5FF.toInt(), glow2Alpha = 0.18f, glow2X = 0.86f, glow2Y = 0.88f,
-            surface = 0xFF1B130C.toInt(), surfaceAlpha = 0.84f,
-            surface2 = 0xFF2C1E12.toInt(), surface2Alpha = 0.80f,
-            border = 0xFFFF7B00.toInt(), borderAlpha = 0.38f,
-            dockBg = 0xFF160F0A.toInt(), dockBgAlpha = 0.92f,
-            dockBorder = 0xFFFF7B00.toInt(), dockBorderAlpha = 0.42f,
-            dockActiveBg = 0xFFFF7B00.toInt(), dockActiveAlpha = 0.18f,
-            text = 0xFFFFF5EB.toInt(), muted = 0xFFBD9677.toInt(),
-            accent = 0xFFFF7B00.toInt(), accentFg = 0xFF1F0D00.toInt(),
-            secondary = 0xFF00E5FF.toInt(), secondaryFg = 0xFF032126.toInt()
-        )
-    ),
-    SlateThemePreset(
-        id = "aether-rose",
-        name = "Aether Rose",
-        badge = "Dreamy Glow",
-        category = SlateThemeCategory.NEBULA,
-        radii = SlateThemeRadii(22f, 14f, 999f, 999f, 26f),
-        light = SlateThemePaletteColors(
-            bgBase = 0xFFFFF1F5.toInt(),
-            glow1 = 0xFFE11D48.toInt(), glow1Alpha = 0.20f, glow1X = 0.15f, glow1Y = 0.10f,
-            glow2 = 0xFF0D9488.toInt(), glow2Alpha = 0.20f, glow2X = 0.85f, glow2Y = 0.88f,
-            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.78f,
-            surface2 = 0xFFFFE4EC.toInt(), surface2Alpha = 0.72f,
-            border = 0xFFE11D48.toInt(), borderAlpha = 0.32f,
-            dockBg = 0xFFFFF7FA.toInt(), dockBgAlpha = 0.88f,
-            dockBorder = 0xFFE11D48.toInt(), dockBorderAlpha = 0.36f,
-            dockActiveBg = 0xFFE11D48.toInt(), dockActiveAlpha = 0.14f,
-            text = 0xFF300A17.toInt(), muted = 0xFF7D4557.toInt(),
-            accent = 0xFFE11D48.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFF0D9488.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
-        ),
-        dark = SlateThemePaletteColors(
-            bgBase = 0xFF140912.toInt(),
-            glow1 = 0xFFFB7185.toInt(), glow1Alpha = 0.24f, glow1X = 0.18f, glow1Y = 0.08f,
-            glow2 = 0xFF2DD4BF.toInt(), glow2Alpha = 0.20f, glow2X = 0.85f, glow2Y = 0.88f,
-            surface = 0xFF210F1E.toInt(), surfaceAlpha = 0.82f,
-            surface2 = 0xFF34182F.toInt(), surface2Alpha = 0.78f,
-            border = 0xFFFB7185.toInt(), borderAlpha = 0.34f,
-            dockBg = 0xFF1C0C19.toInt(), dockBgAlpha = 0.90f,
-            dockBorder = 0xFFFB7185.toInt(), dockBorderAlpha = 0.38f,
-            dockActiveBg = 0xFFFB7185.toInt(), dockActiveAlpha = 0.18f,
-            text = 0xFFFFF1F5.toInt(), muted = 0xFFC28DA3.toInt(),
-            accent = 0xFFFB7185.toInt(), accentFg = 0xFF2B0611.toInt(),
-            secondary = 0xFF2DD4BF.toInt(), secondaryFg = 0xFF03211D.toInt()
-        )
-    ),
-    SlateThemePreset(
-        id = "electric-orchid",
-        name = "Electric Orchid",
-        badge = "Holo Prism",
-        category = SlateThemeCategory.NEBULA,
-        radii = SlateThemeRadii(18f, 12f, 999f, 16f, 22f),
-        light = SlateThemePaletteColors(
-            bgBase = 0xFFFAE8FF.toInt(),
-            glow1 = 0xFFFAE8FF.toInt(), glow1Alpha = 1f, glow1X = 0f, glow1Y = 0f,
-            glow2 = 0xFFDBEAFE.toInt(), glow2Alpha = 1f, glow2X = 1f, glow2Y = 1f,
-            bgType = SlateBgType.LINEAR, linearAngleDeg = 150f, linearMid = 0xFFEDE9FE.toInt(),
-            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.76f,
-            surface2 = 0xFFFAE8FF.toInt(), surface2Alpha = 0.72f,
-            border = 0xFFC026D3.toInt(), borderAlpha = 0.34f,
-            dockBg = 0xFFFEF7FF.toInt(), dockBgAlpha = 0.88f,
-            dockBorder = 0xFFC026D3.toInt(), dockBorderAlpha = 0.38f,
-            dockActiveBg = 0xFFC026D3.toInt(), dockActiveAlpha = 0.14f,
-            text = 0xFF280933.toInt(), muted = 0xFF6F4685.toInt(),
-            accent = 0xFFC026D3.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFF2563EB.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
-        ),
-        dark = SlateThemePaletteColors(
-            bgBase = 0xFF0F071A.toInt(),
-            glow1 = 0xFFE879F9.toInt(), glow1Alpha = 0.24f, glow1X = 0.18f, glow1Y = 0.08f,
-            glow2 = 0xFF60A5FA.toInt(), glow2Alpha = 0.22f, glow2X = 0.85f, glow2Y = 0.88f,
-            surface = 0xFF1A0E2C.toInt(), surfaceAlpha = 0.82f,
-            surface2 = 0xFF2A1648.toInt(), surface2Alpha = 0.78f,
-            border = 0xFFE879F9.toInt(), borderAlpha = 0.36f,
-            dockBg = 0xFF150B24.toInt(), dockBgAlpha = 0.90f,
-            dockBorder = 0xFFE879F9.toInt(), dockBorderAlpha = 0.42f,
-            dockActiveBg = 0xFFE879F9.toInt(), dockActiveAlpha = 0.18f,
-            text = 0xFFFDF4FF.toInt(), muted = 0xFFB892CC.toInt(),
-            accent = 0xFFE879F9.toInt(), accentFg = 0xFF2B0633.toInt(),
-            secondary = 0xFF60A5FA.toInt(), secondaryFg = 0xFF051833.toInt()
-        )
-    ),
-    SlateThemePreset(
-        id = "deep-horizon",
-        name = "Deep Horizon",
-        badge = "Dual Aurora",
-        category = SlateThemeCategory.SOLAR,
-        radii = SlateThemeRadii(16f, 11f, 999f, 999f, 20f),
-        light = SlateThemePaletteColors(
-            bgBase = 0xFFECFBFF.toInt(),
-            glow1 = 0xFF0891B2.toInt(), glow1Alpha = 0.24f, glow1X = 0.12f, glow1Y = 0.10f,
-            glow2 = 0xFFF43F5E.toInt(), glow2Alpha = 0.18f, glow2X = 0.88f, glow2Y = 0.85f,
-            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.78f,
-            surface2 = 0xFFCFFAFE.toInt(), surface2Alpha = 0.72f,
-            border = 0xFF0891B2.toInt(), borderAlpha = 0.34f,
-            dockBg = 0xFFF4FDFF.toInt(), dockBgAlpha = 0.88f,
-            dockBorder = 0xFF0891B2.toInt(), dockBorderAlpha = 0.38f,
-            dockActiveBg = 0xFF0891B2.toInt(), dockActiveAlpha = 0.15f,
-            text = 0xFF062530.toInt(), muted = 0xFF386878.toInt(),
-            accent = 0xFF0891B2.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFFE11D48.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
-        ),
-        dark = SlateThemePaletteColors(
-            bgBase = 0xFF051017.toInt(),
-            glow1 = 0xFF22D3EE.toInt(), glow1Alpha = 0.24f, glow1X = 0.18f, glow1Y = 0.08f,
-            glow2 = 0xFFFB7185.toInt(), glow2Alpha = 0.20f, glow2X = 0.86f, glow2Y = 0.88f,
-            surface = 0xFF0B1C26.toInt(), surfaceAlpha = 0.82f,
-            surface2 = 0xFF122C3B.toInt(), surface2Alpha = 0.78f,
-            border = 0xFF22D3EE.toInt(), borderAlpha = 0.34f,
-            dockBg = 0xFF091720.toInt(), dockBgAlpha = 0.90f,
-            dockBorder = 0xFF22D3EE.toInt(), dockBorderAlpha = 0.40f,
-            dockActiveBg = 0xFF22D3EE.toInt(), dockActiveAlpha = 0.18f,
-            text = 0xFFECFEFF.toInt(), muted = 0xFF80AFC2.toInt(),
-            accent = 0xFF22D3EE.toInt(), accentFg = 0xFF032129.toInt(),
-            secondary = 0xFFFB7185.toInt(), secondaryFg = 0xFF2B0611.toInt()
+            bgBase = 0xFF08080A.toInt(),
+            glow1 = 0xFFFFFFFF.toInt(), glow1Alpha = 0.06f, glow1X = 0.16f, glow1Y = 0.08f,
+            glow2 = 0xFFA1A1AA.toInt(), glow2Alpha = 0.05f, glow2X = 0.86f, glow2Y = 0.88f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFF0B0B0D.toInt(),
+            surface = 0xFF16161A.toInt(), surfaceAlpha = 0.88f,
+            surface2 = 0xFF202025.toInt(), surface2Alpha = 0.92f,
+            border = 0xFFFFFFFF.toInt(), borderAlpha = 0.20f,
+            dockBg = 0xFF0C0C0E.toInt(), dockBgAlpha = 0.95f,
+            dockBorder = 0xFFFFFFFF.toInt(), dockBorderAlpha = 0.25f,
+            dockActiveBg = 0xFFFFFFFF.toInt(), dockActiveAlpha = 0.12f,
+            text = 0xFFF4F4F5.toInt(), muted = 0xFFA1A1AA.toInt(),
+            accent = 0xFFE4E4E7.toInt(), accentFg = 0xFF09090B.toInt(),
+            secondary = 0xFFA1A1AA.toInt(), secondaryFg = 0xFF09090B.toInt()
         )
     )
 ) + ExtraStoreSlateThemes
@@ -738,7 +400,7 @@ enum class PaletteTarget {
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.LIGHT,
-    val selectedPaletteId: String = "cyber-hud",
+    val selectedPaletteId: String = "sage",
     val highContrast: Boolean = false,
     val language: AppLanguage = AppLanguage.ENGLISH,
     val defaultPenStyle: String = "BALLPOINT",
@@ -877,11 +539,17 @@ data class AppSettings(
     val cornerRadiusScale: Float = 1.0f,
     val glassOpacity: Float = 0.84f,
     val buttonStyle: SlateButtonStyle = SlateButtonStyle.FROSTED_GLASS,
+    val buttonShape: SlateButtonShape = SlateButtonShape.SMOOTH_ROUND,
     val borderStyle: SlateBorderStyle = SlateBorderStyle.HAIRLINE,
     val iconFrameShape: SlateIconFrameShape = SlateIconFrameShape.AUTO_PACK,
     val folderStyle: SlateFolderStyle = SlateFolderStyle.CLASSIC_TAB,
-    val blurIntensity: Float = 0.35f,
+    val blurIntensity: Float = 0.58f,
     val borderWidthScale: Float = 1.0f,
+    val cardRadiusDp: Float = 16f,
+    val btnRadiusDp: Float = 12f,
+    val borderWidthDp: Float = 1.2f,
+    val dockRadiusDp: Float = 22f,
+    val glassBlurDp: Float = 14f,
     val iconOverridesJson: String = "",
     val toolSelectionRing: SlateToolSelectionRing = SlateToolSelectionRing.SOLID_PILL,
     val toolIconOverridesJson: String = "",
@@ -1050,6 +718,12 @@ class SettingsRepository(private val context: Context) {
         val THEME_ICON_OVERRIDES_JSON = stringPreferencesKey("theme_icon_overrides_json")
         val THEME_TOOL_SELECTION_RING = stringPreferencesKey("theme_tool_selection_ring")
         val THEME_TOOL_ICON_OVERRIDES_JSON = stringPreferencesKey("theme_tool_icon_overrides_json")
+        val THEME_BUTTON_SHAPE = stringPreferencesKey("theme_button_shape")
+        val THEME_CARD_RADIUS_DP = floatPreferencesKey("theme_card_radius_dp")
+        val THEME_BTN_RADIUS_DP = floatPreferencesKey("theme_btn_radius_dp")
+        val THEME_BORDER_WIDTH_DP = floatPreferencesKey("theme_border_width_dp")
+        val THEME_DOCK_RADIUS_DP = floatPreferencesKey("theme_dock_radius_dp")
+        val THEME_GLASS_BLUR_DP = floatPreferencesKey("theme_glass_blur_dp")
         val INCREMENTAL_AUTO_SAVE_ENABLED = booleanPreferencesKey("incremental_auto_save_enabled")
         val SECURE_LOCK_TIMEOUT_SEC = intPreferencesKey("secure_lock_timeout_sec")
     }
@@ -1058,15 +732,15 @@ class SettingsRepository(private val context: Context) {
         val id = rawId?.trim().orEmpty()
         if (PresetSlateThemes.any { it.id == id } || customThemes.any { it.id == id }) return id
         return when (id) {
-            "cobalt_slate", "COBALT_SLATE" -> "hyper-cobalt"
-            "emerald_noir", "EMERALD_NOIR", "cyber_mint" -> "emerald-cybergrid"
-            "plum_twilight", "PLUM_TWILIGHT", "aurora_violet" -> "quantum-violet"
-            "amber_sand", "AMBER_SAND" -> "solaris-nova"
-            "crimson_steel" -> "crimson-matrix"
-            "oceanic_teal", "forest_sage" -> "bio-jade"
-            "midnight_rose" -> "sakura-neon"
-            "royal_indigo" -> "cosmic-indigo"
-            "sunset_coral" -> "synthwave-sunset"
+            "cobalt_slate", "COBALT_SLATE", "hyper-cobalt", "cosmic-indigo", "royal_indigo" -> "indigo"
+            "emerald_noir", "EMERALD_NOIR", "cyber_mint", "midnight-aurora", "emerald-cybergrid", "forest_sage", "plasma-lime" -> "sage"
+            "plum_twilight", "PLUM_TWILIGHT", "aurora_violet", "quantum-violet", "electric-orchid" -> "lavender"
+            "amber_sand", "AMBER_SAND", "solaris-nova", "amber-reactor" -> "apricot"
+            "crimson_steel", "crimson-matrix", "sakura-neon", "aether-rose", "midnight_rose" -> "rose"
+            "oceanic_teal", "bio-jade" -> "teal"
+            "sunset_coral", "synthwave-sunset" -> "coral"
+            "cyber-hud", "arctic-prism", "deep-horizon" -> "sky"
+            "obsidian-frost" -> "mono"
             else -> PresetSlateThemes.first().id
         }
     }
@@ -1211,11 +885,17 @@ class SettingsRepository(private val context: Context) {
             cornerRadiusScale = (p[Keys.THEME_CORNER_SCALE] ?: 1.0f).coerceIn(0.4f, 1.6f),
             glassOpacity = (p[Keys.THEME_GLASS_OPACITY] ?: 0.84f).coerceIn(0.45f, 1.0f),
             buttonStyle = runCatching { SlateButtonStyle.valueOf(p[Keys.THEME_BUTTON_STYLE] ?: "") }.getOrDefault(SlateButtonStyle.FROSTED_GLASS),
+            buttonShape = runCatching { SlateButtonShape.valueOf(p[Keys.THEME_BUTTON_SHAPE] ?: "") }.getOrDefault(SlateButtonShape.SMOOTH_ROUND),
             borderStyle = runCatching { SlateBorderStyle.valueOf(p[Keys.THEME_BORDER_STYLE] ?: "") }.getOrDefault(SlateBorderStyle.HAIRLINE),
             iconFrameShape = runCatching { SlateIconFrameShape.valueOf(p[Keys.THEME_ICON_FRAME_SHAPE] ?: "") }.getOrDefault(SlateIconFrameShape.AUTO_PACK),
             folderStyle = runCatching { SlateFolderStyle.valueOf(p[Keys.THEME_FOLDER_STYLE] ?: "") }.getOrDefault(SlateFolderStyle.CLASSIC_TAB),
-            blurIntensity = (p[Keys.THEME_BLUR_INTENSITY] ?: 0.35f).coerceIn(0f, 1f),
+            blurIntensity = (p[Keys.THEME_BLUR_INTENSITY] ?: 0.58f).coerceIn(0f, 1f),
             borderWidthScale = (p[Keys.THEME_BORDER_WIDTH_SCALE] ?: 1.0f).coerceIn(0.5f, 2.2f),
+            cardRadiusDp = (p[Keys.THEME_CARD_RADIUS_DP] ?: 16f).coerceIn(2f, 28f),
+            btnRadiusDp = (p[Keys.THEME_BTN_RADIUS_DP] ?: 12f).coerceIn(2f, 24f),
+            borderWidthDp = (p[Keys.THEME_BORDER_WIDTH_DP] ?: 1.2f).coerceIn(0f, 3.5f),
+            dockRadiusDp = (p[Keys.THEME_DOCK_RADIUS_DP] ?: 22f).coerceIn(6f, 32f),
+            glassBlurDp = (p[Keys.THEME_GLASS_BLUR_DP] ?: 14f).coerceIn(0f, 24f),
             iconOverridesJson = p[Keys.THEME_ICON_OVERRIDES_JSON] ?: "",
             toolSelectionRing = runCatching { SlateToolSelectionRing.valueOf(p[Keys.THEME_TOOL_SELECTION_RING] ?: "") }.getOrDefault(SlateToolSelectionRing.SOLID_PILL),
             toolIconOverridesJson = p[Keys.THEME_TOOL_ICON_OVERRIDES_JSON] ?: "",
@@ -1261,6 +941,30 @@ class SettingsRepository(private val context: Context) {
     suspend fun setButtonStyle(style: SlateButtonStyle) = context.dataStore.edit {
         it[Keys.THEME_BUTTON_STYLE] = style.name
     }
+    suspend fun setButtonShape(shape: SlateButtonShape) = context.dataStore.edit {
+        it[Keys.THEME_BUTTON_SHAPE] = shape.name
+    }
+    suspend fun setCardRadiusDp(dp: Float) = context.dataStore.edit {
+        val clamped = dp.coerceIn(2f, 28f)
+        it[Keys.THEME_CARD_RADIUS_DP] = clamped
+        it[Keys.THEME_CORNER_SCALE] = (clamped / 16f).coerceIn(0.4f, 1.6f)
+    }
+    suspend fun setBtnRadiusDp(dp: Float) = context.dataStore.edit {
+        it[Keys.THEME_BTN_RADIUS_DP] = dp.coerceIn(2f, 24f)
+    }
+    suspend fun setBorderWidthDp(dp: Float) = context.dataStore.edit {
+        val clamped = dp.coerceIn(0f, 3.5f)
+        it[Keys.THEME_BORDER_WIDTH_DP] = clamped
+        it[Keys.THEME_BORDER_WIDTH_SCALE] = (clamped / 1.2f).coerceIn(0.5f, 2.2f)
+    }
+    suspend fun setDockRadiusDp(dp: Float) = context.dataStore.edit {
+        it[Keys.THEME_DOCK_RADIUS_DP] = dp.coerceIn(6f, 32f)
+    }
+    suspend fun setGlassBlurDp(dp: Float) = context.dataStore.edit {
+        val clamped = dp.coerceIn(0f, 24f)
+        it[Keys.THEME_GLASS_BLUR_DP] = clamped
+        it[Keys.THEME_BLUR_INTENSITY] = (clamped / 24f).coerceIn(0f, 1f)
+    }
     suspend fun setBorderStyle(style: SlateBorderStyle) = context.dataStore.edit {
         it[Keys.THEME_BORDER_STYLE] = style.name
     }
@@ -1271,10 +975,14 @@ class SettingsRepository(private val context: Context) {
         it[Keys.THEME_FOLDER_STYLE] = style.name
     }
     suspend fun setBlurIntensity(intensity: Float) = context.dataStore.edit {
-        it[Keys.THEME_BLUR_INTENSITY] = intensity.coerceIn(0f, 1f)
+        val clamped = intensity.coerceIn(0f, 1f)
+        it[Keys.THEME_BLUR_INTENSITY] = clamped
+        it[Keys.THEME_GLASS_BLUR_DP] = (clamped * 24f).coerceIn(0f, 24f)
     }
     suspend fun setBorderWidthScale(scale: Float) = context.dataStore.edit {
-        it[Keys.THEME_BORDER_WIDTH_SCALE] = scale.coerceIn(0.5f, 2.2f)
+        val clamped = scale.coerceIn(0.5f, 2.2f)
+        it[Keys.THEME_BORDER_WIDTH_SCALE] = clamped
+        it[Keys.THEME_BORDER_WIDTH_DP] = (clamped * 1.2f).coerceIn(0f, 3.5f)
     }
     suspend fun setIconSlotSample(slot: SlateIconSlot, sampleId: String) = context.dataStore.edit { prefs ->
         val map = IconOverridesCodec.decode(prefs[Keys.THEME_ICON_OVERRIDES_JSON] ?: "").toMutableMap()
@@ -1293,7 +1001,7 @@ class SettingsRepository(private val context: Context) {
     }
     suspend fun setEditorToolIconSample(slot: EditorToolbarIconSlot, sampleId: String) = context.dataStore.edit { prefs ->
         val map = EditorToolOverridesCodec.decode(prefs[Keys.THEME_TOOL_ICON_OVERRIDES_JSON] ?: "").toMutableMap()
-        if (sampleId == slot.defaultSampleId || sampleId.isBlank()) {
+        if (sampleId.isBlank() || (slot.parentSlotName == null && sampleId == slot.defaultSampleId)) {
             map.remove(slot)
         } else {
             map[slot] = sampleId
@@ -1434,11 +1142,17 @@ class SettingsRepository(private val context: Context) {
         prefs[Keys.THEME_CORNER_SCALE] = 1.0f
         prefs[Keys.THEME_GLASS_OPACITY] = 0.84f
         prefs[Keys.THEME_BUTTON_STYLE] = SlateButtonStyle.FROSTED_GLASS.name
+        prefs[Keys.THEME_BUTTON_SHAPE] = SlateButtonShape.SMOOTH_ROUND.name
         prefs[Keys.THEME_BORDER_STYLE] = SlateBorderStyle.HAIRLINE.name
         prefs[Keys.THEME_ICON_FRAME_SHAPE] = SlateIconFrameShape.AUTO_PACK.name
         prefs[Keys.THEME_FOLDER_STYLE] = SlateFolderStyle.CLASSIC_TAB.name
-        prefs[Keys.THEME_BLUR_INTENSITY] = 0.35f
+        prefs[Keys.THEME_BLUR_INTENSITY] = 0.58f
         prefs[Keys.THEME_BORDER_WIDTH_SCALE] = 1.0f
+        prefs[Keys.THEME_CARD_RADIUS_DP] = 16f
+        prefs[Keys.THEME_BTN_RADIUS_DP] = 12f
+        prefs[Keys.THEME_BORDER_WIDTH_DP] = 1.2f
+        prefs[Keys.THEME_DOCK_RADIUS_DP] = 22f
+        prefs[Keys.THEME_GLASS_BLUR_DP] = 14f
         prefs[Keys.THEME_ICON_OVERRIDES_JSON] = ""
         prefs[Keys.THEME_TOOL_SELECTION_RING] = SlateToolSelectionRing.SOLID_PILL.name
         prefs[Keys.THEME_TOOL_ICON_OVERRIDES_JSON] = ""

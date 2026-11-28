@@ -11,6 +11,7 @@ import com.example.data.local.entity.FolderEntity
 import com.example.core.i18n.BanglaStrings
 import com.example.core.i18n.EnglishStrings
 import com.example.data.preferences.AppSettings
+import com.example.data.preferences.ExtraStoreSlateThemes
 import com.example.data.preferences.PaletteTarget
 import com.example.data.preferences.PresetSlateThemes
 import com.example.data.preferences.SaveMode
@@ -322,12 +323,14 @@ class NotePdfSpecTest {
     }
 
     @Test
-    fun `24 slate preset themes have unique ids distinct light dark modes and build dynamic color schemes`() {
+    fun `14 slate preset themes have unique ids distinct light dark modes and build dynamic color schemes`() {
+        assertEquals(8, PresetSlateThemes.size)
+        assertEquals(6, ExtraStoreSlateThemes.size)
         val all = SettingsRepository.resolveAllSlateThemes()
-        assertEquals(24, all.size)
-        assertEquals(24, all.map { it.id }.distinct().size)
+        assertEquals(14, all.size)
+        assertEquals(14, all.map { it.id }.distinct().size)
 
-        // Unknown / legacy palette ID safely falls back to first preset ("cyber-hud")
+        // Unknown / legacy palette ID safely falls back to first preset ("sage")
         val fallback = SettingsRepository.resolveActiveSlateTheme(AppSettings(selectedPaletteId = "legacy_deleted_theme"))
         assertEquals(PresetSlateThemes.first().id, fallback.id)
 

@@ -37,6 +37,7 @@ import com.example.data.preferences.SaveMode
 import com.example.data.preferences.SettingsRepository
 import com.example.data.preferences.SlateBgPattern
 import com.example.data.preferences.SlateBorderStyle
+import com.example.data.preferences.SlateButtonShape
 import com.example.data.preferences.SlateButtonStyle
 import com.example.data.preferences.SlateCustomThemeBundle
 import com.example.data.preferences.SlateDockStyle
@@ -158,6 +159,7 @@ data class ThemeCustomizationSnapshot(
     val bgPattern: SlateBgPattern,
     val dockStyle: SlateDockStyle,
     val buttonStyle: SlateButtonStyle,
+    val buttonShape: SlateButtonShape,
     val borderStyle: SlateBorderStyle,
     val iconFrameShape: SlateIconFrameShape,
     val folderStyle: SlateFolderStyle,
@@ -166,6 +168,11 @@ data class ThemeCustomizationSnapshot(
     val glassOpacity: Float,
     val blurIntensity: Float,
     val borderWidthScale: Float,
+    val cardRadiusDp: Float,
+    val btnRadiusDp: Float,
+    val borderWidthDp: Float,
+    val dockRadiusDp: Float,
+    val glassBlurDp: Float,
     val uiScale: Float,
     val canvasBgColorArgb: Int?,
     val soundHapticProfile: SlateSoundHapticProfile
@@ -183,6 +190,7 @@ data class ThemeCustomizationSnapshot(
             bgPattern = s.bgPattern,
             dockStyle = s.dockStyle,
             buttonStyle = s.buttonStyle,
+            buttonShape = s.buttonShape,
             borderStyle = s.borderStyle,
             iconFrameShape = s.iconFrameShape,
             folderStyle = s.folderStyle,
@@ -191,6 +199,11 @@ data class ThemeCustomizationSnapshot(
             glassOpacity = s.glassOpacity,
             blurIntensity = s.blurIntensity,
             borderWidthScale = s.borderWidthScale,
+            cardRadiusDp = s.cardRadiusDp,
+            btnRadiusDp = s.btnRadiusDp,
+            borderWidthDp = s.borderWidthDp,
+            dockRadiusDp = s.dockRadiusDp,
+            glassBlurDp = s.glassBlurDp,
             uiScale = s.uiScale,
             canvasBgColorArgb = s.canvasBgColorArgb,
             soundHapticProfile = s.soundHapticProfile
@@ -1991,11 +2004,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setCornerRadiusScale(scale: Float) = viewModelScope.launch { settingsRepository.setCornerRadiusScale(scale) }
     fun setGlassOpacity(opacity: Float) = viewModelScope.launch { settingsRepository.setGlassOpacity(opacity) }
     fun setButtonStyle(style: com.example.data.preferences.SlateButtonStyle) = viewModelScope.launch { settingsRepository.setButtonStyle(style) }
+    fun setButtonShape(shape: com.example.data.preferences.SlateButtonShape) = viewModelScope.launch { settingsRepository.setButtonShape(shape) }
     fun setBorderStyle(style: com.example.data.preferences.SlateBorderStyle) = viewModelScope.launch { settingsRepository.setBorderStyle(style) }
     fun setIconFrameShape(shape: com.example.data.preferences.SlateIconFrameShape) = viewModelScope.launch { settingsRepository.setIconFrameShape(shape) }
     fun setFolderStyle(style: com.example.data.preferences.SlateFolderStyle) = viewModelScope.launch { settingsRepository.setFolderStyle(style) }
     fun setBlurIntensity(intensity: Float) = viewModelScope.launch { settingsRepository.setBlurIntensity(intensity) }
     fun setBorderWidthScale(scale: Float) = viewModelScope.launch { settingsRepository.setBorderWidthScale(scale) }
+    fun setCardRadiusDp(dp: Float) = viewModelScope.launch { settingsRepository.setCardRadiusDp(dp) }
+    fun setBtnRadiusDp(dp: Float) = viewModelScope.launch { settingsRepository.setBtnRadiusDp(dp) }
+    fun setBorderWidthDp(dp: Float) = viewModelScope.launch { settingsRepository.setBorderWidthDp(dp) }
+    fun setDockRadiusDp(dp: Float) = viewModelScope.launch { settingsRepository.setDockRadiusDp(dp) }
+    fun setGlassBlurDp(dp: Float) = viewModelScope.launch { settingsRepository.setGlassBlurDp(dp) }
     fun setIconSlotSample(slot: com.example.data.preferences.SlateIconSlot, sampleId: String) = viewModelScope.launch {
         settingsRepository.setIconSlotSample(slot, sampleId)
     }
@@ -2086,6 +2105,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             settingsRepository.setBgPattern(snapshot.bgPattern)
             settingsRepository.setDockStyle(snapshot.dockStyle)
             settingsRepository.setButtonStyle(snapshot.buttonStyle)
+            settingsRepository.setButtonShape(snapshot.buttonShape)
             settingsRepository.setBorderStyle(snapshot.borderStyle)
             settingsRepository.setIconFrameShape(snapshot.iconFrameShape)
             settingsRepository.setFolderStyle(snapshot.folderStyle)
@@ -2094,6 +2114,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             settingsRepository.setGlassOpacity(snapshot.glassOpacity)
             settingsRepository.setBlurIntensity(snapshot.blurIntensity)
             settingsRepository.setBorderWidthScale(snapshot.borderWidthScale)
+            settingsRepository.setCardRadiusDp(snapshot.cardRadiusDp)
+            settingsRepository.setBtnRadiusDp(snapshot.btnRadiusDp)
+            settingsRepository.setBorderWidthDp(snapshot.borderWidthDp)
+            settingsRepository.setDockRadiusDp(snapshot.dockRadiusDp)
+            settingsRepository.setGlassBlurDp(snapshot.glassBlurDp)
             settingsRepository.setUiScale(snapshot.uiScale)
             settingsRepository.setCanvasBgColorArgb(snapshot.canvasBgColorArgb)
             settingsRepository.setSoundHapticProfile(snapshot.soundHapticProfile)

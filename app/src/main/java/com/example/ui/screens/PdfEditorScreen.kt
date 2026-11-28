@@ -2006,6 +2006,7 @@ fun PdfEditorScreen(
                                     showThumbnailSidebar = showThumbnailSidebar,
                                     canUndo = canUndo,
                                     canRedo = canRedo,
+                                    isFullscreen = presentationMode,
                                     onUndo = {
                                         openPopup = EditorPopupType.NONE
                                         showMainMenu = false
@@ -2041,6 +2042,12 @@ fun PdfEditorScreen(
                                         showMainMenu = false
                                         showTreasureBox = false
                                         if (currentPageIndex < pageCount - 1) activeVm.onPageSelected(currentPageIndex + 1)
+                                    },
+                                    onTogglePresentation = {
+                                        openPopup = EditorPopupType.NONE
+                                        showMainMenu = false
+                                        showTreasureBox = false
+                                        activeVm.togglePresentationMode()
                                     },
                                     modifier = barMod
                                 )

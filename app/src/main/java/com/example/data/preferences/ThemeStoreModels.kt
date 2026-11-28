@@ -104,12 +104,97 @@ enum class SlateSurfaceStyle(val label: String, val subtitle: String) {
 }
 
 @Serializable
-enum class SlateBgPattern(val label: String) {
-    NONE("Clean"),
-    DOT_MATRIX("Dot Grid"),
-    BLUEPRINT_GRID("Blueprint"),
-    SOFT_PAPER("Paper Grain"),
-    AURORA_MESH("Bokeh Orbs")
+enum class SlateBgPattern(
+    val label: String,
+    val labelBn: String,
+    val subtitle: String,
+    val subtitleBn: String,
+    val isDynamic: Boolean
+) {
+    NONE(
+        label = "Pure Static Tint",
+        labelBn = "স্থির ক্লিন টিন্ট",
+        subtitle = "Zero-distraction serene static backdrop",
+        subtitleBn = "একদম স্থির ও শান্ত মিনিমাল ব্যাকগ্রাউন্ড",
+        isDynamic = false
+    ),
+    AURORA_MESH(
+        label = "Aurora Soft Breathe",
+        labelBn = "অরোরা সফট ব্রিদ",
+        subtitle = "Slow dual-corner atmospheric breath",
+        subtitleBn = "ধীরে শ্বাস নেওয়া ডুয়াল-কর্নার গ্লো",
+        isDynamic = false
+    ),
+    SOFT_PAPER(
+        label = "Paper Micro-Grain",
+        labelBn = "পেপার মাইক্রো-গ্রেইন",
+        subtitle = "Fine study notebook paper texture",
+        subtitleBn = "কাগজের সূক্ষ্ম টেক্সচার ও ফোকাস",
+        isDynamic = false
+    ),
+    CALM_VIGNETTE(
+        label = "Calm Corner Vignette",
+        labelBn = "প্রশান্ত কর্নার ভিনিয়েট",
+        subtitle = "Soft top & bottom ambient halo",
+        subtitleBn = "ওপর-নিচে মৃদু স্ট্যাটিক আভা",
+        isDynamic = false
+    ),
+    DOT_MATRIX(
+        label = "Dot Matrix Grid",
+        labelBn = "ডট ম্যাট্রিক্স গ্রিড",
+        subtitle = "Clean study notebook dot pattern",
+        subtitleBn = "নোটবুকের সূক্ষ্ম ডট গ্রিড প্যাটার্ন",
+        isDynamic = false
+    ),
+    BLUEPRINT_GRID(
+        label = "Blueprint Tech Grid",
+        labelBn = "ব্লুপ্রিন্ট টেক গ্রিড",
+        subtitle = "Fine architectural drafting grid",
+        subtitleBn = "সূক্ষ্ম ইঞ্জিনিয়ারিং গ্রিড লাইন",
+        isDynamic = false
+    ),
+    FLOATING_BOKEH(
+        label = "Floating Bokeh Orbs",
+        labelBn = "ভাসমান বোকেহ অর্বস",
+        subtitle = "Soft translucent drifting light orbs",
+        subtitleBn = "নরম ট্রান্সলুসেন্ট আলোক গোলক",
+        isDynamic = true
+    ),
+    SILK_WAVES(
+        label = "Drifting Silk Waves",
+        labelBn = "সিল্ক আলোর ঢেউ",
+        subtitle = "Smooth undulating silk light ribbons",
+        subtitleBn = "মসৃণ ঢেউয়ের মতো চলমান আলো",
+        isDynamic = true
+    ),
+    STARLIGHT_PARALLAX(
+        label = "Starlight Parallax",
+        labelBn = "নক্ষত্র প্যারালাক্স",
+        subtitle = "Gentle twinkling night & dusk particles",
+        subtitleBn = "মৃদু মিটমিটে নক্ষত্র কণা",
+        isDynamic = true
+    ),
+    ZEN_RIPPLES(
+        label = "Zen Ink Ripples",
+        labelBn = "জেন ইঙ্ক রিপলস",
+        subtitle = "Calm expanding concentric ink rings",
+        subtitleBn = "ধীরে ছড়িয়ে পড়া প্রশান্ত রিং",
+        isDynamic = true
+    ),
+    PRISM_SWEEP(
+        label = "Prism Light Sweep",
+        labelBn = "প্রিজম আলোর রশ্মি",
+        subtitle = "Diagonal architectural light beam",
+        subtitleBn = "আড়াআড়ি আর্কিটেকচারাল আলোর রশ্মি",
+        isDynamic = true
+    ),
+    FIREFLY_MIST(
+        label = "Firefly Margin Mist",
+        labelBn = "জোনাকি নোট মিস্ট",
+        subtitle = "Warm gentle floating focus sparks",
+        subtitleBn = "নরম ভাসমান জোনাকি আলোক কণা",
+        isDynamic = true
+    )
 }
 
 @Serializable
@@ -140,24 +225,40 @@ enum class SlateLauncherIconStyle(
 
 @Serializable
 enum class SlateButtonStyle(val label: String, val subtitle: String) {
-    FROSTED_GLASS("Frosted Glass", "Translucent luminous glass surface"),
-    BLUR_ACRYLIC("Acrylic Blur", "Soft misty blurred translucent core"),
-    CRISP_SOLID("Crisp Solid", "High-clarity opaque studio surface"),
-    SOFT_GRADIENT("Gradient Sheen", "Dual-tone accent light gradient"),
-    SOFT_CLAY("Soft 3D Clay", "Plush elevated tactile pill finish"),
+    FROSTED_GLASS("Frosted Glass", "Translucent blur & crisp glass edge"),
+    SOFT_CLAY("Soft 3D Clay", "Plush elevated pillow 3D shadow"),
+    CRISP_SOLID("Solid Crisp", "High-clarity opaque studio card"),
+    TINTED_PILL("Tinted Pill", "Borderless soft accent-tinted fill"),
+    BLUR_ACRYLIC("Double Ring", "Dual inner/outer ring frame"),
+    SOFT_GRADIENT("Luminous Rim", "Glowing accent edge sheen"),
     NEON_CORE("Neon Cyber", "Deep core with luminous accent edge"),
-    OUTLINE_GHOST("Ghost Outline", "Ultra-clean transparent framed button")
+    OUTLINE_GHOST("Dashed Sketch", "Hand-drawn notebook dash outline")
+}
+
+@Serializable
+enum class SlateButtonShape(
+    val label: String,
+    val labelBn: String,
+    val subtitle: String,
+    val subtitleBn: String
+) {
+    SMOOTH_ROUND("Smooth Rounded", "স্মুথ রাউন্ডেড", "Follows slider corner radius", "স্লাইডার অনুযায়ী গোল কর্নার"),
+    CAPSULE_PILL("Capsule Pill", "ক্যাপসুল পিল", "Full capsule pill endpoints", "সম্পূর্ণ গোল ক্যাপসুল বাটন"),
+    SQUIRCLE_PRO("Squircle Pro", "স্কোয়ার্কল প্রো", "Super-ellipse soft square corners", "মসৃণ সুপার-ইলিপ্স কর্নার"),
+    CHAMFER_TECH("Chamfer Tech", "চ্যাম্ফার টেক", "45° cut modern tech corners", "৪৫° কাটা আধুনিক টেক কর্নার"),
+    DIAGONAL_LEAF("Diagonal Leaf", "ডায়াগোনাল লিফ", "Asymmetric curved & crisp corners", "দুই কোণা গোল ও দুই কোণা সূক্ষ্ম"),
+    SIDE_BRACKETS("Side Brackets", "সাইড ব্র্যাকেট", "Open dual side accent brackets", "দুই পাশে খোলা ব্র্যাকেট স্টাইল")
 }
 
 @Serializable
 enum class SlateBorderStyle(val label: String, val subtitle: String) {
-    HAIRLINE("Hairline", "Crisp subtle 1dp studio outline"),
-    BOLD_FRAME("Bold Frame", "Strong structured 2dp border"),
-    NEON_GLOW_RIM("Neon Glow", "Luminous outer glow halo rim"),
-    DASHED_SKETCH("Dashed Ink", "Hand-drawn notebook dash stroke"),
+    HAIRLINE("Hairline", "Crisp subtle studio outline"),
+    BOLD_FRAME("Bold Frame", "Strong structured frame border"),
+    NEON_GLOW_RIM("Luminous Rim", "Glowing outer accent halo rim"),
+    DASHED_SKETCH("Dashed Sketch", "Hand-drawn notebook dash stroke"),
     DOUBLE_FRAME("Double Ring", "Editorial dual-border frame"),
-    LEFT_ACCENT_BAR("Accent Bar", "Signature colored left edge stripe"),
-    BORDERLESS_SHADOW("Borderless", "Clean floating card with zero lines")
+    LEFT_ACCENT_BAR("Accent Spine", "Signature colored left highlight bar"),
+    BORDERLESS_SHADOW("Borderless Float", "Clean borderless soft float")
 }
 
 @Serializable
@@ -183,18 +284,22 @@ enum class SlateIconSlot(
     val labelBn: String,
     val defaultSampleId: String
 ) {
-    HOME("Home", "হোম", "home_classic"),
-    RECENT("Recent", "সাম্প্রতিক", "recent_clock"),
-    FAVORITES("Favorites", "ফেভারিট", "fav_star"),
-    SETTINGS("Settings", "সেটিংস", "settings_sliders"),
-    FOLDER("Folder", "ফোল্ডার", "folder_classic"),
+    HOME("Home Nav", "হোম ন্যাভ", "home_classic"),
+    RECENT("Recent Nav", "সাম্প্রতিক", "recent_clock"),
+    FAVORITES("Favorites Star", "ফেভারিট", "fav_star"),
+    SETTINGS("Settings Gear", "সেটিংস", "settings_sliders"),
+    FOLDER("Folder Card", "ফোল্ডার", "folder_classic"),
     PDF_FILE("Document / PDF", "ডকুমেন্ট / PDF", "pdf_classic"),
+    SYNC("Cloud Sync", "সিঙ্ক", "sync_emerald"),
     SEARCH("Search", "খুঁজুন", "search_lens"),
     THEME_STORE("Theme Store", "থিম স্টোর", "theme_palette"),
-    SCANNER("Cam Scanner", "ক্যাম স্ক্যানার", "scan_camera"),
-    RECORD("Class Recording", "ক্লাস রেকর্ডিং", "rec_cam"),
+    SCANNER("Cam Scan", "ক্যাম স্ক্যান", "scan_camera"),
+    RECORD("Class Recording", "রেকর্ডিং", "rec_cam"),
     RECYCLE_BIN("Recycle Bin", "রিসাইকেল বিন", "trash_sweep"),
     BOOKMARK("Bookmark", "বুকমার্ক", "bookmark_ribbon"),
+    BACK("Back Arrow", "ব্যাক", "back_arrow"),
+    MENU("Menu", "মেনু", "menu_drawer"),
+    MORE("More Menu", "আরও মেনু", "more_dots"),
     PEN("Pen Tool", "কলম টুল", "pen_fountain"),
     HIGHLIGHTER("Highlighter", "হাইলাইটার", "hl_chisel"),
     ERASER("Eraser", "ইরেজার", "eraser_block"),
@@ -234,23 +339,51 @@ enum class SlateToolSelectionRing(val label: String, val subtitle: String) {
     ELEVATED_BADGE("Elevated Pop", "Raised tactile badge with accent ring")
 }
 
+/**
+ * Serialized in exact order of the 3 SLATE PDF Editor toolbars + sub-tools:
+ * Main Toolbar: Pan/Hand -> Select (+ Box, Lasso, Stroke) -> Pen (+ 7 Nibs) -> Highlighter
+ *               -> Eraser (+ Stroke, Pixel) -> Laser -> Text -> Shapes -> Insert (+)
+ * Left/Right Utility Bars: Treasure Box, Undo, Redo, Thumbnails, Add Page, Fullscreen, More.
+ */
 @Serializable
 enum class EditorToolbarIconSlot(
     val labelEn: String,
     val labelBn: String,
-    val defaultSampleId: String
+    val defaultSampleId: String,
+    val parentSlotName: String? = null,
+    val barGroup: String = "MAIN"
 ) {
-    HAND_PAN("Pan / Hand", "হ্যান্ড / প্যান", "pan_open_palm"),
-    SELECT("Select / Lasso", "সিলেক্ট / ল্যাসো", "sel_marquee"),
-    PEN("Pen Tools", "কলম টুল", "pen_classic_nib"),
-    HIGHLIGHTER("Highlighter", "হাইলাইটার", "hl_chisel"),
-    ERASER("Eraser", "ইরেজার", "era_block"),
-    LASER("Laser Pointer", "লেজার পয়েন্টার", "las_wand"),
-    TEXT("Text Tool", "টেক্সট টুল", "txt_dashed"),
-    SHAPES("Shapes", "শেপ টুল", "shp_trio"),
-    INSERT("Insert (+)", "ইনসার্ট (+)", "ins_badge"),
-    TREASURE_BOX("Treasure Box", "ট্রেজার বক্স", "tr_chest"),
-    ADD_PAGE("Add Page", "পেজ যোগ", "pg_fold")
+    HAND_PAN("Pan / Hand", "হ্যান্ড / প্যান", "pan_open_palm", null, "MAIN"),
+    SELECT("Select Tool", "সিলেক্ট টুল", "sel_marquee", null, "MAIN"),
+    SELECT_BOX("Select: Box", "সিলেক্ট: বক্স", "sel_marquee", "SELECT", "SUB_SELECT"),
+    SELECT_LASSO("Select: Lasso", "সিলেক্ট: ল্যাসো", "sel_lasso_violet", "SELECT", "SUB_SELECT"),
+    SELECT_STROKE("Select: Stroke", "সিলেক্ট: স্ট্রোক", "sel_stroke_amber", "SELECT", "SUB_SELECT"),
+    PEN("Pen Tool", "কলম টুল", "pen_classic_nib", null, "MAIN"),
+    PEN_BALLPOINT("Pen: Ballpoint", "কলম: বলপয়েন্ট", "pen_bp_blue", "PEN", "SUB_PEN"),
+    PEN_HARD_TIP("Pen: Hard-Tip", "কলম: হার্ড-টিপ", "pen_ht_fineliner", "PEN", "SUB_PEN"),
+    PEN_FOUNTAIN("Pen: Fountain", "কলম: ফাউন্টেন", "pen_classic_nib", "PEN", "SUB_PEN"),
+    PEN_PENCIL("Pen: Pencil", "কলম: পেন্সিল", "pen_pc_graphite", "PEN", "SUB_PEN"),
+    PEN_MARKER("Pen: Marker", "কলম: মার্কার", "pen_mk_bold", "PEN", "SUB_PEN"),
+    PEN_BRUSH("Pen: Brush", "কলম: ব্রাশ", "pen_br_watercolor", "PEN", "SUB_PEN"),
+    PEN_CALLIGRAPHY("Pen: Calligraphy", "কলম: ক্যালিগ্রাফি", "pen_cg_quill", "PEN", "SUB_PEN"),
+    HIGHLIGHTER("Highlighter", "হাইলাইটার", "hl_chisel", null, "MAIN"),
+    ERASER("Eraser Tool", "ইরেজার টুল", "era_block", null, "MAIN"),
+    ERASER_STROKE("Eraser: Stroke", "ইরেজার: স্ট্রোক", "era_block", "ERASER", "SUB_ERASER"),
+    ERASER_PIXEL("Eraser: Pixel", "ইরেজার: পিক্সেল", "era_px_grid", "ERASER", "SUB_ERASER"),
+    LASER("Laser Pointer", "লেজার পয়েন্টার", "las_wand", null, "MAIN"),
+    TEXT("Text Tool", "টেক্সট টুল", "txt_dashed", null, "MAIN"),
+    SHAPES("Auto-Shapes", "শেপ টুল", "shp_trio", null, "MAIN"),
+    INSERT("Insert (+)", "ইনসার্ট (+)", "ins_badge", null, "MAIN"),
+    TREASURE_BOX("Treasure Box", "ট্রেজার বক্স", "tr_chest", null, "LEFT"),
+    UNDO("Undo", "আনডু", "undo_sky", null, "RIGHT"),
+    REDO("Redo", "রিডু", "redo_sky", null, "RIGHT"),
+    ADD_PAGE("Add Page", "পেজ যোগ", "pg_fold", null, "RIGHT"),
+    THUMBNAILS("Page Thumbnails", "পেজ থাম্বনেইল", "thumb_drawer", null, "RIGHT"),
+    FULLSCREEN("Fullscreen", "ফুলস্ক্রিন", "fs_emerald", null, "RIGHT"),
+    MORE("More Menu", "আরও মেনু", "more_dots_tri", null, "LEFT");
+
+    fun parentSlotOrNull(): EditorToolbarIconSlot? =
+        parentSlotName?.let { name -> runCatching { valueOf(name) }.getOrNull() }
 }
 
 object EditorToolOverridesCodec {
@@ -310,41 +443,46 @@ fun SlateIconSlot.localizedLabel(s: AppStrings): String = if (isBn(s)) labelBn e
 
 fun SlateButtonStyle.localizedLabel(s: AppStrings): String = if (!isBn(s)) label else when (this) {
     SlateButtonStyle.FROSTED_GLASS -> "ফ্রস্টেড গ্লাস"
-    SlateButtonStyle.BLUR_ACRYLIC -> "ব্লার অ্যাক্রিলিক"
-    SlateButtonStyle.CRISP_SOLID -> "ক্রিস্প সলিড"
-    SlateButtonStyle.SOFT_GRADIENT -> "গ্রেডিয়েন্ট শিন"
     SlateButtonStyle.SOFT_CLAY -> "সফট ৩ডি ক্লে"
+    SlateButtonStyle.CRISP_SOLID -> "সলিড ক্রিস্প"
+    SlateButtonStyle.TINTED_PILL -> "টিন্টেড পিল"
+    SlateButtonStyle.BLUR_ACRYLIC -> "ডাবল রিং"
+    SlateButtonStyle.SOFT_GRADIENT -> "লুমিনাস রিম"
     SlateButtonStyle.NEON_CORE -> "নিয়ন সাইবার"
-    SlateButtonStyle.OUTLINE_GHOST -> "ঘোস্ট আউটলাইন"
+    SlateButtonStyle.OUTLINE_GHOST -> "ড্যাশড স্কেচ"
 }
 
 fun SlateButtonStyle.localizedSubtitle(s: AppStrings): String = if (!isBn(s)) subtitle else when (this) {
-    SlateButtonStyle.FROSTED_GLASS -> "হালকা স্বচ্ছ কাঁচের মতো বাটন"
-    SlateButtonStyle.BLUR_ACRYLIC -> "কুয়াশাচ্ছন্ন ব্লারি গ্লাস পিল"
-    SlateButtonStyle.CRISP_SOLID -> "স্পষ্ট ভরাট ওপেক সারফেস"
-    SlateButtonStyle.SOFT_GRADIENT -> "ডুয়াল-টোন আলোকিত গ্রেডিয়েন্ট"
-    SlateButtonStyle.SOFT_CLAY -> "কোমল ৩ডি উঁচু ক্লে বাটন"
+    SlateButtonStyle.FROSTED_GLASS -> "ট্রান্সলুসেন্ট ব্লার ও গ্লাস এজ"
+    SlateButtonStyle.SOFT_CLAY -> "বালিশের মতো নরম ৩ডি শ্যাডো"
+    SlateButtonStyle.CRISP_SOLID -> "অস্বচ্ছ স্পষ্ট ক্লিন কার্ড"
+    SlateButtonStyle.TINTED_PILL -> "বর্ডারহীন হালকা রঙের ফিল"
+    SlateButtonStyle.BLUR_ACRYLIC -> "ভেতর-বাইরে ডুয়াল ফ্রেম বর্ডার"
+    SlateButtonStyle.SOFT_GRADIENT -> "হালকা গ্লোয়িং এজ আউটলাইন"
     SlateButtonStyle.NEON_CORE -> "ডার্ক কোর ও উজ্জ্বল নিয়ন রিম"
-    SlateButtonStyle.OUTLINE_GHOST -> "পরিচ্ছন্ন ট্রান্সপারেন্ট বর্ডার বাটন"
+    SlateButtonStyle.OUTLINE_GHOST -> "হাতে আঁকা নোটবুক ড্যাশ বর্ডার"
 }
+
+fun SlateButtonShape.localizedLabel(s: AppStrings): String = if (isBn(s)) labelBn else label
+fun SlateButtonShape.localizedSubtitle(s: AppStrings): String = if (isBn(s)) subtitleBn else subtitle
 
 fun SlateBorderStyle.localizedLabel(s: AppStrings): String = if (!isBn(s)) label else when (this) {
     SlateBorderStyle.HAIRLINE -> "সূক্ষ্ম হেয়ারলাইন"
     SlateBorderStyle.BOLD_FRAME -> "বোল্ড ফ্রেম"
-    SlateBorderStyle.NEON_GLOW_RIM -> "নিয়ন গ্লো"
+    SlateBorderStyle.NEON_GLOW_RIM -> "লুমিনাস রিম"
     SlateBorderStyle.DASHED_SKETCH -> "ড্যাশড স্কেচ"
     SlateBorderStyle.DOUBLE_FRAME -> "ডাবল রিং"
-    SlateBorderStyle.LEFT_ACCENT_BAR -> "অ্যাকসেন্ট স্ট্রাইপ"
+    SlateBorderStyle.LEFT_ACCENT_BAR -> "অ্যাকসেন্ট স্পাইন"
     SlateBorderStyle.BORDERLESS_SHADOW -> "বর্ডারবিহীন ফ্লোট"
 }
 
 fun SlateBorderStyle.localizedSubtitle(s: AppStrings): String = if (!isBn(s)) subtitle else when (this) {
-    SlateBorderStyle.HAIRLINE -> "১dp পরিচ্ছন্ন স্টুডিও লাইন"
-    SlateBorderStyle.BOLD_FRAME -> "স্পষ্ট ২dp ফ্রেম বর্ডার"
-    SlateBorderStyle.NEON_GLOW_RIM -> "চারপাশে আলোকিত হ্যালো বর্ডার"
+    SlateBorderStyle.HAIRLINE -> "১.২dp পরিচ্ছন্ন স্টুডিও লাইন"
+    SlateBorderStyle.BOLD_FRAME -> "স্পষ্ট ফ্রেম বর্ডার"
+    SlateBorderStyle.NEON_GLOW_RIM -> "হালকা গ্লোয়িং এজ আউটলাইন"
     SlateBorderStyle.DASHED_SKETCH -> "নোটবুক স্টাইলের ড্যাশড দাগ"
-    SlateBorderStyle.DOUBLE_FRAME -> "ক্লাসিক জোড়া লাইন বর্ডার"
-    SlateBorderStyle.LEFT_ACCENT_BAR -> "বাম পাশে রঙিন অ্যাকসেন্ট বার"
+    SlateBorderStyle.DOUBLE_FRAME -> "ভেতর-বাইরে ডুয়াল ফ্রেম বর্ডার"
+    SlateBorderStyle.LEFT_ACCENT_BAR -> "বাম পাশে রঙিন হাইলাইট স্ট্রিপ"
     SlateBorderStyle.BORDERLESS_SHADOW -> "বর্ডার ছাড়া নরম ভাসমান কার্ড"
 }
 
@@ -396,7 +534,7 @@ fun SlateIconPack.localizedLabel(s: AppStrings): String = if (!isBn(s)) label el
 }
 
 fun SlateIconPack.localizedSubtitle(s: AppStrings): String = if (!isBn(s)) subtitle else when (this) {
-    SlateIconPack.MODERN_DUOTONE -> "ঝকঝকে অ্যাকসেন্ট UI আইকন"
+    SlateIconPack.MODERN_DUOTONE -> "ঝকঝকে রঙিন মাল্টি-কালার UI আইকন"
     SlateIconPack.MINIMAL_LINE -> "হালকা পরিচ্ছন্ন আউটলাইন স্ট্রোক"
     SlateIconPack.FILLED_SOLID -> "ভরাট ব্যাজ আইকন কন্টেইনার"
     SlateIconPack.NEON_GLOW -> "উজ্জ্বল হ্যালো নিয়ন গ্লো"
@@ -412,7 +550,7 @@ fun SlateToolIconStyle.localizedLabel(s: AppStrings): String = if (!isBn(s)) lab
 }
 
 fun SlateToolIconStyle.localizedSubtitle(s: AppStrings): String = if (!isBn(s)) subtitle else when (this) {
-    SlateToolIconStyle.REALISTIC_STUDIO -> "বাস্তবসম্মত লেয়ার্ড কলম ও ব্রাশ"
+    SlateToolIconStyle.REALISTIC_STUDIO -> "বাস্তবসম্মত রঙিন কলম ও ব্রাশ"
     SlateToolIconStyle.FLAT_MINIMAL -> "স্লিক মিনিমাল জ্যামিতিক টুলস"
     SlateToolIconStyle.NEON_CYBER -> "ডার্ক কোর ও নিয়ন রিম গ্লো"
     SlateToolIconStyle.SKETCH_NOTE -> "হাতে আঁকা শিল্পসম্মত স্ট্রোক"
@@ -440,13 +578,8 @@ fun SlateSurfaceStyle.localizedSubtitle(s: AppStrings): String = if (!isBn(s)) s
     SlateSurfaceStyle.NEON_BORDER -> "কার্ডের কিনারায় উজ্জ্বল অ্যাকসেন্ট বর্ডার"
 }
 
-fun SlateBgPattern.localizedLabel(s: AppStrings): String = if (!isBn(s)) label else when (this) {
-    SlateBgPattern.NONE -> "পরিষ্কার"
-    SlateBgPattern.DOT_MATRIX -> "ডট গ্রিড"
-    SlateBgPattern.BLUEPRINT_GRID -> "ব্লুপ্রিন্ট"
-    SlateBgPattern.SOFT_PAPER -> "পেপার গ্রেইন"
-    SlateBgPattern.AURORA_MESH -> "বোকেহ অর্বস"
-}
+fun SlateBgPattern.localizedLabel(s: AppStrings): String = if (isBn(s)) labelBn else label
+fun SlateBgPattern.localizedSubtitle(s: AppStrings): String = if (isBn(s)) subtitleBn else subtitle
 
 fun SlateDockStyle.localizedLabel(s: AppStrings): String = if (!isBn(s)) label else when (this) {
     SlateDockStyle.FLOATING_PILL -> "ফ্লোটিং পিল"
@@ -693,217 +826,218 @@ data class SlateStorePack(
     val featured: Boolean = false
 )
 
+/**
+ * 6 curated soft rainbow-pastel additions harmonizing across Light & Dark modes without harsh glare.
+ */
 val ExtraStoreSlateThemes: List<SlateThemePreset> = listOf(
     SlateThemePreset(
-        id = "oneui-galaxy-glass",
-        name = "Galaxy One UI Glass",
-        badge = "Signature Studio",
+        id = "coral",
+        name = "Soft Coral",
+        badge = "Red-Orange • Warm",
+        category = SlateThemeCategory.SOLAR,
+        radii = SlateThemeRadii(16f, 12f, 999f, 18f, 22f),
+        light = SlateThemePaletteColors(
+            bgBase = 0xFFFCF4F1.toInt(),
+            glow1 = 0xFFE68369.toInt(), glow1Alpha = 0.13f, glow1X = 0.14f, glow1Y = 0.10f,
+            glow2 = 0xFFF0B37E.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.86f,
+            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.86f,
+            surface2 = 0xFFFDF0EB.toInt(), surface2Alpha = 0.92f,
+            border = 0xFFC85D44.toInt(), borderAlpha = 0.24f,
+            dockBg = 0xFFFFFBF9.toInt(), dockBgAlpha = 0.95f,
+            dockBorder = 0xFFC85D44.toInt(), dockBorderAlpha = 0.28f,
+            dockActiveBg = 0xFFC85D44.toInt(), dockActiveAlpha = 0.12f,
+            text = 0xFF2B1712.toInt(), muted = 0xFF75554D.toInt(),
+            accent = 0xFFC85D44.toInt(), accentFg = 0xFFFFFFFF.toInt(),
+            secondary = 0xFFD0834A.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
+        ),
+        dark = SlateThemePaletteColors(
+            bgBase = 0xFF16100F.toInt(),
+            glow1 = 0xFFE68369.toInt(), glow1Alpha = 0.15f, glow1X = 0.16f, glow1Y = 0.08f,
+            glow2 = 0xFFF0B37E.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.88f,
+            surface = 0xFF231917.toInt(), surfaceAlpha = 0.80f,
+            surface2 = 0xFF2F221F.toInt(), surface2Alpha = 0.86f,
+            border = 0xFFE68369.toInt(), borderAlpha = 0.28f,
+            dockBg = 0xFF1A1210.toInt(), dockBgAlpha = 0.92f,
+            dockBorder = 0xFFE68369.toInt(), dockBorderAlpha = 0.34f,
+            dockActiveBg = 0xFFE68369.toInt(), dockActiveAlpha = 0.17f,
+            text = 0xFFF6ECE9.toInt(), muted = 0xFFB89B94.toInt(),
+            accent = 0xFFE68369.toInt(), accentFg = 0xFF290F09.toInt(),
+            secondary = 0xFFF0B37E.toInt(), secondaryFg = 0xFF281706.toInt()
+        )
+    ),
+    SlateThemePreset(
+        id = "teal",
+        name = "Seafoam Teal",
+        badge = "Cyan-Green • Fresh",
+        category = SlateThemeCategory.AURORA,
+        radii = SlateThemeRadii(16f, 12f, 999f, 18f, 22f),
+        light = SlateThemePaletteColors(
+            bgBase = 0xFFF1F9F9.toInt(),
+            glow1 = 0xFF39A9A9.toInt(), glow1Alpha = 0.13f, glow1X = 0.14f, glow1Y = 0.10f,
+            glow2 = 0xFF5FB89A.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.86f,
+            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.86f,
+            surface2 = 0xFFEAF6F6.toInt(), surface2Alpha = 0.92f,
+            border = 0xFF1F7F80.toInt(), borderAlpha = 0.24f,
+            dockBg = 0xFFFAFEFE.toInt(), dockBgAlpha = 0.95f,
+            dockBorder = 0xFF1F7F80.toInt(), dockBorderAlpha = 0.28f,
+            dockActiveBg = 0xFF1F7F80.toInt(), dockActiveAlpha = 0.12f,
+            text = 0xFF0E2627.toInt(), muted = 0xFF4C6A6B.toInt(),
+            accent = 0xFF1F7F80.toInt(), accentFg = 0xFFFFFFFF.toInt(),
+            secondary = 0xFF338A6C.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
+        ),
+        dark = SlateThemePaletteColors(
+            bgBase = 0xFF0C1517.toInt(),
+            glow1 = 0xFF44B8B8.toInt(), glow1Alpha = 0.15f, glow1X = 0.16f, glow1Y = 0.08f,
+            glow2 = 0xFF63C29F.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.88f,
+            surface = 0xFF132225.toInt(), surfaceAlpha = 0.80f,
+            surface2 = 0xFF1A2E32.toInt(), surface2Alpha = 0.86f,
+            border = 0xFF44B8B8.toInt(), borderAlpha = 0.28f,
+            dockBg = 0xFF0E1A1D.toInt(), dockBgAlpha = 0.92f,
+            dockBorder = 0xFF44B8B8.toInt(), dockBorderAlpha = 0.34f,
+            dockActiveBg = 0xFF44B8B8.toInt(), dockActiveAlpha = 0.17f,
+            text = 0xFFECF6F6.toInt(), muted = 0xFF91B1B2.toInt(),
+            accent = 0xFF44B8B8.toInt(), accentFg = 0xFF052021.toInt(),
+            secondary = 0xFF63C29F.toInt(), secondaryFg = 0xFF062117.toInt()
+        )
+    ),
+    SlateThemePreset(
+        id = "periwinkle",
+        name = "Periwinkle Mist",
+        badge = "Blue-Violet • Serene",
         category = SlateThemeCategory.MINIMAL,
-        radii = SlateThemeRadii(22f, 14f, 999f, 20f, 26f),
+        radii = SlateThemeRadii(16f, 12f, 999f, 18f, 22f),
         light = SlateThemePaletteColors(
-            bgBase = 0xFFF3F6FC.toInt(),
-            glow1 = 0xFF3E7BFA.toInt(), glow1Alpha = 0.16f, glow1X = 0.14f, glow1Y = 0.08f,
-            glow2 = 0xFF38BDF8.toInt(), glow2Alpha = 0.14f, glow2X = 0.88f, glow2Y = 0.86f,
-            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.84f,
-            surface2 = 0xFFE8EFFC.toInt(), surface2Alpha = 0.82f,
-            border = 0xFF608EEB.toInt(), borderAlpha = 0.24f,
-            dockBg = 0xFFFFFFFF.toInt(), dockBgAlpha = 0.90f,
-            dockBorder = 0xFF3E7BFA.toInt(), dockBorderAlpha = 0.28f,
-            dockActiveBg = 0xFF1265F1.toInt(), dockActiveAlpha = 0.14f,
-            text = 0xFF0A1224.toInt(), muted = 0xFF4C5E7E.toInt(),
-            accent = 0xFF1265F1.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFF0EA5E9.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
+            bgBase = 0xFFF3F5FC.toInt(),
+            glow1 = 0xFF6E8AE8.toInt(), glow1Alpha = 0.13f, glow1X = 0.14f, glow1Y = 0.10f,
+            glow2 = 0xFF8FB4EE.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.86f,
+            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.86f,
+            surface2 = 0xFFEDF1FB.toInt(), surface2Alpha = 0.92f,
+            border = 0xFF4A66C2.toInt(), borderAlpha = 0.24f,
+            dockBg = 0xFFFCFDFF.toInt(), dockBgAlpha = 0.95f,
+            dockBorder = 0xFF4A66C2.toInt(), dockBorderAlpha = 0.28f,
+            dockActiveBg = 0xFF4A66C2.toInt(), dockActiveAlpha = 0.12f,
+            text = 0xFF151C36.toInt(), muted = 0xFF535E80.toInt(),
+            accent = 0xFF4A66C2.toInt(), accentFg = 0xFFFFFFFF.toInt(),
+            secondary = 0xFF4F82C9.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
         ),
         dark = SlateThemePaletteColors(
-            bgBase = 0xFF0B0E14.toInt(),
-            glow1 = 0xFF2F6FED.toInt(), glow1Alpha = 0.20f, glow1X = 0.18f, glow1Y = 0.08f,
-            glow2 = 0xFF0EA5E9.toInt(), glow2Alpha = 0.16f, glow2X = 0.86f, glow2Y = 0.88f,
-            surface = 0xFF171C26.toInt(), surfaceAlpha = 0.86f,
-            surface2 = 0xFF212838.toInt(), surface2Alpha = 0.86f,
-            border = 0xFF5B8DEF.toInt(), borderAlpha = 0.26f,
-            dockBg = 0xFF141A24.toInt(), dockBgAlpha = 0.92f,
-            dockBorder = 0xFF5B8DEF.toInt(), dockBorderAlpha = 0.34f,
-            dockActiveBg = 0xFF4F8BFF.toInt(), dockActiveAlpha = 0.20f,
-            text = 0xFFF5F8FF.toInt(), muted = 0xFF9AA9C7.toInt(),
-            accent = 0xFF4F8BFF.toInt(), accentFg = 0xFF04132D.toInt(),
-            secondary = 0xFF38BDF8.toInt(), secondaryFg = 0xFF031F2E.toInt()
+            bgBase = 0xFF0F1320.toInt(),
+            glow1 = 0xFF7D97EC.toInt(), glow1Alpha = 0.15f, glow1X = 0.16f, glow1Y = 0.08f,
+            glow2 = 0xFF8DB5EB.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.88f,
+            surface = 0xFF181E30.toInt(), surfaceAlpha = 0.80f,
+            surface2 = 0xFF212940.toInt(), surface2Alpha = 0.86f,
+            border = 0xFF7D97EC.toInt(), borderAlpha = 0.28f,
+            dockBg = 0xFF121726.toInt(), dockBgAlpha = 0.92f,
+            dockBorder = 0xFF7D97EC.toInt(), dockBorderAlpha = 0.34f,
+            dockActiveBg = 0xFF7D97EC.toInt(), dockActiveAlpha = 0.17f,
+            text = 0xFFEDF0FA.toInt(), muted = 0xFF99A5C7.toInt(),
+            accent = 0xFF7D97EC.toInt(), accentFg = 0xFF08102B.toInt(),
+            secondary = 0xFF8DB5EB.toInt(), secondaryFg = 0xFF071629.toInt()
         )
     ),
     SlateThemePreset(
-        id = "oled-pure-obsidian",
-        name = "Pure OLED Obsidian",
-        badge = "AMOLED Zero-Glow",
-        category = SlateThemeCategory.AMOLED,
-        radii = SlateThemeRadii(18f, 12f, 999f, 18f, 22f),
-        light = SlateThemePaletteColors(
-            bgBase = 0xFFFAF8F3.toInt(),
-            glow1 = 0xFFD97706.toInt(), glow1Alpha = 0.12f, glow1X = 0.12f, glow1Y = 0.10f,
-            glow2 = 0xFF0F172A.toInt(), glow2Alpha = 0.08f, glow2X = 0.86f, glow2Y = 0.88f,
-            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.94f,
-            surface2 = 0xFFF2EDE0.toInt(), surface2Alpha = 0.90f,
-            border = 0xFFB48A2C.toInt(), borderAlpha = 0.30f,
-            dockBg = 0xFFFFFFFF.toInt(), dockBgAlpha = 0.96f,
-            dockBorder = 0xFFB48A2C.toInt(), dockBorderAlpha = 0.36f,
-            dockActiveBg = 0xFFB45309.toInt(), dockActiveAlpha = 0.14f,
-            text = 0xFF14110B.toInt(), muted = 0xFF5F5645.toInt(),
-            accent = 0xFFB45309.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFF0F766E.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
-        ),
-        dark = SlateThemePaletteColors(
-            bgBase = 0xFF000000.toInt(),
-            glow1 = 0xFFF5C451.toInt(), glow1Alpha = 0.08f, glow1X = 0.85f, glow1Y = 0.08f,
-            glow2 = 0xFF10B981.toInt(), glow2Alpha = 0.07f, glow2X = 0.14f, glow2Y = 0.90f,
-            surface = 0xFF08090C.toInt(), surfaceAlpha = 0.96f,
-            surface2 = 0xFF12141A.toInt(), surface2Alpha = 0.96f,
-            border = 0xFFF5C451.toInt(), borderAlpha = 0.32f,
-            dockBg = 0xFF06070A.toInt(), dockBgAlpha = 0.98f,
-            dockBorder = 0xFFF5C451.toInt(), dockBorderAlpha = 0.42f,
-            dockActiveBg = 0xFFF5C451.toInt(), dockActiveAlpha = 0.18f,
-            text = 0xFFFAFAFA.toInt(), muted = 0xFFA3A3A3.toInt(),
-            accent = 0xFFF5C451.toInt(), accentFg = 0xFF1C1302.toInt(),
-            secondary = 0xFF34D399.toInt(), secondaryFg = 0xFF022117.toInt()
-        )
-    ),
-    SlateThemePreset(
-        id = "warm-academic-paper",
-        name = "Academic Warm Paper",
-        badge = "Eye-Comfort Study",
+        id = "olive",
+        name = "Meadow Olive",
+        badge = "Yellow-Green • Calm",
         category = SlateThemeCategory.PAPER,
-        radii = SlateThemeRadii(14f, 10f, 14f, 16f, 18f),
+        radii = SlateThemeRadii(16f, 12f, 999f, 18f, 22f),
         light = SlateThemePaletteColors(
-            bgBase = 0xFFF8F3E8.toInt(),
-            glow1 = 0xFFEADBC0.toInt(), glow1Alpha = 0.35f, glow1X = 0.14f, glow1Y = 0.10f,
-            glow2 = 0xFFCB6E4F.toInt(), glow2Alpha = 0.10f, glow2X = 0.88f, glow2Y = 0.86f,
-            surface = 0xFFFFFDF8.toInt(), surfaceAlpha = 0.92f,
-            surface2 = 0xFFF2E8D5.toInt(), surface2Alpha = 0.88f,
-            border = 0xFFB09B78.toInt(), borderAlpha = 0.36f,
-            dockBg = 0xFFFFFCF5.toInt(), dockBgAlpha = 0.95f,
-            dockBorder = 0xFF9C8461.toInt(), dockBorderAlpha = 0.42f,
-            dockActiveBg = 0xFF1D4E89.toInt(), dockActiveAlpha = 0.14f,
-            text = 0xFF231B12.toInt(), muted = 0xFF6B5B47.toInt(),
-            accent = 0xFF1D4E89.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFFC2410C.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
+            bgBase = 0xFFF5F8F0.toInt(),
+            glow1 = 0xFF8FB256.toInt(), glow1Alpha = 0.13f, glow1X = 0.14f, glow1Y = 0.10f,
+            glow2 = 0xFF6BA878.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.86f,
+            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.86f,
+            surface2 = 0xFFEFF4E6.toInt(), surface2Alpha = 0.92f,
+            border = 0xFF5D7F2D.toInt(), borderAlpha = 0.24f,
+            dockBg = 0xFFFCFDF9.toInt(), dockBgAlpha = 0.95f,
+            dockBorder = 0xFF5D7F2D.toInt(), dockBorderAlpha = 0.28f,
+            dockActiveBg = 0xFF5D7F2D.toInt(), dockActiveAlpha = 0.12f,
+            text = 0xFF1D2612.toInt(), muted = 0xFF5A6647.toInt(),
+            accent = 0xFF5D7F2D.toInt(), accentFg = 0xFFFFFFFF.toInt(),
+            secondary = 0xFF3E8454.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
         ),
         dark = SlateThemePaletteColors(
-            bgBase = 0xFF171310.toInt(),
-            glow1 = 0xFF8C6239.toInt(), glow1Alpha = 0.16f, glow1X = 0.16f, glow1Y = 0.10f,
-            glow2 = 0xFF3B82F6.toInt(), glow2Alpha = 0.12f, glow2X = 0.86f, glow2Y = 0.86f,
-            surface = 0xFF211C17.toInt(), surfaceAlpha = 0.92f,
-            surface2 = 0xFF2D2620.toInt(), surface2Alpha = 0.90f,
-            border = 0xFFD9A66C.toInt(), borderAlpha = 0.28f,
-            dockBg = 0xFF1D1814.toInt(), dockBgAlpha = 0.95f,
-            dockBorder = 0xFFD9A66C.toInt(), dockBorderAlpha = 0.36f,
-            dockActiveBg = 0xFFE5A96D.toInt(), dockActiveAlpha = 0.18f,
-            text = 0xFFF7EFE4.toInt(), muted = 0xFFB8A690.toInt(),
-            accent = 0xFFE5A96D.toInt(), accentFg = 0xFF261708.toInt(),
-            secondary = 0xFF60A5FA.toInt(), secondaryFg = 0xFF071E3E.toInt()
+            bgBase = 0xFF12160E.toInt(),
+            glow1 = 0xFF9DC068.toInt(), glow1Alpha = 0.15f, glow1X = 0.16f, glow1Y = 0.08f,
+            glow2 = 0xFF74B883.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.88f,
+            surface = 0xFF1B2115.toInt(), surfaceAlpha = 0.80f,
+            surface2 = 0xFF252D1D.toInt(), surface2Alpha = 0.86f,
+            border = 0xFF9DC068.toInt(), borderAlpha = 0.28f,
+            dockBg = 0xFF151910.toInt(), dockBgAlpha = 0.92f,
+            dockBorder = 0xFF9DC068.toInt(), dockBorderAlpha = 0.34f,
+            dockActiveBg = 0xFF9DC068.toInt(), dockActiveAlpha = 0.17f,
+            text = 0xFFF1F5EA.toInt(), muted = 0xFFA2AE90.toInt(),
+            accent = 0xFF9DC068.toInt(), accentFg = 0xFF132005.toInt(),
+            secondary = 0xFF74B883.toInt(), secondaryFg = 0xFF07210D.toInt()
         )
     ),
     SlateThemePreset(
-        id = "matcha-zen-studio",
-        name = "Matcha Zen Studio",
-        badge = "Calm Focus",
+        id = "blossom",
+        name = "Soft Blossom",
+        badge = "Violet-Rose • Gentle",
+        category = SlateThemeCategory.NEBULA,
+        radii = SlateThemeRadii(16f, 12f, 999f, 18f, 22f),
+        light = SlateThemePaletteColors(
+            bgBase = 0xFFFAF3F8.toInt(),
+            glow1 = 0xFFD17BA8.toInt(), glow1Alpha = 0.13f, glow1X = 0.14f, glow1Y = 0.10f,
+            glow2 = 0xFFAA8AD8.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.86f,
+            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.86f,
+            surface2 = 0xFFF7EAF3.toInt(), surface2Alpha = 0.92f,
+            border = 0xFFA54E7C.toInt(), borderAlpha = 0.24f,
+            dockBg = 0xFFFFFAFD.toInt(), dockBgAlpha = 0.95f,
+            dockBorder = 0xFFA54E7C.toInt(), dockBorderAlpha = 0.28f,
+            dockActiveBg = 0xFFA54E7C.toInt(), dockActiveAlpha = 0.12f,
+            text = 0xFF2B1623.toInt(), muted = 0xFF735366.toInt(),
+            accent = 0xFFA54E7C.toInt(), accentFg = 0xFFFFFFFF.toInt(),
+            secondary = 0xFF7C5BB2.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
+        ),
+        dark = SlateThemePaletteColors(
+            bgBase = 0xFF171016.toInt(),
+            glow1 = 0xFFD984B0.toInt(), glow1Alpha = 0.15f, glow1X = 0.16f, glow1Y = 0.08f,
+            glow2 = 0xFFB594E2.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.88f,
+            surface = 0xFF241922.toInt(), surfaceAlpha = 0.80f,
+            surface2 = 0xFF30212D.toInt(), surface2Alpha = 0.86f,
+            border = 0xFFD984B0.toInt(), borderAlpha = 0.28f,
+            dockBg = 0xFF1A1218.toInt(), dockBgAlpha = 0.92f,
+            dockBorder = 0xFFD984B0.toInt(), dockBorderAlpha = 0.34f,
+            dockActiveBg = 0xFFD984B0.toInt(), dockActiveAlpha = 0.17f,
+            text = 0xFFF6EDF4.toInt(), muted = 0xFFB99AB0.toInt(),
+            accent = 0xFFD984B0.toInt(), accentFg = 0xFF290B1B.toInt(),
+            secondary = 0xFFB594E2.toInt(), secondaryFg = 0xFF1B0D30.toInt()
+        )
+    ),
+    SlateThemePreset(
+        id = "sand",
+        name = "Warm Sandstone",
+        badge = "Earth • Paper Focus",
         category = SlateThemeCategory.PAPER,
-        radii = SlateThemeRadii(20f, 13f, 999f, 18f, 24f),
+        radii = SlateThemeRadii(16f, 12f, 999f, 18f, 22f),
         light = SlateThemePaletteColors(
-            bgBase = 0xFFF1F6F0.toInt(),
-            glow1 = 0xFF65A30D.toInt(), glow1Alpha = 0.16f, glow1X = 0.12f, glow1Y = 0.10f,
-            glow2 = 0xFF0D9488.toInt(), glow2Alpha = 0.14f, glow2X = 0.88f, glow2Y = 0.84f,
-            surface = 0xFFFCFDFB.toInt(), surfaceAlpha = 0.88f,
-            surface2 = 0xFFE3EFE0.toInt(), surface2Alpha = 0.85f,
-            border = 0xFF4D7C0F.toInt(), borderAlpha = 0.28f,
-            dockBg = 0xFFF7FBF6.toInt(), dockBgAlpha = 0.92f,
-            dockBorder = 0xFF4D7C0F.toInt(), dockBorderAlpha = 0.34f,
-            dockActiveBg = 0xFF3F6212.toInt(), dockActiveAlpha = 0.14f,
-            text = 0xFF162415.toInt(), muted = 0xFF4C6348.toInt(),
-            accent = 0xFF3F6212.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFF0F766E.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
+            bgBase = 0xFFF9F6F0.toInt(),
+            glow1 = 0xFFC5A47E.toInt(), glow1Alpha = 0.14f, glow1X = 0.14f, glow1Y = 0.10f,
+            glow2 = 0xFF8FA89B.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.86f,
+            surface = 0xFFFFFEFA.toInt(), surfaceAlpha = 0.88f,
+            surface2 = 0xFFF3ECE0.toInt(), surface2Alpha = 0.92f,
+            border = 0xFF8C6B43.toInt(), borderAlpha = 0.24f,
+            dockBg = 0xFFFFFDF8.toInt(), dockBgAlpha = 0.95f,
+            dockBorder = 0xFF8C6B43.toInt(), dockBorderAlpha = 0.28f,
+            dockActiveBg = 0xFF8C6B43.toInt(), dockActiveAlpha = 0.12f,
+            text = 0xFF241D15.toInt(), muted = 0xFF6B5E4E.toInt(),
+            accent = 0xFF8C6B43.toInt(), accentFg = 0xFFFFFFFF.toInt(),
+            secondary = 0xFF537D6B.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
         ),
         dark = SlateThemePaletteColors(
-            bgBase = 0xFF0D140E.toInt(),
-            glow1 = 0xFF84CC16.toInt(), glow1Alpha = 0.16f, glow1X = 0.14f, glow1Y = 0.08f,
-            glow2 = 0xFF14B8A6.toInt(), glow2Alpha = 0.14f, glow2X = 0.86f, glow2Y = 0.88f,
-            surface = 0xFF152017.toInt(), surfaceAlpha = 0.88f,
-            surface2 = 0xFF1F2F22.toInt(), surface2Alpha = 0.86f,
-            border = 0xFFA3E635.toInt(), borderAlpha = 0.26f,
-            dockBg = 0xFF121C14.toInt(), dockBgAlpha = 0.94f,
-            dockBorder = 0xFFA3E635.toInt(), dockBorderAlpha = 0.34f,
-            dockActiveBg = 0xFFA3E635.toInt(), dockActiveAlpha = 0.18f,
-            text = 0xFFEDF7EC.toInt(), muted = 0xFF93AE92.toInt(),
-            accent = 0xFFA3E635.toInt(), accentFg = 0xFF112103.toInt(),
-            secondary = 0xFF2DD4BF.toInt(), secondaryFg = 0xFF042622.toInt()
-        )
-    ),
-    SlateThemePreset(
-        id = "blueprint-architect",
-        name = "Blueprint Architect",
-        badge = "CAD Drafting",
-        category = SlateThemeCategory.MINIMAL,
-        headingMono = true,
-        radii = SlateThemeRadii(8f, 6f, 8f, 10f, 10f),
-        light = SlateThemePaletteColors(
-            bgBase = 0xFFEDF4FC.toInt(),
-            glow1 = 0xFF0284C7.toInt(), glow1Alpha = 0.16f, glow1X = 0.10f, glow1Y = 0.08f,
-            glow2 = 0xFF1D4ED8.toInt(), glow2Alpha = 0.14f, glow2X = 0.90f, glow2Y = 0.90f,
-            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.90f,
-            surface2 = 0xFFDCEBFA.toInt(), surface2Alpha = 0.86f,
-            border = 0xFF0284C7.toInt(), borderAlpha = 0.42f,
-            dockBg = 0xFFF5FAFF.toInt(), dockBgAlpha = 0.94f,
-            dockBorder = 0xFF0284C7.toInt(), dockBorderAlpha = 0.50f,
-            dockActiveBg = 0xFF0369A1.toInt(), dockActiveAlpha = 0.15f,
-            text = 0xFF082038.toInt(), muted = 0xFF3A5C80.toInt(),
-            accent = 0xFF0369A1.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFFEA580C.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
-        ),
-        dark = SlateThemePaletteColors(
-            bgBase = 0xFF08172B.toInt(),
-            glow1 = 0xFF0EA5E9.toInt(), glow1Alpha = 0.20f, glow1X = 0.12f, glow1Y = 0.08f,
-            glow2 = 0xFF38BDF8.toInt(), glow2Alpha = 0.16f, glow2X = 0.88f, glow2Y = 0.88f,
-            surface = 0xFF0E233F.toInt(), surfaceAlpha = 0.90f,
-            surface2 = 0xFF153154.toInt(), surface2Alpha = 0.88f,
-            border = 0xFF38BDF8.toInt(), borderAlpha = 0.40f,
-            dockBg = 0xFF0B1C33.toInt(), dockBgAlpha = 0.94f,
-            dockBorder = 0xFF38BDF8.toInt(), dockBorderAlpha = 0.48f,
-            dockActiveBg = 0xFF38BDF8.toInt(), dockActiveAlpha = 0.20f,
-            text = 0xFFE6F4FF.toInt(), muted = 0xFF8BB7DB.toInt(),
-            accent = 0xFF38BDF8.toInt(), accentFg = 0xFF031B2E.toInt(),
-            secondary = 0xFFFB923C.toInt(), secondaryFg = 0xFF2E1202.toInt()
-        )
-    ),
-    SlateThemePreset(
-        id = "midnight-cyber-gold",
-        name = "Cyber Gold Matrix",
-        badge = "AMOLED Luxe",
-        category = SlateThemeCategory.AMOLED,
-        headingMono = true,
-        radii = SlateThemeRadii(12f, 8f, 10f, 12f, 14f),
-        light = SlateThemePaletteColors(
-            bgBase = 0xFFFFFBEB.toInt(),
-            glow1 = 0xFFF59E0B.toInt(), glow1Alpha = 0.22f, glow1X = 0.12f, glow1Y = 0.08f,
-            glow2 = 0xFF06B6D4.toInt(), glow2Alpha = 0.16f, glow2X = 0.88f, glow2Y = 0.86f,
-            surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.90f,
-            surface2 = 0xFFFEF3C7.toInt(), surface2Alpha = 0.82f,
-            border = 0xFFD97706.toInt(), borderAlpha = 0.36f,
-            dockBg = 0xFFFFFDF7.toInt(), dockBgAlpha = 0.94f,
-            dockBorder = 0xFFD97706.toInt(), dockBorderAlpha = 0.44f,
-            dockActiveBg = 0xFFB45309.toInt(), dockActiveAlpha = 0.15f,
-            text = 0xFF1F1604.toInt(), muted = 0xFF6E5724.toInt(),
-            accent = 0xFFD97706.toInt(), accentFg = 0xFFFFFFFF.toInt(),
-            secondary = 0xFF0891B2.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
-        ),
-        dark = SlateThemePaletteColors(
-            bgBase = 0xFF000000.toInt(),
-            glow1 = 0xFFFBBF24.toInt(), glow1Alpha = 0.14f, glow1X = 0.16f, glow1Y = 0.08f,
-            glow2 = 0xFF22D3EE.toInt(), glow2Alpha = 0.12f, glow2X = 0.86f, glow2Y = 0.88f,
-            surface = 0xFF09090B.toInt(), surfaceAlpha = 0.95f,
-            surface2 = 0xFF141418.toInt(), surface2Alpha = 0.95f,
-            border = 0xFFFBBF24.toInt(), borderAlpha = 0.42f,
-            dockBg = 0xFF070709.toInt(), dockBgAlpha = 0.98f,
-            dockBorder = 0xFF22D3EE.toInt(), dockBorderAlpha = 0.44f,
-            dockActiveBg = 0xFFFBBF24.toInt(), dockActiveAlpha = 0.18f,
-            text = 0xFFFEFCE8.toInt(), muted = 0xFFB5A982.toInt(),
-            accent = 0xFFFBBF24.toInt(), accentFg = 0xFF221602.toInt(),
-            secondary = 0xFF22D3EE.toInt(), secondaryFg = 0xFF022026.toInt()
+            bgBase = 0xFF14120F.toInt(),
+            glow1 = 0xFFCDB08B.toInt(), glow1Alpha = 0.14f, glow1X = 0.16f, glow1Y = 0.08f,
+            glow2 = 0xFF88B0A0.toInt(), glow2Alpha = 0.09f, glow2X = 0.86f, glow2Y = 0.88f,
+            surface = 0xFF201D18.toInt(), surfaceAlpha = 0.82f,
+            surface2 = 0xFF2B2720.toInt(), surface2Alpha = 0.86f,
+            border = 0xFFCDB08B.toInt(), borderAlpha = 0.28f,
+            dockBg = 0xFF171411.toInt(), dockBgAlpha = 0.93f,
+            dockBorder = 0xFFCDB08B.toInt(), dockBorderAlpha = 0.34f,
+            dockActiveBg = 0xFFCDB08B.toInt(), dockActiveAlpha = 0.17f,
+            text = 0xFFF4EFE6.toInt(), muted = 0xFFAFA495.toInt(),
+            accent = 0xFFCDB08B.toInt(), accentFg = 0xFF241B0D.toInt(),
+            secondary = 0xFF88B0A0.toInt(), secondaryFg = 0xFF0A2018.toInt()
         )
     )
 )
@@ -911,10 +1045,23 @@ val ExtraStoreSlateThemes: List<SlateThemePreset> = listOf(
 object ThemeStoreCatalog {
     private val packsByThemeId: Map<String, SlateStorePack> = listOf(
         SlateStorePack(
-            themeId = "oneui-galaxy-glass",
-            author = "SLATE Flagship",
-            tagline = "Samsung One UI-inspired frosted glass, bold pill dock & smooth rounded icons",
-            iconPack = SlateIconPack.SOFT_CLAY,
+            themeId = "sage",
+            author = "SLATE Signature",
+            tagline = "Green • Signature serene emerald studio harmony",
+            iconPack = SlateIconPack.MODERN_DUOTONE,
+            toolIconStyle = SlateToolIconStyle.REALISTIC_STUDIO,
+            uiFont = SlateUiFont.PLUS_JAKARTA,
+            surfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
+            bgPattern = SlateBgPattern.AURORA_MESH,
+            dockStyle = SlateDockStyle.FLOATING_PILL,
+            recommendedCover = NotebookCoverStyle.EMERALD_GRID,
+            featured = true
+        ),
+        SlateStorePack(
+            themeId = "sky",
+            author = "SLATE Studio",
+            tagline = "Sky • Crisp glacial mist for effortless reading",
+            iconPack = SlateIconPack.MODERN_DUOTONE,
             toolIconStyle = SlateToolIconStyle.REALISTIC_STUDIO,
             uiFont = SlateUiFont.PLUS_JAKARTA,
             surfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
@@ -924,9 +1071,21 @@ object ThemeStoreCatalog {
             featured = true
         ),
         SlateStorePack(
-            themeId = "oled-pure-obsidian",
-            author = "SLATE Pro",
-            tagline = "True #000000 OLED dark canvas with gold ink & zero eye strain",
+            themeId = "rose",
+            author = "SLATE Studio",
+            tagline = "Red • Minimal low-glare soft rose tint",
+            iconPack = SlateIconPack.MODERN_DUOTONE,
+            toolIconStyle = SlateToolIconStyle.REALISTIC_STUDIO,
+            uiFont = SlateUiFont.SYSTEM_BENGALI,
+            surfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
+            bgPattern = SlateBgPattern.AURORA_MESH,
+            dockStyle = SlateDockStyle.FLOATING_PILL,
+            featured = true
+        ),
+        SlateStorePack(
+            themeId = "mono",
+            author = "SLATE E-Ink",
+            tagline = "Neutral • Pure distraction-free e-ink contrast",
             iconPack = SlateIconPack.MINIMAL_LINE,
             toolIconStyle = SlateToolIconStyle.FLAT_MINIMAL,
             uiFont = SlateUiFont.PLUS_JAKARTA,
@@ -935,92 +1094,6 @@ object ThemeStoreCatalog {
             dockStyle = SlateDockStyle.SLIM_RAIL,
             recommendedCover = NotebookCoverStyle.MIDNIGHT_GOLD,
             featured = true
-        ),
-        SlateStorePack(
-            themeId = "cyber-hud",
-            author = "SLATE Cyber Lab",
-            tagline = "Sci-fi neon cyan/magenta HUD with glowing icon halos",
-            iconPack = SlateIconPack.NEON_GLOW,
-            toolIconStyle = SlateToolIconStyle.NEON_CYBER,
-            uiFont = SlateUiFont.JETBRAINS_MONO,
-            surfaceStyle = SlateSurfaceStyle.NEON_BORDER,
-            bgPattern = SlateBgPattern.DOT_MATRIX,
-            dockStyle = SlateDockStyle.FLOATING_PILL,
-            recommendedCover = NotebookCoverStyle.MIDNIGHT_GOLD,
-            featured = true
-        ),
-        SlateStorePack(
-            themeId = "warm-academic-paper",
-            author = "SLATE Scholar",
-            tagline = "Warm parchment notebook feel with editorial serif & sketch tools",
-            iconPack = SlateIconPack.SKETCH_INK,
-            toolIconStyle = SlateToolIconStyle.SKETCH_NOTE,
-            uiFont = SlateUiFont.EDITORIAL_SERIF,
-            surfaceStyle = SlateSurfaceStyle.SOLID_CRISP,
-            bgPattern = SlateBgPattern.SOFT_PAPER,
-            dockStyle = SlateDockStyle.CLASSIC_BAR,
-            recommendedCover = NotebookCoverStyle.AMBER_KRAFT,
-            featured = true
-        ),
-        SlateStorePack(
-            themeId = "matcha-zen-studio",
-            author = "SLATE Calm",
-            tagline = "Soft matcha sage & Hind Siliguri Bangla font for long study hours",
-            iconPack = SlateIconPack.SOFT_CLAY,
-            toolIconStyle = SlateToolIconStyle.FLAT_MINIMAL,
-            uiFont = SlateUiFont.HIND_SILIGURI,
-            surfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
-            bgPattern = SlateBgPattern.DOT_MATRIX,
-            dockStyle = SlateDockStyle.FLOATING_PILL,
-            recommendedCover = NotebookCoverStyle.EMERALD_GRID
-        ),
-        SlateStorePack(
-            themeId = "blueprint-architect",
-            author = "SLATE Engineering",
-            tagline = "Drafting CAD blueprint grid with sharp corners & mono headers",
-            iconPack = SlateIconPack.MINIMAL_LINE,
-            toolIconStyle = SlateToolIconStyle.FLAT_MINIMAL,
-            uiFont = SlateUiFont.JETBRAINS_MONO,
-            surfaceStyle = SlateSurfaceStyle.SOLID_CRISP,
-            bgPattern = SlateBgPattern.BLUEPRINT_GRID,
-            dockStyle = SlateDockStyle.CLASSIC_BAR,
-            recommendedCover = NotebookCoverStyle.CLASSIC_BLUE
-        ),
-        SlateStorePack(
-            themeId = "midnight-cyber-gold",
-            author = "SLATE Luxe",
-            tagline = "AMOLED obsidian black fused with champagne gold & cyan glow",
-            iconPack = SlateIconPack.NEON_GLOW,
-            toolIconStyle = SlateToolIconStyle.NEON_CYBER,
-            uiFont = SlateUiFont.JETBRAINS_MONO,
-            surfaceStyle = SlateSurfaceStyle.AMOLED_PURE,
-            bgPattern = SlateBgPattern.DOT_MATRIX,
-            dockStyle = SlateDockStyle.SLIM_RAIL,
-            recommendedCover = NotebookCoverStyle.MIDNIGHT_GOLD
-        ),
-        SlateStorePack(
-            themeId = "midnight-aurora",
-            author = "SLATE Studio",
-            tagline = "Northern emerald & indigo glow with duotone crisp icons",
-            iconPack = SlateIconPack.MODERN_DUOTONE,
-            toolIconStyle = SlateToolIconStyle.REALISTIC_STUDIO,
-            uiFont = SlateUiFont.SYSTEM_BENGALI,
-            surfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
-            bgPattern = SlateBgPattern.AURORA_MESH,
-            dockStyle = SlateDockStyle.FLOATING_PILL,
-            recommendedCover = NotebookCoverStyle.EMERALD_GRID
-        ),
-        SlateStorePack(
-            themeId = "quantum-violet",
-            author = "SLATE Nebula",
-            tagline = "Deep plasma violet with soft clay icon containers",
-            iconPack = SlateIconPack.SOFT_CLAY,
-            toolIconStyle = SlateToolIconStyle.REALISTIC_STUDIO,
-            uiFont = SlateUiFont.PLUS_JAKARTA,
-            surfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
-            bgPattern = SlateBgPattern.AURORA_MESH,
-            dockStyle = SlateDockStyle.FLOATING_PILL,
-            recommendedCover = NotebookCoverStyle.CLASSIC_BLUE
         )
     ).associateBy { it.themeId }
 
@@ -1029,65 +1102,32 @@ object ThemeStoreCatalog {
         return when (preset.category) {
             SlateThemeCategory.CYBER -> SlateStorePack(
                 themeId = preset.id,
-                author = "SLATE Cyber",
+                author = "SLATE Spectrum",
                 tagline = preset.badge,
-                iconPack = SlateIconPack.NEON_GLOW,
-                toolIconStyle = SlateToolIconStyle.NEON_CYBER,
-                uiFont = if (preset.headingMono) SlateUiFont.JETBRAINS_MONO else SlateUiFont.PLUS_JAKARTA,
-                surfaceStyle = SlateSurfaceStyle.NEON_BORDER,
-                bgPattern = SlateBgPattern.DOT_MATRIX,
+                iconPack = SlateIconPack.MODERN_DUOTONE,
+                toolIconStyle = SlateToolIconStyle.REALISTIC_STUDIO,
+                uiFont = SlateUiFont.PLUS_JAKARTA,
+                surfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
+                bgPattern = SlateBgPattern.BLUEPRINT_GRID,
                 dockStyle = SlateDockStyle.FLOATING_PILL
             )
             SlateThemeCategory.AURORA -> SlateStorePack(
                 themeId = preset.id,
-                author = "SLATE Aurora",
+                author = "SLATE Spectrum",
                 tagline = preset.badge,
                 iconPack = SlateIconPack.MODERN_DUOTONE,
                 toolIconStyle = SlateToolIconStyle.REALISTIC_STUDIO,
-                uiFont = SlateUiFont.SYSTEM_BENGALI,
-                surfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
-                bgPattern = SlateBgPattern.AURORA_MESH,
-                dockStyle = SlateDockStyle.FLOATING_PILL
-            )
-            SlateThemeCategory.NEBULA -> SlateStorePack(
-                themeId = preset.id,
-                author = "SLATE Nebula",
-                tagline = preset.badge,
-                iconPack = SlateIconPack.SOFT_CLAY,
-                toolIconStyle = SlateToolIconStyle.REALISTIC_STUDIO,
                 uiFont = SlateUiFont.PLUS_JAKARTA,
                 surfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
                 bgPattern = SlateBgPattern.AURORA_MESH,
                 dockStyle = SlateDockStyle.FLOATING_PILL
-            )
-            SlateThemeCategory.SOLAR -> SlateStorePack(
-                themeId = preset.id,
-                author = "SLATE Solar",
-                tagline = preset.badge,
-                iconPack = SlateIconPack.FILLED_SOLID,
-                toolIconStyle = SlateToolIconStyle.REALISTIC_STUDIO,
-                uiFont = SlateUiFont.HIND_SILIGURI,
-                surfaceStyle = SlateSurfaceStyle.SOLID_CRISP,
-                bgPattern = SlateBgPattern.SOFT_PAPER,
-                dockStyle = SlateDockStyle.CLASSIC_BAR
-            )
-            SlateThemeCategory.MINIMAL -> SlateStorePack(
-                themeId = preset.id,
-                author = "SLATE Minimal",
-                tagline = preset.badge,
-                iconPack = SlateIconPack.MINIMAL_LINE,
-                toolIconStyle = SlateToolIconStyle.FLAT_MINIMAL,
-                uiFont = SlateUiFont.PLUS_JAKARTA,
-                surfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
-                bgPattern = SlateBgPattern.NONE,
-                dockStyle = SlateDockStyle.SLIM_RAIL
             )
             SlateThemeCategory.PAPER -> SlateStorePack(
                 themeId = preset.id,
                 author = "SLATE Paper",
                 tagline = preset.badge,
                 iconPack = SlateIconPack.SKETCH_INK,
-                toolIconStyle = SlateToolIconStyle.SKETCH_NOTE,
+                toolIconStyle = SlateToolIconStyle.REALISTIC_STUDIO,
                 uiFont = SlateUiFont.EDITORIAL_SERIF,
                 surfaceStyle = SlateSurfaceStyle.SOLID_CRISP,
                 bgPattern = SlateBgPattern.SOFT_PAPER,
@@ -1095,24 +1135,24 @@ object ThemeStoreCatalog {
             )
             SlateThemeCategory.AMOLED -> SlateStorePack(
                 themeId = preset.id,
-                author = "SLATE AMOLED",
+                author = "SLATE Mono",
                 tagline = preset.badge,
-                iconPack = SlateIconPack.NEON_GLOW,
-                toolIconStyle = SlateToolIconStyle.NEON_CYBER,
+                iconPack = SlateIconPack.MINIMAL_LINE,
+                toolIconStyle = SlateToolIconStyle.FLAT_MINIMAL,
                 uiFont = SlateUiFont.PLUS_JAKARTA,
                 surfaceStyle = SlateSurfaceStyle.AMOLED_PURE,
                 bgPattern = SlateBgPattern.NONE,
                 dockStyle = SlateDockStyle.SLIM_RAIL
             )
-            SlateThemeCategory.CUSTOM, SlateThemeCategory.ALL -> SlateStorePack(
+            else -> SlateStorePack(
                 themeId = preset.id,
-                author = "Custom Studio",
+                author = "SLATE Spectrum",
                 tagline = preset.badge,
                 iconPack = SlateIconPack.MODERN_DUOTONE,
                 toolIconStyle = SlateToolIconStyle.REALISTIC_STUDIO,
                 uiFont = SlateUiFont.SYSTEM_BENGALI,
                 surfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
-                bgPattern = SlateBgPattern.NONE,
+                bgPattern = SlateBgPattern.AURORA_MESH,
                 dockStyle = SlateDockStyle.FLOATING_PILL
             )
         }
@@ -1121,55 +1161,55 @@ object ThemeStoreCatalog {
     val proLookCombos: List<SlateProLookCombo> = listOf(
         SlateProLookCombo(
             id = "combo_glass_studio",
-            titleEn = "Glass Studio Pro",
-            titleBn = "গ্লাস স্টুডিও প্রো",
-            subtitleEn = "Frosted glass buttons, glass folders & crisp studio tools",
-            subtitleBn = "ফ্রস্টেড গ্লাস বাটন, গ্লাস ফোল্ডার ও ঝকঝকে টুলস",
-            themeId = "hyper-cobalt",
+            titleEn = "Frosted Sage Studio",
+            titleBn = "ফ্রস্টেড সেজ স্টুডিও",
+            subtitleEn = "Minimalist Sage Emerald with frosted glass & aurora breathe",
+            subtitleBn = "সেজ এমারেল্ডের সাথে ফ্রস্টেড গ্লাস ও অরোরা আভা",
+            themeId = "sage",
             iconPack = SlateIconPack.MODERN_DUOTONE,
             toolIconStyle = SlateToolIconStyle.REALISTIC_STUDIO,
             uiFont = SlateUiFont.PLUS_JAKARTA,
             surfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
-            bgPattern = SlateBgPattern.DOT_MATRIX,
+            bgPattern = SlateBgPattern.AURORA_MESH,
             dockStyle = SlateDockStyle.FLOATING_PILL,
             buttonStyle = SlateButtonStyle.FROSTED_GLASS,
             borderStyle = SlateBorderStyle.HAIRLINE,
             iconFrameShape = SlateIconFrameShape.SQUIRCLE,
             folderStyle = SlateFolderStyle.GLASS_SLEEVE,
             toolSelectionRing = SlateToolSelectionRing.SOLID_PILL,
-            cornerRadiusScale = 1.05f,
-            blurIntensity = 0.55f,
+            cornerRadiusScale = 1.0f,
+            blurIntensity = 0.58f,
             borderWidthScale = 1.0f
         ),
         SlateProLookCombo(
             id = "combo_cyber_hud",
-            titleEn = "Cyber Neon HUD",
-            titleBn = "সাইবার নিয়ন HUD",
-            subtitleEn = "Neon glow rims, cyber bracket folders & glowing tool halo",
-            subtitleBn = "নিয়ন গ্লো বর্ডার, সাইবার ফোল্ডার ও হ্যালো রিং",
-            themeId = "emerald-cybergrid",
-            iconPack = SlateIconPack.NEON_GLOW,
-            toolIconStyle = SlateToolIconStyle.NEON_CYBER,
+            titleEn = "Glacial Blueprint",
+            titleBn = "গ্ল্যাসিয়াল ব্লুপ্রিন্ট",
+            subtitleEn = "Crisp sky blue drafting grid with luminous rims",
+            subtitleBn = "আকাশি ব্লুপ্রিন্ট গ্রিড ও উজ্জ্বল রিম ফিনিশ",
+            themeId = "sky",
+            iconPack = SlateIconPack.MODERN_DUOTONE,
+            toolIconStyle = SlateToolIconStyle.REALISTIC_STUDIO,
             uiFont = SlateUiFont.JETBRAINS_MONO,
-            surfaceStyle = SlateSurfaceStyle.NEON_BORDER,
+            surfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
             bgPattern = SlateBgPattern.BLUEPRINT_GRID,
             dockStyle = SlateDockStyle.SLIM_RAIL,
-            buttonStyle = SlateButtonStyle.NEON_CORE,
+            buttonStyle = SlateButtonStyle.SOFT_GRADIENT,
             borderStyle = SlateBorderStyle.NEON_GLOW_RIM,
             iconFrameShape = SlateIconFrameShape.CUT_CORNER,
             folderStyle = SlateFolderStyle.NEON_HUD,
             toolSelectionRing = SlateToolSelectionRing.NEON_HALO,
             cornerRadiusScale = 0.88f,
-            blurIntensity = 0.45f,
+            blurIntensity = 0.50f,
             borderWidthScale = 1.25f
         ),
         SlateProLookCombo(
             id = "combo_minimal_ivory",
-            titleEn = "Minimal Ink Paper",
-            titleBn = "মিনিমাল পেপার স্টাডি",
-            subtitleEn = "Dashed notebook ink borders, classic tabs & serif feel",
-            subtitleBn = "ড্যাশড ইঙ্ক বর্ডার, ক্লাসিক ট্যাব ও পেপার স্টাইল",
-            themeId = "matcha-zen-studio",
+            titleEn = "Warm Paper Sketch",
+            titleBn = "ওয়ার্ম পেপার স্কেচ",
+            subtitleEn = "Champagne ochre parchment feel with dashed ink lines",
+            subtitleBn = "নরম কাগজের আভায় ড্যাশড ইঙ্ক বর্ডার ও সেরিফ ফন্ট",
+            themeId = "ochre",
             iconPack = SlateIconPack.SKETCH_INK,
             toolIconStyle = SlateToolIconStyle.SKETCH_NOTE,
             uiFont = SlateUiFont.EDITORIAL_SERIF,
@@ -1187,24 +1227,24 @@ object ThemeStoreCatalog {
         ),
         SlateProLookCombo(
             id = "combo_soft_clay",
-            titleEn = "Soft 3D Clay",
-            titleBn = "সফট ৩ডি ক্লে",
-            subtitleEn = "Plush borderless clay buttons, circular icons & Aurora glow",
-            subtitleBn = "কোমল ৩ডি ক্লে বাটন, বৃত্তাকার আইকন ও অরোরা গ্লো",
-            themeId = "quantum-violet",
+            titleEn = "Dusty Lavender Clay",
+            titleBn = "ল্যাভেন্ডার সফট ক্লে",
+            subtitleEn = "Plush 3D clay surfaces with drifting bokeh orbs",
+            subtitleBn = "কোমল ৩ডি ক্লে বাটন ও ভাসমান বোকেহ অ্যানিমেশন",
+            themeId = "lavender",
             iconPack = SlateIconPack.SOFT_CLAY,
-            toolIconStyle = SlateToolIconStyle.FLAT_MINIMAL,
+            toolIconStyle = SlateToolIconStyle.REALISTIC_STUDIO,
             uiFont = SlateUiFont.HIND_SILIGURI,
             surfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
-            bgPattern = SlateBgPattern.AURORA_MESH,
+            bgPattern = SlateBgPattern.FLOATING_BOKEH,
             dockStyle = SlateDockStyle.FLOATING_PILL,
             buttonStyle = SlateButtonStyle.SOFT_CLAY,
             borderStyle = SlateBorderStyle.BORDERLESS_SHADOW,
             iconFrameShape = SlateIconFrameShape.CIRCLE,
             folderStyle = SlateFolderStyle.MINIMAL_CARD,
             toolSelectionRing = SlateToolSelectionRing.ELEVATED_BADGE,
-            cornerRadiusScale = 1.25f,
-            blurIntensity = 0.40f,
+            cornerRadiusScale = 1.2f,
+            blurIntensity = 0.50f,
             borderWidthScale = 1.0f
         )
     )

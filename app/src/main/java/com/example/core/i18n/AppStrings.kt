@@ -357,9 +357,23 @@ interface AppStrings {
     val themeStoreTitle: String
     val themeStoreOpenBtn: String
     val themeTabThemes: String
+    val themeTabAnimations: String
     val themeTabIcons: String
+    val themeTabButtons: String
     val themeTabLookFonts: String
     val themeTabStudio: String
+    val themePreviewContextApp: String
+    val themePreviewContextToolbars: String
+    val themePreviewContextButtons: String
+    val themeAnimStaticTitle: String
+    val themeAnimStaticDesc: String
+    val themeAnimDynamicTitle: String
+    val themeAnimDynamicDesc: String
+    val themeButtonShapeTitle: String
+    val themeSlidersTitle: String
+    val themeSliderBtnRadius: String
+    val themeSliderGlassBlur: String
+    val themeSerialToolsHint: String
     val themeSearchPlaceholder: String
     val themeCatMinimal: String
     val themeCatAmoled: String
@@ -916,11 +930,25 @@ object BanglaStrings : AppStrings {
     override val voiceStopBtn = "শেষ"
     override val themeStoreTitle = "SLATE থিম ও আইকন স্টোর"
     override val themeStoreOpenBtn = "স্টোর খুলুন"
-    override val themeTabThemes = "থিমসমূহ"
+    override val themeTabThemes = "থিম"
+    override val themeTabAnimations = "অ্যানিমেশন"
     override val themeTabIcons = "আইকন"
+    override val themeTabButtons = "বাটন ও শেপ"
     override val themeTabLookFonts = "লুক ও ফন্ট"
     override val themeTabStudio = "স্টুডিও"
-    override val themeSearchPlaceholder = "থিম খুঁজুন (OLED, Glass, Cyber, Paper...)"
+    override val themePreviewContextApp = "অ্যাপ + টুলবার"
+    override val themePreviewContextToolbars = "৩ এডিটর বার"
+    override val themePreviewContextButtons = "সব বাটন"
+    override val themeAnimStaticTitle = "স্ট্যাটিক ও প্রশান্ত অ্যাম্বিয়েন্ট (৬)"
+    override val themeAnimStaticDesc = "শূন্য-ব্যাটারি খরচ, চোখে আরামদায়ক ও মনোযোগ ধরে রাখার উপযোগী"
+    override val themeAnimDynamicTitle = "ডাইনামিক প্রবহমান অ্যানিমেশন (৬)"
+    override val themeAnimDynamicDesc = "লাইট ও ডার্ক উভয় মোডে কোমল আলোক-প্রবাহ ও ফোকাস"
+    override val themeButtonShapeTitle = "বাটন শেপ জ্যামিতি (৬)"
+    override val themeSlidersTitle = "রিয়েল-টাইম রেডিয়াস, বর্ডার ও গ্লাস স্লাইডার"
+    override val themeSliderBtnRadius = "বাটন রেডিয়াস"
+    override val themeSliderGlassBlur = "গ্লাস ব্লার (dp)"
+    override val themeSerialToolsHint = "টুলবারের হুবহু সিরিয়াল অনুযায়ী স্লাইড করে টুল ও সাব-টুল বেছে নিন"
+    override val themeSearchPlaceholder = "থিম খুঁজুন (Sage, Coral, Teal, Sky...)"
     override val themeCatMinimal = "মিনিমাল ও One UI"
     override val themeCatAmoled = "অ্যামোলেড (AMOLED)"
     override val themeCatPaper = "পেপার স্টাডি"
@@ -1474,10 +1502,24 @@ object EnglishStrings : AppStrings {
     override val themeStoreTitle = "SLATE Theme Store"
     override val themeStoreOpenBtn = "Open Store"
     override val themeTabThemes = "Themes"
+    override val themeTabAnimations = "Animations"
     override val themeTabIcons = "Icons"
+    override val themeTabButtons = "Buttons"
     override val themeTabLookFonts = "Look & Fonts"
     override val themeTabStudio = "Studio"
-    override val themeSearchPlaceholder = "Search themes (OLED, Glass, Cyber, Paper...)"
+    override val themePreviewContextApp = "App + Toolbars"
+    override val themePreviewContextToolbars = "3 Editor Bars"
+    override val themePreviewContextButtons = "All Buttons"
+    override val themeAnimStaticTitle = "Static & Calm Ambient (6)"
+    override val themeAnimStaticDesc = "Zero-distraction subtle gradients and study paper textures"
+    override val themeAnimDynamicTitle = "Dynamic Flowing Animations (6)"
+    override val themeAnimDynamicDesc = "Soft atmospheric motion tuned for both Light & Dark modes"
+    override val themeButtonShapeTitle = "Button Shape Geometry (6)"
+    override val themeSlidersTitle = "Live Geometry, Border & Glass Sliders"
+    override val themeSliderBtnRadius = "Button Radius"
+    override val themeSliderGlassBlur = "Glass Blur Radius"
+    override val themeSerialToolsHint = "Ordered left-to-right matching the live SLATE editor toolbars"
+    override val themeSearchPlaceholder = "Search themes (Sage, Coral, Teal, Sky...)"
     override val themeCatMinimal = "One UI & Minimal"
     override val themeCatAmoled = "AMOLED"
     override val themeCatPaper = "Paper Study"

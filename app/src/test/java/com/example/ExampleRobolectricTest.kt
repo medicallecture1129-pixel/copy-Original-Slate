@@ -113,11 +113,11 @@ class ExampleRobolectricTest {
     composeRule.onNodeWithText("Open Store").performClick()
     composeRule.waitForIdle()
 
-    listOf("THEMES", "ICONS", "LOOK_AND_FONTS", "STUDIO").forEach { tabName ->
+    listOf("THEMES", "ANIMATIONS", "ICONS", "BUTTONS").forEach { tabName ->
       composeRule.onNodeWithTag("theme_store_tab_$tabName").performClick()
       composeRule.waitForIdle()
     }
-    composeRule.onNodeWithTag("theme_store_tab_ICONS").assertIsDisplayed()
+    composeRule.onNodeWithTag("theme_store_tab_BUTTONS").assertIsDisplayed()
   }
 
   @Test
