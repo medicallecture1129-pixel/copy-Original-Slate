@@ -27,36 +27,25 @@ import com.example.data.local.entity.StudySessionEntity
 import com.example.data.local.entity.TagEntity
 import com.example.data.local.entity.TrackedFileEntity
 import com.example.data.local.entity.TrashEntryEntity
-import androidx.core.graphics.ColorUtils
 import com.example.data.preferences.AppLockType
 import com.example.data.preferences.AppSettings
-import com.example.data.preferences.EditorToolOverridesCodec
-import com.example.data.preferences.IconOverridesCodec
 import com.example.data.preferences.PaletteTarget
 import com.example.data.preferences.SaveMode
 import com.example.data.preferences.SettingsRepository
 import com.example.data.preferences.SlateBgPattern
-import com.example.data.preferences.SlateBorderStyle
-import com.example.data.preferences.SlateButtonShape
-import com.example.data.preferences.SlateButtonStyle
-import com.example.data.preferences.SlateCustomThemeBundle
 import com.example.data.preferences.SlateDockStyle
 import com.example.data.preferences.SlateFolderStyle
 import com.example.data.preferences.SlateIconFrameShape
 import com.example.data.preferences.SlateIconPack
 import com.example.data.preferences.SlateLauncherIconStyle
 import com.example.data.preferences.SlateSoundHapticProfile
-import com.example.data.preferences.SlateStorePack
 import com.example.data.preferences.SlateSurfaceStyle
-import com.example.data.preferences.SlateThemeHarmony
 import com.example.data.preferences.SlateToolIconStyle
-import com.example.data.preferences.SlateToolSelectionRing
 import com.example.data.preferences.SlateUiFont
 import com.example.data.preferences.StylusButtonAction
 import com.example.data.preferences.ThemeMode
 import com.example.data.preferences.localizedLabel
 import com.example.ui.theme.LauncherIconManager
-import com.example.ui.theme.ThemeWallpaperHelper
 import com.example.model.CustomPageSizeSpec
 import com.example.model.HighlighterMode
 import com.example.model.NotebookCoverStyle
@@ -145,70 +134,6 @@ fun getLockedFolderHierarchyIds(allFolders: List<FolderEntity>): Set<String> {
         childrenByParent[cur]?.forEach { queue.add(it.id) }
     }
     return locked
-}
-
-data class ThemeCustomizationSnapshot(
-    val selectedPaletteId: String,
-    val themeMode: ThemeMode,
-    val highContrast: Boolean,
-    val dynamicMaterialYou: Boolean,
-    val iconPack: SlateIconPack,
-    val toolIconStyle: SlateToolIconStyle,
-    val uiFont: SlateUiFont,
-    val surfaceStyle: SlateSurfaceStyle,
-    val bgPattern: SlateBgPattern,
-    val dockStyle: SlateDockStyle,
-    val buttonStyle: SlateButtonStyle,
-    val buttonShape: SlateButtonShape,
-    val borderStyle: SlateBorderStyle,
-    val iconFrameShape: SlateIconFrameShape,
-    val folderStyle: SlateFolderStyle,
-    val toolSelectionRing: SlateToolSelectionRing,
-    val cornerRadiusScale: Float,
-    val glassOpacity: Float,
-    val blurIntensity: Float,
-    val borderWidthScale: Float,
-    val cardRadiusDp: Float,
-    val btnRadiusDp: Float,
-    val borderWidthDp: Float,
-    val dockRadiusDp: Float,
-    val glassBlurDp: Float,
-    val uiScale: Float,
-    val canvasBgColorArgb: Int?,
-    val soundHapticProfile: SlateSoundHapticProfile
-) {
-    companion object {
-        fun fromSettings(s: AppSettings) = ThemeCustomizationSnapshot(
-            selectedPaletteId = s.selectedPaletteId,
-            themeMode = s.themeMode,
-            highContrast = s.highContrast,
-            dynamicMaterialYou = s.dynamicMaterialYou,
-            iconPack = s.iconPack,
-            toolIconStyle = s.toolIconStyle,
-            uiFont = s.uiFont,
-            surfaceStyle = s.surfaceStyle,
-            bgPattern = s.bgPattern,
-            dockStyle = s.dockStyle,
-            buttonStyle = s.buttonStyle,
-            buttonShape = s.buttonShape,
-            borderStyle = s.borderStyle,
-            iconFrameShape = s.iconFrameShape,
-            folderStyle = s.folderStyle,
-            toolSelectionRing = s.toolSelectionRing,
-            cornerRadiusScale = s.cornerRadiusScale,
-            glassOpacity = s.glassOpacity,
-            blurIntensity = s.blurIntensity,
-            borderWidthScale = s.borderWidthScale,
-            cardRadiusDp = s.cardRadiusDp,
-            btnRadiusDp = s.btnRadiusDp,
-            borderWidthDp = s.borderWidthDp,
-            dockRadiusDp = s.dockRadiusDp,
-            glassBlurDp = s.glassBlurDp,
-            uiScale = s.uiScale,
-            canvasBgColorArgb = s.canvasBgColorArgb,
-            soundHapticProfile = s.soundHapticProfile
-        )
-    }
 }
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -324,6 +249,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             try {
+                settingsRepository.ensureHtmlThemeStoreMigration()
                 repository.ensureDefaultPenPresets()
                 val s = settingsRepository.settingsFlow.first()
                 repository.purgeExpiredRecycleBin(s.recycleBinDays)
@@ -1977,11 +1903,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // Settings & Theme Store mutations
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { settingsRepository.setThemeMode(mode) }
     fun selectSlateTheme(id: String) = viewModelScope.launch {
-        if (settings.value.dynamicMaterialYou) settingsRepository.setDynamicMaterialYou(false)
         settingsRepository.selectSlateTheme(id)
         _statusBanner.value = activeStrings().themePaletteAppliedMsg
     }
-    fun setHighContrast(v: Boolean) = viewModelScope.launch { settingsRepository.setHighContrast(v) }
     fun setIconPack(pack: SlateIconPack) = viewModelScope.launch { settingsRepository.setIconPack(pack) }
     fun setToolIconStyle(style: SlateToolIconStyle) = viewModelScope.launch { settingsRepository.setToolIconStyle(style) }
     fun setUiFont(font: SlateUiFont) = viewModelScope.launch { settingsRepository.setUiFont(font) }
@@ -1999,8 +1923,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             st.themeLauncherFailedMsg
         }
     }
-    fun setDynamicMaterialYou(enabled: Boolean) = viewModelScope.launch { settingsRepository.setDynamicMaterialYou(enabled) }
-    fun setWallpaperDimAlpha(alpha: Float) = viewModelScope.launch { settingsRepository.setWallpaperDimAlpha(alpha) }
     fun setCornerRadiusScale(scale: Float) = viewModelScope.launch { settingsRepository.setCornerRadiusScale(scale) }
     fun setGlassOpacity(opacity: Float) = viewModelScope.launch { settingsRepository.setGlassOpacity(opacity) }
     fun setButtonStyle(style: com.example.data.preferences.SlateButtonStyle) = viewModelScope.launch { settingsRepository.setButtonStyle(style) }
@@ -2032,139 +1954,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         settingsRepository.resetAllEditorToolIcons()
         _statusBanner.value = activeStrings().themeToolIconsResetMsg
     }
-    fun applyProLookCombo(combo: com.example.data.preferences.SlateProLookCombo) = viewModelScope.launch {
-        val st = activeStrings()
-        if (settings.value.dynamicMaterialYou) settingsRepository.setDynamicMaterialYou(false)
-        settingsRepository.applyProLookCombo(combo)
-        _statusBanner.value = st.themeComboAppliedMsg(combo.localizedTitle(st))
-    }
-    fun applyThemeStorePack(pack: SlateStorePack) = viewModelScope.launch {
-        if (settings.value.dynamicMaterialYou) settingsRepository.setDynamicMaterialYou(false)
-        settingsRepository.applyThemeStorePack(pack)
-        _statusBanner.value = activeStrings().themePackAppliedMsg
-    }
-    fun applyCustomThemeBundle(bundle: SlateCustomThemeBundle) = viewModelScope.launch {
-        if (settings.value.dynamicMaterialYou) settingsRepository.setDynamicMaterialYou(false)
-        settingsRepository.applyCustomThemeBundle(bundle)
-        _statusBanner.value = activeStrings().themePackAppliedMsg
-    }
-    fun saveCustomThemeBundle(bundle: SlateCustomThemeBundle, applyNow: Boolean = true) = viewModelScope.launch {
-        if (applyNow && settings.value.dynamicMaterialYou) settingsRepository.setDynamicMaterialYou(false)
-        settingsRepository.saveCustomThemeBundle(bundle, applyNow)
-        _statusBanner.value = activeStrings().themeCustomSavedMsg(bundle.name)
-    }
-    fun deleteCustomThemeBundle(id: String) = viewModelScope.launch {
-        settingsRepository.deleteCustomThemeBundle(id)
-        _statusBanner.value = activeStrings().themeCustomDeletedMsg
-    }
     fun resetThemeStoreDefaults() = viewModelScope.launch {
-        val prevWallpaper = settings.value.customWallpaperPath
         val prevIcon = settings.value.launcherIconStyle
         settingsRepository.resetThemeStoreDefaults()
-        ThemeWallpaperHelper.clearWallpaper(prevWallpaper)
         if (prevIcon != SlateLauncherIconStyle.DEFAULT_SLATE) {
             LauncherIconManager.apply(app, SlateLauncherIconStyle.DEFAULT_SLATE)
         }
         settingsRepository.setLauncherIconStyle(SlateLauncherIconStyle.DEFAULT_SLATE)
         _statusBanner.value = activeStrings().themeResetDoneMsg
-    }
-    fun importWallpaperFromUri(uri: Uri) {
-        viewModelScope.launch {
-            val st = activeStrings()
-            val prevWallpaper = settings.value.customWallpaperPath
-            val path = ThemeWallpaperHelper.importFromUri(app, uri)
-            if (path != null) {
-                if (prevWallpaper != null && prevWallpaper != path) {
-                    ThemeWallpaperHelper.clearWallpaper(prevWallpaper)
-                }
-                settingsRepository.setCustomWallpaper(path)
-                _statusBanner.value = st.themeWallpaperAppliedMsg
-            } else {
-                _statusBanner.value = st.themeWallpaperFailedMsg
-            }
-        }
-    }
-    fun clearCustomWallpaper() {
-        viewModelScope.launch {
-            val prev = settings.value.customWallpaperPath
-            settingsRepository.setCustomWallpaper(null)
-            ThemeWallpaperHelper.clearWallpaper(prev)
-            _statusBanner.value = activeStrings().themeWallpaperRemovedMsg
-        }
-    }
-    fun applyThemeSnapshot(snapshot: ThemeCustomizationSnapshot) {
-        viewModelScope.launch {
-            settingsRepository.selectSlateTheme(snapshot.selectedPaletteId)
-            settingsRepository.setThemeMode(snapshot.themeMode)
-            settingsRepository.setHighContrast(snapshot.highContrast)
-            settingsRepository.setDynamicMaterialYou(snapshot.dynamicMaterialYou)
-            settingsRepository.setIconPack(snapshot.iconPack)
-            settingsRepository.setToolIconStyle(snapshot.toolIconStyle)
-            settingsRepository.setUiFont(snapshot.uiFont)
-            settingsRepository.setSurfaceStyle(snapshot.surfaceStyle)
-            settingsRepository.setBgPattern(snapshot.bgPattern)
-            settingsRepository.setDockStyle(snapshot.dockStyle)
-            settingsRepository.setButtonStyle(snapshot.buttonStyle)
-            settingsRepository.setButtonShape(snapshot.buttonShape)
-            settingsRepository.setBorderStyle(snapshot.borderStyle)
-            settingsRepository.setIconFrameShape(snapshot.iconFrameShape)
-            settingsRepository.setFolderStyle(snapshot.folderStyle)
-            settingsRepository.setToolSelectionRing(snapshot.toolSelectionRing)
-            settingsRepository.setCornerRadiusScale(snapshot.cornerRadiusScale)
-            settingsRepository.setGlassOpacity(snapshot.glassOpacity)
-            settingsRepository.setBlurIntensity(snapshot.blurIntensity)
-            settingsRepository.setBorderWidthScale(snapshot.borderWidthScale)
-            settingsRepository.setCardRadiusDp(snapshot.cardRadiusDp)
-            settingsRepository.setBtnRadiusDp(snapshot.btnRadiusDp)
-            settingsRepository.setBorderWidthDp(snapshot.borderWidthDp)
-            settingsRepository.setDockRadiusDp(snapshot.dockRadiusDp)
-            settingsRepository.setGlassBlurDp(snapshot.glassBlurDp)
-            settingsRepository.setUiScale(snapshot.uiScale)
-            settingsRepository.setCanvasBgColorArgb(snapshot.canvasBgColorArgb)
-            settingsRepository.setSoundHapticProfile(snapshot.soundHapticProfile)
-        }
-    }
-    fun applyWallpaperExtractedColors(extracted: ThemeWallpaperHelper.WallpaperPaletteExtraction) {
-        viewModelScope.launch {
-            val cur = settings.value
-            val lightBg = SlateThemeHarmony.deriveLightBgFromDark(extracted.accent, extracted.accent)
-            val lightSurf = ColorUtils.blendARGB(lightBg, 0xFFFFFFFF.toInt(), 0.78f)
-            val darkBg = SlateThemeHarmony.deriveDarkBgFromLight(lightBg, extracted.accent)
-            val darkSurf = SlateThemeHarmony.deriveDarkSurfaceFromLight(lightSurf, darkBg, extracted.accent)
-            val bundle = SlateCustomThemeBundle(
-                id = "wallpaper-${System.currentTimeMillis()}",
-                name = "Wallpaper Aura",
-                badge = "Extracted Palette",
-                author = "Wallpaper",
-                bgBaseLight = lightBg,
-                bgBaseDark = darkBg,
-                glow1 = extracted.accent,
-                glow2 = extracted.secondary,
-                surfaceLight = lightSurf,
-                surfaceDark = darkSurf,
-                borderColor = SlateThemeHarmony.adaptBorderForMode(extracted.accent, isDark = false),
-                accentColor = extracted.accent,
-                secondaryColor = extracted.secondary,
-                iconPack = cur.iconPack,
-                toolIconStyle = cur.toolIconStyle,
-                uiFont = cur.uiFont,
-                surfaceStyle = cur.surfaceStyle,
-                bgPattern = cur.bgPattern,
-                dockStyle = cur.dockStyle,
-                buttonStyle = cur.buttonStyle,
-                borderStyle = cur.borderStyle,
-                iconFrameShape = cur.iconFrameShape,
-                folderStyle = cur.folderStyle,
-                blurIntensity = cur.blurIntensity,
-                borderWidthScale = cur.borderWidthScale,
-                iconOverrides = IconOverridesCodec.decodeRawStringMap(cur.iconOverridesJson),
-                toolSelectionRing = cur.toolSelectionRing,
-                toolIconOverrides = EditorToolOverridesCodec.decodeRawStringMap(cur.toolIconOverridesJson)
-            )
-            if (cur.dynamicMaterialYou) settingsRepository.setDynamicMaterialYou(false)
-            settingsRepository.saveCustomThemeBundle(bundle, applyNow = true)
-            _statusBanner.value = activeStrings().themeWallpaperColorsExtractedMsg
-        }
     }
     fun setSelectionMode(mode: SelectionMode) = viewModelScope.launch {
         settingsRepository.setSelectionMode(mode)
@@ -2194,44 +1991,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             isPixel = isPixel,
             size = cur.eraserSize
         )
-    }
-    fun exportThemeBundleToUri(uri: Uri, bundle: SlateCustomThemeBundle) {
-        viewModelScope.launch {
-            val st = activeStrings()
-            val ok = withContext(Dispatchers.IO) {
-                runCatching {
-                    val json = SlateCustomThemeBundle.encodeSingle(bundle)
-                    app.contentResolver.openOutputStream(uri)?.use { os ->
-                        os.write(json.toByteArray(Charsets.UTF_8))
-                        os.flush()
-                    } ?: return@runCatching false
-                    true
-                }.getOrDefault(false)
-            }
-            val safeName = SlateCustomThemeBundle.sanitizeFileName(bundle.name)
-            _statusBanner.value = if (ok) st.themeExportedMsg(safeName) else st.themeExportFailedMsg
-        }
-    }
-    fun importThemeBundleFromUri(uri: Uri) {
-        viewModelScope.launch {
-            val st = activeStrings()
-            val imported = withContext(Dispatchers.IO) {
-                runCatching {
-                    app.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { reader ->
-                        val text = reader.readText()
-                        SlateCustomThemeBundle.decodeSingle(text)
-                    }
-                }.getOrNull()
-            }
-            if (imported != null) {
-                if (settings.value.dynamicMaterialYou) settingsRepository.setDynamicMaterialYou(false)
-                val unique = imported.copy(id = "custom-${System.currentTimeMillis()}")
-                settingsRepository.saveCustomThemeBundle(unique, applyNow = true)
-                _statusBanner.value = st.themeImportedMsg(unique.name)
-            } else {
-                _statusBanner.value = st.themeImportInvalidMsg
-            }
-        }
     }
     fun setLanguage(lang: AppLanguage) = viewModelScope.launch { settingsRepository.setLanguage(lang) }
     fun setSaveMode(mode: SaveMode) = viewModelScope.launch { settingsRepository.setSaveMode(mode) }

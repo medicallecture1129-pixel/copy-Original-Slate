@@ -11,18 +11,13 @@ import com.example.data.local.entity.FolderEntity
 import com.example.core.i18n.BanglaStrings
 import com.example.core.i18n.EnglishStrings
 import com.example.data.preferences.AppSettings
-import com.example.data.preferences.ExtraStoreSlateThemes
 import com.example.data.preferences.PaletteTarget
 import com.example.data.preferences.PresetSlateThemes
 import com.example.data.preferences.SaveMode
 import com.example.data.preferences.SettingsRepository
 import com.example.data.preferences.SlateBgPattern
-import com.example.data.preferences.SlateCustomThemeBundle
 import com.example.data.preferences.SlateDockStyle
 import com.example.data.preferences.SlateIconPack
-import com.example.data.preferences.SlateSurfaceStyle
-import com.example.data.preferences.SlateToolIconStyle
-import com.example.data.preferences.SlateUiFont
 import com.example.data.preferences.localizedLabel
 import com.example.data.preferences.localizedSubtitle
 import com.example.model.AnnotationType
@@ -323,12 +318,11 @@ class NotePdfSpecTest {
     }
 
     @Test
-    fun `14 slate preset themes have unique ids distinct light dark modes and build dynamic color schemes`() {
+    fun `8 slate preset themes have unique ids distinct light dark modes and build dynamic color schemes`() {
         assertEquals(8, PresetSlateThemes.size)
-        assertEquals(6, ExtraStoreSlateThemes.size)
         val all = SettingsRepository.resolveAllSlateThemes()
-        assertEquals(14, all.size)
-        assertEquals(14, all.map { it.id }.distinct().size)
+        assertEquals(8, all.size)
+        assertEquals(8, all.map { it.id }.distinct().size)
 
         // Unknown / legacy palette ID safely falls back to first preset ("sage")
         val fallback = SettingsRepository.resolveActiveSlateTheme(AppSettings(selectedPaletteId = "legacy_deleted_theme"))
@@ -489,61 +483,26 @@ class NotePdfSpecTest {
     }
 
     @Test
-    fun `theme store custom bundle sanitizeFileName amoled surface applyCustomThemeBundle and i18n behave properly`() = runBlocking {
-        // 1. Safe export filenames for invalid/blank/path-like names
-        assertEquals("slate_custom_theme.slatetheme", SlateCustomThemeBundle.sanitizeFileName("   ///..  "))
-        assertTrue(SlateCustomThemeBundle.sanitizeFileName("../../My Cool: Theme?").endsWith(".slatetheme"))
-        assertFalse(SlateCustomThemeBundle.sanitizeFileName("../evil/path").contains("/"))
+    fun `html theme store migration resets legacy preferences and i18n enum labels behave properly`() = runBlocking {
+        // 1. 10 ambient animations exist (5 static + 5 dynamic)
+        assertEquals(10, SlateBgPattern.entries.size)
 
-        // 2. AMOLED_PURE overrides dark Material3 background to pure black
-        val amoledScheme = buildDynamicColorScheme(
-            preset = PresetSlateThemes.first(),
-            isDark = true,
-            highContrast = false,
-            surfaceStyle = SlateSurfaceStyle.AMOLED_PURE,
-            glassOpacity = 0.84f
-        )
-        assertEquals(Color.Black, amoledScheme.background)
-
-        // 3. applyCustomThemeBundle applies pack styles without reordering saved bundles
+        // 2. HTML Theme Store migration resets legacy palette/wallpaper/highContrast overrides safely
         val app = ApplicationProvider.getApplicationContext<Application>()
         val repo = SettingsRepository(app)
-        val firstBundle = SlateCustomThemeBundle(
-            id = "custom_first_pack",
-            name = "First Studio Pack",
-            iconPack = SlateIconPack.NEON_GLOW,
-            toolIconStyle = SlateToolIconStyle.NEON_CYBER,
-            uiFont = SlateUiFont.JETBRAINS_MONO,
-            surfaceStyle = SlateSurfaceStyle.NEON_BORDER,
-            bgPattern = SlateBgPattern.BLUEPRINT_GRID,
-            dockStyle = SlateDockStyle.SLIM_RAIL
-        )
-        val secondBundle = SlateCustomThemeBundle(
-            id = "custom_second_pack",
-            name = "Second Studio Pack",
-            iconPack = SlateIconPack.SKETCH_INK,
-            toolIconStyle = SlateToolIconStyle.SKETCH_NOTE,
-            uiFont = SlateUiFont.HIND_SILIGURI,
-            surfaceStyle = SlateSurfaceStyle.SOLID_CRISP,
-            bgPattern = SlateBgPattern.DOT_MATRIX,
-            dockStyle = SlateDockStyle.CLASSIC_BAR
-        )
-        repo.saveCustomThemeBundle(firstBundle, applyNow = false)
-        repo.saveCustomThemeBundle(secondBundle, applyNow = false)
-        val orderBefore = SlateCustomThemeBundle.decodeList(repo.settingsFlow.first().customThemesJson).map { it.id }
-        assertEquals(listOf("custom_second_pack", "custom_first_pack"), orderBefore.take(2))
+        repo.ensureHtmlThemeStoreMigration()
+        val migrated = repo.settingsFlow.first()
+        assertTrue(PresetSlateThemes.any { it.id == migrated.selectedPaletteId })
+        assertFalse(migrated.highContrast)
+        assertFalse(migrated.dynamicMaterialYou)
+        assertEquals(null, migrated.customWallpaperPath)
 
-        repo.applyCustomThemeBundle(firstBundle)
-        val afterApply = repo.settingsFlow.first()
-        val orderAfter = SlateCustomThemeBundle.decodeList(afterApply.customThemesJson).map { it.id }
-        assertEquals(orderBefore, orderAfter)
-        assertEquals("custom_first_pack", afterApply.selectedPaletteId)
-        assertEquals(SlateIconPack.NEON_GLOW, afterApply.iconPack)
-        assertEquals(SlateToolIconStyle.NEON_CYBER, afterApply.toolIconStyle)
-        assertEquals(SlateUiFont.JETBRAINS_MONO, afterApply.uiFont)
-        assertEquals(SlateSurfaceStyle.NEON_BORDER, afterApply.surfaceStyle)
-        assertEquals(SlateBgPattern.BLUEPRINT_GRID, afterApply.bgPattern)
-        assertEquals(SlateDockStyle.SLIM_RAIL, afterApply.dockStyle)
+        // 3. Selecting a theme and ambient pattern updates settings cleanly
+        repo.selectSlateTheme("sky")
+        repo.setBgPattern(SlateBgPattern.SOFT_PAPER)
+        val updated = repo.settingsFlow.first()
+        assertEquals("sky", updated.selectedPaletteId)
+        assertEquals(SlateBgPattern.SOFT_PAPER, updated.bgPattern)
 
         // 4. Localized Theme Store enum labels & subtitles cover Bangla and English cleanly
         SlateIconPack.entries.forEach {

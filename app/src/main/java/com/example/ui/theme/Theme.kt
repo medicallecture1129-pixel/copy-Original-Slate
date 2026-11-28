@@ -238,21 +238,9 @@ fun designThemeSpecFor(
         else -> 1.0f
     }
     val borderWidth = if (explicitBorderWidthDp != null) {
-        if (borderStyle == SlateBorderStyle.BORDERLESS_SHADOW || explicitBorderWidthDp <= 0.05f) {
-            0.dp
-        } else {
-            explicitBorderWidthDp.coerceIn(0f, 3.5f).dp
-        }
+        if (explicitBorderWidthDp <= 0.05f) 0.dp else explicitBorderWidthDp.coerceIn(0f, 3.5f).dp
     } else {
-        when (borderStyle) {
-            SlateBorderStyle.BORDERLESS_SHADOW -> 0.dp
-            SlateBorderStyle.BOLD_FRAME -> (2.0f * bScale).dp
-            SlateBorderStyle.DOUBLE_FRAME -> (1.7f * bScale).dp
-            SlateBorderStyle.NEON_GLOW_RIM -> (1.6f * bScale).dp
-            SlateBorderStyle.LEFT_ACCENT_BAR -> (1.1f * bScale).dp
-            SlateBorderStyle.DASHED_SKETCH -> (1.2f * bScale).dp
-            SlateBorderStyle.HAIRLINE -> (baseBorder * bScale).dp
-        }
+        (1.2f * bScale).dp
     }
     return DesignThemeSpec(
         themeId = preset.id,
@@ -263,12 +251,8 @@ fun designThemeSpecFor(
         fabRadiusDp = fabR.dp,
         pillRadiusDp = pillR.dp,
         cardBorderWidthDp = borderWidth,
-        cardElevationDp = when {
-            borderStyle == SlateBorderStyle.BORDERLESS_SHADOW -> 4.dp
-            surfaceStyle == SlateSurfaceStyle.AMOLED_PURE -> 0.dp
-            else -> 1.dp
-        },
-        popupElevationDp = if (surfaceStyle == SlateSurfaceStyle.AMOLED_PURE) 4.dp else 10.dp,
+        cardElevationDp = 0.dp,
+        popupElevationDp = 0.dp,
         floatingBottomNav = dockStyle != SlateDockStyle.CLASSIC_BAR,
         useTonalCards = surfaceStyle == SlateSurfaceStyle.SOLID_CRISP,
         crispGridLines = cardR <= 10f
@@ -347,40 +331,6 @@ fun resolveSlateTheme(
 
     val p = if (isDark) preset.dark else preset.light
     val clampedGlass = glassOpacity.coerceIn(0.45f, 1.0f)
-
-    if (surfaceStyle == SlateSurfaceStyle.AMOLED_PURE) {
-        val pureBg = if (isDark) Color(0xFF000000) else Color(0xFFFFFFFF)
-        val pureSurf = if (isDark) Color(0xFF07080B) else Color(0xFFFAFAFC)
-        val pureSurf2 = if (isDark) Color(0xFF111319) else Color(0xFFF1F4F9)
-        val pureDock = if (isDark) Color(0xFF050608) else Color(0xFFFFFFFF)
-        val purePopup = if (isDark) Color(0xFF0C0E14) else Color(0xFFFFFFFF)
-        return ResolvedSlateTheme(
-            preset = preset,
-            isDark = isDark,
-            highContrast = false,
-            palette = p.copy(bgBase = pureBg.toArgb()),
-            bgBase = pureBg,
-            surface = pureSurf,
-            solidSurface = pureSurf,
-            surface2 = pureSurf2,
-            solidSurface2 = pureSurf2,
-            border = Color(p.border).copy(alpha = if (isDark) 0.42f else p.borderAlpha),
-            dockBg = pureDock,
-            solidDockBg = pureDock,
-            dockBorder = Color(p.dockBorder).copy(alpha = if (isDark) 0.50f else p.dockBorderAlpha),
-            dockActiveBg = Color(p.dockActiveBg).copy(alpha = p.dockActiveAlpha),
-            popupBg = purePopup,
-            solidPopupBg = purePopup,
-            text = Color(p.text),
-            muted = Color(p.muted),
-            accent = Color(p.accent),
-            accentFg = Color(p.accentFg),
-            secondary = Color(p.secondary),
-            secondaryFg = Color(p.secondaryFg),
-            radii = preset.radii,
-            headingMono = preset.headingMono
-        )
-    }
 
     val surfAlpha = when (surfaceStyle) {
         SlateSurfaceStyle.SOLID_CRISP -> 0.98f
@@ -487,24 +437,12 @@ fun Modifier.slateThemeBackground(overrideBgColor: Color? = null): Modifier = co
     val textArgb = slateTheme.text.toArgb()
     val cachedPatternBrush = remember(custom.bgPattern, slateTheme.isDark, accentArgb, textArgb, density.density) {
         when (custom.bgPattern) {
-            SlateBgPattern.DOT_MATRIX -> {
-                val stepPx = with(density) { 28.dp.toPx() }.roundToInt().coerceAtLeast(16)
-                val dotRadiusPx = with(density) { 1.4.dp.toPx() }.coerceAtLeast(1.2f)
-                val bmp = Bitmap.createBitmap(stepPx, stepPx, Bitmap.Config.ARGB_8888)
-                val c = AndroidCanvas(bmp)
-                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = slateTheme.accent.copy(alpha = if (slateTheme.isDark) 0.16f else 0.13f).toArgb()
-                    style = Paint.Style.FILL
-                }
-                c.drawCircle(stepPx * 0.5f, stepPx * 0.5f, dotRadiusPx, paint)
-                ShaderBrush(BitmapShader(bmp, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT))
-            }
             SlateBgPattern.BLUEPRINT_GRID -> {
-                val stepPx = with(density) { 32.dp.toPx() }.roundToInt().coerceAtLeast(20)
+                val stepPx = with(density) { 28.dp.toPx() }.roundToInt().coerceAtLeast(18)
                 val bmp = Bitmap.createBitmap(stepPx, stepPx, Bitmap.Config.ARGB_8888)
                 val c = AndroidCanvas(bmp)
                 val paint = Paint().apply {
-                    color = slateTheme.accent.copy(alpha = if (slateTheme.isDark) 0.13f else 0.10f).toArgb()
+                    color = slateTheme.accent.copy(alpha = if (slateTheme.isDark) 0.11f else 0.08f).toArgb()
                     strokeWidth = 1f
                 }
                 c.drawLine(0f, 0f, 0f, stepPx.toFloat(), paint)
@@ -512,20 +450,15 @@ fun Modifier.slateThemeBackground(overrideBgColor: Color? = null): Modifier = co
                 ShaderBrush(BitmapShader(bmp, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT))
             }
             SlateBgPattern.SOFT_PAPER -> {
-                val stepPx = with(density) { 18.dp.toPx() }.roundToInt().coerceAtLeast(12)
+                val stepPx = with(density) { 9.dp.toPx() }.roundToInt().coerceAtLeast(8)
+                val dotRadiusPx = with(density) { 0.55.dp.toPx() }.coerceAtLeast(0.6f)
                 val bmp = Bitmap.createBitmap(stepPx, stepPx, Bitmap.Config.ARGB_8888)
                 val c = AndroidCanvas(bmp)
-                val linePaint = Paint().apply {
-                    color = slateTheme.text.copy(alpha = if (slateTheme.isDark) 0.085f else 0.045f).toArgb()
-                    strokeWidth = 1.1f
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = slateTheme.text.copy(alpha = if (slateTheme.isDark) 0.07f else 0.055f).toArgb()
+                    style = Paint.Style.FILL
                 }
-                val fiberPaint = Paint().apply {
-                    color = slateTheme.text.copy(alpha = if (slateTheme.isDark) 0.055f else 0.03f).toArgb()
-                    strokeWidth = 1f
-                }
-                c.drawLine(0f, 0f, stepPx.toFloat(), 0f, linePaint)
-                c.drawPoint(stepPx * 0.25f, stepPx * 0.35f, fiberPaint)
-                c.drawPoint(stepPx * 0.72f, stepPx * 0.70f, fiberPaint)
+                c.drawCircle(stepPx * 0.5f, stepPx * 0.5f, dotRadiusPx, paint)
                 ShaderBrush(BitmapShader(bmp, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT))
             }
             else -> null
@@ -537,10 +470,6 @@ fun Modifier.slateThemeBackground(overrideBgColor: Color? = null): Modifier = co
             drawRect(color = overrideBgColor)
             return@drawBehind
         }
-        if (slateTheme.highContrast) {
-            drawRect(color = slateTheme.bgBase)
-            return@drawBehind
-        }
         val p = slateTheme.palette
         val w = size.width
         val h = size.height
@@ -549,103 +478,77 @@ fun Modifier.slateThemeBackground(overrideBgColor: Color? = null): Modifier = co
             return@drawBehind
         }
 
-        val wp = wallpaperImg
-        if (wp != null && wp.width > 0 && wp.height > 0) {
-            val srcW = wp.width.toFloat().coerceAtLeast(1f)
-            val srcH = wp.height.toFloat().coerceAtLeast(1f)
-            val scale = max(w / srcW, h / srcH)
-            val dstW = (srcW * scale).roundToInt()
-            val dstH = (srcH * scale).roundToInt()
-            val offX = ((w - dstW) * 0.5f).roundToInt()
-            val offY = ((h - dstH) * 0.5f).roundToInt()
-            drawImage(
-                image = wp,
-                dstOffset = IntOffset(offX, offY),
-                dstSize = IntSize(dstW, dstH)
-            )
-            drawRect(color = slateTheme.bgBase.copy(alpha = custom.wallpaperDimAlpha.coerceIn(0.15f, 0.85f)))
-        } else if (custom.surfaceStyle == SlateSurfaceStyle.AMOLED_PURE && slateTheme.isDark) {
-            drawRect(color = Color.Black)
-        } else if (p.bgType == SlateBgType.LINEAR) {
-            val rad = (p.linearAngleDeg - 90f) * (PI / 180.0)
-            val dx = cos(rad).toFloat() * w * 0.55f
-            val dy = sin(rad).toFloat() * h * 0.55f
-            val center = Offset(w * 0.5f, h * 0.5f)
-            val stops = buildList {
-                add(Color(p.glow1))
-                p.linearMid?.let { add(Color(it)) }
-                add(Color(p.glow2))
-            }
+        if (p.bgType == SlateBgType.LINEAR) {
+            val topCol = Color(p.linearTop ?: p.linearMid ?: p.bgBase)
+            val midCol = Color(p.bgBase)
+            val botCol = Color(p.linearBot ?: p.bgBase)
             drawRect(
-                brush = Brush.linearGradient(
-                    colors = stops,
-                    start = Offset(center.x - dx, center.y - dy),
-                    end = Offset(center.x + dx, center.y + dy)
+                brush = Brush.verticalGradient(
+                    0.0f to topCol,
+                    0.46f to midCol,
+                    1.0f to botCol
                 )
             )
         } else {
             drawRect(color = Color(p.bgBase))
-            val radius = max(w, h) * 0.68f
-            val c1 = Offset(w * p.glow1X, h * p.glow1Y)
-            drawRect(
-                brush = Brush.radialGradient(
-                    colorStops = arrayOf(
-                        0.0f to Color(p.glow1).copy(alpha = p.glow1Alpha),
-                        0.55f to Color(p.glow1).copy(alpha = p.glow1Alpha * 0.25f),
-                        1.0f to Color.Transparent
-                    ),
-                    center = c1,
-                    radius = radius
-                )
-            )
-            val c2 = Offset(w * p.glow2X, h * p.glow2Y)
-            drawRect(
-                brush = Brush.radialGradient(
-                    colorStops = arrayOf(
-                        0.0f to Color(p.glow2).copy(alpha = p.glow2Alpha),
-                        0.55f to Color(p.glow2).copy(alpha = p.glow2Alpha * 0.25f),
-                        1.0f to Color.Transparent
-                    ),
-                    center = c2,
-                    radius = radius * 1.05f
-                )
-            )
         }
 
-        // Static & Dynamic Ambient Patterns (balanced for both Light & Dark surfaces)
-        val alphaBoost = if (slateTheme.isDark) 1.0f else 0.78f
+        // Static & Dynamic Ambient Patterns matched to ts1 HTML
+        val alphaBoost = if (slateTheme.isDark) 1.0f else 0.90f
         if (cachedPatternBrush != null) {
             drawRect(brush = cachedPatternBrush)
         } else when (custom.bgPattern) {
-            SlateBgPattern.NONE -> Unit
+            SlateBgPattern.NONE -> {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color(p.glow1).copy(alpha = p.glow1Alpha * alphaBoost),
+                            0.55f to Color(p.glow1).copy(alpha = p.glow1Alpha * 0.25f * alphaBoost),
+                            1.0f to Color.Transparent
+                        ),
+                        center = Offset(w * 0.20f, h * 0.15f),
+                        radius = max(w, h) * 0.60f
+                    ),
+                    radius = max(w, h) * 0.60f,
+                    center = Offset(w * 0.20f, h * 0.15f)
+                )
+            }
             SlateBgPattern.AURORA_MESH -> {
                 drawCircle(
                     brush = Brush.radialGradient(
-                        listOf(slateTheme.secondary.copy(alpha = 0.14f * alphaBoost), Color.Transparent),
-                        center = Offset(w * 0.78f, h * 0.28f),
-                        radius = max(w, h) * 0.38f
+                        colorStops = arrayOf(
+                            0.0f to Color(p.glow1).copy(alpha = p.glow1Alpha * alphaBoost),
+                            0.56f to Color(p.glow1).copy(alpha = p.glow1Alpha * 0.25f * alphaBoost),
+                            1.0f to Color.Transparent
+                        ),
+                        center = Offset(w * 0.22f, h * 0.18f),
+                        radius = max(w, h) * 0.56f
                     ),
-                    radius = max(w, h) * 0.38f,
-                    center = Offset(w * 0.78f, h * 0.28f)
+                    radius = max(w, h) * 0.56f,
+                    center = Offset(w * 0.22f, h * 0.18f)
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        listOf(slateTheme.accent.copy(alpha = 0.12f * alphaBoost), Color.Transparent),
-                        center = Offset(w * 0.22f, h * 0.72f),
-                        radius = max(w, h) * 0.34f
+                        colorStops = arrayOf(
+                            0.0f to Color(p.glow2).copy(alpha = p.glow2Alpha * alphaBoost),
+                            0.56f to Color(p.glow2).copy(alpha = p.glow2Alpha * 0.22f * alphaBoost),
+                            1.0f to Color.Transparent
+                        ),
+                        center = Offset(w * 0.80f, h * 0.78f),
+                        radius = max(w, h) * 0.56f
                     ),
-                    radius = max(w, h) * 0.34f,
-                    center = Offset(w * 0.22f, h * 0.72f)
+                    radius = max(w, h) * 0.56f,
+                    center = Offset(w * 0.80f, h * 0.78f)
                 )
             }
             SlateBgPattern.CALM_VIGNETTE -> {
                 drawRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            slateTheme.accent.copy(alpha = 0.11f * alphaBoost),
+                            Color(p.glow1).copy(alpha = p.glow1Alpha * 0.9f * alphaBoost),
                             Color.Transparent,
                             Color.Transparent,
-                            slateTheme.secondary.copy(alpha = 0.11f * alphaBoost)
+                            Color(p.glow2).copy(alpha = p.glow2Alpha * 0.9f * alphaBoost)
                         )
                     )
                 )
@@ -653,10 +556,10 @@ fun Modifier.slateThemeBackground(overrideBgColor: Color? = null): Modifier = co
             SlateBgPattern.FLOATING_BOKEH -> {
                 val t = animPhase * (2f * PI.toFloat())
                 val orbs = listOf(
-                    Triple(0.24f + 0.08f * sin(t), 0.25f + 0.06f * cos(t), slateTheme.accent),
-                    Triple(0.76f - 0.09f * cos(t), 0.32f + 0.08f * sin(t), slateTheme.secondary),
-                    Triple(0.58f + 0.07f * sin(t + 1.7f), 0.72f - 0.07f * cos(t + 1.7f), slateTheme.accent),
-                    Triple(0.22f + 0.06f * cos(t + 2.4f), 0.78f + 0.05f * sin(t + 2.4f), slateTheme.secondary)
+                    Triple(0.24f + 0.08f * sin(t), 0.25f + 0.06f * cos(t), Color(p.glow1)),
+                    Triple(0.76f - 0.09f * cos(t), 0.32f + 0.08f * sin(t), Color(p.glow2)),
+                    Triple(0.58f + 0.07f * sin(t + 1.7f), 0.72f - 0.07f * cos(t + 1.7f), Color(p.glow1)),
+                    Triple(0.22f + 0.06f * cos(t + 2.4f), 0.78f + 0.05f * sin(t + 2.4f), Color(p.glow2))
                 )
                 orbs.forEachIndexed { idx, (fx, fy, col) ->
                     val rad = max(w, h) * (0.20f + (idx % 2) * 0.07f)
@@ -664,7 +567,7 @@ fun Modifier.slateThemeBackground(overrideBgColor: Color? = null): Modifier = co
                     val cy = h * fy
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(col.copy(alpha = 0.15f * alphaBoost), Color.Transparent),
+                            colors = listOf(col.copy(alpha = 0.14f * alphaBoost), Color.Transparent),
                             center = Offset(cx, cy),
                             radius = rad
                         ),
@@ -676,7 +579,7 @@ fun Modifier.slateThemeBackground(overrideBgColor: Color? = null): Modifier = co
             SlateBgPattern.SILK_WAVES -> {
                 val t = animPhase * (2f * PI.toFloat())
                 for (band in 0..1) {
-                    val col = if (band == 0) slateTheme.accent else slateTheme.secondary
+                    val col = if (band == 0) Color(p.glow1) else Color(p.glow2)
                     val baseY = h * (0.36f + band * 0.28f)
                     val amp = h * (0.08f + band * 0.03f)
                     val wavePath = Path().apply {
@@ -693,7 +596,7 @@ fun Modifier.slateThemeBackground(overrideBgColor: Color? = null): Modifier = co
                     drawPath(
                         path = wavePath,
                         brush = Brush.verticalGradient(
-                            colors = listOf(col.copy(alpha = 0.10f * alphaBoost), Color.Transparent),
+                            colors = listOf(col.copy(alpha = 0.11f * alphaBoost), Color.Transparent),
                             startY = baseY - amp,
                             endY = h
                         )
@@ -708,9 +611,9 @@ fun Modifier.slateThemeBackground(overrideBgColor: Color? = null): Modifier = co
                     val driftY = sin(t + i * 0.75f) * 8.dp.toPx()
                     val twinkle = (0.35f + 0.65f * ((sin(t * 2f + i * 1.1f) + 1f) * 0.5f)) * alphaBoost
                     val col = if (i % 2 == 0) slateTheme.accent else slateTheme.secondary
-                    val r = (1.6f + (i % 3) * 0.8f).dp.toPx()
+                    val r = (1.4f + (i % 3) * 0.6f).dp.toPx()
                     drawCircle(
-                        color = col.copy(alpha = (0.28f * twinkle).coerceIn(0.06f, 0.36f)),
+                        color = col.copy(alpha = (0.24f * twinkle).coerceIn(0.05f, 0.30f)),
                         radius = r,
                         center = Offset(w * fx, h * fy + driftY)
                     )
@@ -722,7 +625,7 @@ fun Modifier.slateThemeBackground(overrideBgColor: Color? = null): Modifier = co
                 for (i in 0..2) {
                     val pRing = (animPhase + i * 0.333f) % 1f
                     val rad = (maxR * 0.14f) + maxR * 0.86f * pRing
-                    val alpha = ((1f - pRing) * 0.22f * alphaBoost).coerceIn(0f, 0.25f)
+                    val alpha = ((1f - pRing) * 0.20f * alphaBoost).coerceIn(0f, 0.22f)
                     val col = if (i % 2 == 0) slateTheme.accent else slateTheme.secondary
                     drawCircle(
                         color = col.copy(alpha = alpha),
@@ -738,8 +641,8 @@ fun Modifier.slateThemeBackground(overrideBgColor: Color? = null): Modifier = co
                     brush = Brush.linearGradient(
                         colors = listOf(
                             Color.Transparent,
-                            slateTheme.accent.copy(alpha = 0.09f * alphaBoost),
-                            slateTheme.secondary.copy(alpha = 0.11f * alphaBoost),
+                            Color(p.glow1).copy(alpha = 0.09f * alphaBoost),
+                            Color(p.glow2).copy(alpha = 0.11f * alphaBoost),
                             Color.Transparent
                         ),
                         start = Offset(w * 0.15f + shift, 0f),
@@ -747,55 +650,7 @@ fun Modifier.slateThemeBackground(overrideBgColor: Color? = null): Modifier = co
                     )
                 )
             }
-            SlateBgPattern.FIREFLY_MIST -> {
-                val t = animPhase * (2f * PI.toFloat())
-                for (i in 0 until 10) {
-                    val fx = ((i * 0.29f + 0.09f) % 0.86f) + 0.07f
-                    val fy = ((i * 0.41f + 0.13f) % 0.84f) + 0.08f
-                    val cx = w * fx + cos(t + i * 0.9f) * 14.dp.toPx()
-                    val cy = h * fy + sin(t * 2f + i * 0.6f) * 10.dp.toPx()
-                    val glowR = (16f + (i % 3) * 8f).dp.toPx()
-                    val col = if (i % 3 == 0) slateTheme.secondary else slateTheme.accent
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            listOf(col.copy(alpha = 0.18f * alphaBoost), Color.Transparent),
-                            center = Offset(cx, cy),
-                            radius = glowR
-                        ),
-                        radius = glowR,
-                        center = Offset(cx, cy)
-                    )
-                    drawCircle(
-                        color = col.copy(alpha = 0.42f * alphaBoost),
-                        radius = 1.6.dp.toPx(),
-                        center = Offset(cx, cy)
-                    )
-                }
-            }
             else -> Unit
-        }
-
-        // Atmospheric Soft Blur Mist Overlay driven by blurIntensity (only behind UI)
-        val mistAlpha = (custom.blurIntensity * 0.18f).coerceIn(0f, 0.20f)
-        if (mistAlpha > 0.01f && custom.surfaceStyle != SlateSurfaceStyle.AMOLED_PURE) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(slateTheme.accent.copy(alpha = mistAlpha), Color.Transparent),
-                    center = Offset(w * 0.18f, h * 0.16f),
-                    radius = max(w, h) * 0.55f
-                ),
-                radius = max(w, h) * 0.55f,
-                center = Offset(w * 0.18f, h * 0.16f)
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(slateTheme.secondary.copy(alpha = mistAlpha * 0.85f), Color.Transparent),
-                    center = Offset(w * 0.84f, h * 0.82f),
-                    radius = max(w, h) * 0.52f
-                ),
-                radius = max(w, h) * 0.52f,
-                center = Offset(w * 0.84f, h * 0.82f)
-            )
         }
     }
 }
@@ -810,7 +665,7 @@ fun resolveIconContainerShape(
         SlateIconFrameShape.CUT_CORNER -> CutCornerShape(6.dp)
         SlateIconFrameShape.NO_FRAME -> RoundedCornerShape(defaultRadiusDp)
         SlateIconFrameShape.AUTO_PACK -> when (custom.iconPack) {
-            SlateIconPack.MODERN_DUOTONE, SlateIconPack.NEON_GLOW -> CircleShape
+            SlateIconPack.NEON_GLOW -> CircleShape
             SlateIconPack.SOFT_CLAY -> RoundedCornerShape(9.dp)
             else -> RoundedCornerShape(defaultRadiusDp)
         }
@@ -893,39 +748,14 @@ fun Modifier.slateStyledSurface(
                 .background(fillCol, shape)
         }
         SlateButtonStyle.BLUR_ACRYLIC -> {
-            val mistAlpha = 0.14f + blurFrac * 0.22f
-            val baseAlpha = if (isPopupOrDock) {
-                (0.84f - blurFrac * 0.14f).coerceIn(0.66f, 0.92f)
+            val fillCol = if (isAccentFilled) {
+                accentColor
             } else {
-                (0.78f - blurFrac * 0.20f).coerceIn(0.50f, 0.88f)
+                effectiveBase.copy(alpha = (if (isPopupOrDock) 0.90f else 0.86f).coerceIn(0.55f, 0.96f))
             }
-            val fillCol = if (isAccentFilled) accentColor.copy(alpha = (0.86f - blurFrac * 0.10f).coerceIn(0.72f, 0.94f))
-            else effectiveBase.copy(alpha = baseAlpha)
             this
                 .clip(shape)
                 .background(fillCol, shape)
-                .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                (if (slateTheme.isDark) Color.White else accentColor).copy(alpha = mistAlpha),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width * 0.2f, size.height * 0.15f),
-                            radius = size.maxDimension * 0.9f
-                        )
-                    )
-                    drawRect(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = if (slateTheme.isDark) 0.08f else 0.22f),
-                                Color.Transparent
-                            ),
-                            start = Offset.Zero,
-                            end = Offset(size.width, size.height)
-                        )
-                    )
-                }
         }
         SlateButtonStyle.CRISP_SOLID -> {
             val solidColor = if (isAccentFilled) {
@@ -938,22 +768,18 @@ fun Modifier.slateStyledSurface(
                 .background(solidColor, shape)
         }
         SlateButtonStyle.SOFT_GRADIENT -> {
-            val startCol = if (isAccentFilled) accentColor else slateTheme.solidSurface2
-            val endCol = if (isAccentFilled) slateTheme.secondary else Color(
-                ColorUtils.blendARGB(
-                    ColorUtils.compositeColors(effectiveBase.copy(alpha = 0.96f).toArgb(), slateTheme.bgBase.toArgb()),
-                    accentColor.toArgb(),
-                    0.18f
-                )
-            )
+            val fillCol = if (isAccentFilled) accentColor else effectiveBase
+            val topHighlight = Color.White.copy(alpha = if (slateTheme.isDark) 0.16f else 0.34f)
             this
                 .clip(shape)
-                .background(
-                    brush = Brush.linearGradient(
-                        colors = listOf(startCol, endCol)
-                    ),
-                    shape = shape
-                )
+                .background(fillCol, shape)
+                .drawBehind {
+                    drawRect(
+                        color = topHighlight,
+                        topLeft = Offset.Zero,
+                        size = Size(size.width, 1.4.dp.toPx())
+                    )
+                }
         }
         SlateButtonStyle.SOFT_CLAY -> {
             val clayFill = if (isAccentFilled) accentColor else slateTheme.solidSurface2
@@ -973,27 +799,25 @@ fun Modifier.slateStyledSurface(
                 }
         }
         SlateButtonStyle.NEON_CORE -> {
-            val darkCore = if (isAccentFilled) Color(
-                ColorUtils.blendARGB(slateTheme.bgBase.toArgb(), accentColor.toArgb(), 0.42f)
-            ) else effectiveBase.copy(alpha = if (isPopupOrDock) 0.94f else 0.88f)
+            val spineBase = if (isAccentFilled) accentColor else effectiveBase
             this
                 .clip(shape)
-                .background(darkCore, shape)
+                .background(spineBase, shape)
                 .drawBehind {
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(accentColor.copy(alpha = if (isPopupOrDock) 0.22f else 0.16f), Color.Transparent),
-                            center = Offset(size.width * 0.5f, size.height * 0.5f),
-                            radius = size.maxDimension * 0.85f
+                    if (!isAccentFilled) {
+                        drawRect(
+                            color = accentColor,
+                            topLeft = Offset.Zero,
+                            size = Size(4.dp.toPx(), size.height)
                         )
-                    )
+                    }
                 }
         }
         SlateButtonStyle.OUTLINE_GHOST -> {
             val ghostFill = when {
                 isAccentFilled -> accentColor.copy(alpha = 0.16f)
                 isPopupOrDock -> slateTheme.bgBase.copy(alpha = if (slateTheme.isDark) 0.82f else 0.88f)
-                else -> Color.Transparent
+                else -> effectiveBase.copy(alpha = if (slateTheme.isDark) 0.45f else 0.65f)
             }
             this
                 .clip(shape)
@@ -1048,7 +872,7 @@ fun Modifier.slateBorderEffect(
         return@composed this
     }
 
-    if (custom.buttonStyle == SlateButtonStyle.OUTLINE_GHOST || style == SlateBorderStyle.DASHED_SKETCH) {
+    if (custom.buttonStyle == SlateButtonStyle.OUTLINE_GHOST) {
         val strokePx = with(density) { (effectiveStrokeDp.value.coerceAtLeast(1.1f)).dp.toPx() }
         val dashPx = with(density) { 6.dp.toPx() }
         val gapPx = with(density) { 4.dp.toPx() }
@@ -1107,87 +931,11 @@ fun Modifier.slateBorderEffect(
         return@composed this
     }
 
-    when (style) {
-        SlateBorderStyle.BORDERLESS_SHADOW -> {
-            if (isHighlighted) {
-                this.border(1.4.dp, glowColor, resolvedShape)
-            } else {
-                this
-            }
-        }
-        SlateBorderStyle.HAIRLINE, SlateBorderStyle.BOLD_FRAME -> {
-            this.border(
-                width = effectiveStrokeDp.coerceAtLeast(0.75.dp),
-                color = if (isHighlighted) glowColor else borderColor,
-                shape = resolvedShape
-            )
-        }
-        SlateBorderStyle.NEON_GLOW_RIM -> {
-            val strokePx = with(density) { effectiveStrokeDp.coerceAtLeast(1.2.dp).toPx() }
-            val haloAlpha = if (isHighlighted) 0.42f else 0.24f
-            this
-                .drawBehind {
-                    val outline = resolvedShape.createOutline(size, layoutDirection, density)
-                    drawOutline(
-                        outline = outline,
-                        color = glowColor.copy(alpha = haloAlpha),
-                        style = Stroke(width = strokePx * 3.0f)
-                    )
-                }
-                .border(
-                    width = effectiveStrokeDp.coerceAtLeast(1.2.dp),
-                    color = if (isHighlighted) glowColor else glowColor.copy(alpha = 0.68f),
-                    shape = resolvedShape
-                )
-        }
-        SlateBorderStyle.DASHED_SKETCH -> this
-        SlateBorderStyle.DOUBLE_FRAME -> {
-            val outerCol = if (isHighlighted) glowColor else borderColor
-            val insetPx = with(density) { (3.2f * bScale).dp.toPx() }
-            val strokePx = with(density) { (1.0f * bScale).dp.toPx() }
-            this
-                .border(
-                    width = effectiveStrokeDp.coerceAtLeast((1.3f * bScale).dp),
-                    color = outerCol,
-                    shape = resolvedShape
-                )
-                .drawBehind {
-                    if (size.width > insetPx * 3f && size.height > insetPx * 3f) {
-                        val innerSize = Size(size.width - insetPx * 2f, size.height - insetPx * 2f)
-                        val innerOutline = resolvedShape.createOutline(innerSize, layoutDirection, density)
-                        val innerPath = when (innerOutline) {
-                            is androidx.compose.ui.graphics.Outline.Rounded -> Path().apply { addRoundRect(innerOutline.roundRect) }
-                            is androidx.compose.ui.graphics.Outline.Generic -> innerOutline.path
-                            is androidx.compose.ui.graphics.Outline.Rectangle -> Path().apply { addRect(innerOutline.rect) }
-                        }
-                        withTransform({ translate(insetPx, insetPx) }) {
-                            drawPath(
-                                path = innerPath,
-                                color = glowColor.copy(alpha = if (isHighlighted) 0.55f else 0.30f),
-                                style = Stroke(width = strokePx)
-                            )
-                        }
-                    }
-                }
-        }
-        SlateBorderStyle.LEFT_ACCENT_BAR -> {
-            val barWidthPx = with(density) { (3.6f * bScale).dp.toPx() }
-            this
-                .border(
-                    width = effectiveStrokeDp.coerceAtLeast((0.85f * bScale).dp),
-                    color = if (isHighlighted) glowColor else borderColor.copy(alpha = 0.7f),
-                    shape = resolvedShape
-                )
-                .drawBehind {
-                    drawRoundRect(
-                        color = glowColor,
-                        topLeft = Offset(0f, size.height * 0.14f),
-                        size = Size(barWidthPx, size.height * 0.72f),
-                        cornerRadius = CornerRadius(barWidthPx * 0.5f, barWidthPx * 0.5f)
-                    )
-                }
-        }
-    }
+    this.border(
+        width = effectiveStrokeDp.coerceAtLeast(0.2.dp),
+        color = if (isHighlighted) glowColor else borderColor,
+        shape = resolvedShape
+    )
 }
 
 @Composable
@@ -1198,20 +946,26 @@ fun ThemedIcon(
     tint: Color = LocalContentColor.current,
     accentOverride: Color? = null,
     selected: Boolean = false,
-    slot: SlateIconSlot? = null
+    slot: SlateIconSlot? = null,
+    sampleIdOverride: String? = null
 ) {
     val slateTheme = LocalSlateTheme.current
     val custom = LocalThemeCustomization.current
     val pack = custom.iconPack
     val accent = accentOverride ?: slateTheme.accent
     val resolvedSlot = slot ?: IconSampleCatalog.inferSlotFor(imageVector)
+    val effectiveOverrides = if (resolvedSlot != null && !sampleIdOverride.isNullOrBlank()) {
+        custom.iconOverrides + (resolvedSlot to sampleIdOverride)
+    } else {
+        custom.iconOverrides
+    }
     val resolvedDesign = resolvedSlot?.let {
-        IconSampleCatalog.resolveSampleDesign(it, custom.iconOverrides)
+        IconSampleCatalog.resolveSampleDesign(it, effectiveOverrides)
     }
     val resolvedVector = if (resolvedSlot != null) {
         IconSampleCatalog.resolveSlotVector(
             slot = resolvedSlot,
-            overrides = custom.iconOverrides,
+            overrides = effectiveOverrides,
             fallback = imageVector
         )
     } else {
@@ -1829,7 +1583,7 @@ fun AppCard(
             color = Color.Transparent,
             contentColor = slateTheme.text,
             tonalElevation = 0.dp,
-            shadowElevation = if (custom.borderStyle == SlateBorderStyle.BORDERLESS_SHADOW) 3.dp else 0.dp,
+            shadowElevation = 0.dp,
             modifier = styledMod
         ) {
             Column(
@@ -1843,7 +1597,7 @@ fun AppCard(
             color = Color.Transparent,
             contentColor = slateTheme.text,
             tonalElevation = 0.dp,
-            shadowElevation = if (custom.borderStyle == SlateBorderStyle.BORDERLESS_SHADOW) 3.dp else 0.dp,
+            shadowElevation = 0.dp,
             modifier = styledMod
         ) {
             Column(
@@ -2000,13 +1754,7 @@ fun NotePdfTheme(
     val view = LocalView.current
     val context = LocalContext.current
 
-    val effectivePreset = remember(slateTheme, dynamicMaterialYou, isDark) {
-        if (dynamicMaterialYou && !view.isInEditMode) {
-            MaterialYouThemeHelper.applyDynamicColors(context, slateTheme)
-        } else {
-            slateTheme
-        }
-    }
+    val effectivePreset = slateTheme
 
     val resolvedSlateTheme = resolveSlateTheme(
         preset = effectivePreset,
@@ -2031,10 +1779,10 @@ fun NotePdfTheme(
         surfaceStyle = surfaceStyle,
         borderStyle = borderStyle,
         borderWidthScale = borderWidthScale,
-        explicitCardRadiusDp = if (abs(cardRadiusDp - 16f) > 0.05f) cardRadiusDp else null,
-        explicitBtnRadiusDp = if (abs(btnRadiusDp - 12f) > 0.05f) btnRadiusDp else null,
-        explicitBorderWidthDp = if (abs(borderWidthDp - 1.2f) > 0.05f) borderWidthDp else null,
-        explicitDockRadiusDp = if (abs(dockRadiusDp - 22f) > 0.05f) dockRadiusDp else null
+        explicitCardRadiusDp = cardRadiusDp,
+        explicitBtnRadiusDp = btnRadiusDp,
+        explicitBorderWidthDp = borderWidthDp,
+        explicitDockRadiusDp = dockRadiusDp
     )
     val dynamicShapes = Shapes(
         small = RoundedCornerShape(designSpec.smallRadiusDp),

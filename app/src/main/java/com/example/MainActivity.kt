@@ -120,7 +120,6 @@ import kotlinx.serialization.Serializable
 sealed interface PendingIntentCommand {
     data class OpenPdfUri(val uri: Uri) : PendingIntentCommand
     data class ImportOrOpenMultipleUris(val uris: List<Uri>) : PendingIntentCommand
-    data class ImportThemeUri(val uri: Uri) : PendingIntentCommand
     data class OpenDocId(val docId: String) : PendingIntentCommand
     data object NewBlankPdf : PendingIntentCommand
     data object OpenScanner : PendingIntentCommand
@@ -195,7 +194,7 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
-            val activeSlateTheme = remember(settings.selectedPaletteId, settings.customThemesJson) {
+            val activeSlateTheme = remember(settings.selectedPaletteId) {
                 SettingsRepository.resolveActiveSlateTheme(settings)
             }
             val iconOverrides = remember(settings.iconOverridesJson) {
@@ -208,7 +207,7 @@ class MainActivity : FragmentActivity() {
             NotePdfTheme(
                 themeMode = settings.themeMode,
                 slateTheme = activeSlateTheme,
-                highContrast = settings.highContrast,
+                highContrast = false,
                 language = settings.language,
                 fontScale = settings.fontScale,
                 uiScale = settings.uiScale,
@@ -219,11 +218,11 @@ class MainActivity : FragmentActivity() {
                 bgPattern = settings.bgPattern,
                 dockStyle = settings.dockStyle,
                 soundHaptic = settings.soundHapticProfile,
-                dynamicMaterialYou = settings.dynamicMaterialYou,
+                dynamicMaterialYou = false,
                 cornerRadiusScale = settings.cornerRadiusScale,
                 glassOpacity = settings.glassOpacity,
-                customWallpaperPath = settings.customWallpaperPath,
-                wallpaperDimAlpha = settings.wallpaperDimAlpha,
+                customWallpaperPath = null,
+                wallpaperDimAlpha = 0f,
                 buttonStyle = settings.buttonStyle,
                 buttonShape = settings.buttonShape,
                 borderStyle = settings.borderStyle,
@@ -275,28 +274,13 @@ class MainActivity : FragmentActivity() {
         parseIncomingIntent(intent)
     }
 
-    private fun isSlateThemeUri(uri: Uri): Boolean {
-        val lastSeg = uri.lastPathSegment.orEmpty().lowercase()
-        if (lastSeg.endsWith(".slatetheme") || uri.toString().lowercase().contains(".slatetheme")) return true
-        val display = runCatching {
-            contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst()) c.getString(0) else null
-            }
-        }.getOrNull().orEmpty().lowercase()
-        return display.endsWith(".slatetheme")
-    }
-
     private fun parseIncomingIntent(intent: Intent?) {
         if (intent == null) return
         when (intent.action) {
             Intent.ACTION_VIEW, Intent.ACTION_EDIT -> {
                 val uri = intent.data ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
                 if (uri != null) {
-                    pendingIntentState.value = if (isSlateThemeUri(uri)) {
-                        PendingIntentCommand.ImportThemeUri(uri)
-                    } else {
-                        PendingIntentCommand.OpenPdfUri(uri)
-                    }
+                    pendingIntentState.value = PendingIntentCommand.OpenPdfUri(uri)
                 }
             }
             Intent.ACTION_SEND -> {
@@ -304,11 +288,7 @@ class MainActivity : FragmentActivity() {
                     ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
                     ?: intent.data
                 if (uri != null) {
-                    pendingIntentState.value = if (isSlateThemeUri(uri)) {
-                        PendingIntentCommand.ImportThemeUri(uri)
-                    } else {
-                        PendingIntentCommand.OpenPdfUri(uri)
-                    }
+                    pendingIntentState.value = PendingIntentCommand.OpenPdfUri(uri)
                 }
             }
             Intent.ACTION_SEND_MULTIPLE -> {
@@ -322,12 +302,7 @@ class MainActivity : FragmentActivity() {
                         }
                     }
                 if (streamUris.size == 1) {
-                    val uri = streamUris.first()
-                    pendingIntentState.value = if (isSlateThemeUri(uri)) {
-                        PendingIntentCommand.ImportThemeUri(uri)
-                    } else {
-                        PendingIntentCommand.OpenPdfUri(uri)
-                    }
+                    pendingIntentState.value = PendingIntentCommand.OpenPdfUri(streamUris.first())
                 } else if (streamUris.size > 1) {
                     pendingIntentState.value = PendingIntentCommand.ImportOrOpenMultipleUris(streamUris)
                 }
@@ -419,10 +394,6 @@ private fun NotePdfRootApp(
                             launchSingleTop = true
                         }
                     }
-                }
-                is PendingIntentCommand.ImportThemeUri -> {
-                    mainViewModel.importThemeBundleFromUri(pendingCommand.uri)
-                    navController.navigate(ThemeStoreRoute) { launchSingleTop = true }
                 }
                 is PendingIntentCommand.OpenDocId -> {
                     navController.navigate(EditorRoute(pendingCommand.docId, -1)) {
@@ -617,7 +588,8 @@ private fun NotePdfRootApp(
                                         shape = dockShape,
                                         color = Color.Transparent,
                                         contentColor = slateTheme.text,
-                                        shadowElevation = designSpec.popupElevationDp,
+                                        tonalElevation = 0.dp,
+                                        shadowElevation = 0.dp,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .slateStyledSurface(
@@ -651,7 +623,8 @@ private fun NotePdfRootApp(
                                         shape = dockShape,
                                         color = Color.Transparent,
                                         contentColor = slateTheme.text,
-                                        shadowElevation = designSpec.popupElevationDp,
+                                        tonalElevation = 0.dp,
+                                        shadowElevation = 0.dp,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .slateStyledSurface(

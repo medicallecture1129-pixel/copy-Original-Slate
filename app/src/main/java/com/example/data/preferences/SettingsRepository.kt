@@ -51,6 +51,8 @@ data class SlateThemePaletteColors(
     val bgType: SlateBgType = SlateBgType.RADIAL_DUAL,
     val linearAngleDeg: Float = 145f,
     val linearMid: Int? = null,
+    val linearTop: Int? = null,
+    val linearBot: Int? = null,
     val surface: Int,
     val surfaceAlpha: Float,
     val surface2: Int,
@@ -91,25 +93,27 @@ val PresetSlateThemes: List<SlateThemePreset> = listOf(
         radii = SlateThemeRadii(16f, 12f, 999f, 18f, 22f),
         light = SlateThemePaletteColors(
             bgBase = 0xFFF4FAF8.toInt(),
-            glow1 = 0xFF38B58A.toInt(), glow1Alpha = 0.14f, glow1X = 0.14f, glow1Y = 0.10f,
-            glow2 = 0xFF58B8D6.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.86f,
-            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFFE7F5F0.toInt(),
+            glow1 = 0xFF38B58A.toInt(), glow1Alpha = 0.14f, glow1X = 0.20f, glow1Y = 0.15f,
+            glow2 = 0xFF58B8D6.toInt(), glow2Alpha = 0.10f, glow2X = 0.80f, glow2Y = 0.78f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 180f,
+            linearMid = 0xFFE7F5F0.toInt(), linearTop = 0xFFE7F5F0.toInt(), linearBot = 0xFFF2F7FA.toInt(),
             surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.86f,
             surface2 = 0xFFEEFAF5.toInt(), surface2Alpha = 0.92f,
             border = 0xFF1B8A65.toInt(), borderAlpha = 0.24f,
             dockBg = 0xFFFFFFFF.toInt(), dockBgAlpha = 0.95f,
             dockBorder = 0xFF1B8A65.toInt(), dockBorderAlpha = 0.28f,
-            dockActiveBg = 0xFF1B8A65.toInt(), dockActiveAlpha = 0.12f,
+            dockActiveBg = 0xFF1B8A65.toInt(), dockActiveAlpha = 0.11f,
             text = 0xFF0F2620.toInt(), muted = 0xFF4C6962.toInt(),
             accent = 0xFF1B8A65.toInt(), accentFg = 0xFFFFFFFF.toInt(),
             secondary = 0xFF217FA0.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
         ),
         dark = SlateThemePaletteColors(
             bgBase = 0xFF0D161D.toInt(),
-            glow1 = 0xFF38B58A.toInt(), glow1Alpha = 0.16f, glow1X = 0.16f, glow1Y = 0.08f,
-            glow2 = 0xFF58B8D6.toInt(), glow2Alpha = 0.11f, glow2X = 0.86f, glow2Y = 0.88f,
-            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFF0C1D1B.toInt(),
-            surface = 0xFF14222A.toInt(), surfaceAlpha = 0.80f,
+            glow1 = 0xFF38B58A.toInt(), glow1Alpha = 0.16f, glow1X = 0.20f, glow1Y = 0.15f,
+            glow2 = 0xFF58B8D6.toInt(), glow2Alpha = 0.11f, glow2X = 0.80f, glow2Y = 0.78f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 180f,
+            linearMid = 0xFF0C1D1B.toInt(), linearTop = 0xFF0C1D1B.toInt(), linearBot = 0xFF0C121A.toInt(),
+            surface = 0xFF14222A.toInt(), surfaceAlpha = 0.78f,
             surface2 = 0xFF1A2C36.toInt(), surface2Alpha = 0.86f,
             border = 0xFF66CCAA.toInt(), borderAlpha = 0.28f,
             dockBg = 0xFF0D171E.toInt(), dockBgAlpha = 0.92f,
@@ -128,24 +132,26 @@ val PresetSlateThemes: List<SlateThemePreset> = listOf(
         radii = SlateThemeRadii(16f, 12f, 999f, 18f, 22f),
         light = SlateThemePaletteColors(
             bgBase = 0xFFFCF6F7.toInt(),
-            glow1 = 0xFFD96B78.toInt(), glow1Alpha = 0.13f, glow1X = 0.14f, glow1Y = 0.10f,
-            glow2 = 0xFFE29688.toInt(), glow2Alpha = 0.09f, glow2X = 0.86f, glow2Y = 0.86f,
-            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFFF9EEF0.toInt(),
+            glow1 = 0xFFD96B78.toInt(), glow1Alpha = 0.13f, glow1X = 0.20f, glow1Y = 0.15f,
+            glow2 = 0xFFE29688.toInt(), glow2Alpha = 0.09f, glow2X = 0.80f, glow2Y = 0.78f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 180f,
+            linearMid = 0xFFF9EEF0.toInt(), linearTop = 0xFFF9EEF0.toInt(), linearBot = 0xFFFAF3F4.toInt(),
             surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.85f,
             surface2 = 0xFFFDF2F4.toInt(), surface2Alpha = 0.92f,
             border = 0xFFB84A58.toInt(), borderAlpha = 0.24f,
             dockBg = 0xFFFFFCFD.toInt(), dockBgAlpha = 0.95f,
             dockBorder = 0xFFB84A58.toInt(), dockBorderAlpha = 0.28f,
-            dockActiveBg = 0xFFB84A58.toInt(), dockActiveAlpha = 0.12f,
+            dockActiveBg = 0xFFB84A58.toInt(), dockActiveAlpha = 0.11f,
             text = 0xFF2B171B.toInt(), muted = 0xFF74565C.toInt(),
             accent = 0xFFB84A58.toInt(), accentFg = 0xFFFFFFFF.toInt(),
             secondary = 0xFFC96F62.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
         ),
         dark = SlateThemePaletteColors(
             bgBase = 0xFF141013.toInt(),
-            glow1 = 0xFFD96B78.toInt(), glow1Alpha = 0.15f, glow1X = 0.16f, glow1Y = 0.08f,
-            glow2 = 0xFFE29688.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.88f,
-            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFF1A1114.toInt(),
+            glow1 = 0xFFD96B78.toInt(), glow1Alpha = 0.15f, glow1X = 0.20f, glow1Y = 0.15f,
+            glow2 = 0xFFE29688.toInt(), glow2Alpha = 0.10f, glow2X = 0.80f, glow2Y = 0.78f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 180f,
+            linearMid = 0xFF1A1114.toInt(), linearTop = 0xFF1A1114.toInt(), linearBot = 0xFF110E10.toInt(),
             surface = 0xFF22171B.toInt(), surfaceAlpha = 0.78f,
             surface2 = 0xFF2D1E23.toInt(), surface2Alpha = 0.86f,
             border = 0xFFD96B78.toInt(), borderAlpha = 0.28f,
@@ -165,24 +171,26 @@ val PresetSlateThemes: List<SlateThemePreset> = listOf(
         radii = SlateThemeRadii(16f, 12f, 999f, 18f, 22f),
         light = SlateThemePaletteColors(
             bgBase = 0xFFFCF7F2.toInt(),
-            glow1 = 0xFFDF925A.toInt(), glow1Alpha = 0.13f, glow1X = 0.14f, glow1Y = 0.10f,
-            glow2 = 0xFFD4B06A.toInt(), glow2Alpha = 0.09f, glow2X = 0.86f, glow2Y = 0.86f,
-            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFFFAF0E6.toInt(),
+            glow1 = 0xFFDF925A.toInt(), glow1Alpha = 0.13f, glow1X = 0.20f, glow1Y = 0.15f,
+            glow2 = 0xFFD4B06A.toInt(), glow2Alpha = 0.09f, glow2X = 0.80f, glow2Y = 0.78f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 180f,
+            linearMid = 0xFFFAF0E6.toInt(), linearTop = 0xFFFAF0E6.toInt(), linearBot = 0xFFFAF5EE.toInt(),
             surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.86f,
             surface2 = 0xFFFEF6EE.toInt(), surface2Alpha = 0.92f,
             border = 0xFFB86B32.toInt(), borderAlpha = 0.24f,
             dockBg = 0xFFFFFDFA.toInt(), dockBgAlpha = 0.95f,
             dockBorder = 0xFFB86B32.toInt(), dockBorderAlpha = 0.28f,
-            dockActiveBg = 0xFFB86B32.toInt(), dockActiveAlpha = 0.12f,
+            dockActiveBg = 0xFFB86B32.toInt(), dockActiveAlpha = 0.11f,
             text = 0xFF2B1D12.toInt(), muted = 0xFF735C4B.toInt(),
             accent = 0xFFB86B32.toInt(), accentFg = 0xFFFFFFFF.toInt(),
             secondary = 0xFFA6833C.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
         ),
         dark = SlateThemePaletteColors(
             bgBase = 0xFF15110E.toInt(),
-            glow1 = 0xFFDF925A.toInt(), glow1Alpha = 0.15f, glow1X = 0.16f, glow1Y = 0.08f,
-            glow2 = 0xFFD4B06A.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.88f,
-            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFF1B140F.toInt(),
+            glow1 = 0xFFDF925A.toInt(), glow1Alpha = 0.15f, glow1X = 0.20f, glow1Y = 0.15f,
+            glow2 = 0xFFD4B06A.toInt(), glow2Alpha = 0.10f, glow2X = 0.80f, glow2Y = 0.78f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 180f,
+            linearMid = 0xFF1B140F.toInt(), linearTop = 0xFF1B140F.toInt(), linearBot = 0xFF110E0C.toInt(),
             surface = 0xFF231B15.toInt(), surfaceAlpha = 0.78f,
             surface2 = 0xFF2E231B.toInt(), surface2Alpha = 0.86f,
             border = 0xFFDF925A.toInt(), borderAlpha = 0.28f,
@@ -202,24 +210,26 @@ val PresetSlateThemes: List<SlateThemePreset> = listOf(
         radii = SlateThemeRadii(16f, 12f, 999f, 18f, 22f),
         light = SlateThemePaletteColors(
             bgBase = 0xFFFCFAF2.toInt(),
-            glow1 = 0xFFD4B059.toInt(), glow1Alpha = 0.13f, glow1X = 0.14f, glow1Y = 0.10f,
-            glow2 = 0xFF8EBF74.toInt(), glow2Alpha = 0.09f, glow2X = 0.86f, glow2Y = 0.86f,
-            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFFF8F4E4.toInt(),
+            glow1 = 0xFFD4B059.toInt(), glow1Alpha = 0.13f, glow1X = 0.20f, glow1Y = 0.15f,
+            glow2 = 0xFF8EBF74.toInt(), glow2Alpha = 0.09f, glow2X = 0.80f, glow2Y = 0.78f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 180f,
+            linearMid = 0xFFF8F4E4.toInt(), linearTop = 0xFFF8F4E4.toInt(), linearBot = 0xFFF7F6EE.toInt(),
             surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.86f,
             surface2 = 0xFFFCF9ED.toInt(), surface2Alpha = 0.92f,
             border = 0xFF9B7824.toInt(), borderAlpha = 0.24f,
             dockBg = 0xFFFFFEF9.toInt(), dockBgAlpha = 0.95f,
             dockBorder = 0xFF9B7824.toInt(), dockBorderAlpha = 0.28f,
-            dockActiveBg = 0xFF9B7824.toInt(), dockActiveAlpha = 0.12f,
+            dockActiveBg = 0xFF9B7824.toInt(), dockActiveAlpha = 0.11f,
             text = 0xFF252212.toInt(), muted = 0xFF6B664B.toInt(),
             accent = 0xFF9B7824.toInt(), accentFg = 0xFFFFFFFF.toInt(),
             secondary = 0xFF5B8A42.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
         ),
         dark = SlateThemePaletteColors(
             bgBase = 0xFF14130F.toInt(),
-            glow1 = 0xFFD4B059.toInt(), glow1Alpha = 0.14f, glow1X = 0.16f, glow1Y = 0.08f,
-            glow2 = 0xFF8EBF74.toInt(), glow2Alpha = 0.09f, glow2X = 0.86f, glow2Y = 0.88f,
-            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFF191710.toInt(),
+            glow1 = 0xFFD4B059.toInt(), glow1Alpha = 0.14f, glow1X = 0.20f, glow1Y = 0.15f,
+            glow2 = 0xFF8EBF74.toInt(), glow2Alpha = 0.09f, glow2X = 0.80f, glow2Y = 0.78f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 180f,
+            linearMid = 0xFF191710.toInt(), linearTop = 0xFF191710.toInt(), linearBot = 0xFF10100D.toInt(),
             surface = 0xFF201E15.toInt(), surfaceAlpha = 0.78f,
             surface2 = 0xFF2A271C.toInt(), surface2Alpha = 0.86f,
             border = 0xFFD4B059.toInt(), borderAlpha = 0.28f,
@@ -239,24 +249,26 @@ val PresetSlateThemes: List<SlateThemePreset> = listOf(
         radii = SlateThemeRadii(16f, 12f, 999f, 18f, 22f),
         light = SlateThemePaletteColors(
             bgBase = 0xFFF4F9FD.toInt(),
-            glow1 = 0xFF4AAAD8.toInt(), glow1Alpha = 0.14f, glow1X = 0.14f, glow1Y = 0.10f,
-            glow2 = 0xFF6C8CE6.toInt(), glow2Alpha = 0.09f, glow2X = 0.86f, glow2Y = 0.86f,
-            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFFE8F3FB.toInt(),
+            glow1 = 0xFF4AAAD8.toInt(), glow1Alpha = 0.14f, glow1X = 0.20f, glow1Y = 0.15f,
+            glow2 = 0xFF6C8CE6.toInt(), glow2Alpha = 0.09f, glow2X = 0.80f, glow2Y = 0.78f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 180f,
+            linearMid = 0xFFE8F3FB.toInt(), linearTop = 0xFFE8F3FB.toInt(), linearBot = 0xFFF2F5FC.toInt(),
             surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.86f,
             surface2 = 0xFFF0F8FF.toInt(), surface2Alpha = 0.92f,
             border = 0xFF1B78A6.toInt(), borderAlpha = 0.24f,
             dockBg = 0xFFFFFFFF.toInt(), dockBgAlpha = 0.95f,
             dockBorder = 0xFF1B78A6.toInt(), dockBorderAlpha = 0.28f,
-            dockActiveBg = 0xFF1B78A6.toInt(), dockActiveAlpha = 0.12f,
+            dockActiveBg = 0xFF1B78A6.toInt(), dockActiveAlpha = 0.11f,
             text = 0xFF102333.toInt(), muted = 0xFF4F677B.toInt(),
             accent = 0xFF1B78A6.toInt(), accentFg = 0xFFFFFFFF.toInt(),
             secondary = 0xFF3D5BB8.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
         ),
         dark = SlateThemePaletteColors(
             bgBase = 0xFF0E151E.toInt(),
-            glow1 = 0xFF4AAAD8.toInt(), glow1Alpha = 0.16f, glow1X = 0.16f, glow1Y = 0.08f,
-            glow2 = 0xFF6C8CE6.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.88f,
-            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFF0D1A24.toInt(),
+            glow1 = 0xFF4AAAD8.toInt(), glow1Alpha = 0.16f, glow1X = 0.20f, glow1Y = 0.15f,
+            glow2 = 0xFF6C8CE6.toInt(), glow2Alpha = 0.10f, glow2X = 0.80f, glow2Y = 0.78f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 180f,
+            linearMid = 0xFF0D1A24.toInt(), linearTop = 0xFF0D1A24.toInt(), linearBot = 0xFF0C1119.toInt(),
             surface = 0xFF131F2C.toInt(), surfaceAlpha = 0.78f,
             surface2 = 0xFF1A2A3A.toInt(), surface2Alpha = 0.86f,
             border = 0xFF4AAAD8.toInt(), borderAlpha = 0.28f,
@@ -276,24 +288,26 @@ val PresetSlateThemes: List<SlateThemePreset> = listOf(
         radii = SlateThemeRadii(16f, 12f, 999f, 18f, 22f),
         light = SlateThemePaletteColors(
             bgBase = 0xFFF5F7FC.toInt(),
-            glow1 = 0xFF6E8EE6.toInt(), glow1Alpha = 0.13f, glow1X = 0.14f, glow1Y = 0.10f,
-            glow2 = 0xFF9C85DE.toInt(), glow2Alpha = 0.09f, glow2X = 0.86f, glow2Y = 0.86f,
-            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFFEBEFFB.toInt(),
+            glow1 = 0xFF6E8EE6.toInt(), glow1Alpha = 0.13f, glow1X = 0.20f, glow1Y = 0.15f,
+            glow2 = 0xFF9C85DE.toInt(), glow2Alpha = 0.09f, glow2X = 0.80f, glow2Y = 0.78f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 180f,
+            linearMid = 0xFFEBEFFB.toInt(), linearTop = 0xFFEBEFFB.toInt(), linearBot = 0xFFF5F3FC.toInt(),
             surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.86f,
             surface2 = 0xFFF2F5FF.toInt(), surface2Alpha = 0.92f,
             border = 0xFF3D5BB8.toInt(), borderAlpha = 0.24f,
             dockBg = 0xFFFFFFFF.toInt(), dockBgAlpha = 0.95f,
             dockBorder = 0xFF3D5BB8.toInt(), dockBorderAlpha = 0.28f,
-            dockActiveBg = 0xFF3D5BB8.toInt(), dockActiveAlpha = 0.12f,
+            dockActiveBg = 0xFF3D5BB8.toInt(), dockActiveAlpha = 0.11f,
             text = 0xFF151C33.toInt(), muted = 0xFF545D7B.toInt(),
             accent = 0xFF3D5BB8.toInt(), accentFg = 0xFFFFFFFF.toInt(),
             secondary = 0xFF6B4EC2.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
         ),
         dark = SlateThemePaletteColors(
             bgBase = 0xFF0F131D.toInt(),
-            glow1 = 0xFF6E8EE6.toInt(), glow1Alpha = 0.16f, glow1X = 0.16f, glow1Y = 0.08f,
-            glow2 = 0xFF9C85DE.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.88f,
-            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFF101524.toInt(),
+            glow1 = 0xFF6E8EE6.toInt(), glow1Alpha = 0.16f, glow1X = 0.20f, glow1Y = 0.15f,
+            glow2 = 0xFF9C85DE.toInt(), glow2Alpha = 0.10f, glow2X = 0.80f, glow2Y = 0.78f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 180f,
+            linearMid = 0xFF101524.toInt(), linearTop = 0xFF101524.toInt(), linearBot = 0xFF0C0F18.toInt(),
             surface = 0xFF161B2C.toInt(), surfaceAlpha = 0.78f,
             surface2 = 0xFF1E253A.toInt(), surface2Alpha = 0.86f,
             border = 0xFF6E8EE6.toInt(), borderAlpha = 0.28f,
@@ -313,24 +327,26 @@ val PresetSlateThemes: List<SlateThemePreset> = listOf(
         radii = SlateThemeRadii(16f, 12f, 999f, 18f, 22f),
         light = SlateThemePaletteColors(
             bgBase = 0xFFF8F6FC.toInt(),
-            glow1 = 0xFFA689E1.toInt(), glow1Alpha = 0.13f, glow1X = 0.14f, glow1Y = 0.10f,
-            glow2 = 0xFFD285B9.toInt(), glow2Alpha = 0.09f, glow2X = 0.86f, glow2Y = 0.86f,
-            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFFF2EEFB.toInt(),
+            glow1 = 0xFFA689E1.toInt(), glow1Alpha = 0.13f, glow1X = 0.20f, glow1Y = 0.15f,
+            glow2 = 0xFFD285B9.toInt(), glow2Alpha = 0.09f, glow2X = 0.80f, glow2Y = 0.78f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 180f,
+            linearMid = 0xFFF2EEFB.toInt(), linearTop = 0xFFF2EEFB.toInt(), linearBot = 0xFFFBF5F9.toInt(),
             surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.86f,
             surface2 = 0xFFF7F3FF.toInt(), surface2Alpha = 0.92f,
             border = 0xFF6D4EC2.toInt(), borderAlpha = 0.24f,
             dockBg = 0xFFFFFDFF.toInt(), dockBgAlpha = 0.95f,
             dockBorder = 0xFF6D4EC2.toInt(), dockBorderAlpha = 0.28f,
-            dockActiveBg = 0xFF6D4EC2.toInt(), dockActiveAlpha = 0.12f,
+            dockActiveBg = 0xFF6D4EC2.toInt(), dockActiveAlpha = 0.11f,
             text = 0xFF211736.toInt(), muted = 0xFF635580.toInt(),
             accent = 0xFF6D4EC2.toInt(), accentFg = 0xFFFFFFFF.toInt(),
             secondary = 0xFFA64B8A.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
         ),
         dark = SlateThemePaletteColors(
             bgBase = 0xFF13101B.toInt(),
-            glow1 = 0xFFA689E1.toInt(), glow1Alpha = 0.15f, glow1X = 0.16f, glow1Y = 0.08f,
-            glow2 = 0xFFD285B9.toInt(), glow2Alpha = 0.10f, glow2X = 0.86f, glow2Y = 0.88f,
-            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFF171222.toInt(),
+            glow1 = 0xFFA689E1.toInt(), glow1Alpha = 0.15f, glow1X = 0.20f, glow1Y = 0.15f,
+            glow2 = 0xFFD285B9.toInt(), glow2Alpha = 0.10f, glow2X = 0.80f, glow2Y = 0.78f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 180f,
+            linearMid = 0xFF171222.toInt(), linearTop = 0xFF171222.toInt(), linearBot = 0xFF100D17.toInt(),
             surface = 0xFF1E182B.toInt(), surfaceAlpha = 0.78f,
             surface2 = 0xFF282039.toInt(), surface2Alpha = 0.86f,
             border = 0xFFA689E1.toInt(), borderAlpha = 0.28f,
@@ -350,24 +366,26 @@ val PresetSlateThemes: List<SlateThemePreset> = listOf(
         radii = SlateThemeRadii(14f, 10f, 999f, 16f, 20f),
         light = SlateThemePaletteColors(
             bgBase = 0xFFFFFFFF.toInt(),
-            glow1 = 0xFF18181B.toInt(), glow1Alpha = 0.05f, glow1X = 0.14f, glow1Y = 0.10f,
-            glow2 = 0xFF71717A.toInt(), glow2Alpha = 0.04f, glow2X = 0.86f, glow2Y = 0.86f,
-            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFFF4F4F5.toInt(),
+            glow1 = 0xFF18181B.toInt(), glow1Alpha = 0.05f, glow1X = 0.20f, glow1Y = 0.15f,
+            glow2 = 0xFF71717A.toInt(), glow2Alpha = 0.04f, glow2X = 0.80f, glow2Y = 0.78f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 180f,
+            linearMid = 0xFFF4F4F5.toInt(), linearTop = 0xFFF4F4F5.toInt(), linearBot = 0xFFFAFAFA.toInt(),
             surface = 0xFFFFFFFF.toInt(), surfaceAlpha = 0.92f,
             surface2 = 0xFFF4F4F5.toInt(), surface2Alpha = 0.96f,
             border = 0xFF18181B.toInt(), borderAlpha = 0.22f,
             dockBg = 0xFFFFFFFF.toInt(), dockBgAlpha = 0.98f,
             dockBorder = 0xFF18181B.toInt(), dockBorderAlpha = 0.28f,
-            dockActiveBg = 0xFF18181B.toInt(), dockActiveAlpha = 0.10f,
+            dockActiveBg = 0xFF18181B.toInt(), dockActiveAlpha = 0.09f,
             text = 0xFF09090B.toInt(), muted = 0xFF52525B.toInt(),
             accent = 0xFF18181B.toInt(), accentFg = 0xFFFFFFFF.toInt(),
             secondary = 0xFF52525B.toInt(), secondaryFg = 0xFFFFFFFF.toInt()
         ),
         dark = SlateThemePaletteColors(
             bgBase = 0xFF08080A.toInt(),
-            glow1 = 0xFFFFFFFF.toInt(), glow1Alpha = 0.06f, glow1X = 0.16f, glow1Y = 0.08f,
-            glow2 = 0xFFA1A1AA.toInt(), glow2Alpha = 0.05f, glow2X = 0.86f, glow2Y = 0.88f,
-            bgType = SlateBgType.LINEAR, linearAngleDeg = 155f, linearMid = 0xFF0B0B0D.toInt(),
+            glow1 = 0xFFFFFFFF.toInt(), glow1Alpha = 0.06f, glow1X = 0.20f, glow1Y = 0.15f,
+            glow2 = 0xFFA1A1AA.toInt(), glow2Alpha = 0.05f, glow2X = 0.80f, glow2Y = 0.78f,
+            bgType = SlateBgType.LINEAR, linearAngleDeg = 180f,
+            linearMid = 0xFF0B0B0D.toInt(), linearTop = 0xFF0B0B0D.toInt(), linearBot = 0xFF050507.toInt(),
             surface = 0xFF16161A.toInt(), surfaceAlpha = 0.88f,
             surface2 = 0xFF202025.toInt(), surface2Alpha = 0.92f,
             border = 0xFFFFFFFF.toInt(), borderAlpha = 0.20f,
@@ -379,7 +397,7 @@ val PresetSlateThemes: List<SlateThemePreset> = listOf(
             secondary = 0xFFA1A1AA.toInt(), secondaryFg = 0xFF09090B.toInt()
         )
     )
-) + ExtraStoreSlateThemes
+)
 
 enum class SaveMode { EDITABLE, FLATTEN }
 enum class StylusButtonAction { ERASER, LASSO, NEXT_TOOL }
@@ -529,7 +547,7 @@ data class AppSettings(
     val toolIconStyle: SlateToolIconStyle = SlateToolIconStyle.REALISTIC_STUDIO,
     val uiFont: SlateUiFont = SlateUiFont.SYSTEM_BENGALI,
     val surfaceStyle: SlateSurfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
-    val bgPattern: SlateBgPattern = SlateBgPattern.NONE,
+    val bgPattern: SlateBgPattern = SlateBgPattern.AURORA_MESH,
     val dockStyle: SlateDockStyle = SlateDockStyle.FLOATING_PILL,
     val soundHapticProfile: SlateSoundHapticProfile = SlateSoundHapticProfile.CRISP_TAP,
     val launcherIconStyle: SlateLauncherIconStyle = SlateLauncherIconStyle.DEFAULT_SLATE,
@@ -726,33 +744,63 @@ class SettingsRepository(private val context: Context) {
         val THEME_GLASS_BLUR_DP = floatPreferencesKey("theme_glass_blur_dp")
         val INCREMENTAL_AUTO_SAVE_ENABLED = booleanPreferencesKey("incremental_auto_save_enabled")
         val SECURE_LOCK_TIMEOUT_SEC = intPreferencesKey("secure_lock_timeout_sec")
+        val THEME_STORE_HTML_V1_MIGRATED = booleanPreferencesKey("theme_store_html_v1_migrated")
     }
 
-    private fun migrateThemeId(rawId: String?, customThemes: List<SlateCustomThemeBundle> = emptyList()): String {
+    private fun migrateThemeId(rawId: String?): String {
         val id = rawId?.trim().orEmpty()
-        if (PresetSlateThemes.any { it.id == id } || customThemes.any { it.id == id }) return id
+        if (PresetSlateThemes.any { it.id == id }) return id
         return when (id) {
-            "cobalt_slate", "COBALT_SLATE", "hyper-cobalt", "cosmic-indigo", "royal_indigo" -> "indigo"
-            "emerald_noir", "EMERALD_NOIR", "cyber_mint", "midnight-aurora", "emerald-cybergrid", "forest_sage", "plasma-lime" -> "sage"
+            "cobalt_slate", "COBALT_SLATE", "hyper-cobalt", "cosmic-indigo", "royal_indigo", "periwinkle" -> "indigo"
+            "emerald_noir", "EMERALD_NOIR", "cyber_mint", "midnight-aurora", "emerald-cybergrid", "forest_sage", "plasma-lime", "teal", "oceanic_teal", "bio-jade" -> "sage"
             "plum_twilight", "PLUM_TWILIGHT", "aurora_violet", "quantum-violet", "electric-orchid" -> "lavender"
             "amber_sand", "AMBER_SAND", "solaris-nova", "amber-reactor" -> "apricot"
-            "crimson_steel", "crimson-matrix", "sakura-neon", "aether-rose", "midnight_rose" -> "rose"
-            "oceanic_teal", "bio-jade" -> "teal"
-            "sunset_coral", "synthwave-sunset" -> "coral"
+            "olive", "sand" -> "ochre"
+            "crimson_steel", "crimson-matrix", "sakura-neon", "aether-rose", "midnight_rose", "coral", "blossom", "sunset_coral", "synthwave-sunset" -> "rose"
             "cyber-hud", "arctic-prism", "deep-horizon" -> "sky"
             "obsidian-frost" -> "mono"
             else -> PresetSlateThemes.first().id
         }
     }
 
+    suspend fun ensureHtmlThemeStoreMigration() = context.dataStore.edit { prefs ->
+        if (prefs[Keys.THEME_STORE_HTML_V1_MIGRATED] == true) return@edit
+        prefs[Keys.THEME_STORE_HTML_V1_MIGRATED] = true
+        prefs[Keys.SELECTED_PALETTE_ID] = migrateThemeId(prefs[Keys.SELECTED_PALETTE_ID])
+        val parsedPattern = runCatching { SlateBgPattern.valueOf(prefs[Keys.THEME_BG_PATTERN] ?: "") }.getOrNull()
+        prefs[Keys.THEME_BG_PATTERN] = (parsedPattern ?: SlateBgPattern.AURORA_MESH).name
+        prefs[Keys.CUSTOM_PALETTES_JSON] = ""
+        prefs[Keys.HIGH_CONTRAST] = false
+        prefs[Keys.THEME_DYNAMIC_MATERIAL_YOU] = false
+        prefs[Keys.THEME_WALLPAPER_PATH] = ""
+        prefs[Keys.THEME_SURFACE_STYLE] = SlateSurfaceStyle.FROSTED_GLASS.name
+        prefs[Keys.THEME_BORDER_STYLE] = SlateBorderStyle.HAIRLINE.name
+        prefs[Keys.THEME_ICON_PACK] = SlateIconPack.MODERN_DUOTONE.name
+        prefs[Keys.THEME_TOOL_ICON_STYLE] = SlateToolIconStyle.REALISTIC_STUDIO.name
+        prefs[Keys.THEME_UI_FONT] = SlateUiFont.SYSTEM_BENGALI.name
+        prefs[Keys.THEME_DOCK_STYLE] = SlateDockStyle.FLOATING_PILL.name
+        prefs[Keys.THEME_ICON_FRAME_SHAPE] = SlateIconFrameShape.AUTO_PACK.name
+        prefs[Keys.THEME_FOLDER_STYLE] = SlateFolderStyle.CLASSIC_TAB.name
+        prefs[Keys.THEME_TOOL_SELECTION_RING] = SlateToolSelectionRing.SOLID_PILL.name
+        prefs[Keys.THEME_BUTTON_STYLE] = SlateButtonStyle.FROSTED_GLASS.name
+        prefs[Keys.THEME_BUTTON_SHAPE] = SlateButtonShape.SMOOTH_ROUND.name
+        prefs[Keys.THEME_CARD_RADIUS_DP] = 16f
+        prefs[Keys.THEME_BTN_RADIUS_DP] = 12f
+        prefs[Keys.THEME_BORDER_WIDTH_DP] = 1.2f
+        prefs[Keys.THEME_DOCK_RADIUS_DP] = 22f
+        prefs[Keys.THEME_GLASS_BLUR_DP] = 14f
+        prefs[Keys.THEME_CORNER_SCALE] = 1.0f
+        prefs[Keys.THEME_BORDER_WIDTH_SCALE] = 1.0f
+        prefs[Keys.THEME_BLUR_INTENSITY] = 0.58f
+        prefs[Keys.THEME_GLASS_OPACITY] = 0.84f
+    }
+
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { p ->
-        val customThemesRaw = p[Keys.CUSTOM_PALETTES_JSON] ?: ""
-        val customThemes = SlateCustomThemeBundle.decodeList(customThemesRaw)
-        val resolvedThemeId = migrateThemeId(p[Keys.SELECTED_PALETTE_ID], customThemes)
+        val resolvedThemeId = migrateThemeId(p[Keys.SELECTED_PALETTE_ID])
         val built = AppSettings(
             themeMode = runCatching { ThemeMode.valueOf(p[Keys.THEME_MODE] ?: "LIGHT") }.getOrDefault(ThemeMode.LIGHT),
             selectedPaletteId = resolvedThemeId,
-            highContrast = p[Keys.HIGH_CONTRAST] ?: false,
+            highContrast = false,
             language = runCatching { AppLanguage.valueOf(p[Keys.LANGUAGE] ?: "ENGLISH") }.getOrDefault(AppLanguage.ENGLISH),
             defaultPenStyle = p[Keys.DEFAULT_PEN_STYLE] ?: "BALLPOINT",
             defaultPenColor = p[Keys.DEFAULT_PEN_COLOR] ?: 0xFF2563EB.toInt(),
@@ -874,19 +922,19 @@ class SettingsRepository(private val context: Context) {
             iconPack = runCatching { SlateIconPack.valueOf(p[Keys.THEME_ICON_PACK] ?: "") }.getOrDefault(SlateIconPack.MODERN_DUOTONE),
             toolIconStyle = runCatching { SlateToolIconStyle.valueOf(p[Keys.THEME_TOOL_ICON_STYLE] ?: "") }.getOrDefault(SlateToolIconStyle.REALISTIC_STUDIO),
             uiFont = runCatching { SlateUiFont.valueOf(p[Keys.THEME_UI_FONT] ?: "") }.getOrDefault(SlateUiFont.SYSTEM_BENGALI),
-            surfaceStyle = runCatching { SlateSurfaceStyle.valueOf(p[Keys.THEME_SURFACE_STYLE] ?: "") }.getOrDefault(SlateSurfaceStyle.FROSTED_GLASS),
-            bgPattern = runCatching { SlateBgPattern.valueOf(p[Keys.THEME_BG_PATTERN] ?: "") }.getOrDefault(SlateBgPattern.NONE),
+            surfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
+            bgPattern = runCatching { SlateBgPattern.valueOf(p[Keys.THEME_BG_PATTERN] ?: "") }.getOrDefault(SlateBgPattern.AURORA_MESH),
             dockStyle = runCatching { SlateDockStyle.valueOf(p[Keys.THEME_DOCK_STYLE] ?: "") }.getOrDefault(SlateDockStyle.FLOATING_PILL),
             soundHapticProfile = runCatching { SlateSoundHapticProfile.valueOf(p[Keys.THEME_SOUND_HAPTIC] ?: "") }.getOrDefault(SlateSoundHapticProfile.CRISP_TAP),
             launcherIconStyle = runCatching { SlateLauncherIconStyle.valueOf(p[Keys.THEME_LAUNCHER_ICON] ?: "") }.getOrDefault(SlateLauncherIconStyle.DEFAULT_SLATE),
-            dynamicMaterialYou = p[Keys.THEME_DYNAMIC_MATERIAL_YOU] ?: false,
-            customWallpaperPath = p[Keys.THEME_WALLPAPER_PATH]?.takeIf { it.isNotBlank() },
+            dynamicMaterialYou = false,
+            customWallpaperPath = null,
             wallpaperDimAlpha = (p[Keys.THEME_WALLPAPER_DIM] ?: 0.45f).coerceIn(0.15f, 0.85f),
             cornerRadiusScale = (p[Keys.THEME_CORNER_SCALE] ?: 1.0f).coerceIn(0.4f, 1.6f),
             glassOpacity = (p[Keys.THEME_GLASS_OPACITY] ?: 0.84f).coerceIn(0.45f, 1.0f),
             buttonStyle = runCatching { SlateButtonStyle.valueOf(p[Keys.THEME_BUTTON_STYLE] ?: "") }.getOrDefault(SlateButtonStyle.FROSTED_GLASS),
             buttonShape = runCatching { SlateButtonShape.valueOf(p[Keys.THEME_BUTTON_SHAPE] ?: "") }.getOrDefault(SlateButtonShape.SMOOTH_ROUND),
-            borderStyle = runCatching { SlateBorderStyle.valueOf(p[Keys.THEME_BORDER_STYLE] ?: "") }.getOrDefault(SlateBorderStyle.HAIRLINE),
+            borderStyle = SlateBorderStyle.HAIRLINE,
             iconFrameShape = runCatching { SlateIconFrameShape.valueOf(p[Keys.THEME_ICON_FRAME_SHAPE] ?: "") }.getOrDefault(SlateIconFrameShape.AUTO_PACK),
             folderStyle = runCatching { SlateFolderStyle.valueOf(p[Keys.THEME_FOLDER_STYLE] ?: "") }.getOrDefault(SlateFolderStyle.CLASSIC_TAB),
             blurIntensity = (p[Keys.THEME_BLUR_INTENSITY] ?: 0.58f).coerceIn(0f, 1f),
@@ -899,7 +947,7 @@ class SettingsRepository(private val context: Context) {
             iconOverridesJson = p[Keys.THEME_ICON_OVERRIDES_JSON] ?: "",
             toolSelectionRing = runCatching { SlateToolSelectionRing.valueOf(p[Keys.THEME_TOOL_SELECTION_RING] ?: "") }.getOrDefault(SlateToolSelectionRing.SOLID_PILL),
             toolIconOverridesJson = p[Keys.THEME_TOOL_ICON_OVERRIDES_JSON] ?: "",
-            customThemesJson = customThemesRaw,
+            customThemesJson = "",
             incrementalAutoSaveEnabled = p[Keys.INCREMENTAL_AUTO_SAVE_ENABLED] ?: true,
             secureLockTimeoutSec = (p[Keys.SECURE_LOCK_TIMEOUT_SEC] ?: 60).let { v -> if (v in setOf(0, 30, 60, 300)) v else 60 }
         )
@@ -908,12 +956,7 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) = context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
     suspend fun selectSlateTheme(id: String) = context.dataStore.edit { prefs ->
-        val customThemes = SlateCustomThemeBundle.decodeList(prefs[Keys.CUSTOM_PALETTES_JSON] ?: "")
-        val valid = when {
-            PresetSlateThemes.any { t -> t.id == id } -> id
-            customThemes.any { t -> t.id == id } -> id
-            else -> PresetSlateThemes.first().id
-        }
+        val valid = if (PresetSlateThemes.any { t -> t.id == id }) id else PresetSlateThemes.first().id
         prefs[Keys.SELECTED_PALETTE_ID] = valid
     }
     suspend fun setIconPack(pack: SlateIconPack) = context.dataStore.edit { it[Keys.THEME_ICON_PACK] = pack.name }
@@ -1001,6 +1044,9 @@ class SettingsRepository(private val context: Context) {
     }
     suspend fun setEditorToolIconSample(slot: EditorToolbarIconSlot, sampleId: String) = context.dataStore.edit { prefs ->
         val map = EditorToolOverridesCodec.decode(prefs[Keys.THEME_TOOL_ICON_OVERRIDES_JSON] ?: "").toMutableMap()
+        if (slot.parentSlotName == null) {
+            map.keys.removeAll { it.parentSlotName == slot.name }
+        }
         if (sampleId.isBlank() || (slot.parentSlotName == null && sampleId == slot.defaultSampleId)) {
             map.remove(slot)
         } else {
@@ -1011,129 +1057,15 @@ class SettingsRepository(private val context: Context) {
     suspend fun resetAllEditorToolIcons() = context.dataStore.edit {
         it[Keys.THEME_TOOL_ICON_OVERRIDES_JSON] = ""
     }
-    suspend fun applyProLookCombo(combo: SlateProLookCombo) = context.dataStore.edit { prefs ->
-        val customThemes = SlateCustomThemeBundle.decodeList(prefs[Keys.CUSTOM_PALETTES_JSON] ?: "")
-        if (PresetSlateThemes.any { it.id == combo.themeId } || customThemes.any { it.id == combo.themeId }) {
-            prefs[Keys.SELECTED_PALETTE_ID] = combo.themeId
-        }
-        prefs[Keys.THEME_ICON_PACK] = combo.iconPack.name
-        prefs[Keys.THEME_TOOL_ICON_STYLE] = combo.toolIconStyle.name
-        prefs[Keys.THEME_UI_FONT] = combo.uiFont.name
-        prefs[Keys.THEME_SURFACE_STYLE] = combo.surfaceStyle.name
-        prefs[Keys.THEME_BG_PATTERN] = combo.bgPattern.name
-        prefs[Keys.THEME_DOCK_STYLE] = combo.dockStyle.name
-        prefs[Keys.THEME_BUTTON_STYLE] = combo.buttonStyle.name
-        prefs[Keys.THEME_BORDER_STYLE] = combo.borderStyle.name
-        prefs[Keys.THEME_ICON_FRAME_SHAPE] = combo.iconFrameShape.name
-        prefs[Keys.THEME_FOLDER_STYLE] = combo.folderStyle.name
-        prefs[Keys.THEME_TOOL_SELECTION_RING] = combo.toolSelectionRing.name
-        prefs[Keys.THEME_CORNER_SCALE] = combo.cornerRadiusScale.coerceIn(0.4f, 1.6f)
-        prefs[Keys.THEME_BLUR_INTENSITY] = combo.blurIntensity.coerceIn(0f, 1f)
-        prefs[Keys.THEME_BORDER_WIDTH_SCALE] = combo.borderWidthScale.coerceIn(0.5f, 2.2f)
-    }
-
-    suspend fun applyThemeStorePack(pack: SlateStorePack) = context.dataStore.edit { prefs ->
-        val customThemes = SlateCustomThemeBundle.decodeList(prefs[Keys.CUSTOM_PALETTES_JSON] ?: "")
-        if (PresetSlateThemes.any { it.id == pack.themeId } || customThemes.any { it.id == pack.themeId }) {
-            prefs[Keys.SELECTED_PALETTE_ID] = pack.themeId
-        }
-        prefs[Keys.THEME_ICON_PACK] = pack.iconPack.name
-        prefs[Keys.THEME_TOOL_ICON_STYLE] = pack.toolIconStyle.name
-        prefs[Keys.THEME_UI_FONT] = pack.uiFont.name
-        prefs[Keys.THEME_SURFACE_STYLE] = pack.surfaceStyle.name
-        prefs[Keys.THEME_BG_PATTERN] = pack.bgPattern.name
-        prefs[Keys.THEME_DOCK_STYLE] = pack.dockStyle.name
-    }
-
-    suspend fun applyCustomThemeBundle(bundle: SlateCustomThemeBundle) = context.dataStore.edit { prefs ->
-        val customThemes = SlateCustomThemeBundle.decodeList(prefs[Keys.CUSTOM_PALETTES_JSON] ?: "")
-        if (customThemes.any { it.id == bundle.id }) {
-            prefs[Keys.SELECTED_PALETTE_ID] = bundle.id
-        }
-        prefs[Keys.THEME_ICON_PACK] = bundle.iconPack.name
-        prefs[Keys.THEME_TOOL_ICON_STYLE] = bundle.toolIconStyle.name
-        prefs[Keys.THEME_UI_FONT] = bundle.uiFont.name
-        prefs[Keys.THEME_SURFACE_STYLE] = bundle.surfaceStyle.name
-        prefs[Keys.THEME_BG_PATTERN] = bundle.bgPattern.name
-        prefs[Keys.THEME_DOCK_STYLE] = bundle.dockStyle.name
-        prefs[Keys.THEME_BUTTON_STYLE] = bundle.buttonStyle.name
-        prefs[Keys.THEME_BORDER_STYLE] = bundle.borderStyle.name
-        prefs[Keys.THEME_ICON_FRAME_SHAPE] = bundle.iconFrameShape.name
-        prefs[Keys.THEME_FOLDER_STYLE] = bundle.folderStyle.name
-        prefs[Keys.THEME_BLUR_INTENSITY] = bundle.blurIntensity.coerceIn(0f, 1f)
-        prefs[Keys.THEME_BORDER_WIDTH_SCALE] = bundle.borderWidthScale.coerceIn(0.5f, 2.2f)
-        prefs[Keys.THEME_TOOL_SELECTION_RING] = bundle.toolSelectionRing.name
-        if (bundle.iconOverrides.isNotEmpty()) {
-            val mapped = buildMap {
-                bundle.iconOverrides.forEach { (k, v) ->
-                    runCatching { SlateIconSlot.valueOf(k) }.getOrNull()?.let { slot -> put(slot, v) }
-                }
-            }
-            prefs[Keys.THEME_ICON_OVERRIDES_JSON] = IconOverridesCodec.encode(mapped)
-        }
-        if (bundle.toolIconOverrides.isNotEmpty()) {
-            val mappedTools = buildMap {
-                bundle.toolIconOverrides.forEach { (k, v) ->
-                    runCatching { EditorToolbarIconSlot.valueOf(k) }.getOrNull()?.let { slot -> put(slot, v) }
-                }
-            }
-            prefs[Keys.THEME_TOOL_ICON_OVERRIDES_JSON] = EditorToolOverridesCodec.encode(mappedTools)
-        }
-    }
-
-    suspend fun saveCustomThemeBundle(bundle: SlateCustomThemeBundle, applyNow: Boolean = true) = context.dataStore.edit { prefs ->
-        val existing = SlateCustomThemeBundle.decodeList(prefs[Keys.CUSTOM_PALETTES_JSON] ?: "")
-            .filterNot { it.id == bundle.id }
-        val updated = (listOf(bundle) + existing).take(SlateCustomThemeBundle.MAX_CUSTOM_BUNDLES)
-        prefs[Keys.CUSTOM_PALETTES_JSON] = SlateCustomThemeBundle.encodeList(updated)
-        if (applyNow) {
-            prefs[Keys.SELECTED_PALETTE_ID] = bundle.id
-            prefs[Keys.THEME_ICON_PACK] = bundle.iconPack.name
-            prefs[Keys.THEME_TOOL_ICON_STYLE] = bundle.toolIconStyle.name
-            prefs[Keys.THEME_UI_FONT] = bundle.uiFont.name
-            prefs[Keys.THEME_SURFACE_STYLE] = bundle.surfaceStyle.name
-            prefs[Keys.THEME_BG_PATTERN] = bundle.bgPattern.name
-            prefs[Keys.THEME_DOCK_STYLE] = bundle.dockStyle.name
-            prefs[Keys.THEME_BUTTON_STYLE] = bundle.buttonStyle.name
-            prefs[Keys.THEME_BORDER_STYLE] = bundle.borderStyle.name
-            prefs[Keys.THEME_ICON_FRAME_SHAPE] = bundle.iconFrameShape.name
-            prefs[Keys.THEME_FOLDER_STYLE] = bundle.folderStyle.name
-            prefs[Keys.THEME_TOOL_SELECTION_RING] = bundle.toolSelectionRing.name
-            prefs[Keys.THEME_BLUR_INTENSITY] = bundle.blurIntensity.coerceIn(0f, 1f)
-            prefs[Keys.THEME_BORDER_WIDTH_SCALE] = bundle.borderWidthScale.coerceIn(0.5f, 2.2f)
-            val mapped = buildMap {
-                bundle.iconOverrides.forEach { (k, v) ->
-                    runCatching { SlateIconSlot.valueOf(k) }.getOrNull()?.let { slot -> put(slot, v) }
-                }
-            }
-            prefs[Keys.THEME_ICON_OVERRIDES_JSON] = IconOverridesCodec.encode(mapped)
-            val mappedTools = buildMap {
-                bundle.toolIconOverrides.forEach { (k, v) ->
-                    runCatching { EditorToolbarIconSlot.valueOf(k) }.getOrNull()?.let { slot -> put(slot, v) }
-                }
-            }
-            prefs[Keys.THEME_TOOL_ICON_OVERRIDES_JSON] = EditorToolOverridesCodec.encode(mappedTools)
-        }
-    }
-
-    suspend fun deleteCustomThemeBundle(id: String) = context.dataStore.edit { prefs ->
-        val existing = SlateCustomThemeBundle.decodeList(prefs[Keys.CUSTOM_PALETTES_JSON] ?: "")
-            .filterNot { it.id == id }
-        prefs[Keys.CUSTOM_PALETTES_JSON] = SlateCustomThemeBundle.encodeList(existing)
-        if (prefs[Keys.SELECTED_PALETTE_ID] == id) {
-            prefs[Keys.SELECTED_PALETTE_ID] = PresetSlateThemes.first().id
-        }
-    }
 
     suspend fun resetThemeStoreDefaults() = context.dataStore.edit { prefs ->
-        prefs[Keys.THEME_MODE] = ThemeMode.LIGHT.name
         prefs[Keys.SELECTED_PALETTE_ID] = PresetSlateThemes.first().id
         prefs[Keys.HIGH_CONTRAST] = false
         prefs[Keys.THEME_ICON_PACK] = SlateIconPack.MODERN_DUOTONE.name
         prefs[Keys.THEME_TOOL_ICON_STYLE] = SlateToolIconStyle.REALISTIC_STUDIO.name
         prefs[Keys.THEME_UI_FONT] = SlateUiFont.SYSTEM_BENGALI.name
         prefs[Keys.THEME_SURFACE_STYLE] = SlateSurfaceStyle.FROSTED_GLASS.name
-        prefs[Keys.THEME_BG_PATTERN] = SlateBgPattern.NONE.name
+        prefs[Keys.THEME_BG_PATTERN] = SlateBgPattern.AURORA_MESH.name
         prefs[Keys.THEME_DOCK_STYLE] = SlateDockStyle.FLOATING_PILL.name
         prefs[Keys.THEME_SOUND_HAPTIC] = SlateSoundHapticProfile.CRISP_TAP.name
         prefs[Keys.THEME_DYNAMIC_MATERIAL_YOU] = false
@@ -1668,16 +1600,10 @@ class SettingsRepository(private val context: Context) {
         fun resolveLaserQuickPalette(settings: AppSettings): List<Int> =
             (DefaultLaserQuickPalette + parseColorCsv(settings.laserPaletteCsv)).distinct()
 
-        fun resolveAllSlateThemes(settings: AppSettings? = null): List<SlateThemePreset> {
-            val custom = settings?.let {
-                SlateCustomThemeBundle.decodeList(it.customThemesJson).map { b -> b.toSlateThemePreset() }
-            }.orEmpty()
-            return PresetSlateThemes + custom
-        }
+        fun resolveAllSlateThemes(settings: AppSettings? = null): List<SlateThemePreset> = PresetSlateThemes
 
         fun resolveActiveSlateTheme(settings: AppSettings): SlateThemePreset {
-            val all = resolveAllSlateThemes(settings)
-            return all.find { it.id == settings.selectedPaletteId } ?: PresetSlateThemes.first()
+            return PresetSlateThemes.find { it.id == settings.selectedPaletteId } ?: PresetSlateThemes.first()
         }
 
         fun syncOverlayPrefs(context: Context, settings: AppSettings) {

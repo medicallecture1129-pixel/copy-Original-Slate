@@ -74,6 +74,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -505,7 +506,7 @@ fun HomeScreen(
                                     ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
                                     viewModel.syncWorkspaceFolderNow(silent = false)
                                 }, modifier = Modifier.testTag("home_sync_btn")) {
-                                    ThemedIcon(AppIcons.SyncRefresh, contentDescription = s.syncWorkspaceBtn)
+                                    ThemedIcon(AppIcons.SyncRefresh, contentDescription = s.syncWorkspaceBtn, slot = SlateIconSlot.SYNC)
                                 }
                             }
                             IconButton(onClick = {
@@ -738,7 +739,13 @@ fun HomeScreen(
             }
 
             // Smart Folders Quick Strip
-            val chipShape = RoundedCornerShape(LocalDesignTheme.current.smallRadiusDp)
+            val chipShape = CircleShape
+            val chipColors = FilterChipDefaults.filterChipColors(
+                selectedContainerColor = slateTheme.accent,
+                selectedLabelColor = slateTheme.accentFg,
+                containerColor = slateTheme.surface,
+                labelColor = slateTheme.muted
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -746,47 +753,103 @@ fun HomeScreen(
                     .padding(horizontal = 12.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                val allSel = smartFilter == SmartFilter.NONE && currentFolderId == null
                 FilterChip(
-                    selected = smartFilter == SmartFilter.NONE && currentFolderId == null,
+                    selected = allSel,
                     onClick = { viewModel.navigateToFolder(null) },
                     shape = chipShape,
+                    colors = chipColors,
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = allSel,
+                        borderColor = slateTheme.border,
+                        selectedBorderColor = slateTheme.accent
+                    ),
                     label = { Text(s.filterAll) }
                 )
+                val syncedSel = smartFilter == SmartFilter.SYNCED
                 FilterChip(
-                    selected = smartFilter == SmartFilter.SYNCED,
+                    selected = syncedSel,
                     onClick = { viewModel.setSmartFilter(SmartFilter.SYNCED) },
                     shape = chipShape,
+                    colors = chipColors,
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = syncedSel,
+                        borderColor = slateTheme.border,
+                        selectedBorderColor = slateTheme.accent
+                    ),
                     label = { Text(s.filterSynced) }
                 )
+                val extSel = smartFilter == SmartFilter.EXTERNAL
                 FilterChip(
-                    selected = smartFilter == SmartFilter.EXTERNAL,
+                    selected = extSel,
                     onClick = { viewModel.setSmartFilter(SmartFilter.EXTERNAL) },
                     shape = chipShape,
+                    colors = chipColors,
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = extSel,
+                        borderColor = slateTheme.border,
+                        selectedBorderColor = slateTheme.accent
+                    ),
                     label = { Text(s.filterExternal) }
                 )
+                val weekSel = smartFilter == SmartFilter.THIS_WEEK
                 FilterChip(
-                    selected = smartFilter == SmartFilter.THIS_WEEK,
+                    selected = weekSel,
                     onClick = { viewModel.setSmartFilter(SmartFilter.THIS_WEEK) },
                     shape = chipShape,
+                    colors = chipColors,
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = weekSel,
+                        borderColor = slateTheme.border,
+                        selectedBorderColor = slateTheme.accent
+                    ),
                     label = { Text(s.smartThisWeek) }
                 )
+                val favSel = smartFilter == SmartFilter.FAVORITES
                 FilterChip(
-                    selected = smartFilter == SmartFilter.FAVORITES,
+                    selected = favSel,
                     onClick = { viewModel.setSmartFilter(SmartFilter.FAVORITES) },
                     shape = chipShape,
+                    colors = chipColors,
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = favSel,
+                        borderColor = slateTheme.border,
+                        selectedBorderColor = slateTheme.accent
+                    ),
                     label = { Text(s.smartFavorites) }
                 )
+                val largeSel = smartFilter == SmartFilter.LARGE_FILES
                 FilterChip(
-                    selected = smartFilter == SmartFilter.LARGE_FILES,
+                    selected = largeSel,
                     onClick = { viewModel.setSmartFilter(SmartFilter.LARGE_FILES) },
                     shape = chipShape,
+                    colors = chipColors,
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = largeSel,
+                        borderColor = slateTheme.border,
+                        selectedBorderColor = slateTheme.accent
+                    ),
                     label = { Text(s.smartLargeFiles) }
                 )
                 allTags.forEach { tag ->
+                    val tagSel = smartFilter == SmartFilter.BY_TAG && selectedTagFilterId == tag.id
                     FilterChip(
-                        selected = smartFilter == SmartFilter.BY_TAG && selectedTagFilterId == tag.id,
+                        selected = tagSel,
                         onClick = { viewModel.setSmartFilter(SmartFilter.BY_TAG, tag.id) },
                         shape = chipShape,
+                        colors = chipColors,
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = tagSel,
+                            borderColor = slateTheme.border,
+                            selectedBorderColor = slateTheme.accent
+                        ),
                         label = { Text("#${tag.name}") }
                     )
                 }
@@ -1705,11 +1768,11 @@ private fun FolderGridCard(
         if (folderStyle == SlateFolderStyle.CLASSIC_TAB) {
             Box(
                 modifier = Modifier
-                    .padding(start = 10.dp)
-                    .width(58.dp)
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp))
-                    .background(folderColor.copy(alpha = 0.88f))
+                    .padding(start = 12.dp)
+                    .width(40.dp)
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
+                    .background(folderColor.copy(alpha = 0.72f))
             )
         }
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -1739,15 +1802,15 @@ private fun FolderGridCard(
                             customSpec,
                             defaultRadiusDp = (designSpec.smallRadiusDp - 2.dp).coerceAtLeast(4.dp)
                         ),
-                        color = folderColor,
+                        color = folderColor.copy(alpha = 0.14f),
                         modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             ThemedIcon(
                                 imageVector = folderIconVector(folder.iconName),
                                 contentDescription = null,
-                                tint = iconColor,
-                                accentOverride = iconColor,
+                                tint = folderColor,
+                                accentOverride = folderColor,
                                 selected = true,
                                 slot = SlateIconSlot.FOLDER,
                                 modifier = Modifier.size(22.dp)

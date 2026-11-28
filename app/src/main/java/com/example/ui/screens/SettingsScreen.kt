@@ -134,10 +134,6 @@ fun SettingsScreen(
     var showPageLayoutDialog by remember { mutableStateOf(false) }
     var biometricErrorMsg by remember { mutableStateOf<String?>(null) }
 
-    val allThemes = remember(settings.customThemesJson) {
-        SettingsRepository.resolveAllSlateThemes(settings)
-    }
-
     val biometricStatus = remember(context) {
         runCatching {
             BiometricManager.from(context).canAuthenticate(
@@ -204,9 +200,6 @@ fun SettingsScreen(
             // 1. Clean SLATE Theme Store Launcher & Language Card
             item {
                 val designSpec = LocalDesignTheme.current
-                val customIconCount = remember(settings.iconOverridesJson) {
-                    IconOverridesCodec.decode(settings.iconOverridesJson).size
-                }
                 SettingsCard(s.themeSection) {
                     val bannerShape = RoundedCornerShape(designSpec.cardRadiusDp)
                     Surface(
@@ -256,26 +249,17 @@ fun SettingsScreen(
                                     )
                                 }
                                 Text(
-                                    "${slateTheme.preset.name} (${allThemes.size}+) • ${settings.buttonStyle.localizedLabel(s)} • ${settings.borderStyle.localizedLabel(s)}",
+                                    "${slateTheme.preset.name} (${if (slateTheme.isDark) "Dark" else "Light"}) • ${settings.bgPattern.localizedLabel(s)}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = slateTheme.text,
                                     maxLines = 2
                                 )
                                 Text(
-                                    "${settings.iconPack.localizedLabel(s)} • ${settings.folderStyle.localizedLabel(s)}" +
-                                        if (customIconCount > 0) " • $customIconCount Custom Icons" else "",
+                                    "${settings.buttonStyle.localizedLabel(s)} • ${settings.buttonShape.localizedLabel(s)}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = slateTheme.muted,
                                     maxLines = 1
                                 )
-                                if (settings.highContrast || settings.dynamicMaterialYou) {
-                                    Text(
-                                        text = if (settings.highContrast) s.themeHighContrastWarning else s.themeMaterialYouActiveNote,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = slateTheme.accent,
-                                        maxLines = 2
-                                    )
-                                }
                             }
                             Spacer(Modifier.width(8.dp))
                             Button(onClick = {

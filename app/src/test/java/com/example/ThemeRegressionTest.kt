@@ -230,9 +230,9 @@ class ThemeRegressionTest {
   }
 
   @Test
-  fun `all 14 rainbow pastel themes maintain comfortable light and dark luminance and high text contrast`() {
+  fun `all 8 minimalist rainbow themes maintain comfortable light and dark luminance and high text contrast`() {
     val allThemes = SettingsRepository.resolveAllSlateThemes()
-    assertEquals(14, allThemes.size)
+    assertEquals(8, allThemes.size)
     allThemes.forEach { theme ->
       val lightBgLum = ColorUtils.calculateLuminance(theme.light.bgBase.toInt())
       val darkBgLum = ColorUtils.calculateLuminance(theme.dark.bgBase.toInt())

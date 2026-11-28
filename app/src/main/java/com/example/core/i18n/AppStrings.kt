@@ -339,7 +339,7 @@ interface AppStrings {
     val waveHeightLabel: String
     val customSizeLabel: String
     val openPowerPointWord: String
-    // 18 Themes & Continuous Voice Dictation
+    // 8 Themes & Continuous Voice Dictation
     val designThemeLabel: String
     val designThemeDesc: String
     val themeCatAll: String
@@ -915,9 +915,9 @@ object BanglaStrings : AppStrings {
     override val waveHeightLabel = "ঢেউয়ের উচ্চতা"
     override val customSizeLabel = "কাস্টম সাইজ"
     override val openPowerPointWord = "PowerPoint / Word খুলুন (.pptx, .ppt, .docx, .doc)"
-    override val designThemeLabel = "অ্যাপ থিম ও অরোরা স্টাইল (১৮টি)"
+    override val designThemeLabel = "অ্যাপ থিম ও অরোরা স্টাইল (৮টি)"
     override val designThemeDesc = "সিলেক্ট করা থিমের রঙ, বর্ডার গ্লো ও অ্যাটমোস্ফিয়ার লাইট ও ডার্ক দুই মোডেই পুরো অ্যাপে থাকবে"
-    override val themeCatAll = "সব (১৮)"
+    override val themeCatAll = "সব (৮)"
     override val themeCatCyber = "সাইবার"
     override val themeCatAurora = "অরোরা"
     override val themeCatNebula = "নেবুলা"
@@ -939,9 +939,9 @@ object BanglaStrings : AppStrings {
     override val themePreviewContextApp = "অ্যাপ + টুলবার"
     override val themePreviewContextToolbars = "৩ এডিটর বার"
     override val themePreviewContextButtons = "সব বাটন"
-    override val themeAnimStaticTitle = "স্ট্যাটিক ও প্রশান্ত অ্যাম্বিয়েন্ট (৬)"
+    override val themeAnimStaticTitle = "স্ট্যাটিক ও প্রশান্ত অ্যাম্বিয়েন্ট (৫)"
     override val themeAnimStaticDesc = "শূন্য-ব্যাটারি খরচ, চোখে আরামদায়ক ও মনোযোগ ধরে রাখার উপযোগী"
-    override val themeAnimDynamicTitle = "ডাইনামিক প্রবহমান অ্যানিমেশন (৬)"
+    override val themeAnimDynamicTitle = "ডাইনামিক প্রবহমান অ্যানিমেশন (৫)"
     override val themeAnimDynamicDesc = "লাইট ও ডার্ক উভয় মোডে কোমল আলোক-প্রবাহ ও ফোকাস"
     override val themeButtonShapeTitle = "বাটন শেপ জ্যামিতি (৬)"
     override val themeSlidersTitle = "রিয়েল-টাইম রেডিয়াস, বর্ডার ও গ্লাস স্লাইডার"
@@ -1015,7 +1015,7 @@ object BanglaStrings : AppStrings {
     override val themeExportedMsg: (String) -> String = { name -> "থিম এক্সপোর্ট হয়েছে ($name)" }
     override val themeExportFailedMsg = "থিম এক্সপোর্ট ব্যর্থ হয়েছে"
     override val themeImportedMsg: (String) -> String = { name -> "\"$name\" ইমপোর্ট ও প্রয়োগ হয়েছে" }
-    override val themeImportInvalidMsg = "সঠিক .slatetheme ফাইল নয়"
+    override val themeImportInvalidMsg = "সঠিক থিম ফাইল নয়"
     override val themeLauncherChangedMsg: (String) -> String = { label -> "অ্যাপ আইকন \"$label\"-এ পরিবর্তন হয়েছে।" }
     override val themeLauncherFailedMsg = "এই ডিভাইসে লঞ্চার আইকন পরিবর্তন করা যায়নি"
     override val themeIndividualIconsTitle = "প্রতিটি আইকন আলাদাভাবে কাস্টমাইজ"
@@ -1486,9 +1486,9 @@ object EnglishStrings : AppStrings {
     override val waveHeightLabel = "Wave Height"
     override val customSizeLabel = "Custom Size"
     override val openPowerPointWord = "Open PowerPoint / Word (.pptx, .ppt, .docx, .doc)"
-    override val designThemeLabel = "App Theme Studio (18 Themes)"
-    override val designThemeDesc = "Infuses aura, frosted glass, borders, and dual-accent neon across the entire app in both Light & Dark mode"
-    override val themeCatAll = "All (18)"
+    override val designThemeLabel = "App Theme Studio (8 Themes)"
+    override val designThemeDesc = "Infuses aura, frosted glass, borders, and dual-accent harmony across the entire app in both Light & Dark mode"
+    override val themeCatAll = "All (8)"
     override val themeCatCyber = "Cyber"
     override val themeCatAurora = "Aurora"
     override val themeCatNebula = "Nebula"
@@ -1510,9 +1510,9 @@ object EnglishStrings : AppStrings {
     override val themePreviewContextApp = "App + Toolbars"
     override val themePreviewContextToolbars = "3 Editor Bars"
     override val themePreviewContextButtons = "All Buttons"
-    override val themeAnimStaticTitle = "Static & Calm Ambient (6)"
+    override val themeAnimStaticTitle = "Static & Calm Ambient (5)"
     override val themeAnimStaticDesc = "Zero-distraction subtle gradients and study paper textures"
-    override val themeAnimDynamicTitle = "Dynamic Flowing Animations (6)"
+    override val themeAnimDynamicTitle = "Dynamic Flowing Animations (5)"
     override val themeAnimDynamicDesc = "Soft atmospheric motion tuned for both Light & Dark modes"
     override val themeButtonShapeTitle = "Button Shape Geometry (6)"
     override val themeSlidersTitle = "Live Geometry, Border & Glass Sliders"
@@ -1586,7 +1586,7 @@ object EnglishStrings : AppStrings {
     override val themeExportedMsg: (String) -> String = { name -> "Theme exported ($name)" }
     override val themeExportFailedMsg = "Theme export failed"
     override val themeImportedMsg: (String) -> String = { name -> "Imported & applied \"$name\"" }
-    override val themeImportInvalidMsg = "Invalid .slatetheme file"
+    override val themeImportInvalidMsg = "Invalid theme file"
     override val themeLauncherChangedMsg: (String) -> String = { label -> "App icon changed to $label. Launcher updates in a moment." }
     override val themeLauncherFailedMsg = "Could not switch launcher icon on this device"
     override val themeIndividualIconsTitle = "Individual Icon Studio"
