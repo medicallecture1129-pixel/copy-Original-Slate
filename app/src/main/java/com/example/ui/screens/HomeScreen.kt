@@ -164,6 +164,7 @@ import com.example.ui.theme.SlateDropdownMenu
 import com.example.ui.theme.ThemeSoundHapticEngine
 import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.contrastContentColorFor
+import com.example.ui.theme.resolveUiShape
 import com.example.ui.theme.slateBorderEffect
 import com.example.ui.theme.slateSpringPress
 import com.example.ui.theme.slateStyledSurface
@@ -592,38 +593,42 @@ fun HomeScreen(
             val fabInteraction = remember { MutableInteractionSource() }
             val safeScale = settings.uiScale.coerceIn(0.85f, 1.25f)
             val designSpec = LocalDesignTheme.current
-            val fabShape = RoundedCornerShape(designSpec.fabRadiusDp)
-            Surface(
-                onClick = {
-                    ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                    showAddSheet = true
-                },
-                interactionSource = fabInteraction,
-                shape = fabShape,
-                color = Color.Transparent,
-                contentColor = slateTheme.accentFg,
-                shadowElevation = if (designSpec.cardElevationDp == 0.dp) 2.dp else 6.dp,
+            val fabShape = resolveUiShape(customSpec.buttonShape, designSpec.fabRadiusDp)
+            Box(
                 modifier = Modifier
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.End))
                     .padding(bottom = 8.dp, end = 4.dp)
-                    .size((52f / safeScale).dp)
-                    .slateStyledSurface(
-                        shape = fabShape,
-                        baseColor = slateTheme.accent,
-                        accentColor = slateTheme.accent,
-                        isAccentFilled = true
-                    )
-                    .slateBorderEffect(
-                        cornerRadiusDp = designSpec.fabRadiusDp,
-                        borderColor = slateTheme.dockBorder,
-                        glowColor = slateTheme.accent,
-                        isHighlighted = true
-                    )
-                    .slateSpringPress(fabInteraction, pressedScale = 0.92f)
-                    .testTag("home_add_fab")
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Add, contentDescription = "Add", modifier = Modifier.size((24f / safeScale).dp))
+                Surface(
+                    onClick = {
+                        ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                        showAddSheet = true
+                    },
+                    interactionSource = fabInteraction,
+                    shape = fabShape,
+                    color = Color.Transparent,
+                    contentColor = slateTheme.accentFg,
+                    shadowElevation = 0.dp,
+                    modifier = Modifier
+                        .size((52f / safeScale).dp)
+                        .slateSpringPress(fabInteraction, pressedScale = 0.92f)
+                        .slateStyledSurface(
+                            shape = fabShape,
+                            baseColor = slateTheme.accent,
+                            accentColor = slateTheme.accent,
+                            isAccentFilled = true
+                        )
+                        .slateBorderEffect(
+                            cornerRadiusDp = designSpec.fabRadiusDp,
+                            borderColor = slateTheme.dockBorder,
+                            glowColor = slateTheme.accent,
+                            isHighlighted = true
+                        )
+                        .testTag("home_add_fab")
+                ) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Add, contentDescription = "Add", modifier = Modifier.size((24f / safeScale).dp))
+                    }
                 }
             }
         }
@@ -739,7 +744,7 @@ fun HomeScreen(
             }
 
             // Smart Folders Quick Strip
-            val chipShape = CircleShape
+            val chipShape = resolveUiShape(customSpec.buttonShape, 999.dp)
             val chipColors = FilterChipDefaults.filterChipColors(
                 selectedContainerColor = slateTheme.accent,
                 selectedLabelColor = slateTheme.accentFg,

@@ -322,11 +322,19 @@ enum class SlateToolSelectionRing(val label: String, val subtitle: String) {
     ELEVATED_BADGE("Elevated Pop", "Raised tactile badge with accent ring")
 }
 
+@Serializable
+enum class TopTabsBarMode(val labelEn: String, val labelBn: String) {
+    AUTO_HIDE_PULL_DOWN("Pull-Down Auto", "টেনে নামালে খুলবে"),
+    ALWAYS_ON("Always On", "সবসময় চালু"),
+    ALWAYS_OFF("Always Off", "বন্ধ")
+}
+
 /**
  * Serialized in exact order of the 3 SLATE PDF Editor toolbars + sub-tools:
- * Main Toolbar: Pan/Hand -> Select (+ Box, Lasso, Stroke) -> Pen (+ 7 Nibs) -> Highlighter
- *               -> Eraser (+ Stroke, Pixel) -> Laser -> Text -> Shapes -> Insert (+)
- * Left/Right Utility Bars: Treasure Box, Undo, Redo, Thumbnails, Add Page, Fullscreen, More.
+ * Main Toolbar: Pan/Hand -> Select (+ Box, Lasso, Stroke) -> Pen (+ 7 Nibs) -> Highlighter (+ 7 Modes)
+ *               -> Eraser (+ Stroke, Pixel) -> Laser -> Text -> Shapes -> Insert (+ 7 Items)
+ * Left Small Bar: Back, Menu, Treasure Box, Search, More
+ * Right Small Bar: Undo, Redo, Add Page, Thumbnails
  */
 @Serializable
 enum class EditorToolbarIconSlot(
@@ -350,6 +358,13 @@ enum class EditorToolbarIconSlot(
     PEN_BRUSH("Pen: Brush", "কলম: ব্রাশ", "pen_br_watercolor", "PEN", "SUB_PEN"),
     PEN_CALLIGRAPHY("Pen: Calligraphy", "কলম: ক্যালিগ্রাফি", "pen_cg_quill", "PEN", "SUB_PEN"),
     HIGHLIGHTER("Highlighter", "হাইলাইটার", "hl_chisel", null, "MAIN"),
+    HIGHLIGHTER_FREEHAND("Highlighter: Freehand", "হাইলাইটার: ফ্রিহ্যান্ড", "hl_freehand_classic", "HIGHLIGHTER", "SUB_HIGHLIGHTER"),
+    HIGHLIGHTER_STRAIGHT("Highlighter: Straight", "হাইলাইটার: সোজা লাইন", "hl_straight_ruler", "HIGHLIGHTER", "SUB_HIGHLIGHTER"),
+    HIGHLIGHTER_TEXT_SNAP("Highlighter: Smart Snap", "হাইলাইটার: স্মার্ট স্ন্যাপ", "hl_snap_text", "HIGHLIGHTER", "SUB_HIGHLIGHTER"),
+    HIGHLIGHTER_UNDERLINE("Highlighter: Underline", "হাইলাইটার: আন্ডারলাইন", "hl_under_clean", "HIGHLIGHTER", "SUB_HIGHLIGHTER"),
+    HIGHLIGHTER_STRIKEOUT("Highlighter: Strikeout", "হাইলাইটার: স্ট্রাইকআউট", "hl_strike_crimson", "HIGHLIGHTER", "SUB_HIGHLIGHTER"),
+    HIGHLIGHTER_SQUIGGLY("Highlighter: Squiggly", "হাইলাইটার: স্কুইগলি", "hl_squiggly_teal", "HIGHLIGHTER", "SUB_HIGHLIGHTER"),
+    HIGHLIGHTER_WAVE("Highlighter: Wave", "হাইলাইটার: ওয়েভ", "hl_wave_ocean", "HIGHLIGHTER", "SUB_HIGHLIGHTER"),
     ERASER("Eraser Tool", "ইরেজার টুল", "era_block", null, "MAIN"),
     ERASER_STROKE("Eraser: Stroke", "ইরেজার: স্ট্রোক", "era_block", "ERASER", "SUB_ERASER"),
     ERASER_PIXEL("Eraser: Pixel", "ইরেজার: পিক্সেল", "era_px_grid", "ERASER", "SUB_ERASER"),
@@ -357,12 +372,19 @@ enum class EditorToolbarIconSlot(
     TEXT("Text Tool", "টেক্সট টুল", "txt_dashed", null, "MAIN"),
     SHAPES("Auto-Shapes", "শেপ টুল", "shp_trio", null, "MAIN"),
     INSERT("Insert (+)", "ইনসার্ট (+)", "ins_badge", null, "MAIN"),
+    INSERT_STICKY_NOTE("Insert: Sticky Note", "ইনসার্ট: স্টিকি নোট", "ins_sticky_amber", "INSERT", "SUB_INSERT"),
+    INSERT_IMAGE("Insert: Image", "ইনসার্ট: ছবি", "ins_img_sunset", "INSERT", "SUB_INSERT"),
+    INSERT_SIGNATURE("Insert: Signature", "ইনসার্ট: স্বাক্ষর", "ins_sig_ink", "INSERT", "SUB_INSERT"),
+    INSERT_STAMP("Insert: Stamp", "ইনসার্ট: স্ট্যাম্প", "ins_stamp_teal", "INSERT", "SUB_INSERT"),
+    INSERT_STICKER("Insert: Sticker", "ইনসার্ট: স্টিকার", "ins_sticker_smile", "INSERT", "SUB_INSERT"),
+    INSERT_LINK("Insert: Link", "ইনসার্ট: লিঙ্ক", "ins_link_blue", "INSERT", "SUB_INSERT"),
+    INSERT_VOICE_NOTE("Insert: Voice Note", "ইনসার্ট: ভয়েস নোট", "ins_voice_rose", "INSERT", "SUB_INSERT"),
     TREASURE_BOX("Treasure Box", "ট্রেজার বক্স", "tr_chest", null, "LEFT"),
     UNDO("Undo", "আনডু", "undo_sky", null, "RIGHT"),
     REDO("Redo", "রিডু", "redo_sky", null, "RIGHT"),
     ADD_PAGE("Add Page", "পেজ যোগ", "pg_fold", null, "RIGHT"),
     THUMBNAILS("Page Thumbnails", "পেজ থাম্বনেইল", "thumb_drawer", null, "RIGHT"),
-    FULLSCREEN("Fullscreen", "ফুলস্ক্রিন", "fs_emerald", null, "RIGHT"),
+    FULLSCREEN("Fullscreen", "ফুলস্ক্রিন", "fs_emerald", null, "LEGACY"),
     MORE("More Menu", "আরও মেনু", "more_dots_tri", null, "LEFT");
 
     fun parentSlotOrNull(): EditorToolbarIconSlot? =
@@ -575,4 +597,6 @@ fun SlateLauncherIconStyle.localizedSubtitle(s: AppStrings): String = if (!isBn(
     SlateLauncherIconStyle.NEON_CYBER -> "মিডনাইট সায়ান ও ম্যাজেন্টা"
     SlateLauncherIconStyle.MINIMAL_WHITE -> "আইভরি পেপার ও কালি নিব"
 }
+
+fun TopTabsBarMode.localizedLabel(s: AppStrings): String = if (isBn(s)) labelBn else labelEn
 

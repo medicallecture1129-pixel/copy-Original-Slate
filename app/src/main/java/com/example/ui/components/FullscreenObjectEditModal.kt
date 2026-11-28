@@ -91,6 +91,7 @@ import com.example.model.TextVerticalAlign
 import com.example.ui.theme.AppIcons
 import com.example.ui.theme.EnforceImmersiveStickyIfFullscreen
 import com.example.ui.theme.LocalSlateTheme
+import com.example.ui.theme.LocalThemeCustomization
 import com.example.ui.theme.PresetHighlighterPalette
 import com.example.ui.theme.PresetInkPalette
 import com.example.ui.theme.PresetShapeFillPalette
@@ -98,6 +99,7 @@ import com.example.ui.theme.SlateAlertDialog
 import com.example.ui.theme.SlateToggleChip
 import com.example.ui.theme.SlateToolIconKind
 import com.example.ui.theme.SlateToolSvgIcon
+import com.example.ui.theme.resolveUiShape
 import com.example.ui.theme.slateBorderEffect
 import com.example.ui.theme.slateStyledSurface
 import com.example.ui.theme.toSlateToolIconKind
@@ -476,12 +478,12 @@ fun FullscreenObjectEditModal(
             @Composable
             fun ControlsSheet(sheetModifier: Modifier, body: @Composable ColumnScope.() -> Unit) {
                 val sheetRadius = slateTheme.radii.cardDp.coerceAtMost(24f).dp
-                val sheetShape = RoundedCornerShape(sheetRadius)
+                val sheetShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, sheetRadius)
                 Surface(
                     shape = sheetShape,
                     color = Color.Transparent,
                     contentColor = slateTheme.text,
-                    shadowElevation = 12.dp,
+                    shadowElevation = 0.dp,
                     modifier = sheetModifier
                         .slateStyledSurface(shape = sheetShape, baseColor = slateTheme.popupBg, accentColor = slateTheme.accent, isPopupOrDock = true)
                         .slateBorderEffect(cornerRadiusDp = sheetRadius, borderColor = slateTheme.dockBorder, glowColor = slateTheme.accent)

@@ -50,6 +50,7 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -88,6 +89,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -164,6 +166,7 @@ import com.example.data.preferences.AppSettings
 import com.example.data.preferences.PaletteTarget
 import com.example.data.preferences.SettingsRepository
 import com.example.data.preferences.StylusButtonAction
+import com.example.data.preferences.TopTabsBarMode
 import com.example.model.AnnotationType
 import com.example.model.NotebookCoverStyle
 import com.example.model.PageAnnotation
@@ -245,6 +248,7 @@ import com.example.ui.theme.SlateAlertDialog
 import com.example.ui.theme.SlateToggleChip
 import com.example.ui.theme.ThemeSoundHapticEngine
 import com.example.ui.theme.ThemedIcon
+import com.example.ui.theme.resolveUiShape
 import com.example.ui.theme.slateBorderEffect
 import com.example.ui.theme.slateStyledSurface
 import com.example.ui.theme.slateThemeBackground
@@ -1049,10 +1053,37 @@ fun PdfEditorScreen(
     // Modal, Popup & Canvas Selection States
     var showThumbnailSidebar by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
+    var showTreasureBox by remember { mutableStateOf(false) }
+    var showMainMenu by remember { mutableStateOf(false) }
     var openPopup by remember { mutableStateOf(EditorPopupType.NONE) }
     var isWritingActive by remember { mutableStateOf(false) }
     var showSearchBar by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    var topTabsRevealed by remember { mutableStateOf(false) }
+    var readingModeOverlayVisible by remember(readOnly) { mutableStateOf(readOnly) }
+
+    LaunchedEffect(topTabsRevealed, settings.topTabsBarMode) {
+        if (settings.topTabsBarMode == TopTabsBarMode.AUTO_HIDE_PULL_DOWN && topTabsRevealed) {
+            delay(3600L)
+            topTabsRevealed = false
+        }
+    }
+    LaunchedEffect(readOnly, readingModeOverlayVisible) {
+        if (readOnly && readingModeOverlayVisible) {
+            delay(3000L)
+            readingModeOverlayVisible = false
+        }
+    }
+    LaunchedEffect(readOnly) {
+        if (readOnly) {
+            openPopup = EditorPopupType.NONE
+            showMainMenu = false
+            showTreasureBox = false
+            showMoreMenu = false
+            showThumbnailSidebar = false
+            topTabsRevealed = false
+        }
+    }
 
     // Selection bounds + viewport tracking (declared ahead of recording snapshot for Zoom-Follow)
     var currentSelectionBounds by remember { mutableStateOf<Rect?>(null) }
@@ -1417,8 +1448,6 @@ fun PdfEditorScreen(
 
     // Interactive Whiteboard States
     var sidebarOnRight by remember { mutableStateOf(false) }
-    var showTreasureBox by remember { mutableStateOf(false) }
-    var showMainMenu by remember { mutableStateOf(false) }
     var pendingExitAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var toolSpotlight by remember { mutableStateOf(false) }
     var toolTimer by remember { mutableStateOf(false) }
@@ -1449,6 +1478,7 @@ fun PdfEditorScreen(
             editingTextBox != null -> editingTextBox = null
             openPopup != EditorPopupType.NONE -> openPopup = EditorPopupType.NONE
             selectedIds.isNotEmpty() -> activeVm.setSelectedAnnotations(emptySet())
+            readOnly -> activeVm.toggleReadOnly()
             presentationMode -> activeVm.togglePresentationMode()
             isFullscreen -> {
                 isFullscreen = false
@@ -1578,18 +1608,100 @@ fun PdfEditorScreen(
             ),
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
-                val showTopTabs = !presentationMode && !(isClassRecording && cleanRecordModeActive) && openTabs.isNotEmpty()
-                val showLimitedStrip = !presentationMode && !(isClassRecording && cleanRecordModeActive) && limitedModeReason != null
+                val chromeVisible = !presentationMode && !readOnly && !(isClassRecording && cleanRecordModeActive)
+                val topTabsMode = settings.topTabsBarMode
+                val hasOpenTabs = openTabs.isNotEmpty()
+                val showTabsPanel = chromeVisible && hasOpenTabs && (
+                    topTabsMode == TopTabsBarMode.ALWAYS_ON ||
+                        (topTabsMode == TopTabsBarMode.AUTO_HIDE_PULL_DOWN && topTabsRevealed)
+                    )
+                val showPullHandle = chromeVisible && hasOpenTabs &&
+                    topTabsMode == TopTabsBarMode.AUTO_HIDE_PULL_DOWN && !topTabsRevealed
+                val showLimitedStrip = chromeVisible && limitedModeReason != null
                 val showAutoSavedStrip = !presentationMode && autoSaveBanner != null
-                val anyTopVisible = showSearchBar || showTopTabs || showLimitedStrip || showAutoSavedStrip
+                val showSearchVisible = showSearchBar && chromeVisible
+                val anyTopVisible = showSearchVisible || showTabsPanel || showPullHandle || showLimitedStrip || showAutoSavedStrip
+                val customSpecTop = LocalThemeCustomization.current
+                val tabChipShape = resolveUiShape(customSpecTop.buttonShape, 10.dp)
                 Column(modifier = Modifier.fillMaxWidth().then(if (anyTopVisible) statusBarMod else Modifier)) {
-                    if (showTopTabs) {
+                    if (showPullHandle) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 3.dp, bottom = 2.dp)
+                                .pointerInput(topTabsMode) {
+                                    var totalDragY = 0f
+                                    detectVerticalDragGestures(
+                                        onDragStart = { totalDragY = 0f },
+                                        onVerticalDrag = { _, dragAmount ->
+                                            totalDragY += dragAmount
+                                            if (totalDragY > 10f) {
+                                                topTabsRevealed = true
+                                            }
+                                        }
+                                    )
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Surface(
+                                onClick = { topTabsRevealed = true },
+                                shape = CircleShape,
+                                color = slateTheme.dockBg.copy(alpha = 0.90f),
+                                contentColor = slateTheme.text,
+                                border = BorderStroke(1.dp, slateTheme.dockBorder),
+                                shadowElevation = 0.dp
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(28.dp)
+                                            .height(3.dp)
+                                            .clip(CircleShape)
+                                            .background(slateTheme.muted.copy(alpha = 0.7f))
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.ArrowDropDown,
+                                        contentDescription = s.topTabsModeLabel,
+                                        tint = slateTheme.accent,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = showTabsPanel,
+                        enter = fadeIn(tween(180)) + slideInVertically(tween(200)) { -it },
+                        exit = fadeOut(tween(160)) + slideOutVertically(tween(180)) { -it }
+                    ) {
                         Surface(
                             color = Color.Transparent,
                             contentColor = slateTheme.text,
                             tonalElevation = 0.dp,
+                            shadowElevation = 0.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .then(
+                                    if (topTabsMode == TopTabsBarMode.AUTO_HIDE_PULL_DOWN) {
+                                        Modifier.pointerInput(Unit) {
+                                            var totalDragY = 0f
+                                            detectVerticalDragGestures(
+                                                onDragStart = { totalDragY = 0f },
+                                                onVerticalDrag = { _, dragAmount ->
+                                                    totalDragY += dragAmount
+                                                    if (totalDragY < -14f) {
+                                                        topTabsRevealed = false
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    } else Modifier
+                                )
                                 .slateStyledSurface(
                                     shape = RoundedCornerShape(0.dp),
                                     baseColor = slateTheme.dockBg,
@@ -1618,8 +1730,11 @@ fun PdfEditorScreen(
                                                     }
                                                     onNavigateToDoc(tab.docId, tab.lastPageIndex)
                                                 }
+                                                if (topTabsMode == TopTabsBarMode.AUTO_HIDE_PULL_DOWN) {
+                                                    topTabsRevealed = false
+                                                }
                                             },
-                                            shape = RoundedCornerShape(10.dp),
+                                            shape = tabChipShape,
                                             color = if (isCurrentTab) slateTheme.dockActiveBg else slateTheme.surface.copy(alpha = 0.65f),
                                             border = BorderStroke(
                                                 width = if (isCurrentTab) 1.5.dp else 1.dp,
@@ -1693,34 +1808,38 @@ fun PdfEditorScreen(
                     ) {
                         limitedModeReason?.let { reason ->
                             Surface(
-                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f),
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                color = slateTheme.dockBg.copy(alpha = 0.94f),
+                                contentColor = slateTheme.text,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
-                                ) {
-                                    Text(
-                                        text = reason,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    TextButton(
-                                        onClick = { launchSaveAsCopy() },
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                Column {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
                                     ) {
-                                        Text(s.saveAsCopy, style = MaterialTheme.typography.labelSmall)
+                                        Text(
+                                            text = reason,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = slateTheme.text,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        TextButton(
+                                            onClick = { launchSaveAsCopy() },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(s.saveAsCopy, color = slateTheme.accent, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        TextButton(
+                                            onClick = { grantFileWriteLauncher.launch(arrayOf("application/pdf")) },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(s.chooseLocation, color = slateTheme.accent, style = MaterialTheme.typography.labelSmall)
+                                        }
                                     }
-                                    TextButton(
-                                        onClick = { grantFileWriteLauncher.launch(arrayOf("application/pdf")) },
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(s.chooseLocation, style = MaterialTheme.typography.labelSmall)
-                                    }
+                                    HorizontalDivider(color = slateTheme.dockBorder)
                                 }
                             }
                         }
@@ -1754,7 +1873,7 @@ fun PdfEditorScreen(
                     }
 
                     AnimatedVisibility(
-                        visible = showSearchBar && !presentationMode && !(isClassRecording && cleanRecordModeActive),
+                        visible = showSearchVisible,
                         enter = fadeIn(tween(180)) + slideInVertically(tween(180)) { -it },
                         exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it }
                     ) {
@@ -1762,7 +1881,7 @@ fun PdfEditorScreen(
                             color = Color.Transparent,
                             contentColor = slateTheme.text,
                             tonalElevation = 0.dp,
-                            shadowElevation = 4.dp,
+                            shadowElevation = 0.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .slateStyledSurface(
@@ -1793,13 +1912,13 @@ fun PdfEditorScreen(
                 }
             },
             bottomBar = {
-                if (!presentationMode && !(isClassRecording && cleanRecordModeActive)) {
+                if (!presentationMode && !readOnly && !(isClassRecording && cleanRecordModeActive)) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Surface(
                             color = Color.Transparent,
                             contentColor = slateTheme.text,
                             tonalElevation = 0.dp,
-                            shadowElevation = 6.dp,
+                            shadowElevation = 0.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .slateStyledSurface(
@@ -1941,6 +2060,25 @@ fun PdfEditorScreen(
                                                 showSplitPickerDialog = true
                                             }
                                         )
+                                        val tabsModeLabel = when (settings.topTabsBarMode) {
+                                            TopTabsBarMode.AUTO_HIDE_PULL_DOWN -> s.topTabsAutoHide
+                                            TopTabsBarMode.ALWAYS_ON -> s.topTabsAlwaysOn
+                                            TopTabsBarMode.ALWAYS_OFF -> s.topTabsAlwaysOff
+                                        }
+                                        DropdownMenuItem(
+                                            text = { Text("${s.topTabsModeLabel}: $tabsModeLabel") },
+                                            leadingIcon = { ThemedIcon(AppIcons.ViewList, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                            onClick = {
+                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
+                                                val nextMode = when (settings.topTabsBarMode) {
+                                                    TopTabsBarMode.AUTO_HIDE_PULL_DOWN -> TopTabsBarMode.ALWAYS_ON
+                                                    TopTabsBarMode.ALWAYS_ON -> TopTabsBarMode.ALWAYS_OFF
+                                                    TopTabsBarMode.ALWAYS_OFF -> TopTabsBarMode.AUTO_HIDE_PULL_DOWN
+                                                }
+                                                mainViewModel.setTopTabsBarMode(nextMode)
+                                                if (nextMode != TopTabsBarMode.AUTO_HIDE_PULL_DOWN) topTabsRevealed = false
+                                            }
+                                        )
                                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                         Text(
                                             "Document Tools",
@@ -2043,12 +2181,6 @@ fun PdfEditorScreen(
                                         showTreasureBox = false
                                         if (currentPageIndex < pageCount - 1) activeVm.onPageSelected(currentPageIndex + 1)
                                     },
-                                    onTogglePresentation = {
-                                        openPopup = EditorPopupType.NONE
-                                        showMainMenu = false
-                                        showTreasureBox = false
-                                        activeVm.togglePresentationMode()
-                                    },
                                     modifier = barMod
                                 )
                             }
@@ -2138,7 +2270,7 @@ fun PdfEditorScreen(
         ) { padding ->
             Box(modifier = Modifier.fillMaxSize().padding(padding)) {
                 Row(modifier = Modifier.fillMaxSize()) {
-                    if (isWideScreen && !isFullscreen && showThumbnailSidebar && !presentationMode && !(isClassRecording && cleanRecordModeActive) && !sidebarOnRight) {
+                    if (isWideScreen && !isFullscreen && showThumbnailSidebar && !presentationMode && !readOnly && !(isClassRecording && cleanRecordModeActive) && !sidebarOnRight) {
                         PowerPointThumbnailSidebar(
                             pdfFile = renderSourceFile,
                             pageCount = pageCount,
@@ -2215,7 +2347,10 @@ fun PdfEditorScreen(
                                 onActivatePane = { activeSplitPane = 0 },
                                 onWritingActiveChanged = { active ->
                                     isWritingActive = active
-                                    if (active) openPopup = EditorPopupType.NONE
+                                    if (active) {
+                                        openPopup = EditorPopupType.NONE
+                                        topTabsRevealed = false
+                                    }
                                 },
                                 onClearPopups = { openPopup = EditorPopupType.NONE },
                                 onCurrentPageCoords = { coords ->
@@ -2279,7 +2414,11 @@ fun PdfEditorScreen(
                                 onPageInteraction = { pIdx ->
                                     if (isClassRecording && activeRecordingPageIndex != pIdx) activeRecordingPageIndex = pIdx
                                 },
-                                onTouchDownCanvas = { if (presentationMode) presentationDismissSubmenuTick++ },
+                                onTouchDownCanvas = {
+                                    topTabsRevealed = false
+                                    if (presentationMode) presentationDismissSubmenuTick++
+                                },
+                                onTapInReadOnly = { readingModeOverlayVisible = !readingModeOverlayVisible },
                                 trackLiveStroke = isClassRecording,
                                 onLaserStrokesChanged = { activeRecordingLaserStrokes = it },
                                 onCloseSplitPane = null,
@@ -2401,17 +2540,17 @@ fun PdfEditorScreen(
                         }
 
                         if (activeZoomScale > 1.05f) {
-                            val zoomPillShape = RoundedCornerShape(slateTheme.radii.pillDp)
+                            val zoomPillShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, slateTheme.radii.pillDp.dp)
                             Surface(
                                 onClick = { resetActiveZoom() },
                                 shape = zoomPillShape,
                                 color = Color.Transparent,
                                 contentColor = slateTheme.text,
-                                shadowElevation = 6.dp,
+                                shadowElevation = 0.dp,
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .then(statusBarMod)
-                                    .padding(top = if (presentationMode) 56.dp else 8.dp, end = 10.dp)
+                                    .padding(top = if (presentationMode || readOnly) 56.dp else 8.dp, end = 10.dp)
                                     .slateStyledSurface(
                                         shape = zoomPillShape,
                                         baseColor = slateTheme.popupBg,
@@ -2430,6 +2569,57 @@ fun PdfEditorScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                 )
+                            }
+                        }
+
+                        // Auto-fading Reading Mode Exit Pill (Google Drive PDF viewer behavior)
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = readOnly && readingModeOverlayVisible,
+                            enter = fadeIn(tween(180)),
+                            exit = fadeOut(tween(240)),
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .then(statusBarMod)
+                                .padding(top = 10.dp, end = 10.dp)
+                        ) {
+                            val readPillShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, slateTheme.radii.pillDp.dp)
+                            Surface(
+                                onClick = { activeVm.toggleReadOnly() },
+                                shape = readPillShape,
+                                color = Color.Transparent,
+                                contentColor = slateTheme.text,
+                                shadowElevation = 0.dp,
+                                modifier = Modifier
+                                    .slateStyledSurface(
+                                        shape = readPillShape,
+                                        baseColor = slateTheme.popupBg,
+                                        accentColor = slateTheme.accent,
+                                        isPopupOrDock = true
+                                    )
+                                    .slateBorderEffect(
+                                        cornerRadiusDp = slateTheme.radii.pillDp.dp,
+                                        borderColor = slateTheme.dockBorder,
+                                        glowColor = slateTheme.accent
+                                    )
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = AppIcons.LockOpen,
+                                        contentDescription = s.exitReadingModeLabel,
+                                        tint = slateTheme.accent,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "${s.exitReadingModeLabel} • ${currentPageIndex + 1}/${pageCount.coerceAtLeast(1)}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = slateTheme.text
+                                    )
+                                }
                             }
                         }
 
@@ -2801,12 +2991,12 @@ fun PdfEditorScreen(
 
                         // Floating Draggable Teleprompter / Lecture Notes Overlay
                         if (isClassRecording && showTeleprompterOverlay && pendingRecordingConfig.teleprompterText.isNotBlank()) {
-                            val teleShape = RoundedCornerShape(14.dp)
+                            val teleShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 14.dp)
                             Surface(
                                 shape = teleShape,
                                 color = Color.Transparent,
                                 contentColor = slateTheme.text,
-                                shadowElevation = 10.dp,
+                                shadowElevation = 0.dp,
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
                                     .offset { IntOffset(teleprompterOffsetX.roundToInt(), teleprompterOffsetY.roundToInt()) }
@@ -2906,7 +3096,7 @@ fun PdfEditorScreen(
                                 animationSpec = infiniteRepeatable(animation = tween(650), repeatMode = RepeatMode.Reverse),
                                 label = "rec_dot_alpha"
                             )
-                            val dockShape = RoundedCornerShape(slateTheme.radii.pillDp)
+                            val dockShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, slateTheme.radii.pillDp.dp)
                             val dockBorderCol = if (isClassRecordingPaused) Color(0xFFF59E0B) else Color(0xFFEF4444)
 
                             Column(
@@ -2922,7 +3112,7 @@ fun PdfEditorScreen(
                                     shape = dockShape,
                                     color = Color.Transparent,
                                     contentColor = slateTheme.text,
-                                    shadowElevation = 12.dp,
+                                    shadowElevation = 0.dp,
                                     modifier = Modifier
                                         .slateStyledSurface(shape = dockShape, baseColor = slateTheme.popupBg, accentColor = slateTheme.accent, isPopupOrDock = true)
                                         .slateBorderEffect(cornerRadiusDp = slateTheme.radii.pillDp.dp, borderColor = dockBorderCol, glowColor = dockBorderCol)
@@ -3178,12 +3368,12 @@ fun PdfEditorScreen(
 
                                 // Expandable live Mic Gain mini slider bar
                                 if (!recDockCollapsed && showGainStrip && pendingRecordingConfig.withAudio) {
-                                    val gainShape = RoundedCornerShape(12.dp)
+                                    val gainShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 12.dp)
                                     Surface(
                                         shape = gainShape,
                                         color = Color.Transparent,
                                         contentColor = slateTheme.text,
-                                        shadowElevation = 8.dp,
+                                        shadowElevation = 0.dp,
                                         modifier = Modifier
                                             .width(240.dp)
                                             .slateStyledSurface(shape = gainShape, baseColor = slateTheme.popupBg, accentColor = slateTheme.accent, isPopupOrDock = true)
@@ -3216,7 +3406,7 @@ fun PdfEditorScreen(
                     }
 
                     // Resizable Sidebar Docked on Right
-                    if (isWideScreen && !isFullscreen && showThumbnailSidebar && !presentationMode && !(isClassRecording && cleanRecordModeActive) && sidebarOnRight) {
+                    if (isWideScreen && !isFullscreen && showThumbnailSidebar && !presentationMode && !readOnly && !(isClassRecording && cleanRecordModeActive) && sidebarOnRight) {
                         Box(
                             modifier = Modifier
                                 .width(6.dp)
@@ -3269,7 +3459,7 @@ fun PdfEditorScreen(
                 }
 
                 // Slide-in Thumbnail Sidebar Overlay (Small screens or Fullscreen toggle)
-                if (showThumbnailSidebar && !presentationMode && !(isClassRecording && cleanRecordModeActive) && (!isWideScreen || isFullscreen)) {
+                if (showThumbnailSidebar && !presentationMode && !readOnly && !(isClassRecording && cleanRecordModeActive) && (!isWideScreen || isFullscreen)) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -3327,7 +3517,7 @@ fun PdfEditorScreen(
         }
 
         // Global outside-tap dismissal scrim + anchored popups at root BoxWithConstraints
-        val hasRootOverlayPopup = (showMainMenu || showTreasureBox || openPopup != EditorPopupType.NONE || editingTextBox != null) && !presentationMode
+        val hasRootOverlayPopup = (showMainMenu || showTreasureBox || openPopup != EditorPopupType.NONE || editingTextBox != null) && !presentationMode && !readOnly
         if (hasRootOverlayPopup) {
             val panelBottomOffset = if (isPhone) 104.dp else 58.dp
             Box(
@@ -4723,6 +4913,7 @@ private fun EditorDocumentPane(
     onLiveStrokeChanged: (Int, PageAnnotation?) -> Unit = { _, _ -> },
     onPageInteraction: (Int) -> Unit = {},
     onTouchDownCanvas: () -> Unit = {},
+    onTapInReadOnly: () -> Unit = {},
     trackLiveStroke: Boolean = false,
     onLaserStrokesChanged: ((List<RecordingLaserStroke>) -> Unit)? = null,
     onCloseSplitPane: (() -> Unit)?,
@@ -5100,6 +5291,7 @@ private fun EditorDocumentPane(
         val curZoomScale by rememberUpdatedState(zoomScale)
         val curPanOffset by rememberUpdatedState(panOffset)
         val curActiveTool by rememberUpdatedState(activeTool)
+        val curReadOnly by rememberUpdatedState(readOnly)
         val curPresentationMode by rememberUpdatedState(presentationMode)
         val curViewportSize by rememberUpdatedState(viewportSize)
 
@@ -5109,9 +5301,12 @@ private fun EditorDocumentPane(
                 .fillMaxWidth()
                 .onSizeChanged { viewportSize = it }
                 .then(
-                    if (activeTool == EditorTool.PAN_READ && !presentationMode) {
-                        Modifier.pointerInput("double_tap_zoom", paneIndex) {
+                    if ((readOnly || activeTool == EditorTool.PAN_READ) && !presentationMode) {
+                        Modifier.pointerInput("double_tap_zoom", paneIndex, readOnly) {
                             detectTapGestures(
+                                onTap = if (curReadOnly) {
+                                    { onTapInReadOnly() }
+                                } else null,
                                 onDoubleTap = { tapOffset ->
                                     onActivatePane()
                                     val zNow = curZoomScale
@@ -5174,7 +5369,7 @@ private fun EditorDocumentPane(
                             } else if (
                                 pressed.size == 1 &&
                                 curZoomScale > 1.05f &&
-                                curActiveTool == EditorTool.PAN_READ &&
+                                (curReadOnly || curActiveTool == EditorTool.PAN_READ) &&
                                 !curPresentationMode
                             ) {
                                 val ch = pressed.first()
@@ -5212,7 +5407,7 @@ private fun EditorDocumentPane(
                 LazyColumn(
                     state = lazyListState,
                     contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
-                    userScrollEnabled = !isWritingActive && (activeTool == EditorTool.PAN_READ || settings.stylusOnlyMode),
+                    userScrollEnabled = !isWritingActive && (readOnly || activeTool == EditorTool.PAN_READ || settings.stylusOnlyMode),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(pageCount, key = { "${docId}_$it" }) { idx ->
@@ -5223,7 +5418,7 @@ private fun EditorDocumentPane(
                 val pagerScrollEnabled = if (presentationMode) {
                     !presentationEditingEnabled && !isWritingActive
                 } else {
-                    !isWritingActive && (activeTool == EditorTool.PAN_READ || settings.stylusOnlyMode)
+                    !isWritingActive && (readOnly || activeTool == EditorTool.PAN_READ || settings.stylusOnlyMode)
                 }
                 HorizontalPager(
                     state = pagerState,
@@ -5422,13 +5617,14 @@ private fun SelectionStyleInspectorCard(
 
     val slateTheme = LocalSlateTheme.current
     val designSpec = LocalDesignTheme.current
+    val customSpecCard = LocalThemeCustomization.current
     val quickCardRadius = slateTheme.radii.cardDp.coerceAtMost(22f).dp
-    val quickCardShape = RoundedCornerShape(quickCardRadius)
+    val quickCardShape = resolveUiShape(customSpecCard.buttonShape, quickCardRadius)
     Surface(
         shape = quickCardShape,
         color = Color.Transparent,
         contentColor = slateTheme.text,
-        shadowElevation = 10.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .widthIn(max = 420.dp)
             .slateStyledSurface(
@@ -5477,12 +5673,12 @@ private fun SelectionStyleInspectorCard(
                 Surface(
                     onClick = onOpenFullColorPicker,
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    color = slateTheme.solidSurface2,
+                    border = BorderStroke(1.dp, slateTheme.border),
                     modifier = Modifier.size(28.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(AppIcons.ColorLens, contentDescription = "Palette", modifier = Modifier.size(16.dp))
+                        Icon(AppIcons.ColorLens, contentDescription = "Palette", tint = slateTheme.text, modifier = Modifier.size(16.dp))
                     }
                 }
             }

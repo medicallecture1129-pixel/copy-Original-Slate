@@ -119,11 +119,16 @@ private sealed class StoreIconTarget {
     abstract val labelEn: String
     abstract val labelBn: String
 
+    abstract val barGroup: String
+    abstract val slotOrder: Int
+
     data class ToolTarget(
         val slot: EditorToolbarIconSlot,
         val kind: SlateToolIconKind,
         override val labelEn: String,
-        override val labelBn: String
+        override val labelBn: String,
+        override val barGroup: String = slot.barGroup,
+        override val slotOrder: Int = 0
     ) : StoreIconTarget() {
         override val key: String = "tool:${slot.name}"
     }
@@ -135,6 +140,8 @@ private sealed class StoreIconTarget {
         override val labelBn: String
     ) : StoreIconTarget() {
         override val key: String = "app:${slot.name}"
+        override val barGroup: String = "APP"
+        override val slotOrder: Int = 99
     }
 }
 
@@ -159,22 +166,54 @@ private val StoreDynamicAnimations = listOf(
 )
 
 private val StoreIconTargets: List<StoreIconTarget> = listOf(
-    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.PEN, SlateToolIconKind.PEN_FOUNTAIN, "Pen (Main Bar)", "কলম (মূল বার)"),
-    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.HIGHLIGHTER, SlateToolIconKind.HIGHLIGHTER, "Highlighter", "হাইলাইটার"),
-    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.ERASER, SlateToolIconKind.ERASER_STROKE, "Eraser", "ইরেজার"),
-    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.SELECT, SlateToolIconKind.SELECT_BOX, "Select / Lasso", "সিলেক্ট / ল্যাসো"),
-    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.HAND_PAN, SlateToolIconKind.HAND_PAN, "Pan / Hand", "প্যান / হ্যান্ড"),
-    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.LASER, SlateToolIconKind.LASER_POINTER, "Laser Pointer", "লেজার পয়েন্টার"),
-    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.TEXT, SlateToolIconKind.TEXT_STYLE, "Text Tool", "টেক্সট টুল"),
-    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.SHAPES, SlateToolIconKind.SHAPES_DEFAULT, "Auto-Shapes", "অটো-শেপস"),
-    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.INSERT, SlateToolIconKind.INSERT_PLUS, "Insert (+)", "ইনসার্ট (+)"),
-    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.TREASURE_BOX, SlateToolIconKind.TREASURE_BOX, "Treasure Box", "ট্রেজার বক্স"),
-    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.ADD_PAGE, SlateToolIconKind.ADD_PAGE, "Add Page", "পেজ যোগ"),
-    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.UNDO, SlateToolIconKind.UNDO_ARROW, "Undo (Left Bar)", "আনডু (বাম বার)"),
-    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.REDO, SlateToolIconKind.REDO_ARROW, "Redo (Left Bar)", "রিডু (বাম বার)"),
-    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.THUMBNAILS, SlateToolIconKind.THUMBNAILS_SIDEBAR, "Thumbnails (Left)", "থাম্বনেইল (বাম)"),
-    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.FULLSCREEN, SlateToolIconKind.FULLSCREEN_EXPAND, "Fullscreen (Right)", "ফুলস্ক্রিন (ডান)"),
-    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.MORE, SlateToolIconKind.MORE_MENU, "More Menu (Right)", "আরও মেনু (ডান)"),
+    // 1. Main Bottom Toolbar (in exact serial order) + grouped Sub-Tools
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.HAND_PAN, SlateToolIconKind.HAND_PAN, "1. Hand / Pan", "১. হ্যান্ড / প্যান", "MAIN"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.SELECT, SlateToolIconKind.SELECT_BOX, "2. Select Mode", "২. সিলেক্ট মোড", "MAIN"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.SELECT_BOX, SlateToolIconKind.SELECT_BOX, "Select: Box", "সিলেক্ট: বক্স", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.SELECT_LASSO, SlateToolIconKind.SELECT_LASSO, "Select: Lasso", "সিলেক্ট: ল্যাসো", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.SELECT_STROKE, SlateToolIconKind.SELECT_STROKE, "Select: Stroke", "সিলেক্ট: স্ট্রোক", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.PEN, SlateToolIconKind.PEN_FOUNTAIN, "3. Pen Tool", "৩. কলম টুল", "MAIN"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.PEN_BALLPOINT, SlateToolIconKind.PEN_BALLPOINT, "Pen: Ballpoint", "কলম: বলপয়েন্ট", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.PEN_HARD_TIP, SlateToolIconKind.PEN_HARD_TIP, "Pen: Hard-Tip", "কলম: হার্ড-টিপ", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.PEN_FOUNTAIN, SlateToolIconKind.PEN_FOUNTAIN, "Pen: Fountain", "কলম: ফাউন্টেন", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.PEN_PENCIL, SlateToolIconKind.PEN_PENCIL, "Pen: Pencil", "কলম: পেন্সিল", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.PEN_MARKER, SlateToolIconKind.PEN_MARKER, "Pen: Marker", "কলম: মার্কার", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.PEN_BRUSH, SlateToolIconKind.PEN_BRUSH, "Pen: Brush", "কলম: ব্রাশ", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.PEN_CALLIGRAPHY, SlateToolIconKind.PEN_CALLIGRAPHY, "Pen: Calligraphy", "কলম: ক্যালিগ্রাফি", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.HIGHLIGHTER, SlateToolIconKind.HIGHLIGHTER, "4. Highlighter", "৪. হাইলাইটার", "MAIN"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.HIGHLIGHTER_FREEHAND, SlateToolIconKind.HL_FREEHAND, "Highlighter: Freehand", "হাইলাইটার: ফ্রিহ্যান্ড", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.HIGHLIGHTER_STRAIGHT, SlateToolIconKind.HL_STRAIGHT, "Highlighter: Straight", "হাইলাইটার: সোজা", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.HIGHLIGHTER_TEXT_SNAP, SlateToolIconKind.HL_TEXT_SNAP, "Highlighter: Smart Snap", "হাইলাইটার: স্মার্ট স্ন্যাপ", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.HIGHLIGHTER_UNDERLINE, SlateToolIconKind.HL_UNDERLINE, "Highlighter: Underline", "হাইলাইটার: আন্ডারলাইন", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.HIGHLIGHTER_STRIKEOUT, SlateToolIconKind.HL_STRIKEOUT, "Highlighter: Strikeout", "হাইলাইটার: স্ট্রাইকআউট", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.HIGHLIGHTER_SQUIGGLY, SlateToolIconKind.HL_SQUIGGLY, "Highlighter: Squiggly", "হাইলাইটার: স্কুইগলি", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.HIGHLIGHTER_WAVE, SlateToolIconKind.HL_WAVE, "Highlighter: Wave", "হাইলাইটার: ওয়েভ", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.ERASER, SlateToolIconKind.ERASER_STROKE, "5. Eraser", "৫. ইরেজার", "MAIN"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.ERASER_STROKE, SlateToolIconKind.ERASER_STROKE, "Eraser: Stroke", "ইরেজার: স্ট্রোক", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.ERASER_PIXEL, SlateToolIconKind.ERASER_PIXEL, "Eraser: Pixel", "ইরেজার: পিক্সেল", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.LASER, SlateToolIconKind.LASER_POINTER, "6. Laser Pointer", "৬. লেজার", "MAIN"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.TEXT, SlateToolIconKind.TEXT_STYLE, "7. Text Tool", "৭. টেক্সট", "MAIN"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.SHAPES, SlateToolIconKind.SHAPES_DEFAULT, "8. Shapes", "৮. শেপস", "MAIN"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.INSERT, SlateToolIconKind.INSERT_PLUS, "9. Insert (+)", "৯. ইনসার্ট (+)", "MAIN"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.INSERT_STICKY_NOTE, SlateToolIconKind.INSERT_STICKY_NOTE, "Insert: Sticky Note", "ইনসার্ট: স্টিকি নোট", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.INSERT_IMAGE, SlateToolIconKind.INSERT_IMAGE, "Insert: Image", "ইনসার্ট: ছবি", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.INSERT_SIGNATURE, SlateToolIconKind.INSERT_SIGNATURE, "Insert: Signature", "ইনসার্ট: স্বাক্ষর", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.INSERT_STAMP, SlateToolIconKind.INSERT_STAMP, "Insert: Stamp", "ইনসার্ট: স্ট্যাম্প", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.INSERT_STICKER, SlateToolIconKind.INSERT_STICKER, "Insert: Sticker", "ইনসার্ট: স্টিকার", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.INSERT_LINK, SlateToolIconKind.INSERT_LINK, "Insert: Link", "ইনসার্ট: লিঙ্ক", "SUB_TOOLS"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.INSERT_VOICE_NOTE, SlateToolIconKind.INSERT_VOICE_NOTE, "Insert: Voice Note", "ইনসার্ট: ভয়েস নোট", "SUB_TOOLS"),
+
+    // 2. Left Small Toolbar
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.TREASURE_BOX, SlateToolIconKind.TREASURE_BOX, "Treasure Box", "ট্রেজার বক্স", "LEFT"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.MORE, SlateToolIconKind.MORE_MENU, "More Menu", "আরও মেনু", "LEFT"),
+
+    // 3. Right Small Toolbar
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.UNDO, SlateToolIconKind.UNDO_ARROW, "Undo", "আনডু", "RIGHT"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.REDO, SlateToolIconKind.REDO_ARROW, "Redo", "রিডু", "RIGHT"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.ADD_PAGE, SlateToolIconKind.ADD_PAGE, "Add Page", "পেজ যোগ", "RIGHT"),
+    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.THUMBNAILS, SlateToolIconKind.THUMBNAILS_SIDEBAR, "Page Thumbnails", "পেজ থাম্বনেইল", "RIGHT"),
+
+    // 4. Home & App UI Icons
     StoreIconTarget.AppTarget(SlateIconSlot.FOLDER, AppIcons.Folder, "Folder Card", "ফোল্ডার কার্ড"),
     StoreIconTarget.AppTarget(SlateIconSlot.PDF_FILE, AppIcons.Description, "Document / PDF", "ডকুমেন্ট / PDF"),
     StoreIconTarget.AppTarget(SlateIconSlot.HOME, AppIcons.NavHomeOutline, "Home Nav", "হোম ন্যাভ"),
@@ -188,6 +227,12 @@ private val StoreIconTargets: List<StoreIconTarget> = listOf(
     StoreIconTarget.AppTarget(SlateIconSlot.RECORD, AppIcons.Videocam, "Recording", "রেকর্ডিং"),
     StoreIconTarget.AppTarget(SlateIconSlot.RECYCLE_BIN, AppIcons.DeleteSweep, "Trash Bin", "ট্র্যাশ বিন")
 )
+
+private val StoreIndexedTargets = StoreIconTargets.withIndex().toList()
+private val StoreMainBarTargets = StoreIndexedTargets.filter { it.value.barGroup == "MAIN" }
+private val StoreSubToolTargets = StoreIndexedTargets.filter { it.value.barGroup == "SUB_TOOLS" }
+private val StoreLeftAndRightTargets = StoreIndexedTargets.filter { it.value.barGroup == "LEFT" || it.value.barGroup == "RIGHT" }
+private val StoreAppUiTargets = StoreIndexedTargets.filter { it.value.barGroup == "APP" }
 
 @Composable
 private inline fun <reified T : Enum<T>> rememberSaveableEnum(initial: T): MutableState<T> {
@@ -403,14 +448,60 @@ fun ThemeStoreScreen(
 
                         ThemeStoreTab.ICONS -> {
                             item {
-                                StoreSectionLabel(
-                                    text = if (isBn) "১. কাস্টমাইজ করার জন্য বাটন / আইকন বেছে নিন"
-                                    else "1. Select Any Button / Icon to Customize"
+                                StoreSectionLabel(text = s.themeBarMainLabel)
+                                Spacer(Modifier.height(4.dp))
+                                IconTargetSelectorBar(
+                                    targets = StoreMainBarTargets,
+                                    activeTarget = activeIconTarget,
+                                    appOverrides = appIconOverrides,
+                                    toolOverrides = toolIconOverrides,
+                                    isBn = isBn,
+                                    onSelect = { idx ->
+                                        ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                        activeIconTargetIndex = idx
+                                    }
                                 )
                             }
                             item {
+                                StoreSectionLabel(
+                                    text = if (isBn) "সাব-টুল ও মেনু আইটেম (সিলেক্ট, ৭ কলম, ৭ হাইলাইটার, ইরেজার, ৭ ইনসার্ট)"
+                                    else "Sub-Tools (Select, 7 Pens, 7 Highlighters, Eraser, 7 Insert Items)"
+                                )
+                                Spacer(Modifier.height(4.dp))
                                 IconTargetSelectorBar(
-                                    targets = StoreIconTargets,
+                                    targets = StoreSubToolTargets,
+                                    activeTarget = activeIconTarget,
+                                    appOverrides = appIconOverrides,
+                                    toolOverrides = toolIconOverrides,
+                                    isBn = isBn,
+                                    onSelect = { idx ->
+                                        ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                        activeIconTargetIndex = idx
+                                    }
+                                )
+                            }
+                            item {
+                                StoreSectionLabel(text = "${s.themeBarLeftLabel} & ${s.themeBarRightLabel}")
+                                Spacer(Modifier.height(4.dp))
+                                IconTargetSelectorBar(
+                                    targets = StoreLeftAndRightTargets,
+                                    activeTarget = activeIconTarget,
+                                    appOverrides = appIconOverrides,
+                                    toolOverrides = toolIconOverrides,
+                                    isBn = isBn,
+                                    onSelect = { idx ->
+                                        ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                        activeIconTargetIndex = idx
+                                    }
+                                )
+                            }
+                            item {
+                                StoreSectionLabel(
+                                    text = if (isBn) "হোম ও অ্যাপ আইকন" else "Home & App Icons"
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                IconTargetSelectorBar(
+                                    targets = StoreAppUiTargets,
                                     activeTarget = activeIconTarget,
                                     appOverrides = appIconOverrides,
                                     toolOverrides = toolIconOverrides,
@@ -937,7 +1028,7 @@ private fun StickyLivePreviewCard(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    SlateToolSvgIcon(SlateToolIconKind.UNDO_ARROW, modifier = Modifier.size(18.dp))
+                                    SlateToolSvgIcon(SlateToolIconKind.HAND_PAN, modifier = Modifier.size(18.dp))
                                     SlateToolSvgIcon(SlateToolIconKind.PEN_FOUNTAIN, isSelected = true, modifier = Modifier.size(18.dp))
                                     SlateToolSvgIcon(SlateToolIconKind.HIGHLIGHTER, modifier = Modifier.size(18.dp))
                                     SlateToolSvgIcon(SlateToolIconKind.ERASER_STROKE, modifier = Modifier.size(18.dp))
@@ -951,12 +1042,13 @@ private fun StickyLivePreviewCard(
                 PreviewContextMode.EDITOR_BARS -> {
                     val dockShape = RoundedCornerShape(designSpec.toolbarRadiusDp)
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        // Top Row: Left utility pill + Right utility pill
+                        // Top Row: Left Small Toolbar + Right Small Toolbar (matching actual editor bars)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            // Left Small Toolbar
                             Row(
                                 modifier = Modifier
                                     .slateStyledSurface(
@@ -972,41 +1064,61 @@ private fun StickyLivePreviewCard(
                                     )
                                     .padding(horizontal = 6.dp, vertical = 3.dp),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = null,
+                                    tint = slateTheme.muted,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                listOf(
+                                    SlateToolIconKind.TREASURE_BOX to EditorToolbarIconSlot.TREASURE_BOX,
+                                    SlateToolIconKind.MORE_MENU to EditorToolbarIconSlot.MORE
+                                ).forEach { (kind, slot) ->
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(btnShape)
+                                            .clickable { onJumpToToolTarget(slot) }
+                                            .padding(2.dp)
+                                    ) {
+                                        SlateToolSvgIcon(kind, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+
+                            // Right Small Toolbar
+                            Row(
+                                modifier = Modifier
+                                    .slateStyledSurface(
+                                        shape = dockShape,
+                                        baseColor = slateTheme.dockBg,
+                                        accentColor = slateTheme.accent,
+                                        isPopupOrDock = true
+                                    )
+                                    .slateBorderEffect(
+                                        cornerRadiusDp = designSpec.toolbarRadiusDp,
+                                        borderColor = slateTheme.dockBorder,
+                                        glowColor = slateTheme.accent
+                                    )
+                                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 listOf(
                                     SlateToolIconKind.UNDO_ARROW to EditorToolbarIconSlot.UNDO,
                                     SlateToolIconKind.REDO_ARROW to EditorToolbarIconSlot.REDO,
-                                    SlateToolIconKind.THUMBNAILS_SIDEBAR to EditorToolbarIconSlot.THUMBNAILS
+                                    SlateToolIconKind.ADD_PAGE to EditorToolbarIconSlot.ADD_PAGE
                                 ).forEach { (kind, slot) ->
                                     Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
+                                            .clip(btnShape)
                                             .clickable { onJumpToToolTarget(slot) }
                                             .padding(2.dp)
                                     ) {
-                                        SlateToolSvgIcon(kind, modifier = Modifier.size(19.dp))
+                                        SlateToolSvgIcon(kind, modifier = Modifier.size(18.dp))
                                     }
                                 }
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .slateStyledSurface(
-                                        shape = dockShape,
-                                        baseColor = slateTheme.dockBg,
-                                        accentColor = slateTheme.accent,
-                                        isPopupOrDock = true
-                                    )
-                                    .slateBorderEffect(
-                                        cornerRadiusDp = designSpec.toolbarRadiusDp,
-                                        borderColor = slateTheme.dockBorder,
-                                        glowColor = slateTheme.accent
-                                    )
-                                    .padding(horizontal = 6.dp, vertical = 3.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
                                 Surface(
                                     shape = CircleShape,
                                     color = slateTheme.dockActiveBg,
@@ -1014,29 +1126,24 @@ private fun StickyLivePreviewCard(
                                 ) {
                                     Text(
                                         text = "3/174",
-                                        fontSize = 9.sp,
+                                        fontSize = 8.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = slateTheme.accent,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
                                     )
                                 }
-                                listOf(
-                                    SlateToolIconKind.FULLSCREEN_EXPAND to EditorToolbarIconSlot.FULLSCREEN,
-                                    SlateToolIconKind.MORE_MENU to EditorToolbarIconSlot.MORE
-                                ).forEach { (kind, slot) ->
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .clickable { onJumpToToolTarget(slot) }
-                                            .padding(2.dp)
-                                    ) {
-                                        SlateToolSvgIcon(kind, modifier = Modifier.size(19.dp))
-                                    }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(btnShape)
+                                        .clickable { onJumpToToolTarget(EditorToolbarIconSlot.THUMBNAILS) }
+                                        .padding(2.dp)
+                                ) {
+                                    SlateToolSvgIcon(SlateToolIconKind.THUMBNAILS_SIDEBAR, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
 
-                        // Bottom Row: Main 11-icon toolbar dock
+                        // Bottom Row: Main 9-tool Toolbar in exact serial order
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1065,9 +1172,7 @@ private fun StickyLivePreviewCard(
                                 SlateToolIconKind.LASER_POINTER to EditorToolbarIconSlot.LASER,
                                 SlateToolIconKind.TEXT_STYLE to EditorToolbarIconSlot.TEXT,
                                 SlateToolIconKind.SHAPES_DEFAULT to EditorToolbarIconSlot.SHAPES,
-                                SlateToolIconKind.INSERT_PLUS to EditorToolbarIconSlot.INSERT,
-                                SlateToolIconKind.TREASURE_BOX to EditorToolbarIconSlot.TREASURE_BOX,
-                                SlateToolIconKind.ADD_PAGE to EditorToolbarIconSlot.ADD_PAGE
+                                SlateToolIconKind.INSERT_PLUS to EditorToolbarIconSlot.INSERT
                             ).forEach { (kind, slot) ->
                                 val isPen = slot == EditorToolbarIconSlot.PEN
                                 Box(
@@ -1436,7 +1541,7 @@ private fun SelectionPickCard(
 
 @Composable
 private fun IconTargetSelectorBar(
-    targets: List<StoreIconTarget>,
+    targets: List<IndexedValue<StoreIconTarget>>,
     activeTarget: StoreIconTarget,
     appOverrides: Map<SlateIconSlot, String>,
     toolOverrides: Map<EditorToolbarIconSlot, String>,
@@ -1445,7 +1550,8 @@ private fun IconTargetSelectorBar(
 ) {
     val slateTheme = LocalSlateTheme.current
     val designSpec = LocalDesignTheme.current
-    val chipShape = RoundedCornerShape(designSpec.smallRadiusDp.coerceIn(6.dp, 20.dp))
+    val customSpec = LocalThemeCustomization.current
+    val chipShape = resolveUiShape(customSpec.buttonShape, designSpec.smallRadiusDp.coerceIn(6.dp, 20.dp))
 
     Row(
         modifier = Modifier
@@ -1454,10 +1560,10 @@ private fun IconTargetSelectorBar(
             .padding(bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        targets.forEachIndexed { index, target ->
+        targets.forEach { (globalIndex, target) ->
             val selected = target.key == activeTarget.key
             Surface(
-                onClick = { onSelect(index) },
+                onClick = { onSelect(globalIndex) },
                 shape = chipShape,
                 color = if (selected) slateTheme.dockActiveBg else slateTheme.surface,
                 border = BorderStroke(
@@ -1472,7 +1578,10 @@ private fun IconTargetSelectorBar(
                 ) {
                     when (target) {
                         is StoreIconTarget.ToolTarget -> {
-                            val chosenId = toolOverrides[target.slot] ?: target.slot.defaultSampleId
+                            val parentSlot = target.slot.parentSlotOrNull()
+                            val chosenId = toolOverrides[target.slot]
+                                ?: parentSlot?.let { toolOverrides[it] }
+                                ?: target.slot.defaultSampleId
                             SlateToolSvgIcon(
                                 kind = target.kind,
                                 sampleIdOverride = chosenId,

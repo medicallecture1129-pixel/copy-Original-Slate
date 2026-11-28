@@ -1993,6 +1993,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
     fun setLanguage(lang: AppLanguage) = viewModelScope.launch { settingsRepository.setLanguage(lang) }
+    fun setTopTabsBarMode(mode: com.example.data.preferences.TopTabsBarMode) = viewModelScope.launch {
+        settingsRepository.setTopTabsBarMode(mode)
+    }
     fun setSaveMode(mode: SaveMode) = viewModelScope.launch { settingsRepository.setSaveMode(mode) }
     fun setAutoSave(enabled: Boolean, sec: Int) = viewModelScope.launch { settingsRepository.setAutoSave(enabled, sec) }
     fun setIncrementalAutoSaveEnabled(enabled: Boolean) = viewModelScope.launch {

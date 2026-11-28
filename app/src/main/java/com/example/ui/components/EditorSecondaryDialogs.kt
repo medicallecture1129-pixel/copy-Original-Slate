@@ -121,12 +121,14 @@ import com.example.ui.theme.AppIcons
 import com.example.ui.theme.EnforceImmersiveStickyIfFullscreen
 import com.example.ui.theme.LocalDesignTheme
 import com.example.ui.theme.LocalSlateTheme
+import com.example.ui.theme.LocalThemeCustomization
 import com.example.ui.theme.PresetInkPalette
 import com.example.ui.theme.PresetShapeFillPalette
 import com.example.ui.theme.SlateAlertDialog
 import com.example.ui.theme.SlateDropdownMenu
 import com.example.ui.theme.SlateToggleChip
 import com.example.ui.theme.SlateToolSvgIcon
+import com.example.ui.theme.resolveUiShape
 import com.example.ui.theme.slateBorderEffect
 import com.example.ui.theme.slateStyledSurface
 import com.example.ui.theme.toSlateToolIconKind
@@ -1055,12 +1057,12 @@ fun ImageCropDialog(
         val slateTheme = LocalSlateTheme.current
         val designSpec = LocalDesignTheme.current
         val cropRadius = designSpec.popupRadiusDp.coerceAtMost(24.dp)
-        val cropShape = RoundedCornerShape(cropRadius)
+        val cropShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, cropRadius)
         Surface(
             shape = cropShape,
             color = Color.Transparent,
             contentColor = slateTheme.text,
-            shadowElevation = designSpec.popupElevationDp,
+            shadowElevation = 0.dp,
             modifier = Modifier
                 .fillMaxWidth(0.95f)
                 .widthIn(max = if (isCompactScreen) 640.dp else 560.dp)
@@ -1642,13 +1644,13 @@ fun ShapeEditDialog(
     val slateTheme = LocalSlateTheme.current
     val designSpec = LocalDesignTheme.current
     val shapeInspectorRadius = designSpec.popupRadiusDp.coerceAtMost(22.dp)
-    val shapeInspectorShape = RoundedCornerShape(shapeInspectorRadius)
+    val shapeInspectorShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, shapeInspectorRadius)
     val shapeInspectorMaxH = (LocalConfiguration.current.screenHeightDp * 0.72f).coerceAtLeast(200f).dp
     Surface(
         shape = shapeInspectorShape,
         color = Color.Transparent,
         contentColor = slateTheme.text,
-        shadowElevation = designSpec.popupElevationDp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .imePadding()
             .fillMaxWidth(0.96f)
@@ -2317,12 +2319,12 @@ fun VoiceNoteAudioPlayerBar(
     val slateTheme = LocalSlateTheme.current
     val designSpec = LocalDesignTheme.current
     val playerRadius = designSpec.popupRadiusDp.coerceAtMost(22.dp)
-    val playerShape = RoundedCornerShape(playerRadius)
+    val playerShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, playerRadius)
     Surface(
         shape = playerShape,
         color = Color.Transparent,
         contentColor = slateTheme.text,
-        shadowElevation = designSpec.popupElevationDp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .fillMaxWidth(0.94f)
             .widthIn(max = 520.dp)
@@ -2458,12 +2460,12 @@ fun SaveProgressModalDialog(
         val slateTheme = LocalSlateTheme.current
         val designSpec = LocalDesignTheme.current
         val saveRadius = designSpec.popupRadiusDp.coerceAtMost(24.dp)
-        val saveShape = RoundedCornerShape(saveRadius)
+        val saveShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, saveRadius)
         Surface(
             shape = saveShape,
             color = Color.Transparent,
             contentColor = slateTheme.text,
-            shadowElevation = designSpec.popupElevationDp,
+            shadowElevation = 0.dp,
             modifier = Modifier
                 .widthIn(min = 250.dp, max = 340.dp)
                 .slateStyledSurface(

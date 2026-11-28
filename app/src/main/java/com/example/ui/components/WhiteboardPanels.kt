@@ -62,6 +62,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -120,10 +121,12 @@ import com.example.model.PageBackgroundSpec
 import com.example.model.PenStyle
 import com.example.ui.theme.AppIcons
 import com.example.ui.theme.LocalSlateTheme
+import com.example.ui.theme.LocalThemeCustomization
 import com.example.ui.theme.SlateAlertDialog
 import com.example.ui.theme.SlateToggleChip
 import com.example.ui.theme.SlateToolIconKind
 import com.example.ui.theme.SlateToolSvgIcon
+import com.example.ui.theme.resolveUiShape
 import com.example.ui.theme.slateBorderEffect
 import com.example.ui.theme.slateStyledSurface
 import com.example.ui.theme.toSlateToolIconKind
@@ -206,13 +209,14 @@ fun BackgroundPanel(
     }
 
     val slateTheme = LocalSlateTheme.current
+    val customSpec = LocalThemeCustomization.current
     val bgPanelRadius = slateTheme.radii.cardDp.coerceAtMost(22f).dp
-    val bgPanelShape = RoundedCornerShape(bgPanelRadius)
+    val bgPanelShape = resolveUiShape(customSpec.buttonShape, bgPanelRadius)
     Surface(
         shape = bgPanelShape,
         color = Color.Transparent,
         contentColor = slateTheme.text,
-        shadowElevation = 12.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .widthIn(min = 280.dp, max = 380.dp)
             .slateStyledSurface(shape = bgPanelShape, baseColor = slateTheme.popupBg, accentColor = slateTheme.accent, isPopupOrDock = true)
@@ -300,6 +304,13 @@ fun BackgroundPanel(
                         PageBackgroundKind.ENGLISH_FOUR_LINE to "English 4-Line",
                         PageBackgroundKind.MUSIC_STAFF to "Music Staff"
                     )
+                    val bgChipShape = resolveUiShape(customSpec.buttonShape, 10.dp)
+                    val bgChipColors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = slateTheme.dockActiveBg,
+                        selectedLabelColor = slateTheme.accent,
+                        containerColor = slateTheme.surface2,
+                        labelColor = slateTheme.text
+                    )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items.forEach { (kind, lbl) ->
                             val isSel = currentSpec?.kind == kind
@@ -313,6 +324,14 @@ fun BackgroundPanel(
                                     }
                                     onApplyBackground(PageBackgroundSpec(kind, col), applyAll)
                                 },
+                                shape = bgChipShape,
+                                colors = bgChipColors,
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = isSel,
+                                    borderColor = slateTheme.border,
+                                    selectedBorderColor = slateTheme.accent
+                                ),
                                 label = { Text(lbl) }
                             )
                         }
@@ -326,13 +345,29 @@ fun BackgroundPanel(
                         PageBackgroundKind.DOTTED to "Dot Grid",
                         PageBackgroundKind.CORNELL to "Cornell Notes"
                     )
+                    val tplChipShape = resolveUiShape(customSpec.buttonShape, 10.dp)
+                    val tplChipColors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = slateTheme.dockActiveBg,
+                        selectedLabelColor = slateTheme.accent,
+                        containerColor = slateTheme.surface2,
+                        labelColor = slateTheme.text
+                    )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items.forEach { (kind, lbl) ->
+                            val isSel = currentSpec?.kind == kind
                             FilterChip(
-                                selected = currentSpec?.kind == kind,
+                                selected = isSel,
                                 onClick = {
                                     onApplyBackground(PageBackgroundSpec(kind, currentSpec?.colorArgb ?: 0xFFFFFFFF.toInt()), applyAll)
                                 },
+                                shape = tplChipShape,
+                                colors = tplChipColors,
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = isSel,
+                                    borderColor = slateTheme.border,
+                                    selectedBorderColor = slateTheme.accent
+                                ),
                                 label = { Text(lbl) }
                             )
                         }
@@ -380,14 +415,15 @@ fun TreasureBoxPanel(
     var search by remember { mutableStateOf("") }
 
     val slateTheme = LocalSlateTheme.current
+    val customSpec = LocalThemeCustomization.current
     val tbRadius = slateTheme.radii.cardDp.coerceAtMost(22f).dp
-    val tbShape = RoundedCornerShape(tbRadius)
+    val tbShape = resolveUiShape(customSpec.buttonShape, tbRadius)
     Surface(
         shape = tbShape,
         color = Color.Transparent,
         contentColor = slateTheme.text,
         tonalElevation = 0.dp,
-        shadowElevation = 8.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .widthIn(min = 290.dp, max = 380.dp)
             .fillMaxHeight(0.76f)
@@ -427,14 +463,30 @@ fun TreasureBoxPanel(
 
             when (selectedTab) {
                 0 -> {
+                    val discChipShape = resolveUiShape(customSpec.buttonShape, 10.dp)
+                    val discChipColors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = slateTheme.dockActiveBg,
+                        selectedLabelColor = slateTheme.accent,
+                        containerColor = slateTheme.surface2,
+                        labelColor = slateTheme.text
+                    )
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         ResourceDiscipline.entries.forEach { disc ->
+                            val isSel = selectedDiscipline == disc
                             FilterChip(
-                                selected = selectedDiscipline == disc,
+                                selected = isSel,
                                 onClick = { selectedDiscipline = disc },
+                                shape = discChipShape,
+                                colors = discChipColors,
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = isSel,
+                                    borderColor = slateTheme.border,
+                                    selectedBorderColor = slateTheme.accent
+                                ),
                                 label = { Text(disc.titleEn) }
                             )
                         }
@@ -563,13 +615,14 @@ fun FileExplorerSidePanel(
     }
 
     val slateTheme = LocalSlateTheme.current
+    val customSpec = LocalThemeCustomization.current
     val explorerRadius = slateTheme.radii.cardDp.coerceAtMost(22f).dp
-    val explorerShape = RoundedCornerShape(explorerRadius)
+    val explorerShape = resolveUiShape(customSpec.buttonShape, explorerRadius)
     Surface(
         shape = explorerShape,
         color = Color.Transparent,
         contentColor = slateTheme.text,
-        shadowElevation = 12.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .widthIn(min = 270.dp, max = 350.dp)
             .fillMaxHeight(0.84f)
@@ -593,10 +646,30 @@ fun FileExplorerSidePanel(
                 }
             }
 
+            val expChipShape = resolveUiShape(customSpec.buttonShape, 10.dp)
+            val expChipColors = FilterChipDefaults.filterChipColors(
+                selectedContainerColor = slateTheme.dockActiveBg,
+                selectedLabelColor = slateTheme.accent,
+                containerColor = slateTheme.surface2,
+                labelColor = slateTheme.text
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = filterMode == "ALL", onClick = { filterMode = "ALL" }, label = { Text("Library") })
-                FilterChip(selected = filterMode == "RECENT", onClick = { filterMode = "RECENT" }, label = { Text("Recent") })
-                FilterChip(selected = filterMode == "FAVORITE", onClick = { filterMode = "FAVORITE" }, label = { Text("Starred") })
+                listOf("ALL" to "Library", "RECENT" to "Recent", "FAVORITE" to "Starred").forEach { (key, lbl) ->
+                    val isSel = filterMode == key
+                    FilterChip(
+                        selected = isSel,
+                        onClick = { filterMode = key },
+                        shape = expChipShape,
+                        colors = expChipColors,
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = isSel,
+                            borderColor = slateTheme.border,
+                            selectedBorderColor = slateTheme.accent
+                        ),
+                        label = { Text(lbl) }
+                    )
+                }
             }
 
             OutlinedTextField(
@@ -693,13 +766,13 @@ fun MozaMainMenuPopup(
 
     val slateTheme = LocalSlateTheme.current
     val menuRadius = slateTheme.radii.cardDp.coerceAtMost(22f).dp
-    val menuShape = RoundedCornerShape(menuRadius)
+    val menuShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, menuRadius)
     Surface(
         shape = menuShape,
         color = Color.Transparent,
         contentColor = slateTheme.text,
         tonalElevation = 0.dp,
-        shadowElevation = 8.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .width(244.dp)
             .slateStyledSurface(shape = menuShape, baseColor = slateTheme.popupBg, accentColor = slateTheme.accent, isPopupOrDock = true)
@@ -1461,12 +1534,12 @@ private fun MovableResizableToolWindow(
 
     val slateTheme = LocalSlateTheme.current
     if (isMinimized) {
-        val pillShape = RoundedCornerShape(50)
+        val pillShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 999.dp)
         Surface(
             shape = pillShape,
             color = Color.Transparent,
             contentColor = slateTheme.text,
-            shadowElevation = 8.dp,
+            shadowElevation = 0.dp,
             modifier = Modifier
                 .offset { IntOffset(clampedX.roundToInt(), clampedY.roundToInt()) }
                 .onSizeChanged { cardSize = it }
@@ -1509,12 +1582,12 @@ private fun MovableResizableToolWindow(
     }
 
     val floatCardRadius = slateTheme.radii.cardDp.coerceAtMost(22f).dp
-    val floatCardShape = RoundedCornerShape(floatCardRadius)
+    val floatCardShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, floatCardRadius)
     Surface(
         shape = floatCardShape,
         color = Color.Transparent,
         contentColor = slateTheme.text,
-        shadowElevation = 10.dp,
+        shadowElevation = 0.dp,
         modifier = Modifier
             .offset { IntOffset(clampedX.roundToInt(), clampedY.roundToInt()) }
             .width((baseWidthDp * uiScale).dp)
@@ -1765,12 +1838,12 @@ fun ImportProgressOverlay(
     if (message != null) {
         val slateTheme = LocalSlateTheme.current
         val progRadius = slateTheme.radii.cardDp.coerceAtMost(18f).dp
-        val progShape = RoundedCornerShape(progRadius)
+        val progShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, progRadius)
         Surface(
             shape = progShape,
             color = Color.Transparent,
             contentColor = slateTheme.text,
-            shadowElevation = 10.dp,
+            shadowElevation = 0.dp,
             modifier = modifier
                 .widthIn(min = 210.dp, max = 340.dp)
                 .slateStyledSurface(shape = progShape, baseColor = slateTheme.popupBg, accentColor = slateTheme.accent, isPopupOrDock = true)

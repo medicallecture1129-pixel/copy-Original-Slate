@@ -161,6 +161,7 @@ import com.example.ui.theme.SlateToolIconKind
 import com.example.ui.theme.SlateToolSvgIcon
 import com.example.ui.theme.ThemeSoundHapticEngine
 import com.example.ui.theme.ThemedIcon
+import com.example.ui.theme.resolveUiShape
 import com.example.ui.theme.slateBorderEffect
 import com.example.ui.theme.slateStyledSurface
 import com.example.ui.theme.toSlateToolIconKind
@@ -190,13 +191,13 @@ fun PopupCard(
     val isLandscape = cfg.screenWidthDp > cfg.screenHeightDp
     val maxHeightDp = (cfg.screenHeightDp * (if (isLandscape) 0.72f else 0.76f)).coerceAtLeast(180f).dp
     val maxWidthDp = if (isLandscape) 520.dp else 420.dp
-    val popupShape = RoundedCornerShape(designSpec.popupRadiusDp)
+    val popupShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, designSpec.popupRadiusDp)
     Surface(
         shape = popupShape,
         color = Color.Transparent,
         contentColor = slateTheme.text,
         tonalElevation = 0.dp,
-        shadowElevation = designSpec.popupElevationDp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .imePadding()
             .widthIn(max = maxWidthDp)
@@ -259,10 +260,10 @@ fun TooltipIconButton(
         tooltip = { PlainTooltip { Text(tooltip) } },
         state = rememberTooltipState()
     ) {
-        val btnShape = RoundedCornerShape(btnRadius)
+        val btnShape = resolveUiShape(custom.buttonShape, btnRadius)
         val ringStyle = custom.toolSelectionRing
         val surfaceModifier = when {
-            !selected -> Modifier.clip(btnShape)
+            !selected -> Modifier
             ringStyle == com.example.data.preferences.SlateToolSelectionRing.NEON_HALO -> Modifier
                 .slateStyledSurface(
                     shape = btnShape,
@@ -271,7 +272,6 @@ fun TooltipIconButton(
                 )
                 .border(1.8.dp, slateTheme.accent, btnShape)
             ringStyle == com.example.data.preferences.SlateToolSelectionRing.UNDERLINE_BAR -> Modifier
-                .clip(btnShape)
                 .background(slateTheme.dockActiveBg.copy(alpha = 0.45f), btnShape)
             ringStyle == com.example.data.preferences.SlateToolSelectionRing.ELEVATED_BADGE -> Modifier
                 .slateStyledSurface(
@@ -296,10 +296,11 @@ fun TooltipIconButton(
         Surface(
             shape = btnShape,
             color = Color.Transparent,
-            shadowElevation = if (selected && ringStyle == com.example.data.preferences.SlateToolSelectionRing.ELEVATED_BADGE) 5.dp else 0.dp,
+            shadowElevation = 0.dp,
             modifier = Modifier
                 .size(buttonSize)
                 .scale(scaleAnim)
+                .clip(btnShape)
                 .then(surfaceModifier)
                 .clickable(enabled = enabled) {
                     if (custom.soundHaptic == com.example.data.preferences.SlateSoundHapticProfile.SILENT) {
@@ -379,12 +380,12 @@ fun EditorLeftSmallBar(
     val designSpec = LocalDesignTheme.current
     val slateTheme = LocalSlateTheme.current
 
-    val leftBarShape = RoundedCornerShape(designSpec.toolbarRadiusDp)
+    val leftBarShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, designSpec.toolbarRadiusDp)
     Surface(
         shape = leftBarShape,
         color = Color.Transparent,
         contentColor = slateTheme.text,
-        shadowElevation = 4.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .height(48.dp)
             .slateStyledSurface(
@@ -570,21 +571,21 @@ fun EditorRightPageBar(
     onPrevPage: () -> Unit,
     onToggleThumbnailSidebar: () -> Unit,
     onNextPage: () -> Unit,
-    onTogglePresentation: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val s = LocalAppStrings.current
     val designSpec = LocalDesignTheme.current
     val slateTheme = LocalSlateTheme.current
+    val customSpec = LocalThemeCustomization.current
     val total = pageCount.coerceAtLeast(1)
     val pageLabel = "${currentPageIndex + 1}/$total"
 
-    val pageBarShape = RoundedCornerShape(designSpec.toolbarRadiusDp)
+    val pageBarShape = resolveUiShape(customSpec.buttonShape, designSpec.toolbarRadiusDp)
     Surface(
         shape = pageBarShape,
         color = Color.Transparent,
         contentColor = slateTheme.text,
-        shadowElevation = 4.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .height(48.dp)
             .slateStyledSurface(
@@ -606,7 +607,7 @@ fun EditorRightPageBar(
                     .padding(horizontal = 4.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
-                val btnSize = ((maxWidth - 8.dp) / if (onTogglePresentation != null) 7.9f else 6.9f).coerceIn(21.dp, 33.dp)
+                val btnSize = ((maxWidth - 8.dp) / 6.9f).coerceIn(22.dp, 34.dp)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -699,22 +700,6 @@ fun EditorRightPageBar(
                         testTagName = "editor_next_page_btn",
                         onClick = onNextPage
                     )
-                    if (onTogglePresentation != null) {
-                        TooltipIconButton(
-                            tooltip = s.presentationMode,
-                            selected = isFullscreen,
-                            buttonSize = btnSize,
-                            testTagName = "editor_fullscreen_btn",
-                            customContent = {
-                                SlateToolSvgIcon(
-                                    kind = SlateToolIconKind.FULLSCREEN_EXPAND,
-                                    isSelected = isFullscreen,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            },
-                            onClick = onTogglePresentation
-                        )
-                    }
                 }
             }
         } else {
@@ -812,22 +797,6 @@ fun EditorRightPageBar(
                     testTagName = "editor_next_page_btn",
                     onClick = onNextPage
                 )
-                if (onTogglePresentation != null) {
-                    TooltipIconButton(
-                        tooltip = s.presentationMode,
-                        selected = isFullscreen,
-                        buttonSize = btnSize,
-                        testTagName = "editor_fullscreen_btn",
-                        customContent = {
-                            SlateToolSvgIcon(
-                                kind = SlateToolIconKind.FULLSCREEN_EXPAND,
-                                isSelected = isFullscreen,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        },
-                        onClick = onTogglePresentation
-                    )
-                }
             }
         }
     }
@@ -1007,7 +976,7 @@ fun EditorCenterToolBar(
                     testTagName = "tool_highlighter",
                     customContent = {
                         SlateToolSvgIcon(
-                            kind = SlateToolIconKind.HIGHLIGHTER,
+                            kind = highlighterMode.toSlateToolIconKind(),
                             dynamicColor = Color(highlighterColorArgb).copy(alpha = highlighterOpacity.coerceIn(0.6f, 1f)),
                             isSelected = hlSel,
                             highlighterMode = highlighterMode,
@@ -1075,7 +1044,6 @@ fun EditorCenterToolBar(
                 )
 
                 val shapeSel = activeTool == EditorTool.SHAPE || openPopup == EditorPopupType.SHAPE
-                val customShapeSample = LocalThemeCustomization.current.toolIconOverrides[com.example.data.preferences.EditorToolbarIconSlot.SHAPES]
                 TooltipIconButton(
                     tooltip = "Shapes",
                     selected = shapeSel,
@@ -1083,28 +1051,18 @@ fun EditorCenterToolBar(
                     buttonSize = btnSize,
                     testTagName = "tool_shape",
                     customContent = {
-                        if (customShapeSample != null) {
-                            SlateToolSvgIcon(
-                                kind = SlateToolIconKind.SHAPES_DEFAULT,
-                                dynamicColor = Color(shapeColorArgb),
-                                isSelected = shapeSel,
-                                shapeKind = null,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else {
-                            ShapeCanvasPreview(
-                                kind = shapeKind,
-                                strokeColor = Color(shapeColorArgb),
-                                fillColor = shapeFillColorArgb?.let { Color(it) },
-                                fillOpacity = shapeFillOpacity,
-                                dashStyle = dashStyle,
-                                strokeWidthPx = 3.2f,
-                                showCenterPoint = shapeShowCenterPoint && ShapeGeometryRules.supportsCenterPoint(shapeKind),
-                                showIncircle = shapeShowIncircle && ShapeGeometryRules.supportsIncircle(shapeKind),
-                                showCircumcircle = shapeShowCircumcircle && ShapeGeometryRules.supportsCircumcircle(shapeKind),
-                                modifier = Modifier.fillMaxSize().padding(2.dp)
-                            )
-                        }
+                        ShapeCanvasPreview(
+                            kind = shapeKind,
+                            strokeColor = Color(shapeColorArgb),
+                            fillColor = shapeFillColorArgb?.let { Color(it) },
+                            fillOpacity = shapeFillOpacity,
+                            dashStyle = dashStyle,
+                            strokeWidthPx = 3.2f,
+                            showCenterPoint = shapeShowCenterPoint && ShapeGeometryRules.supportsCenterPoint(shapeKind),
+                            showIncircle = shapeShowIncircle && ShapeGeometryRules.supportsIncircle(shapeKind),
+                            showCircumcircle = shapeShowCircumcircle && ShapeGeometryRules.supportsCircumcircle(shapeKind),
+                            modifier = Modifier.fillMaxSize().padding(2.dp)
+                        )
                     },
                     onClick = { onTapToolOrTogglePopup(EditorTool.SHAPE, EditorPopupType.SHAPE) }
                 )
@@ -1126,8 +1084,8 @@ fun EditorCenterToolBar(
 
     val designSpec = LocalDesignTheme.current
     val slateTheme = LocalSlateTheme.current
-    val toolbarShape = RoundedCornerShape(designSpec.toolbarRadiusDp)
-    val toolbarShadow = 4.dp
+    val toolbarShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, designSpec.toolbarRadiusDp)
+    val toolbarShadow = 0.dp
     val styledToolbarMod = Modifier
         .slateStyledSurface(
             shape = toolbarShape,
@@ -1475,13 +1433,14 @@ fun AnchoredToolOptionsPopup(
                                 PenStyle.HARD_TIPPED -> "Hard-Tip"
                                 else -> st.name.lowercase().replaceFirstChar { it.uppercase() }
                             }
+                            val tileShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 10.dp)
                             Surface(
                                 onClick = { onSelectPenStyle(st) },
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f) else MaterialTheme.colorScheme.surfaceContainerLow,
+                                shape = tileShape,
+                                color = if (selected) LocalSlateTheme.current.dockActiveBg else LocalSlateTheme.current.surface2,
                                 border = BorderStroke(
                                     if (selected) 2.2.dp else 1.dp,
-                                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                                    if (selected) LocalSlateTheme.current.accent else LocalSlateTheme.current.border
                                 )
                             ) {
                                 Column(
@@ -1497,7 +1456,7 @@ fun AnchoredToolOptionsPopup(
                                     )
                                     Text(
                                         text = displayName,
-                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                        color = if (selected) LocalSlateTheme.current.accent else LocalSlateTheme.current.text,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         style = MaterialTheme.typography.labelSmall,
                                         fontSize = 10.sp
@@ -1538,19 +1497,22 @@ fun AnchoredToolOptionsPopup(
                             Text(
                                 "Quick Colors (${penQuickColors.size})",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = LocalSlateTheme.current.muted
                             )
+                            val slateT = LocalSlateTheme.current
+                            val chipShp = resolveUiShape(LocalThemeCustomization.current.buttonShape, 8.dp)
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Surface(
                                     onClick = { editingPenPalette = !editingPenPalette },
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (editingPenPalette) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    shape = chipShp,
+                                    color = if (editingPenPalette) slateT.dockActiveBg else slateT.solidSurface2,
+                                    contentColor = if (editingPenPalette) slateT.accent else slateT.text,
                                     border = BorderStroke(
                                         1.dp,
-                                        if (editingPenPalette) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant
+                                        if (editingPenPalette) slateT.accent else slateT.border
                                     )
                                 ) {
                                     Text(
@@ -1564,9 +1526,10 @@ fun AnchoredToolOptionsPopup(
                                         editingPenPalette = false
                                         onResetQuickPalette(PaletteTarget.PEN)
                                     },
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                    shape = chipShp,
+                                    color = slateT.solidSurface2,
+                                    contentColor = slateT.text,
+                                    border = BorderStroke(1.dp, slateT.border)
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
@@ -1595,9 +1558,10 @@ fun AnchoredToolOptionsPopup(
                             }
                             Surface(
                                 onClick = { activeBoardTarget = PaletteTarget.PEN },
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                shape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 12.dp),
+                                color = LocalSlateTheme.current.solidSurface2,
+                                contentColor = LocalSlateTheme.current.text,
+                                border = BorderStroke(1.dp, LocalSlateTheme.current.border)
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1639,25 +1603,36 @@ fun AnchoredToolOptionsPopup(
                                 HighlighterMode.SQUIGGLY -> "Squiggly"
                                 HighlighterMode.WAVE_UNDERLINE -> "Wave Line"
                             }
+                            val hlTileShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 10.dp)
+                            val hlTheme = LocalSlateTheme.current
                             Surface(
                                 onClick = { onSelectHighlighterMode(mode) },
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                                shape = hlTileShape,
+                                color = if (selected) hlTheme.dockActiveBg else hlTheme.surface2,
                                 border = BorderStroke(
                                     if (selected) 2.dp else 1.dp,
-                                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                                    if (selected) hlTheme.accent else hlTheme.border
                                 )
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
-                                    HighlighterModeCanvasPreview(
-                                        mode = mode,
-                                        color = Color(activeColor),
-                                        modifier = Modifier.size(width = 62.dp, height = 24.dp)
+                                    SlateToolSvgIcon(
+                                        kind = mode.toSlateToolIconKind(),
+                                        dynamicColor = Color(activeColor),
+                                        isSelected = selected,
+                                        highlighterMode = mode,
+                                        modifier = Modifier.size(28.dp)
                                     )
-                                    Text(label, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp)
+                                    Text(
+                                        label,
+                                        color = if (selected) hlTheme.accent else hlTheme.text,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontSize = 10.sp
+                                    )
                                 }
                             }
                         }
@@ -1698,19 +1673,22 @@ fun AnchoredToolOptionsPopup(
                             Text(
                                 "Quick Colors (${hlSwatches.size})",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = LocalSlateTheme.current.muted
                             )
+                            val hlThemeChips = LocalSlateTheme.current
+                            val hlChipShp = resolveUiShape(LocalThemeCustomization.current.buttonShape, 8.dp)
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Surface(
                                     onClick = { editingHlPalette = !editingHlPalette },
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (editingHlPalette) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    shape = hlChipShp,
+                                    color = if (editingHlPalette) hlThemeChips.dockActiveBg else hlThemeChips.solidSurface2,
+                                    contentColor = if (editingHlPalette) hlThemeChips.accent else hlThemeChips.text,
                                     border = BorderStroke(
                                         1.dp,
-                                        if (editingHlPalette) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant
+                                        if (editingHlPalette) hlThemeChips.accent else hlThemeChips.border
                                     )
                                 ) {
                                     Text(
@@ -1724,9 +1702,10 @@ fun AnchoredToolOptionsPopup(
                                         editingHlPalette = false
                                         onResetQuickPalette(PaletteTarget.HIGHLIGHTER)
                                     },
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                    shape = hlChipShp,
+                                    color = hlThemeChips.solidSurface2,
+                                    contentColor = hlThemeChips.text,
+                                    border = BorderStroke(1.dp, hlThemeChips.border)
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
@@ -1755,9 +1734,10 @@ fun AnchoredToolOptionsPopup(
                             }
                             Surface(
                                 onClick = { activeBoardTarget = PaletteTarget.HIGHLIGHTER },
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                shape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 12.dp),
+                                color = LocalSlateTheme.current.solidSurface2,
+                                contentColor = LocalSlateTheme.current.text,
+                                border = BorderStroke(1.dp, LocalSlateTheme.current.border)
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1878,8 +1858,9 @@ fun AnchoredToolOptionsPopup(
                         Surface(
                             onClick = { activeBoardTarget = PaletteTarget.LASER },
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            color = LocalSlateTheme.current.solidSurface2,
+                            contentColor = LocalSlateTheme.current.text,
+                            border = BorderStroke(1.dp, LocalSlateTheme.current.border),
                             modifier = Modifier.size(28.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -1963,13 +1944,14 @@ fun AnchoredToolOptionsPopup(
                             ) {
                                 rowKinds.forEach { sk ->
                                     val selected = !shapeAutoMode && sk == shapeKind
+                                    val shpTheme = LocalSlateTheme.current
                                     Surface(
                                         onClick = { onSelectShapeKind(sk) },
-                                        shape = RoundedCornerShape(9.dp),
-                                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                                        shape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 9.dp),
+                                        color = if (selected) shpTheme.dockActiveBg else shpTheme.surface2,
                                         border = BorderStroke(
                                             if (selected) 2.dp else 1.dp,
-                                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                                            if (selected) shpTheme.accent else shpTheme.border
                                         ),
                                         modifier = Modifier.weight(1f).height(38.dp)
                                     ) {
@@ -2052,8 +2034,9 @@ fun AnchoredToolOptionsPopup(
                         Surface(
                             onClick = { activeBoardTarget = PaletteTarget.SHAPE_STROKE },
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            color = LocalSlateTheme.current.solidSurface2,
+                            contentColor = LocalSlateTheme.current.text,
+                            border = BorderStroke(1.dp, LocalSlateTheme.current.border),
                             modifier = Modifier.size(26.dp)
                         ) { Box(contentAlignment = Alignment.Center) { Icon(AppIcons.ColorLens, "Custom", modifier = Modifier.size(14.dp)) } }
                     }
@@ -2079,8 +2062,9 @@ fun AnchoredToolOptionsPopup(
                         Surface(
                             onClick = { activeBoardTarget = PaletteTarget.SHAPE_FILL },
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            color = LocalSlateTheme.current.solidSurface2,
+                            contentColor = LocalSlateTheme.current.text,
+                            border = BorderStroke(1.dp, LocalSlateTheme.current.border),
                             modifier = Modifier.size(26.dp)
                         ) { Box(contentAlignment = Alignment.Center) { Icon(AppIcons.ColorLens, "Custom Fill", modifier = Modifier.size(14.dp)) } }
                     }
@@ -2272,6 +2256,7 @@ fun ColorSwatchDot(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val slateTheme = LocalSlateTheme.current
     Box(
         modifier = Modifier
             .size(28.dp)
@@ -2279,7 +2264,7 @@ fun ColorSwatchDot(
             .background(Color(colorArgb))
             .border(
                 width = if (selected) 2.5.dp else 1.dp,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                color = if (selected) slateTheme.accent else slateTheme.border,
                 shape = CircleShape
             )
             .clickable(onClick = onClick)
@@ -2295,13 +2280,15 @@ private fun InsertActionTile(
 ) {
     val designSpec = LocalDesignTheme.current
     val slateTheme = LocalSlateTheme.current
-    val tileShape = RoundedCornerShape(designSpec.smallRadiusDp)
+    val tileShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, designSpec.smallRadiusDp)
     Surface(
         onClick = onClick,
         shape = tileShape,
         color = Color.Transparent,
         contentColor = slateTheme.text,
+        shadowElevation = 0.dp,
         modifier = Modifier
+            .clip(tileShape)
             .slateStyledSurface(
                 shape = tileShape,
                 baseColor = if (designSpec.useTonalCards) slateTheme.solidSurface2 else slateTheme.surface2,
@@ -2919,11 +2906,11 @@ fun SelectionFloatingActionBar(
     val designSpec = LocalDesignTheme.current
     val slateTheme = LocalSlateTheme.current
     val barRadius = designSpec.popupRadiusDp.coerceAtMost(20.dp)
-    val barShape = RoundedCornerShape(barRadius)
+    val barShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, barRadius)
     Surface(
         shape = barShape,
         tonalElevation = 0.dp,
-        shadowElevation = 6.dp,
+        shadowElevation = 0.dp,
         color = Color.Transparent,
         contentColor = slateTheme.text,
         modifier = modifier
@@ -3107,13 +3094,13 @@ fun ImportDocumentInEditorDialog(
         val maxDialogH = (LocalConfiguration.current.screenHeightDp * 0.90f).coerceAtLeast(240f).dp
         val designSpec = LocalDesignTheme.current
         val slateTheme = LocalSlateTheme.current
-        val dialogShape = RoundedCornerShape(designSpec.popupRadiusDp)
+        val dialogShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, designSpec.popupRadiusDp)
         Surface(
             shape = dialogShape,
             color = Color.Transparent,
             contentColor = slateTheme.text,
             tonalElevation = 0.dp,
-            shadowElevation = designSpec.popupElevationDp,
+            shadowElevation = 0.dp,
             modifier = Modifier
                 .imePadding()
                 .fillMaxWidth(0.92f)
@@ -3173,19 +3160,19 @@ fun ImportDocumentInEditorDialog(
                 }
 
                 if (availableDocs.isNotEmpty()) {
-                    Text("App Library:", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("App Library:", style = MaterialTheme.typography.labelMedium, color = slateTheme.muted)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         availableDocs.take(8).forEach { doc ->
-                            FilterChip(
-                                selected = selectedDoc?.id == doc.id && externalUris.isEmpty(),
+                            SlateToggleChip(
+                                checked = selectedDoc?.id == doc.id && externalUris.isEmpty(),
                                 onClick = { selectedDoc = doc; externalUris = emptyList() },
-                                label = { Text(doc.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                label = doc.name
                             )
                         }
                     }
                 }
 
-                Text("Insert Position:", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Insert Position:", style = MaterialTheme.typography.labelMedium, color = slateTheme.muted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(
                         "START" to "Start",
@@ -3194,7 +3181,7 @@ fun ImportDocumentInEditorDialog(
                         "END" to "End",
                         "CUSTOM" to "Page #"
                     ).forEach { (k, lbl) ->
-                        FilterChip(selected = positionChoice == k, onClick = { positionChoice = k }, label = { Text(lbl) })
+                        SlateToggleChip(checked = positionChoice == k, onClick = { positionChoice = k }, label = lbl)
                     }
                 }
                 if (positionChoice == "CUSTOM") {
@@ -3290,13 +3277,13 @@ fun PageLayoutDialog(
         val maxLayoutH = (LocalConfiguration.current.screenHeightDp * 0.90f).coerceAtLeast(240f).dp
         val slateTheme = LocalSlateTheme.current
         val designSpec = LocalDesignTheme.current
-        val layoutDialogShape = RoundedCornerShape(designSpec.popupRadiusDp)
+        val layoutDialogShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, designSpec.popupRadiusDp)
         Surface(
             shape = layoutDialogShape,
             color = Color.Transparent,
             contentColor = slateTheme.text,
             tonalElevation = 0.dp,
-            shadowElevation = designSpec.popupElevationDp,
+            shadowElevation = 0.dp,
             modifier = Modifier
                 .imePadding()
                 .fillMaxWidth(0.92f)
@@ -3346,23 +3333,26 @@ fun PageLayoutDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(s.pageColorLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(s.pageColorLabel, style = MaterialTheme.typography.labelMedium, color = slateTheme.muted)
+                    val layoutChipShp = resolveUiShape(LocalThemeCustomization.current.buttonShape, 8.dp)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (editingCustomColors) {
                             Surface(
                                 onClick = { onResetPageColors() },
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                shape = layoutChipShp,
+                                color = slateTheme.solidSurface2,
+                                contentColor = slateTheme.text,
+                                border = BorderStroke(1.dp, slateTheme.border)
                             ) {
                                 Text("Reset", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
                             }
                         }
                         Surface(
                             onClick = { editingCustomColors = !editingCustomColors },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (editingCustomColors) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            shape = layoutChipShp,
+                            color = if (editingCustomColors) slateTheme.dockActiveBg else slateTheme.solidSurface2,
+                            contentColor = if (editingCustomColors) slateTheme.accent else slateTheme.text,
+                            border = BorderStroke(1.dp, if (editingCustomColors) slateTheme.accent else slateTheme.border)
                         ) {
                             Text(
                                 text = if (editingCustomColors) "Done" else "Edit",
@@ -3393,9 +3383,10 @@ fun PageLayoutDialog(
                     }
                     Surface(
                         onClick = { showColorBoard = true },
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        shape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 12.dp),
+                        color = slateTheme.solidSurface2,
+                        contentColor = slateTheme.text,
+                        border = BorderStroke(1.dp, slateTheme.border)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -3413,17 +3404,17 @@ fun PageLayoutDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(s.pageSizeLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(s.pageSizeLabel, style = MaterialTheme.typography.labelMedium, color = slateTheme.muted)
                     Surface(
                         onClick = { showCustomSizeBuilder = true },
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        shape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 8.dp),
+                        color = slateTheme.dockActiveBg,
+                        border = BorderStroke(1.dp, slateTheme.accent.copy(alpha = 0.65f))
                     ) {
                         Text(
                             "+ Custom Size",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = slateTheme.accent,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -3444,10 +3435,10 @@ fun PageLayoutDialog(
                         val isCsSel = selectedCustomSize?.id == cs.id
                         Surface(
                             onClick = { selectedCustomSize = cs },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isCsSel) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                            else MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = BorderStroke(if (isCsSel) 2.dp else 1.dp, if (isCsSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
+                            shape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 12.dp),
+                            color = if (isCsSel) slateTheme.dockActiveBg else slateTheme.surface2,
+                            contentColor = slateTheme.text,
+                            border = BorderStroke(if (isCsSel) 2.dp else 1.dp, if (isCsSel) slateTheme.accent else slateTheme.border),
                             modifier = Modifier.width(86.dp).height(68.dp)
                         ) {
                             Box(modifier = Modifier.fillMaxSize().padding(6.dp)) {
@@ -3500,18 +3491,18 @@ fun PageLayoutDialog(
                 }
 
                 if (isInAppDocument && onApplyCover != null) {
-                    Text(s.coverPhotoLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(s.coverPhotoLabel, style = MaterialTheme.typography.labelMedium, color = slateTheme.muted)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = includeCover,
+                        SlateToggleChip(
+                            checked = includeCover,
                             onClick = { includeCover = true },
-                            label = { Text(s.yesLabel) },
+                            label = s.yesLabel,
                             modifier = Modifier.weight(1f)
                         )
-                        FilterChip(
-                            selected = !includeCover,
+                        SlateToggleChip(
+                            checked = !includeCover,
                             onClick = { includeCover = false },
-                            label = { Text(s.noLabel) },
+                            label = s.noLabel,
                             modifier = Modifier.weight(1f)
                         )
                     }

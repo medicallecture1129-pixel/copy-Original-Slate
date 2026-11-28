@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
@@ -97,6 +99,7 @@ import com.example.ui.theme.SlateAlertDialog
 import com.example.ui.theme.SlateNavigationBarScrim
 import com.example.ui.theme.ThemeSoundHapticEngine
 import com.example.ui.theme.ThemedIcon
+import com.example.ui.theme.resolveUiShape
 import com.example.ui.theme.slateBorderEffect
 import com.example.ui.theme.slateStyledSurface
 import com.example.ui.theme.slateThemeBackground
@@ -380,17 +383,87 @@ fun SettingsScreen(
 
             // 3. Editor & Save Behavior
             item {
+                val designSpec = LocalDesignTheme.current
                 SettingsCard(s.editorDefaults) {
+                    Text(s.topTabsModeLabel, style = MaterialTheme.typography.labelMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        com.example.data.preferences.TopTabsBarMode.entries.forEach { mode ->
+                            val isSel = settings.topTabsBarMode == mode
+                            val tabShape = resolveUiShape(customSpec.buttonShape, designSpec.smallRadiusDp)
+                            Surface(
+                                onClick = {
+                                    ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                    viewModel.setTopTabsBarMode(mode)
+                                },
+                                shape = tabShape,
+                                color = Color.Transparent,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .slateStyledSurface(
+                                        shape = tabShape,
+                                        baseColor = if (isSel) slateTheme.dockActiveBg else slateTheme.surface2,
+                                        accentColor = slateTheme.accent
+                                    )
+                                    .slateBorderEffect(
+                                        cornerRadiusDp = designSpec.smallRadiusDp,
+                                        borderColor = if (isSel) slateTheme.accent else slateTheme.border,
+                                        glowColor = slateTheme.accent,
+                                        isHighlighted = isSel
+                                    )
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 9.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = mode.localizedLabel(s),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSel) slateTheme.accent else slateTheme.text,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = slateTheme.border.copy(alpha = 0.35f))
                     Text(s.saveModeLabel, style = MaterialTheme.typography.labelMedium)
+                    val chipShape = resolveUiShape(customSpec.buttonShape, designSpec.smallRadiusDp)
+                    val chipColors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = slateTheme.dockActiveBg,
+                        selectedLabelColor = slateTheme.accent,
+                        containerColor = slateTheme.surface2,
+                        labelColor = slateTheme.text
+                    )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = settings.saveMode == SaveMode.EDITABLE,
                             onClick = { viewModel.setSaveMode(SaveMode.EDITABLE) },
+                            shape = chipShape,
+                            colors = chipColors,
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = settings.saveMode == SaveMode.EDITABLE,
+                                borderColor = slateTheme.border,
+                                selectedBorderColor = slateTheme.accent
+                            ),
                             label = { Text(s.saveModeEditable) }
                         )
                         FilterChip(
                             selected = settings.saveMode == SaveMode.FLATTEN,
                             onClick = { viewModel.setSaveMode(SaveMode.FLATTEN) },
+                            shape = chipShape,
+                            colors = chipColors,
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = settings.saveMode == SaveMode.FLATTEN,
+                                borderColor = slateTheme.border,
+                                selectedBorderColor = slateTheme.accent
+                            ),
                             label = { Text(s.saveModeFlatten) }
                         )
                     }

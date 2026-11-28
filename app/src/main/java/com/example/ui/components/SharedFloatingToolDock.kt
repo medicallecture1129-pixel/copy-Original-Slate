@@ -88,6 +88,7 @@ import com.example.ui.theme.SlateToolIconKind
 import com.example.ui.theme.SlateToolSvgIcon
 import com.example.ui.theme.ThemeSoundHapticEngine
 import com.example.ui.theme.ThemedIcon
+import com.example.ui.theme.resolveUiShape
 import com.example.ui.theme.slateBorderEffect
 import com.example.ui.theme.slateStyledSurface
 import com.example.ui.theme.toSlateToolIconKind
@@ -526,12 +527,12 @@ fun SharedToolOptionsPopup(
     val dangerText = if (slateTheme.isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626)
 
     val sharedPopupRadius = designSpec.popupRadiusDp.coerceAtMost(18.dp)
-    val sharedPopupShape = RoundedCornerShape(sharedPopupRadius)
+    val sharedPopupShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, sharedPopupRadius)
     Surface(
         shape = sharedPopupShape,
         color = Color.Transparent,
         contentColor = slateTheme.text,
-        shadowElevation = 12.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .width(248.dp)
             .heightIn(max = maxHeightDp)
@@ -1096,12 +1097,12 @@ fun SharedFloatingToolDock(
             SlateDockStyle.SLIM_RAIL -> designSpec.toolbarRadiusDp
             SlateDockStyle.CLASSIC_BAR -> designSpec.toolbarRadiusDp.coerceAtMost(8.dp)
         }
-        val dockShape = RoundedCornerShape(dockRadiusDp)
+        val dockShape = resolveUiShape(dockCustom.buttonShape, dockRadiusDp)
         Surface(
             shape = dockShape,
             color = Color.Transparent,
             contentColor = slateTheme.text,
-            shadowElevation = if (dockCustom.dockStyle == SlateDockStyle.CLASSIC_BAR) 6.dp else 10.dp,
+            shadowElevation = 0.dp,
             modifier = Modifier
                 .offset { IntOffset(clampedDockX.roundToInt(), clampedDockY.roundToInt()) }
                 .onSizeChanged { dockSize = it }

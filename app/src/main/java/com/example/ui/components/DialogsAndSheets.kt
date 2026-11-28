@@ -121,10 +121,12 @@ import com.example.ui.theme.FolderColorPalette
 import com.example.ui.theme.LocalDesignTheme
 import com.example.ui.theme.LocalImmersiveFullscreen
 import com.example.ui.theme.LocalSlateTheme
+import com.example.ui.theme.LocalThemeCustomization
 import com.example.ui.theme.PresetHighlighterPalette
 import com.example.ui.theme.PresetInkPalette
 import com.example.ui.theme.PresetShapeFillPalette
 import com.example.ui.theme.SlateAlertDialog
+import com.example.ui.theme.resolveUiShape
 import com.example.ui.theme.slateBorderEffect
 import com.example.ui.theme.slateStyledSurface
 import kotlinx.coroutines.Dispatchers
@@ -176,12 +178,12 @@ fun CreateBlankPdfDialog(
         EnforceImmersiveStickyIfFullscreen(isFullscreen)
         val slateTheme = LocalSlateTheme.current
         val designSpec = LocalDesignTheme.current
-        val dialogShape = RoundedCornerShape(designSpec.popupRadiusDp)
+        val dialogShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, designSpec.popupRadiusDp)
         Surface(
             shape = dialogShape,
             color = Color.Transparent,
             contentColor = slateTheme.text,
-            shadowElevation = designSpec.popupElevationDp,
+            shadowElevation = 0.dp,
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 520.dp)
@@ -508,12 +510,12 @@ fun CustomPageSizeBuilderDialog(
         EnforceImmersiveStickyIfFullscreen(isFullscreen)
         val slateTheme = LocalSlateTheme.current
         val designSpec = LocalDesignTheme.current
-        val dialogShape = RoundedCornerShape(designSpec.popupRadiusDp)
+        val dialogShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, designSpec.popupRadiusDp)
         Surface(
             shape = dialogShape,
             color = Color.Transparent,
             contentColor = slateTheme.text,
-            shadowElevation = designSpec.popupElevationDp,
+            shadowElevation = 0.dp,
             modifier = Modifier
                 .fillMaxWidth(0.90f)
                 .widthIn(max = 420.dp)
@@ -860,12 +862,12 @@ fun ColorPickerDialog(
         EnforceImmersiveStickyIfFullscreen(isFullscreen)
         val slateTheme = LocalSlateTheme.current
         val designSpec = LocalDesignTheme.current
-        val dialogShape = RoundedCornerShape(designSpec.popupRadiusDp)
+        val dialogShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, designSpec.popupRadiusDp)
         Surface(
             shape = dialogShape,
             color = Color.Transparent,
             contentColor = slateTheme.text,
-            shadowElevation = 12.dp,
+            shadowElevation = 0.dp,
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 460.dp)
@@ -1165,12 +1167,12 @@ fun TextBoxEditorDialog(
     ) {
         EnforceImmersiveStickyIfFullscreen(isFullscreen)
         val slateTheme = LocalSlateTheme.current
-        val dialogShape = RoundedCornerShape(designSpec.popupRadiusDp)
+        val dialogShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, designSpec.popupRadiusDp)
         Surface(
             shape = dialogShape,
             color = Color.Transparent,
             contentColor = slateTheme.text,
-            shadowElevation = designSpec.popupElevationDp,
+            shadowElevation = 0.dp,
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 460.dp)
@@ -1857,12 +1859,12 @@ fun ShapePickerDialog(
         EnforceImmersiveStickyIfFullscreen(isFullscreen)
         val slateTheme = LocalSlateTheme.current
         val designSpec = LocalDesignTheme.current
-        val dialogShape = RoundedCornerShape(designSpec.popupRadiusDp)
+        val dialogShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, designSpec.popupRadiusDp)
         Surface(
             shape = dialogShape,
             color = Color.Transparent,
             contentColor = slateTheme.text,
-            shadowElevation = designSpec.popupElevationDp,
+            shadowElevation = 0.dp,
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 500.dp)
@@ -2271,12 +2273,12 @@ fun SmartImportOptionsDialog(
         EnforceImmersiveStickyIfFullscreen(isFullscreen)
         val slateTheme = LocalSlateTheme.current
         val designSpec = LocalDesignTheme.current
-        val dialogShape = RoundedCornerShape(designSpec.popupRadiusDp)
+        val dialogShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, designSpec.popupRadiusDp)
         Surface(
             shape = dialogShape,
             color = Color.Transparent,
             contentColor = slateTheme.text,
-            shadowElevation = designSpec.popupElevationDp,
+            shadowElevation = 0.dp,
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 520.dp)

@@ -573,7 +573,8 @@ data class AppSettings(
     val toolIconOverridesJson: String = "",
     val customThemesJson: String = "",
     val incrementalAutoSaveEnabled: Boolean = true,
-    val secureLockTimeoutSec: Int = 60
+    val secureLockTimeoutSec: Int = 60,
+    val topTabsBarMode: TopTabsBarMode = TopTabsBarMode.AUTO_HIDE_PULL_DOWN
 )
 
 class SettingsRepository(private val context: Context) {
@@ -745,6 +746,7 @@ class SettingsRepository(private val context: Context) {
         val INCREMENTAL_AUTO_SAVE_ENABLED = booleanPreferencesKey("incremental_auto_save_enabled")
         val SECURE_LOCK_TIMEOUT_SEC = intPreferencesKey("secure_lock_timeout_sec")
         val THEME_STORE_HTML_V1_MIGRATED = booleanPreferencesKey("theme_store_html_v1_migrated")
+        val TOP_TABS_BAR_MODE = stringPreferencesKey("top_tabs_bar_mode")
     }
 
     private fun migrateThemeId(rawId: String?): String {
@@ -800,7 +802,7 @@ class SettingsRepository(private val context: Context) {
         val built = AppSettings(
             themeMode = runCatching { ThemeMode.valueOf(p[Keys.THEME_MODE] ?: "LIGHT") }.getOrDefault(ThemeMode.LIGHT),
             selectedPaletteId = resolvedThemeId,
-            highContrast = false,
+            highContrast = p[Keys.HIGH_CONTRAST] ?: false,
             language = runCatching { AppLanguage.valueOf(p[Keys.LANGUAGE] ?: "ENGLISH") }.getOrDefault(AppLanguage.ENGLISH),
             defaultPenStyle = p[Keys.DEFAULT_PEN_STYLE] ?: "BALLPOINT",
             defaultPenColor = p[Keys.DEFAULT_PEN_COLOR] ?: 0xFF2563EB.toInt(),
@@ -922,7 +924,7 @@ class SettingsRepository(private val context: Context) {
             iconPack = runCatching { SlateIconPack.valueOf(p[Keys.THEME_ICON_PACK] ?: "") }.getOrDefault(SlateIconPack.MODERN_DUOTONE),
             toolIconStyle = runCatching { SlateToolIconStyle.valueOf(p[Keys.THEME_TOOL_ICON_STYLE] ?: "") }.getOrDefault(SlateToolIconStyle.REALISTIC_STUDIO),
             uiFont = runCatching { SlateUiFont.valueOf(p[Keys.THEME_UI_FONT] ?: "") }.getOrDefault(SlateUiFont.SYSTEM_BENGALI),
-            surfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
+            surfaceStyle = runCatching { SlateSurfaceStyle.valueOf(p[Keys.THEME_SURFACE_STYLE] ?: "") }.getOrDefault(SlateSurfaceStyle.FROSTED_GLASS),
             bgPattern = runCatching { SlateBgPattern.valueOf(p[Keys.THEME_BG_PATTERN] ?: "") }.getOrDefault(SlateBgPattern.AURORA_MESH),
             dockStyle = runCatching { SlateDockStyle.valueOf(p[Keys.THEME_DOCK_STYLE] ?: "") }.getOrDefault(SlateDockStyle.FLOATING_PILL),
             soundHapticProfile = runCatching { SlateSoundHapticProfile.valueOf(p[Keys.THEME_SOUND_HAPTIC] ?: "") }.getOrDefault(SlateSoundHapticProfile.CRISP_TAP),
@@ -934,7 +936,7 @@ class SettingsRepository(private val context: Context) {
             glassOpacity = (p[Keys.THEME_GLASS_OPACITY] ?: 0.84f).coerceIn(0.45f, 1.0f),
             buttonStyle = runCatching { SlateButtonStyle.valueOf(p[Keys.THEME_BUTTON_STYLE] ?: "") }.getOrDefault(SlateButtonStyle.FROSTED_GLASS),
             buttonShape = runCatching { SlateButtonShape.valueOf(p[Keys.THEME_BUTTON_SHAPE] ?: "") }.getOrDefault(SlateButtonShape.SMOOTH_ROUND),
-            borderStyle = SlateBorderStyle.HAIRLINE,
+            borderStyle = runCatching { SlateBorderStyle.valueOf(p[Keys.THEME_BORDER_STYLE] ?: "") }.getOrDefault(SlateBorderStyle.HAIRLINE),
             iconFrameShape = runCatching { SlateIconFrameShape.valueOf(p[Keys.THEME_ICON_FRAME_SHAPE] ?: "") }.getOrDefault(SlateIconFrameShape.AUTO_PACK),
             folderStyle = runCatching { SlateFolderStyle.valueOf(p[Keys.THEME_FOLDER_STYLE] ?: "") }.getOrDefault(SlateFolderStyle.CLASSIC_TAB),
             blurIntensity = (p[Keys.THEME_BLUR_INTENSITY] ?: 0.58f).coerceIn(0f, 1f),
@@ -949,7 +951,8 @@ class SettingsRepository(private val context: Context) {
             toolIconOverridesJson = p[Keys.THEME_TOOL_ICON_OVERRIDES_JSON] ?: "",
             customThemesJson = "",
             incrementalAutoSaveEnabled = p[Keys.INCREMENTAL_AUTO_SAVE_ENABLED] ?: true,
-            secureLockTimeoutSec = (p[Keys.SECURE_LOCK_TIMEOUT_SEC] ?: 60).let { v -> if (v in setOf(0, 30, 60, 300)) v else 60 }
+            secureLockTimeoutSec = (p[Keys.SECURE_LOCK_TIMEOUT_SEC] ?: 60).let { v -> if (v in setOf(0, 30, 60, 300)) v else 60 },
+            topTabsBarMode = runCatching { TopTabsBarMode.valueOf(p[Keys.TOP_TABS_BAR_MODE] ?: "") }.getOrDefault(TopTabsBarMode.AUTO_HIDE_PULL_DOWN)
         )
         built
     }
@@ -1044,10 +1047,7 @@ class SettingsRepository(private val context: Context) {
     }
     suspend fun setEditorToolIconSample(slot: EditorToolbarIconSlot, sampleId: String) = context.dataStore.edit { prefs ->
         val map = EditorToolOverridesCodec.decode(prefs[Keys.THEME_TOOL_ICON_OVERRIDES_JSON] ?: "").toMutableMap()
-        if (slot.parentSlotName == null) {
-            map.keys.removeAll { it.parentSlotName == slot.name }
-        }
-        if (sampleId.isBlank() || (slot.parentSlotName == null && sampleId == slot.defaultSampleId)) {
+        if (sampleId.isBlank() || sampleId == slot.defaultSampleId) {
             map.remove(slot)
         } else {
             map[slot] = sampleId
@@ -1056,6 +1056,9 @@ class SettingsRepository(private val context: Context) {
     }
     suspend fun resetAllEditorToolIcons() = context.dataStore.edit {
         it[Keys.THEME_TOOL_ICON_OVERRIDES_JSON] = ""
+    }
+    suspend fun setTopTabsBarMode(mode: TopTabsBarMode) = context.dataStore.edit {
+        it[Keys.TOP_TABS_BAR_MODE] = mode.name
     }
 
     suspend fun resetThemeStoreDefaults() = context.dataStore.edit { prefs ->

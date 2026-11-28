@@ -591,6 +591,17 @@ interface AppStrings {
     val timeout5m: String
     val incrementalAutoSaveTitle: String
     val incrementalAutoSaveSubtitle: String
+    val topTabsModeLabel: String
+    val topTabsAutoHide: String
+    val topTabsAlwaysOn: String
+    val topTabsAlwaysOff: String
+    val exitReadingModeLabel: String
+    val readingModeHint: String
+    val themeBarMainLabel: String
+    val themeBarLeftLabel: String
+    val themeBarRightLabel: String
+    val themeBarSubHlLabel: String
+    val themeBarSubInsertLabel: String
 }
 
 object BanglaStrings : AppStrings {
@@ -1162,6 +1173,17 @@ object BanglaStrings : AppStrings {
     override val timeout5m = "৫ মিনিট"
     override val incrementalAutoSaveTitle = "ইনক্রিমেন্টাল PDF অটো-সেভ (৩ সেকেন্ড)"
     override val incrementalAutoSaveSubtitle = "বড় PDF পুরো রি-রাইট না করে ৩ সেকেন্ড পরপর শুধু নতুন পরিবর্তন শেষে যোগ করে"
+    override val topTabsModeLabel = "উপরের ডকুমেন্ট ট্যাব বার"
+    override val topTabsAutoHide = "টেনে নামালে খুলবে"
+    override val topTabsAlwaysOn = "সবসময় দেখাবে"
+    override val topTabsAlwaysOff = "বন্ধ থাকবে"
+    override val exitReadingModeLabel = "রিডিং মোড বন্ধ করুন"
+    override val readingModeHint = "জুম, স্ক্রল এবং পেজ উল্টাতে ট্যাপ বা সোয়াইপ করুন"
+    override val themeBarMainLabel = "মূল নিচের টুলবার (সিরিয়াল অনুযায়ী)"
+    override val themeBarLeftLabel = "বাম ছোট টুলবার"
+    override val themeBarRightLabel = "ডান ছোট টুলবার"
+    override val themeBarSubHlLabel = "হাইলাইটার সাব-টুল (৭টি)"
+    override val themeBarSubInsertLabel = "ইনসার্ট (+) সাব-টুল (৭টি)"
 }
 
 object EnglishStrings : AppStrings {
@@ -1733,6 +1755,17 @@ object EnglishStrings : AppStrings {
     override val timeout5m = "5m"
     override val incrementalAutoSaveTitle = "Incremental Auto-Save (3s)"
     override val incrementalAutoSaveSubtitle = "Appends modified vector objects every 3s without rewriting huge PDFs"
+    override val topTabsModeLabel = "Top Document Tabs Bar"
+    override val topTabsAutoHide = "Pull-Down Auto"
+    override val topTabsAlwaysOn = "Always On"
+    override val topTabsAlwaysOff = "Always Off"
+    override val exitReadingModeLabel = "Exit Reading Mode"
+    override val readingModeHint = "Pinch to zoom, swipe or scroll to read"
+    override val themeBarMainLabel = "Main Bottom Toolbar (Serial Order)"
+    override val themeBarLeftLabel = "Left Small Toolbar"
+    override val themeBarRightLabel = "Right Small Toolbar"
+    override val themeBarSubHlLabel = "Highlighter Sub-Tools (7)"
+    override val themeBarSubInsertLabel = "Insert (+) Sub-Tools (7)"
 }
 
 fun toBanglaDigits(number: Int): String = toBanglaDigits(number.toString())

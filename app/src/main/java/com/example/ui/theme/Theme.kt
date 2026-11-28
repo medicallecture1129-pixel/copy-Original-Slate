@@ -782,20 +782,28 @@ fun Modifier.slateStyledSurface(
                 }
         }
         SlateButtonStyle.SOFT_CLAY -> {
-            val clayFill = if (isAccentFilled) accentColor else slateTheme.solidSurface2
+            val clayFill = if (isAccentFilled) accentColor else if (isPopupOrDock) effectiveBase else slateTheme.solidSurface2
             this
                 .clip(shape)
                 .background(clayFill, shape)
                 .drawBehind {
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = if (slateTheme.isDark) 0.12f else 0.38f),
-                                Color.Transparent,
-                                Color.Black.copy(alpha = if (slateTheme.isDark) 0.26f else 0.09f)
+                    if (!isPopupOrDock) {
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = if (slateTheme.isDark) 0.12f else 0.38f),
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = if (slateTheme.isDark) 0.26f else 0.09f)
+                                )
                             )
                         )
-                    )
+                    } else {
+                        drawRect(
+                            color = Color.White.copy(alpha = if (slateTheme.isDark) 0.08f else 0.25f),
+                            topLeft = Offset.Zero,
+                            size = Size(size.width, 1.dp.toPx())
+                        )
+                    }
                 }
         }
         SlateButtonStyle.NEON_CORE -> {
@@ -804,7 +812,7 @@ fun Modifier.slateStyledSurface(
                 .clip(shape)
                 .background(spineBase, shape)
                 .drawBehind {
-                    if (!isAccentFilled) {
+                    if (!isAccentFilled && !isPopupOrDock) {
                         drawRect(
                             color = accentColor,
                             topLeft = Offset.Zero,
@@ -868,11 +876,37 @@ fun Modifier.slateBorderEffect(
         }
     }
 
-    if (custom.buttonStyle == SlateButtonStyle.TINTED_PILL && !isHighlighted) {
+    if (style == SlateBorderStyle.BORDERLESS_SHADOW && !isHighlighted) {
         return@composed this
     }
 
-    if (custom.buttonStyle == SlateButtonStyle.OUTLINE_GHOST) {
+    if (style == SlateBorderStyle.LEFT_ACCENT_BAR) {
+        val barWidthPx = with(density) { (effectiveStrokeDp.value.coerceAtLeast(1.8f) * 1.8f).dp.toPx() }
+        val col = if (isHighlighted) glowColor else borderColor
+        return@composed this
+            .border(
+                width = effectiveStrokeDp.coerceAtLeast(0.6.dp),
+                color = col.copy(alpha = if (isHighlighted) 0.8f else 0.45f),
+                shape = resolvedShape
+            )
+            .drawBehind {
+                drawRect(
+                    color = glowColor,
+                    topLeft = Offset.Zero,
+                    size = Size(barWidthPx, size.height)
+                )
+            }
+    }
+
+    if (style == SlateBorderStyle.BOLD_FRAME) {
+        return@composed this.border(
+            width = (effectiveStrokeDp.value.coerceAtLeast(1.6f) * 1.35f).dp,
+            color = if (isHighlighted) glowColor else borderColor,
+            shape = resolvedShape
+        )
+    }
+
+    if (style == SlateBorderStyle.DASHED_SKETCH || (style == SlateBorderStyle.HAIRLINE && custom.buttonStyle == SlateButtonStyle.OUTLINE_GHOST)) {
         val strokePx = with(density) { (effectiveStrokeDp.value.coerceAtLeast(1.1f)).dp.toPx() }
         val dashPx = with(density) { 6.dp.toPx() }
         val gapPx = with(density) { 4.dp.toPx() }
@@ -890,7 +924,7 @@ fun Modifier.slateBorderEffect(
         }
     }
 
-    if (custom.buttonStyle == SlateButtonStyle.BLUR_ACRYLIC) {
+    if (style == SlateBorderStyle.DOUBLE_FRAME || (style == SlateBorderStyle.HAIRLINE && custom.buttonStyle == SlateButtonStyle.BLUR_ACRYLIC)) {
         val outerCol = if (isHighlighted) glowColor else borderColor
         val insetPx = with(density) { 3.2.dp.toPx() }
         val strokePx = with(density) { 1.0.dp.toPx() }
@@ -912,7 +946,7 @@ fun Modifier.slateBorderEffect(
             }
     }
 
-    if (custom.buttonStyle == SlateButtonStyle.SOFT_GRADIENT) {
+    if (style == SlateBorderStyle.NEON_GLOW_RIM || (style == SlateBorderStyle.HAIRLINE && custom.buttonStyle == SlateButtonStyle.SOFT_GRADIENT)) {
         val strokePx = with(density) { effectiveStrokeDp.coerceAtLeast(1.2.dp).toPx() }
         val haloAlpha = if (isHighlighted) 0.40f else 0.24f
         return@composed this
@@ -925,6 +959,10 @@ fun Modifier.slateBorderEffect(
                 color = if (isHighlighted) glowColor else glowColor.copy(alpha = 0.65f),
                 shape = resolvedShape
             )
+    }
+
+    if (custom.buttonStyle == SlateButtonStyle.TINTED_PILL && !isHighlighted) {
+        return@composed this
     }
 
     if (designSpec.cardBorderWidthDp <= 0.05.dp && !isHighlighted) {
@@ -1229,8 +1267,9 @@ fun SlateAlertDialog(
 ) {
     val slateTheme = LocalSlateTheme.current
     val designSpec = LocalDesignTheme.current
+    val customSpec = LocalThemeCustomization.current
     val resolvedRadius = designSpec.popupRadiusDp
-    val resolvedShape = shape ?: RoundedCornerShape(resolvedRadius)
+    val resolvedShape = shape ?: resolveUiShape(customSpec.buttonShape, resolvedRadius)
     val resolvedBase = containerColor ?: slateTheme.popupBg
     EnforceImmersiveStickyIfFullscreen(LocalImmersiveFullscreen.current)
 
@@ -1244,7 +1283,7 @@ fun SlateAlertDialog(
             color = Color.Transparent,
             contentColor = textContentColor ?: slateTheme.muted,
             tonalElevation = tonalElevation,
-            shadowElevation = designSpec.popupElevationDp,
+            shadowElevation = 0.dp,
             modifier = modifier
                 .widthIn(min = 280.dp, max = 520.dp)
                 .slateStyledSurface(
@@ -1347,13 +1386,14 @@ fun SlateDropdownMenu(
             clippingEnabled = true
         )
     ) {
+        val customSpec = LocalThemeCustomization.current
         val popupRadius = designSpec.popupRadiusDp.coerceAtMost(20.dp)
-        val popupShape = RoundedCornerShape(popupRadius)
+        val popupShape = resolveUiShape(customSpec.buttonShape, popupRadius)
         Surface(
             shape = popupShape,
             color = Color.Transparent,
             contentColor = slateTheme.text,
-            shadowElevation = designSpec.popupElevationDp,
+            shadowElevation = 0.dp,
             modifier = modifier
                 .width(IntrinsicSize.Max)
                 .widthIn(min = 152.dp, max = 320.dp)
