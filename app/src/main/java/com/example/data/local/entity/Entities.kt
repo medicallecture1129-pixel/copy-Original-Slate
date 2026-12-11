@@ -229,8 +229,12 @@ data class FlashcardEntity(
     val pageIndex: Int,
     val question: String,
     val answer: String,
-    val status: String = "NEW", // NEW, KNOWN, UNKNOWN
+    val status: String = "NEW", // NEW, KNOWN, UNKNOWN, LEARNING, REVIEW, MASTERED
     val nextReviewAt: Long = System.currentTimeMillis(),
+    val easeFactor: Float = 2.5f,
+    val intervalDays: Int = 0,
+    val repetitions: Int = 0,
+    val lastReviewedAt: Long? = null,
     val createdAt: Long = System.currentTimeMillis()
 )
 

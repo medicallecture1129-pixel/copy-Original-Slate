@@ -20,12 +20,17 @@ import android.graphics.PixelFormat
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.Shader
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.media.ImageReader
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
 import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
+import android.os.Looper
 import android.os.SystemClock
-import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
-import com.example.R
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -34,22 +39,40 @@ import android.view.ViewConfiguration
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -62,25 +85,56 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.example.MainActivity
+import com.example.NotePdfApp
+import com.example.R
+import com.example.core.i18n.AppLanguage
+import com.example.core.i18n.AppStrings
+import com.example.core.i18n.BanglaStrings
 import com.example.core.i18n.EnglishStrings
 import com.example.core.i18n.LocalAppStrings
+import com.example.data.local.entity.DocumentEntity
+import com.example.data.local.entity.DocumentOrigin
 import com.example.data.preferences.PresetSlateThemes
 import com.example.data.preferences.SettingsRepository
+import com.example.data.preferences.SlateButtonShape
+import com.example.data.preferences.SlateDockStyle
+import com.example.data.preferences.SlateSoundHapticProfile
+import com.example.data.preferences.SlateSurfaceStyle
 import com.example.data.preferences.SlateThemePreset
+import com.example.data.preferences.SlateToolIconStyle
+import com.example.data.preferences.SlateUiFont
 import com.example.model.HighlighterMode
 import com.example.model.PenStyle
+import com.example.pdf.PdfDocumentEngine
+import com.example.pdf.PdfRenderCache
 import com.example.ui.components.DockEdge
 import com.example.ui.components.SharedDockBarContent
 import com.example.ui.components.SharedDockPrefs
 import com.example.ui.components.SharedToolOptionsPopup
+import com.example.ui.theme.AppIcons
 import com.example.ui.theme.DesignThemeSpec
 import com.example.ui.theme.LocalDesignTheme
 import com.example.ui.theme.LocalSlateTheme
+import com.example.ui.theme.LocalThemeCustomization
 import com.example.ui.theme.ResolvedSlateTheme
+import com.example.ui.theme.ThemeCustomizationSpec
 import com.example.ui.theme.buildDynamicColorScheme
+import com.example.ui.theme.buildNotePdfTypography
 import com.example.ui.theme.designThemeSpecFor
 import com.example.ui.theme.resolveSlateTheme
 import com.example.viewmodel.EditorTool
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
@@ -186,6 +240,30 @@ class OverlayDrawService : Service() {
     private var themeIsDark: Boolean by mutableStateOf(false)
     private var themeHighContrast: Boolean by mutableStateOf(false)
 
+    private var appLanguage: AppLanguage by mutableStateOf(AppLanguage.ENGLISH)
+    private var uiFont: SlateUiFont by mutableStateOf(SlateUiFont.SYSTEM_BENGALI)
+    private var fontScale: Float by mutableFloatStateOf(1.0f)
+    private var surfaceStyle: SlateSurfaceStyle by mutableStateOf(SlateSurfaceStyle.FROSTED_GLASS)
+    private var dockStyle: SlateDockStyle by mutableStateOf(SlateDockStyle.FLOATING_PILL)
+    private var glassOpacity: Float by mutableFloatStateOf(0.84f)
+    private var buttonShape: SlateButtonShape by mutableStateOf(SlateButtonShape.SMOOTH_ROUND)
+    private var soundHaptic: SlateSoundHapticProfile by mutableStateOf(SlateSoundHapticProfile.CRISP_TAP)
+    private var toolIconStyle: SlateToolIconStyle by mutableStateOf(SlateToolIconStyle.REALISTIC_STUDIO)
+    private var dockRadiusDp: Float by mutableFloatStateOf(22f)
+    private var borderWidthDp: Float by mutableFloatStateOf(1.2f)
+    private var cornerScale: Float by mutableFloatStateOf(1.0f)
+
+    private var isEdgePeeked: Boolean by mutableStateOf(false)
+
+    @Volatile
+    private var captureInProgress: Boolean = false
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var applySnappedDockPositionAction: (() -> Unit)? = null
+    private var updateCanvasTouchableAction: (() -> Unit)? = null
+    private var dismissSubMenuAction: (() -> Unit)? = null
+
     @Volatile
     private var suppressPrefReload: Boolean = false
 
@@ -197,20 +275,35 @@ class OverlayDrawService : Service() {
             key == "theme_accent_argb" ||
             key == "theme_preset_id" ||
             key == "theme_is_dark" ||
-            key == "theme_high_contrast"
+            key == "theme_high_contrast" ||
+            key == "app_language" ||
+            key == "ui_font" ||
+            key == "font_scale" ||
+            key == "surface_style" ||
+            key == "dock_style" ||
+            key == "glass_opacity" ||
+            key == "button_shape" ||
+            key == "sound_haptic" ||
+            key == "tool_icon_style" ||
+            key == "dock_radius_dp" ||
+            key == "border_width_dp" ||
+            key == "corner_scale"
         ) {
             loadPalettesFromPrefs()
-            themeAccent = overlayPrefs.getInt("theme_accent_argb", 0xFF2563EB.toInt())
-            themePresetId = overlayPrefs.getString("theme_preset_id", PresetSlateThemes.first().id)
-                ?: PresetSlateThemes.first().id
-            themeIsDark = overlayPrefs.getBoolean("theme_is_dark", false)
-            themeHighContrast = overlayPrefs.getBoolean("theme_high_contrast", false)
+            loadThemeAndLanguageFromPrefs()
+            if (key == "app_language") {
+                ensureForegroundNotification(useMediaProjection = false)
+            }
         }
     }
 
     private var prefsRegistered = false
 
-    private fun ensureForegroundNotification() {
+    private fun overlayStrings(): AppStrings =
+        if (appLanguage == AppLanguage.BANGLA) BanglaStrings else EnglishStrings
+
+    private fun ensureForegroundNotification(useMediaProjection: Boolean = false) {
+        val strings = overlayStrings()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (nm.getNotificationChannel(CHANNEL_ID) == null) {
@@ -242,15 +335,22 @@ class OverlayDrawService : Service() {
         )
         val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("SLATE Screen Overlay Active")
-            .setContentText("Tap to return to editor or stop floating overlay")
+            .setContentTitle(strings.overlayServiceActiveTitle)
+            .setContentText(strings.overlayServiceActiveSubtitle)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(openIntent)
-            .addAction(0, "Stop", stopIntent)
+            .addAction(0, strings.overlayStopAction, stopIntent)
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            val fgsType = if (useMediaProjection) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            } else {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            }
+            startForeground(NOTIF_ID, notif, fgsType)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && useMediaProjection) {
+            startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
         } else {
             startForeground(NOTIF_ID, notif)
         }
@@ -260,13 +360,13 @@ class OverlayDrawService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        ensureForegroundNotification()
+        overlayPrefs = getSharedPreferences(SettingsRepository.OVERLAY_PREFS_NAME, Context.MODE_PRIVATE)
+        loadFromPrefs()
+        ensureForegroundNotification(useMediaProjection = false)
         if (!Settings.canDrawOverlays(this)) {
             stopSelf()
             return
         }
-        overlayPrefs = getSharedPreferences(SettingsRepository.OVERLAY_PREFS_NAME, Context.MODE_PRIVATE)
-        loadFromPrefs()
         if (!prefsRegistered) {
             overlayPrefs.registerOnSharedPreferenceChangeListener(prefListener)
             prefsRegistered = true
@@ -278,19 +378,29 @@ class OverlayDrawService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        ensureForegroundNotification()
+        if (!::overlayPrefs.isInitialized) {
+            overlayPrefs = getSharedPreferences(SettingsRepository.OVERLAY_PREFS_NAME, Context.MODE_PRIVATE)
+        }
+        loadFromPrefs()
+        ensureForegroundNotification(useMediaProjection = false)
         if (intent?.action == ACTION_STOP_OVERLAY) {
             stopSelf()
             return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_SCREEN_CAPTURE_RESULT) {
+            val resultCode = intent.getIntExtra(EXTRA_CAPTURE_RESULT_CODE, android.app.Activity.RESULT_CANCELED)
+            val data = IntentCompat.getParcelableExtra(intent, EXTRA_CAPTURE_DATA, Intent::class.java)
+            handleScreenCaptureResult(resultCode, data)
+            return START_STICKY
+        }
+        if (intent?.action == ACTION_SCREEN_CAPTURE_DENIED) {
+            handleScreenCaptureDenied()
+            return START_STICKY
         }
         if (!Settings.canDrawOverlays(this)) {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (!::overlayPrefs.isInitialized) {
-            overlayPrefs = getSharedPreferences(SettingsRepository.OVERLAY_PREFS_NAME, Context.MODE_PRIVATE)
-        }
-        loadFromPrefs()
         if (!prefsRegistered) {
             overlayPrefs.registerOnSharedPreferenceChangeListener(prefListener)
             prefsRegistered = true
@@ -303,18 +413,14 @@ class OverlayDrawService : Service() {
         }
         if (canvasView == null || toolbarHost == null) {
             passThroughMode = false
+            isEdgePeeked = false
             attachOverlayViews()
         } else {
             passThroughMode = false
+            isEdgePeeked = false
             syncCanvasState()
-            canvasView?.let { cView ->
-                canvasParams?.let { cp ->
-                    cp.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                        WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
-                    runCatching { windowManager?.updateViewLayout(cView, cp) }
-                }
-            }
+            updateCanvasTouchableAction?.invoke()
+            toolbarHost?.post { applySnappedDockPositionAction?.invoke() }
         }
         isRunning = true
         return START_STICKY
@@ -346,6 +452,40 @@ class OverlayDrawService : Service() {
         if (parsedLaser.isNotEmpty()) laserColors = parsedLaser
     }
 
+    private fun loadThemeAndLanguageFromPrefs() {
+        themeAccent = overlayPrefs.getInt("theme_accent_argb", 0xFF2563EB.toInt())
+        themePresetId = overlayPrefs.getString("theme_preset_id", PresetSlateThemes.first().id)
+            ?: PresetSlateThemes.first().id
+        themeIsDark = overlayPrefs.getBoolean("theme_is_dark", false)
+        themeHighContrast = overlayPrefs.getBoolean("theme_high_contrast", false)
+        appLanguage = runCatching {
+            AppLanguage.valueOf(overlayPrefs.getString("app_language", AppLanguage.ENGLISH.name) ?: AppLanguage.ENGLISH.name)
+        }.getOrDefault(AppLanguage.ENGLISH)
+        uiFont = runCatching {
+            SlateUiFont.valueOf(overlayPrefs.getString("ui_font", SlateUiFont.SYSTEM_BENGALI.name) ?: SlateUiFont.SYSTEM_BENGALI.name)
+        }.getOrDefault(SlateUiFont.SYSTEM_BENGALI)
+        fontScale = overlayPrefs.getFloat("font_scale", 1.0f).coerceIn(0.8f, 1.4f)
+        surfaceStyle = runCatching {
+            SlateSurfaceStyle.valueOf(overlayPrefs.getString("surface_style", SlateSurfaceStyle.FROSTED_GLASS.name) ?: SlateSurfaceStyle.FROSTED_GLASS.name)
+        }.getOrDefault(SlateSurfaceStyle.FROSTED_GLASS)
+        dockStyle = runCatching {
+            SlateDockStyle.valueOf(overlayPrefs.getString("dock_style", SlateDockStyle.FLOATING_PILL.name) ?: SlateDockStyle.FLOATING_PILL.name)
+        }.getOrDefault(SlateDockStyle.FLOATING_PILL)
+        glassOpacity = overlayPrefs.getFloat("glass_opacity", 0.84f).coerceIn(0.35f, 1.0f)
+        buttonShape = runCatching {
+            SlateButtonShape.valueOf(overlayPrefs.getString("button_shape", SlateButtonShape.SMOOTH_ROUND.name) ?: SlateButtonShape.SMOOTH_ROUND.name)
+        }.getOrDefault(SlateButtonShape.SMOOTH_ROUND)
+        soundHaptic = runCatching {
+            SlateSoundHapticProfile.valueOf(overlayPrefs.getString("sound_haptic", SlateSoundHapticProfile.CRISP_TAP.name) ?: SlateSoundHapticProfile.CRISP_TAP.name)
+        }.getOrDefault(SlateSoundHapticProfile.CRISP_TAP)
+        toolIconStyle = runCatching {
+            SlateToolIconStyle.valueOf(overlayPrefs.getString("tool_icon_style", SlateToolIconStyle.REALISTIC_STUDIO.name) ?: SlateToolIconStyle.REALISTIC_STUDIO.name)
+        }.getOrDefault(SlateToolIconStyle.REALISTIC_STUDIO)
+        dockRadiusDp = overlayPrefs.getFloat("dock_radius_dp", 22f).coerceIn(6f, 32f)
+        borderWidthDp = overlayPrefs.getFloat("border_width_dp", 1.2f).coerceIn(0f, 3.5f)
+        cornerScale = overlayPrefs.getFloat("corner_scale", 1.0f).coerceIn(0.4f, 1.6f)
+    }
+
     private fun loadFromPrefs() {
         loadPalettesFromPrefs()
 
@@ -372,11 +512,7 @@ class OverlayDrawService : Service() {
         laserFadeSec = overlayPrefs.getFloat("laser_fade", 1.5f).coerceIn(0.5f, 4.5f)
         laserPointOnly = overlayPrefs.getBoolean("laser_point_only", false)
         laserBlink = overlayPrefs.getBoolean("laser_blink", true)
-        themeAccent = overlayPrefs.getInt("theme_accent_argb", 0xFF2563EB.toInt())
-        themePresetId = overlayPrefs.getString("theme_preset_id", PresetSlateThemes.first().id)
-            ?: PresetSlateThemes.first().id
-        themeIsDark = overlayPrefs.getBoolean("theme_is_dark", false)
-        themeHighContrast = overlayPrefs.getBoolean("theme_high_contrast", false)
+        loadThemeAndLanguageFromPrefs()
 
         val dockPref = SharedDockPrefs.load(this)
         dockEdge = dockPref.edge
@@ -473,7 +609,35 @@ class OverlayDrawService : Service() {
         )
 
     private fun overlayDesignThemeSpec(): DesignThemeSpec =
-        designThemeSpecFor(activeOverlayPreset())
+        designThemeSpecFor(
+            preset = activeOverlayPreset(),
+            cornerScale = cornerScale,
+            dockStyle = dockStyle,
+            surfaceStyle = surfaceStyle,
+            explicitBorderWidthDp = borderWidthDp,
+            explicitDockRadiusDp = dockRadiusDp
+        )
+
+    private fun overlayCustomizationSpec(): ThemeCustomizationSpec =
+        ThemeCustomizationSpec(
+            toolIconStyle = toolIconStyle,
+            uiFont = uiFont,
+            surfaceStyle = surfaceStyle,
+            dockStyle = dockStyle,
+            soundHaptic = soundHaptic,
+            cornerScale = cornerScale,
+            glassOpacity = glassOpacity,
+            buttonShape = buttonShape,
+            borderWidthDp = borderWidthDp,
+            dockRadiusDp = dockRadiusDp
+        )
+
+    private fun overlayTypography() =
+        buildNotePdfTypography(
+            fontScale = fontScale,
+            headingMono = activeOverlayPreset().headingMono,
+            uiFont = uiFont
+        )
 
     private fun overlayThemeColorScheme(): androidx.compose.material3.ColorScheme =
         buildDynamicColorScheme(
@@ -481,6 +645,220 @@ class OverlayDrawService : Service() {
             isDark = themeIsDark,
             highContrast = themeHighContrast
         )
+
+    private fun launchOneTapScreenCapture() {
+        if (captureInProgress) return
+        captureInProgress = true
+        dismissSubMenuAction?.invoke()
+        toolbarHost?.visibility = View.INVISIBLE
+        canvasView?.visibility = View.INVISIBLE
+        mainHandler.postDelayed({
+            val captureIntent = Intent(this, OverlayScreenCaptureActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            }
+            val started = runCatching { startActivity(captureIntent) }.isSuccess
+            if (!started) {
+                handleScreenCaptureDenied()
+            }
+        }, 120L)
+    }
+
+    private fun restoreViewsAfterCapture() {
+        toolbarHost?.visibility = View.VISIBLE
+        canvasView?.visibility = View.VISIBLE
+        captureInProgress = false
+    }
+
+    private fun handleScreenCaptureDenied() {
+        val cView = canvasView
+        if (cView != null && cView.canUndo()) {
+            val dm = resources.displayMetrics
+            val w = (cView.width.takeIf { it > 0 } ?: dm.widthPixels).coerceAtLeast(360)
+            val h = (cView.height.takeIf { it > 0 } ?: dm.heightPixels).coerceAtLeast(360)
+            val sheetBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(sheetBmp)
+            canvas.drawColor(if (themeIsDark) 0xFF0F172A.toInt() else Color.WHITE)
+            cView.draw(canvas)
+            restoreViewsAfterCapture()
+            saveCapturedBitmapToSlate(sheetBmp)
+        } else {
+            restoreViewsAfterCapture()
+        }
+    }
+
+    private fun handleScreenCaptureResult(resultCode: Int, data: Intent?) {
+        if (resultCode != android.app.Activity.RESULT_OK || data == null) {
+            handleScreenCaptureDenied()
+            return
+        }
+        ensureForegroundNotification(useMediaProjection = true)
+        mainHandler.postDelayed({
+            val mgr = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager
+            val projection: MediaProjection? = runCatching { mgr?.getMediaProjection(resultCode, data) }.getOrNull()
+            if (projection == null) {
+                ensureForegroundNotification(useMediaProjection = false)
+                handleScreenCaptureDenied()
+                return@postDelayed
+            }
+            val dm = resources.displayMetrics
+            val width = (canvasView?.width?.takeIf { it > 0 } ?: dm.widthPixels).coerceAtLeast(360)
+            val height = (canvasView?.height?.takeIf { it > 0 } ?: dm.heightPixels).coerceAtLeast(360)
+            val densityDpi = dm.densityDpi.coerceAtLeast(160)
+            val bgThread = HandlerThread("SlateOverlayCapture").apply { start() }
+            val bgHandler = Handler(bgThread.looper)
+            val imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
+            var virtualDisplay: VirtualDisplay? = null
+            var captured = false
+
+            fun cleanupProjection() {
+                runCatching { virtualDisplay?.release() }
+                runCatching { imageReader.close() }
+                runCatching { projection.stop() }
+                runCatching { bgThread.quitSafely() }
+            }
+
+            imageReader.setOnImageAvailableListener({ reader ->
+                if (captured) return@setOnImageAvailableListener
+                val image = runCatching { reader.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
+                captured = true
+                var screenBmp: Bitmap? = null
+                try {
+                    val plane = image.planes[0]
+                    val buffer = plane.buffer
+                    val pixelStride = plane.pixelStride
+                    val rowStride = plane.rowStride
+                    val rowPadding = rowStride - pixelStride * width
+                    val paddedWidth = width + rowPadding / pixelStride
+                    val tempBmp = Bitmap.createBitmap(paddedWidth, height, Bitmap.Config.ARGB_8888)
+                    tempBmp.copyPixelsFromBuffer(buffer)
+                    screenBmp = Bitmap.createBitmap(tempBmp, 0, 0, width, height).copy(Bitmap.Config.ARGB_8888, true)
+                    if (tempBmp !== screenBmp) tempBmp.recycle()
+                } catch (_: Throwable) {
+                    screenBmp = null
+                } finally {
+                    runCatching { image.close() }
+                    cleanupProjection()
+                }
+                mainHandler.post {
+                    ensureForegroundNotification(useMediaProjection = false)
+                    val baseBmp = screenBmp ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+                        eraseColor(if (themeIsDark) 0xFF0F172A.toInt() else Color.WHITE)
+                    }
+                    val canvas = Canvas(baseBmp)
+                    canvasView?.draw(canvas)
+                    restoreViewsAfterCapture()
+                    saveCapturedBitmapToSlate(baseBmp)
+                }
+            }, bgHandler)
+
+            virtualDisplay = runCatching {
+                projection.createVirtualDisplay(
+                    "SlateScreenCapture",
+                    width,
+                    height,
+                    densityDpi,
+                    DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                    imageReader.surface,
+                    null,
+                    bgHandler
+                )
+            }.getOrNull()
+
+            if (virtualDisplay == null) {
+                cleanupProjection()
+                ensureForegroundNotification(useMediaProjection = false)
+                handleScreenCaptureDenied()
+                return@postDelayed
+            }
+
+            mainHandler.postDelayed({
+                if (!captured) {
+                    captured = true
+                    cleanupProjection()
+                    ensureForegroundNotification(useMediaProjection = false)
+                    handleScreenCaptureDenied()
+                }
+            }, 1500L)
+        }, 140L)
+    }
+
+    private fun saveCapturedBitmapToSlate(bmp: Bitmap) {
+        val strings = overlayStrings()
+        val app = applicationContext as? NotePdfApp
+        if (app == null) {
+            bmp.recycle()
+            return
+        }
+        serviceScope.launch {
+            val savedDoc = withContext(Dispatchers.IO) {
+                try {
+                    val id = UUID.randomUUID().toString()
+                    val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                    val name = "Capture_$stamp.pdf"
+                    val outFile = File(app.repository.documentsDir, "$id.pdf")
+                    if (!PdfDocumentEngine.createPdfFromBitmaps(listOf(bmp), outFile)) {
+                        outFile.delete()
+                        return@withContext null
+                    }
+                    val thumbPath = PdfDocumentEngine.generateAnnotatedThumbnail(
+                        this@OverlayDrawService,
+                        outFile,
+                        PdfRenderCache(this@OverlayDrawService),
+                        emptyList(),
+                        File(app.repository.thumbsDir, "$id.png")
+                    )
+                    val doc = DocumentEntity(
+                        id = id,
+                        name = name,
+                        folderId = null,
+                        filePath = outFile.absolutePath,
+                        thumbPath = thumbPath,
+                        pageCount = 1,
+                        sizeBytes = outFile.length(),
+                        originType = DocumentOrigin.WORKSPACE.name,
+                        canWriteBack = true,
+                        lastSavedAt = System.currentTimeMillis(),
+                        lastSavedHash = PdfDocumentEngine.sha256Hex(outFile)
+                    )
+                    app.repository.insertDocument(doc)
+                    doc
+                } catch (_: Throwable) {
+                    null
+                } finally {
+                    if (!bmp.isRecycled) bmp.recycle()
+                }
+            }
+            if (savedDoc != null) {
+                Toast.makeText(this@OverlayDrawService, strings.overlayCaptureSavedMsg, Toast.LENGTH_SHORT).show()
+                postCaptureSavedNotification(savedDoc, strings)
+            }
+        }
+    }
+
+    private fun postCaptureSavedNotification(doc: DocumentEntity, strings: AppStrings) {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val openDocIntent = Intent(this, MainActivity::class.java).apply {
+            action = "com.aistudio.notepdf.ACTION_OPEN_DOC"
+            putExtra("doc_id", doc.id)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val openPi = PendingIntent.getActivity(
+            this,
+            doc.id.hashCode(),
+            openDocIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notif = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(doc.name)
+            .setContentText(strings.overlayCaptureSavedMsg)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(openPi)
+            .addAction(0, strings.overlayOpenInSlate, openPi)
+            .build()
+        runCatching { nm.notify(CAPTURE_NOTIF_ID, notif) }
+    }
 
     @SuppressLint("ClickableViewAccessibility")
     private fun attachOverlayViews() {
@@ -603,31 +981,36 @@ class OverlayDrawService : Service() {
         fun applySnappedDockPosition() {
             val host = toolbarHost ?: return
             val boundsNow = usableScreenBounds(wm)
-            val margin = (10 * dp).toInt()
+            val margin = if (isEdgePeeked) 0 else (10 * dp).toInt()
             host.measure(
                 View.MeasureSpec.makeMeasureSpec(boundsNow.width(), View.MeasureSpec.AT_MOST),
                 View.MeasureSpec.makeMeasureSpec(boundsNow.height(), View.MeasureSpec.AT_MOST)
             )
-            val w = (host.measuredWidth.takeIf { it > 0 } ?: host.width).coerceAtLeast((44 * dp).toInt())
-            val h = (host.measuredHeight.takeIf { it > 0 } ?: host.height).coerceAtLeast((44 * dp).toInt())
+            val minDim = if (isEdgePeeked) (26 * dp).toInt() else (44 * dp).toInt()
+            val w = (host.measuredWidth.takeIf { it > 0 } ?: host.width).coerceAtLeast(minDim)
+            val h = (host.measuredHeight.takeIf { it > 0 } ?: host.height).coerceAtLeast(minDim)
             val minX = boundsNow.left + margin
             val maxX = (boundsNow.right - w - margin).coerceAtLeast(minX)
             val minY = boundsNow.top + margin
             val maxY = (boundsNow.bottom - h - margin).coerceAtLeast(minY)
             val frac = dockOffsetFrac.coerceIn(0f, 1f)
             tParams.x = when (dockEdge) {
-                DockEdge.LEFT -> minX
-                DockEdge.RIGHT -> maxX
+                DockEdge.LEFT -> if (isEdgePeeked) boundsNow.left else minX
+                DockEdge.RIGHT -> if (isEdgePeeked) (boundsNow.right - w).coerceAtLeast(boundsNow.left) else maxX
                 DockEdge.TOP, DockEdge.BOTTOM -> (minX + ((maxX - minX) * frac).roundToInt()).coerceIn(minX, maxX)
             }
             tParams.y = when (dockEdge) {
-                DockEdge.TOP -> minY
-                DockEdge.BOTTOM -> maxY
+                DockEdge.TOP -> if (isEdgePeeked) boundsNow.top else minY
+                DockEdge.BOTTOM -> if (isEdgePeeked) (boundsNow.bottom - h).coerceAtLeast(boundsNow.top) else maxY
                 DockEdge.LEFT, DockEdge.RIGHT -> (minY + ((maxY - minY) * frac).roundToInt()).coerceIn(minY, maxY)
             }
             runCatching { wm.updateViewLayout(host, tParams) }
             repositionSubMenu()
         }
+
+        applySnappedDockPositionAction = ::applySnappedDockPosition
+        updateCanvasTouchableAction = ::updateCanvasTouchable
+        dismissSubMenuAction = ::dismissSubMenu
 
         fun clampDockCenterAfterFlip() {
             val host = toolbarHost ?: return
@@ -691,13 +1074,18 @@ class OverlayDrawService : Service() {
                     val activeOpacityVal = if (activePopupTool == EditorTool.HIGHLIGHTER) hlOpacity else penOpacity
                     val overlaySlateTheme = overlayResolvedSlateTheme()
                     val overlayDesignSpec = overlayDesignThemeSpec()
+                    val overlayCustomSpec = overlayCustomizationSpec()
                     CompositionLocalProvider(
-                        LocalAppStrings provides EnglishStrings,
+                        LocalAppStrings provides overlayStrings(),
                         LocalSlateTheme provides overlaySlateTheme,
                         LocalDesignTheme provides overlayDesignSpec,
+                        LocalThemeCustomization provides overlayCustomSpec,
                         LocalContentColor provides overlaySlateTheme.text
                     ) {
-                        MaterialTheme(colorScheme = overlayThemeColorScheme()) {
+                        MaterialTheme(
+                            colorScheme = overlayThemeColorScheme(),
+                            typography = overlayTypography()
+                        ) {
                             SharedToolOptionsPopup(
                                 tool = activePopupTool,
                                 activeColor = activeColorVal,
@@ -963,81 +1351,163 @@ class OverlayDrawService : Service() {
 
                 val overlaySlateTheme = overlayResolvedSlateTheme()
                 val overlayDesignSpec = overlayDesignThemeSpec()
+                val overlayCustomSpec = overlayCustomizationSpec()
+                val strings = overlayStrings()
                 CompositionLocalProvider(
-                    LocalAppStrings provides EnglishStrings,
+                    LocalAppStrings provides strings,
                     LocalSlateTheme provides overlaySlateTheme,
                     LocalDesignTheme provides overlayDesignSpec,
+                    LocalThemeCustomization provides overlayCustomSpec,
                     LocalContentColor provides overlaySlateTheme.text
                 ) {
-                    MaterialTheme(colorScheme = overlayThemeColorScheme()) {
-                        Surface(
-                            shape = RoundedCornerShape(overlayDesignSpec.toolbarRadiusDp),
-                            color = overlaySlateTheme.solidDockBg,
-                            contentColor = overlaySlateTheme.text,
-                            border = BorderStroke(1.dp, overlaySlateTheme.dockBorder),
-                            shadowElevation = 10.dp
-                        ) {
-                            SharedDockBarContent(
-                                isHorizontal = isHorizontalDock,
-                                activeTool = activeEditorTool,
-                                editingEnabled = !passThroughMode,
-                                showPageArrows = false,
-                                activeColor = activeColorArgb,
-                                penColorArgb = penColor,
-                                highlighterColorArgb = hlColor,
-                                penStyle = penStyle,
-                                eraserIsPixel = eraserIsArea,
-                                laserColorArgb = laserColor,
-                                canUndo = canUndoState,
-                                canRedo = canRedoState,
-                                expandedTool = expandedTool?.toEditorTool(),
-                                onToggleOrientation = {
-                                    val nextHoriz = !isHorizontalDock
-                                    isHorizontalDock = nextHoriz
-                                    SharedDockPrefs.save(this@OverlayDrawService, dockEdge, dockOffsetFrac, nextHoriz)
-                                    clampDockCenterAfterFlip()
-                                },
-                                onSelectOrToggleTool = { clickedEditorTool ->
-                                    val clickedOverlay = clickedEditorTool.toOverlayToolOrNull() ?: return@SharedDockBarContent
-                                    val sameActive = !passThroughMode && activeTool == clickedOverlay
+                    MaterialTheme(
+                        colorScheme = overlayThemeColorScheme(),
+                        typography = overlayTypography()
+                    ) {
+                        if (isEdgePeeked) {
+                            val peekShape = when (dockEdge) {
+                                DockEdge.LEFT -> RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp)
+                                DockEdge.RIGHT -> RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
+                                DockEdge.TOP -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
+                                DockEdge.BOTTOM -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+                            }
+                            val peekArrow = when (dockEdge) {
+                                DockEdge.LEFT -> AppIcons.KeyboardArrowRight
+                                DockEdge.RIGHT -> AppIcons.KeyboardArrowLeft
+                                DockEdge.TOP -> AppIcons.ExpandMore
+                                DockEdge.BOTTOM -> AppIcons.ArrowUpward
+                            }
+                            Surface(
+                                onClick = {
+                                    isEdgePeeked = false
                                     passThroughMode = false
-                                    activeTool = clickedOverlay
                                     updateCanvasTouchable()
-                                    syncCanvasState()
-                                    if (sameActive && expandedTool == clickedOverlay) {
+                                    toolbarHost?.post { applySnappedDockPosition() }
+                                },
+                                shape = peekShape,
+                                color = overlaySlateTheme.solidDockBg.copy(alpha = glassOpacity.coerceAtLeast(0.82f)),
+                                contentColor = overlaySlateTheme.text,
+                                border = BorderStroke(1.2.dp, overlaySlateTheme.accent),
+                                shadowElevation = 8.dp
+                            ) {
+                                val verticalEdge = dockEdge == DockEdge.LEFT || dockEdge == DockEdge.RIGHT
+                                if (verticalEdge) {
+                                    androidx.compose.foundation.layout.Column(
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(7.dp)
+                                                .clip(CircleShape)
+                                                .background(overlaySlateTheme.accent)
+                                        )
+                                        Icon(
+                                            imageVector = peekArrow,
+                                            contentDescription = strings.overlayEdgePeekTapHint,
+                                            tint = overlaySlateTheme.text,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                } else {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(7.dp)
+                                                .clip(CircleShape)
+                                                .background(overlaySlateTheme.accent)
+                                        )
+                                        Icon(
+                                            imageVector = peekArrow,
+                                            contentDescription = strings.overlayEdgePeekTapHint,
+                                            tint = overlaySlateTheme.text,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(overlayDesignSpec.toolbarRadiusDp),
+                                color = overlaySlateTheme.solidDockBg.copy(alpha = glassOpacity.coerceIn(0.60f, 1.0f)),
+                                contentColor = overlaySlateTheme.text,
+                                border = BorderStroke(borderWidthDp.coerceAtLeast(0.8f).dp, overlaySlateTheme.dockBorder),
+                                shadowElevation = 10.dp
+                            ) {
+                                SharedDockBarContent(
+                                    isHorizontal = isHorizontalDock,
+                                    activeTool = activeEditorTool,
+                                    editingEnabled = !passThroughMode,
+                                    showPageArrows = false,
+                                    activeColor = activeColorArgb,
+                                    penColorArgb = penColor,
+                                    highlighterColorArgb = hlColor,
+                                    penStyle = penStyle,
+                                    eraserIsPixel = eraserIsArea,
+                                    laserColorArgb = laserColor,
+                                    canUndo = canUndoState,
+                                    canRedo = canRedoState,
+                                    expandedTool = expandedTool?.toEditorTool(),
+                                    onToggleOrientation = {
+                                        val nextHoriz = !isHorizontalDock
+                                        isHorizontalDock = nextHoriz
+                                        SharedDockPrefs.save(this@OverlayDrawService, dockEdge, dockOffsetFrac, nextHoriz)
+                                        clampDockCenterAfterFlip()
+                                    },
+                                    onSelectOrToggleTool = { clickedEditorTool ->
+                                        val clickedOverlay = clickedEditorTool.toOverlayToolOrNull() ?: return@SharedDockBarContent
+                                        val sameActive = !passThroughMode && activeTool == clickedOverlay
+                                        passThroughMode = false
+                                        isEdgePeeked = false
+                                        activeTool = clickedOverlay
+                                        updateCanvasTouchable()
+                                        syncCanvasState()
+                                        if (sameActive && expandedTool == clickedOverlay) {
+                                            dismissSubMenu()
+                                        } else {
+                                            expandedTool = clickedOverlay
+                                            ensureSubMenuAttached()
+                                        }
+                                    },
+                                    onUndo = {
+                                        canvasView?.undo()
+                                    },
+                                    onRedo = {
+                                        canvasView?.redo()
+                                    },
+                                    onClear = {
                                         dismissSubMenu()
-                                    } else {
-                                        expandedTool = clickedOverlay
-                                        ensureSubMenuAttached()
-                                    }
-                                },
-                                onUndo = {
-                                    canvasView?.undo()
-                                },
-                                onRedo = {
-                                    canvasView?.redo()
-                                },
-                                onClear = {
-                                    dismissSubMenu()
-                                    canvasView?.clearAllStrokes()
-                                },
-                                onToggleEditing = {
-                                    passThroughMode = !passThroughMode
-                                    if (passThroughMode) dismissSubMenu()
-                                    updateCanvasTouchable()
-                                },
-                                onClose = {
-                                    dismissSubMenu()
-                                    val backIntent = Intent(this@OverlayDrawService, MainActivity::class.java).apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                                    }
-                                    runCatching { startActivity(backIntent) }
-                                    stopSelf()
-                                },
-                                buttonSizeDp = buttonSizeDp,
-                                spacingDp = spacingDp,
-                                contentPaddingDp = contentPaddingDp
-                            )
+                                        canvasView?.clearAllStrokes()
+                                    },
+                                    onCapture = {
+                                        launchOneTapScreenCapture()
+                                    },
+                                    onToggleEditing = {
+                                        val enablingPassThrough = !passThroughMode
+                                        passThroughMode = enablingPassThrough
+                                        isEdgePeeked = enablingPassThrough
+                                        if (passThroughMode) dismissSubMenu()
+                                        updateCanvasTouchable()
+                                        toolbarHost?.post { applySnappedDockPosition() }
+                                    },
+                                    onClose = {
+                                        dismissSubMenu()
+                                        val backIntent = Intent(this@OverlayDrawService, MainActivity::class.java).apply {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                                        }
+                                        runCatching { startActivity(backIntent) }
+                                        stopSelf()
+                                    },
+                                    buttonSizeDp = buttonSizeDp,
+                                    spacingDp = spacingDp,
+                                    contentPaddingDp = contentPaddingDp
+                                )
+                            }
                         }
                     }
                 }
@@ -1089,6 +1559,8 @@ class OverlayDrawService : Service() {
 
     override fun onDestroy() {
         isRunning = false
+        serviceScope.cancel()
+        mainHandler.removeCallbacksAndMessages(null)
         if (prefsRegistered && ::overlayPrefs.isInitialized) {
             runCatching { overlayPrefs.unregisterOnSharedPreferenceChangeListener(prefListener) }
             prefsRegistered = false
@@ -1882,7 +2354,12 @@ class OverlayDrawService : Service() {
     companion object {
         private const val CHANNEL_ID = "notepdf_overlay_channel"
         private const val NOTIF_ID = 4109
+        private const val CAPTURE_NOTIF_ID = 4110
         private const val ACTION_STOP_OVERLAY = "com.example.overlay.STOP_OVERLAY"
+        const val ACTION_SCREEN_CAPTURE_RESULT = "com.example.overlay.SCREEN_CAPTURE_RESULT"
+        const val ACTION_SCREEN_CAPTURE_DENIED = "com.example.overlay.SCREEN_CAPTURE_DENIED"
+        const val EXTRA_CAPTURE_RESULT_CODE = "extra_capture_result_code"
+        const val EXTRA_CAPTURE_DATA = "extra_capture_data"
 
         @Volatile
         var isRunning: Boolean = false

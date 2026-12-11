@@ -149,6 +149,7 @@ class NotePdfRepository(
     val studySessions: Flow<List<StudySessionEntity>> = db.extrasDao().observeStudySessions()
     val allTrackedFiles: Flow<List<TrackedFileEntity>> = db.trackedFileDao().observeAll()
     val recentTrackedFiles: Flow<List<TrackedFileEntity>> = db.trackedFileDao().observeRecentTop20()
+    val annotatedDocumentIds: Flow<List<String>> = db.annotationDao().observeAnnotatedDocumentIds()
 
     fun getFoldersIn(parentId: String?) = db.folderDao().getFoldersInParent(parentId)
     fun getDocumentsIn(folderId: String?) = db.documentDao().getActiveDocumentsInFolder(folderId)
@@ -931,6 +932,70 @@ class NotePdfRepository(
             restoreDocument(docId)
             return@withContext TrashActionOutcome.Success(trashId, 1)
         }
+    }
+
+    suspend fun restoreSingleDocFromTrashFolder(trashId: String, docId: String): TrashActionOutcome = withContext(Dispatchers.IO) {
+        val entry = db.trashDao().getById(trashId) ?: return@withContext TrashActionOutcome.Error("Trash entry missing")
+        if (!entry.isFolder) {
+            return@withContext restoreTrashEntry(trashId)
+        }
+        val payload = runCatching { json.decodeFromString<TrashPayload>(entry.payloadJson) }.getOrNull()
+            ?: return@withContext TrashActionOutcome.Error("Corrupt folder trash payload")
+        val dr = payload.docs.firstOrNull { it.id == docId }
+            ?: return@withContext TrashActionOutcome.Error("Item missing in trashed folder")
+        val avail = checkAvailableSpaceBytes(documentsDir)
+        if (avail < dr.sizeBytes + 524_288L) {
+            return@withContext TrashActionOutcome.InsufficientSpace(dr.sizeBytes + 524_288L, avail)
+        }
+
+        val trashDir = File(entry.trashDirPath)
+        val trashFile = File(trashDir, dr.trashedFileName)
+        val destFile = File(documentsDir, "${dr.id}.pdf")
+        if (trashFile.exists()) {
+            trashFile.copyTo(destFile, overwrite = true)
+            trashFile.delete()
+        }
+        val thumbDest = dr.thumbFileName?.let { fn ->
+            val tf = File(trashDir, fn)
+            val outThumb = File(thumbsDir, "${dr.id}.png")
+            if (tf.exists()) runCatching { tf.copyTo(outThumb, overwrite = true); tf.delete(); outThumb.absolutePath }.getOrNull() else null
+        }
+        val existingDoc = db.documentDao().getById(dr.id)
+        val targetFolderId = dr.folderId?.takeIf { db.folderDao().getById(it) != null }
+        val siblingNames = db.documentDao().getActiveDocumentsInFolderSnapshot(targetFolderId)
+            .filter { it.id != dr.id }
+            .map { it.name }
+            .toSet()
+        val safeName = com.example.pdf.PdfDocumentEngine.resolveNonCollidingName(dr.name, siblingNames)
+        val now = System.currentTimeMillis()
+        val restored = (existingDoc ?: DocumentEntity(id = dr.id, name = safeName, filePath = destFile.absolutePath)).copy(
+            name = safeName,
+            folderId = targetFolderId,
+            filePath = destFile.absolutePath,
+            thumbPath = thumbDest ?: existingDoc?.thumbPath,
+            deletedAt = null,
+            safDocumentUri = null,
+            safLastModified = null,
+            updatedAt = now
+        )
+        db.documentDao().insert(restored)
+        syncTrackedFileForDocument(restored)
+
+        val remainingDocs = payload.docs.filterNot { it.id == docId }
+        if (remainingDocs.isEmpty() && payload.folders.isEmpty()) {
+            runCatching { trashDir.deleteRecursively() }
+            db.trashDao().deleteById(trashId)
+        } else {
+            val updatedPayload = payload.copy(docs = remainingDocs)
+            db.trashDao().update(
+                entry.copy(
+                    payloadJson = json.encodeToString(updatedPayload),
+                    pageCount = remainingDocs.size,
+                    sizeBytes = (entry.sizeBytes - dr.sizeBytes).coerceAtLeast(0L)
+                )
+            )
+        }
+        TrashActionOutcome.Success(trashId, 1)
     }
 
     suspend fun restoreDocument(docId: String): DocumentEntity? = withContext(Dispatchers.IO) {

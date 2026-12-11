@@ -101,6 +101,7 @@ import com.example.model.HighlighterMode
 import com.example.model.PageAnnotation
 import com.example.model.PageBackgroundKind
 import com.example.model.PageBackgroundSpec
+import com.example.model.PdfFormField
 import com.example.model.PdfSearchHit
 import com.example.model.PdfTextSpan
 import com.example.model.PenStyle
@@ -232,6 +233,11 @@ fun InteractivePdfPageCanvas(
     nightMode: Boolean = false,
     searchHits: List<PdfSearchHit> = emptyList(),
     activeSearchHitIndex: Int = -1,
+    formFields: List<PdfFormField> = emptyList(),
+    onTapFormField: ((PdfFormField) -> Unit)? = null,
+    playingAudioNoteId: String? = null,
+    playingAudioPositionMs: Long = 0L,
+    onTapAudioSyncedAnnotation: ((String, Long) -> Unit)? = null,
     hasAnnotationClipboard: Boolean = false,
     onPasteAtPosition: ((Float, Float) -> Unit)? = null,
     onAddAnnotation: (PageAnnotation) -> Unit,
@@ -402,10 +408,19 @@ fun InteractivePdfPageCanvas(
         }
     }
 
-    // Interactive Ruler & Protractor state (normalized)
+    // Interactive Ruler & Protractor state (normalized) with magnetic snap HUD tracking
+    var rulerXNorm by remember { mutableFloatStateOf(0.5f) }
     var rulerYNorm by remember { mutableFloatStateOf(0.45f) }
     var rulerAngleDeg by remember { mutableFloatStateOf(0f) }
     var protractorCenterNorm by remember { mutableStateOf(Offset(0.5f, 0.5f)) }
+    var protractorAngleDeg by remember { mutableFloatStateOf(0f) }
+    var activeRulerSnapStartNorm by remember { mutableStateOf<Offset?>(null) }
+    var activeRulerSnapEndNorm by remember { mutableStateOf<Offset?>(null) }
+    var activeRulerSnapCm by remember { mutableStateOf<Float?>(null) }
+    var activeProtractorSnapDeg by remember { mutableStateOf<Int?>(null) }
+    var activeProtractorSnapArc by remember { mutableStateOf(false) }
+    var lastRulerHapticSnap by remember { mutableStateOf(false) }
+    var lastProtractorHapticDeg by remember { mutableStateOf<Int?>(null) }
 
     // Report combined selection bounds on this page to PdfEditorScreen for floating bar placement
     val pageAnns = remember(annotations, pageIndex) {
@@ -498,6 +513,7 @@ fun InteractivePdfPageCanvas(
     val curSettings by rememberUpdatedState(settings)
     val curGridSnap by rememberUpdatedState(gridSnap)
     val curShowRuler by rememberUpdatedState(showRuler)
+    val curShowProtractor by rememberUpdatedState(showProtractor)
     val curPresentationMode by rememberUpdatedState(presentationMode)
     val curPresentationEditingEnabled by rememberUpdatedState(presentationEditingEnabled)
     val curTextSpans by rememberUpdatedState(textSpans)
@@ -520,6 +536,12 @@ fun InteractivePdfPageCanvas(
     val curPageAspect by rememberUpdatedState(pageAspect)
     val curPageBitmap by rememberUpdatedState(pageBitmap)
     val curTrackLiveStroke by rememberUpdatedState(trackLiveStroke)
+    val pageFormFields = remember(formFields, pageIndex) {
+        formFields.filter { it.pageIndex == pageIndex }
+    }
+    val curPageFormFields by rememberUpdatedState(pageFormFields)
+    val curOnTapFormField by rememberUpdatedState(onTapFormField)
+    val curOnTapAudioSyncedAnnotation by rememberUpdatedState(onTapAudioSyncedAnnotation)
 
     val pageSearchHits = remember(searchHits, pageIndex) {
         searchHits.filter { it.pageIndex == pageIndex }
@@ -604,6 +626,23 @@ fun InteractivePdfPageCanvas(
             val h = size.height
 
             pageAnns.forEach { ann ->
+                val isSyncedNote = !ann.audioNoteId.isNullOrBlank() && ann.audioTimestampMs != null
+                val isPlayingSynced = isSyncedNote && playingAudioNoteId != null && ann.audioNoteId == playingAudioNoteId
+                val audioTs = ann.audioTimestampMs ?: 0L
+                val isReachedDuringPlayback = isPlayingSynced && audioTs <= (playingAudioPositionMs + 350L)
+                val isCurrentlyActiveWindow = isPlayingSynced && abs(playingAudioPositionMs - audioTs) <= 1500L
+
+                if (isCurrentlyActiveWindow) {
+                    val b = annotationBounds(ann)
+                    val padPx = with(this) { 4.dp.toPx() } / zoomScale.coerceAtLeast(1f)
+                    drawRoundRect(
+                        color = Color(0x3006B6D4),
+                        topLeft = Offset(b.left * w - padPx, b.top * h - padPx),
+                        size = Size(((b.right - b.left) * w + padPx * 2f).coerceAtLeast(10f), ((b.bottom - b.top) * h + padPx * 2f).coerceAtLeast(10f)),
+                        cornerRadius = CornerRadius(6f, 6f)
+                    )
+                }
+
                 drawSingleAnnotation(
                     ann = ann,
                     textMeasurer = textMeasurer,
@@ -613,6 +652,48 @@ fun InteractivePdfPageCanvas(
                     },
                     zoomScale = zoomScale
                 )
+
+                if (isSyncedNote && !presentationMode) {
+                    val markerPt = ann.points.firstOrNull()?.let { Offset(it.x * w, it.y * h) }
+                        ?: Offset(ann.left * w, ann.top * h)
+                    val dotR = with(this) { (if (isCurrentlyActiveWindow) 4.5f else 3f).dp.toPx() } / zoomScale.coerceAtLeast(1f)
+                    val dotColor = when {
+                        isCurrentlyActiveWindow -> Color(0xFF06B6D4)
+                        isReachedDuringPlayback -> Color(0xFF10B981)
+                        else -> Color(0xFFF59E0B)
+                    }
+                    drawCircle(color = Color.White.copy(alpha = 0.9f), radius = dotR + 1.5f, center = markerPt)
+                    drawCircle(color = dotColor, radius = dotR, center = markerPt)
+                }
+            }
+
+            // Interactive PDF Form Field visual outlines (Update 7)
+            if (!presentationMode && pageFormFields.isNotEmpty() && (activeTool == EditorTool.FORM_FILL || activeTool == EditorTool.PAN_READ)) {
+                val formHighlight = activeTool == EditorTool.FORM_FILL
+                val strokeColor = if (formHighlight) Color(0xFF0284C7) else Color(0x880284C7)
+                val fillTint = if (formHighlight) Color(0x200EA5E9) else Color(0x100EA5E9)
+                val dashEff = PathEffect.dashPathEffect(floatArrayOf(6f, 4f))
+                pageFormFields.forEach { field ->
+                    val fl = (min(field.left, field.right) * w).coerceIn(0f, w)
+                    val ft = (min(field.top, field.bottom) * h).coerceIn(0f, h)
+                    val fr = (max(field.left, field.right) * w).coerceIn(fl, w)
+                    val fb = (max(field.top, field.bottom) * h).coerceIn(ft, h)
+                    val fw = (fr - fl).coerceAtLeast(8f)
+                    val fh = (fb - ft).coerceAtLeast(8f)
+                    drawRoundRect(
+                        color = fillTint,
+                        topLeft = Offset(fl, ft),
+                        size = Size(fw, fh),
+                        cornerRadius = CornerRadius(4f, 4f)
+                    )
+                    drawRoundRect(
+                        color = strokeColor,
+                        topLeft = Offset(fl, ft),
+                        size = Size(fw, fh),
+                        cornerRadius = CornerRadius(4f, 4f),
+                        style = Stroke(width = if (formHighlight) 2.2f else 1.4f, pathEffect = dashEff)
+                    )
+                }
             }
 
             // Search match highlight overlays on current page
@@ -1168,44 +1249,143 @@ fun InteractivePdfPageCanvas(
                 }
             }
 
-            // Ruler Overlay
+            // Ruler Overlay (Magnetic Snap-to-Edge + cm/deg calibration)
             if (showRuler) {
+                val rx = rulerXNorm * w
                 val ry = rulerYNorm * h
-                rotate(rulerAngleDeg, pivot = Offset(w / 2f, ry)) {
-                    drawRect(color = Color(0xAA1E293B), topLeft = Offset(0f, ry - 26f), size = Size(w, 52f))
-                    drawLine(Color(0xFFFBBF24), Offset(0f, ry - 26f), Offset(w, ry - 26f), strokeWidth = 3f)
-                    var tickX = 20f
-                    while (tickX < w) {
-                        val th = if (((tickX / 20f).roundToInt() % 5) == 0) 18f else 10f
-                        drawLine(Color.White, Offset(tickX, ry - 26f), Offset(tickX, ry - 26f + th), strokeWidth = 1.5f)
-                        tickX += 20f
+                val rulerLen = max(w, h) * 1.15f
+                val halfLen = rulerLen * 0.5f
+                val pxPerCm = (w / 21.0f).coerceAtLeast(18f)
+                val snappingActive = activeRulerSnapCm != null
+                rotate(rulerAngleDeg, pivot = Offset(rx, ry)) {
+                    drawRoundRect(
+                        color = Color(0xCC0F172A),
+                        topLeft = Offset(rx - halfLen, ry - 26f),
+                        size = Size(rulerLen, 54f),
+                        cornerRadius = CornerRadius(6f, 6f)
+                    )
+                    val topEdgeColor = if (snappingActive) Color(0xFF38BDF8) else Color(0xFFFBBF24)
+                    drawLine(topEdgeColor, Offset(rx - halfLen, ry - 26f), Offset(rx + halfLen, ry - 26f), strokeWidth = if (snappingActive) 4.2f else 3f)
+                    drawLine(Color(0x99FBBF24), Offset(rx - halfLen, ry + 28f), Offset(rx + halfLen, ry + 28f), strokeWidth = 2f)
+
+                    val totalCm = (rulerLen / pxPerCm).toInt().coerceAtMost(30)
+                    val startX = rx - halfLen + 20f
+                    for (sub in 0..(totalCm * 2)) {
+                        val tx = startX + sub * (pxPerCm * 0.5f)
+                        if (tx > rx + halfLen - 16f) break
+                        val isCm = sub % 2 == 0
+                        val tickH = if (isCm) 16f else 9f
+                        drawLine(Color.White.copy(alpha = if (isCm) 0.92f else 0.6f), Offset(tx, ry - 26f), Offset(tx, ry - 26f + tickH), strokeWidth = if (isCm) 1.6f else 1.1f)
+                        if (isCm) {
+                            val cmVal = sub / 2
+                            val cmLbl = textMeasurer.measure(
+                                text = cmVal.toString(),
+                                style = TextStyle(color = Color(0xFFE2E8F0), fontSize = (9f * invZoom).sp, fontWeight = FontWeight.Medium)
+                            )
+                            drawText(cmLbl, topLeft = Offset(tx - cmLbl.size.width / 2f, ry - 8f))
+                        }
                     }
+                }
+                val snapStart = activeRulerSnapStartNorm
+                val snapEnd = activeRulerSnapEndNorm
+                val snapCm = activeRulerSnapCm
+                if (snapStart != null && snapEnd != null && snapCm != null) {
+                    val p1 = Offset(snapStart.x * w, snapStart.y * h)
+                    val p2 = Offset(snapEnd.x * w, snapEnd.y * h)
+                    drawLine(Color(0xFF38BDF8), p1, p2, strokeWidth = 4.5f * invZoom, cap = StrokeCap.Round)
+                    drawCircle(Color(0xFF38BDF8), radius = 5f * invZoom, center = p1)
+                    drawCircle(Color(0xFF38BDF8), radius = 5f * invZoom, center = p2)
+                    val label = "${"%.1f".format(Locale.US, snapCm)} cm • ${rulerAngleDeg.roundToInt()}°"
+                    val measured = textMeasurer.measure(
+                        text = label,
+                        style = TextStyle(color = Color.White, fontSize = (11.5f * invZoom).sp, fontWeight = FontWeight.Bold)
+                    )
+                    val hp = 8f * invZoom
+                    val vp = 4f * invZoom
+                    val pw = measured.size.width + hp * 2f
+                    val ph = measured.size.height + vp * 2f
+                    val mid = Offset((p1.x + p2.x) * 0.5f, (p1.y + p2.y) * 0.5f)
+                    val lx = (mid.x - pw * 0.5f).coerceIn(6f, (w - pw - 6f).coerceAtLeast(6f))
+                    val ly = (mid.y - ph - 18f * invZoom).coerceIn(6f, (h - ph - 6f).coerceAtLeast(6f))
+                    drawRoundRect(Color(0xEE0F172A), Offset(lx, ly), Size(pw, ph), CornerRadius(ph / 2f, ph / 2f))
+                    drawRoundRect(Color(0xFF38BDF8), Offset(lx, ly), Size(pw, ph), CornerRadius(ph / 2f, ph / 2f), style = Stroke(1.4f * invZoom))
+                    drawText(measured, topLeft = Offset(lx + hp, ly + vp))
                 }
             }
 
-            // Protractor Overlay
+            // Protractor Overlay (Magnetic Snap-to-Arc & Snap-to-Ray + Live Degree Readout)
             if (showProtractor) {
                 val cx = protractorCenterNorm.x * w
                 val cy = protractorCenterNorm.y * h
                 val radius = min(w, h) * 0.28f
-                drawArc(
-                    color = Color(0x550D9488),
-                    startAngle = 180f, sweepAngle = 180f, useCenter = true,
-                    topLeft = Offset(cx - radius, cy - radius), size = Size(radius * 2, radius * 2)
-                )
-                drawArc(
-                    color = Color(0xFF0D9488),
-                    startAngle = 180f, sweepAngle = 180f, useCenter = true,
-                    topLeft = Offset(cx - radius, cy - radius), size = Size(radius * 2, radius * 2),
-                    style = Stroke(width = 2.5f)
-                )
-                for (deg in 0..180 step 15) {
-                    val rad = Math.toRadians((180 + deg).toDouble())
-                    val x1 = cx + (radius * 0.85f * cos(rad)).toFloat()
-                    val y1 = cy + (radius * 0.85f * sin(rad)).toFloat()
-                    val x2 = cx + (radius * cos(rad)).toFloat()
-                    val y2 = cy + (radius * sin(rad)).toFloat()
-                    drawLine(Color(0xFF064E47), Offset(x1, y1), Offset(x2, y2), strokeWidth = 1.8f)
+                rotate(protractorAngleDeg, pivot = Offset(cx, cy)) {
+                    drawArc(
+                        color = Color(0x440D9488),
+                        startAngle = 180f, sweepAngle = 180f, useCenter = true,
+                        topLeft = Offset(cx - radius, cy - radius), size = Size(radius * 2, radius * 2)
+                    )
+                    drawArc(
+                        color = if (activeProtractorSnapArc) Color(0xFF38BDF8) else Color(0xFF0D9488),
+                        startAngle = 180f, sweepAngle = 180f, useCenter = true,
+                        topLeft = Offset(cx - radius, cy - radius), size = Size(radius * 2, radius * 2),
+                        style = Stroke(width = if (activeProtractorSnapArc) 3.5f else 2.5f)
+                    )
+                    for (deg in 0..180 step 5) {
+                        val isMajor = deg % 30 == 0
+                        val isMid = deg % 15 == 0
+                        val rad = Math.toRadians((180 + deg).toDouble())
+                        val innerFrac = when {
+                            isMajor -> 0.80f
+                            isMid -> 0.86f
+                            else -> 0.92f
+                        }
+                        val x1 = cx + (radius * innerFrac * cos(rad)).toFloat()
+                        val y1 = cy + (radius * innerFrac * sin(rad)).toFloat()
+                        val x2 = cx + (radius * cos(rad)).toFloat()
+                        val y2 = cy + (radius * sin(rad)).toFloat()
+                        drawLine(
+                            Color(0xFF064E47),
+                            Offset(x1, y1),
+                            Offset(x2, y2),
+                            strokeWidth = if (isMajor) 2.2f else if (isMid) 1.6f else 1.0f
+                        )
+                        if (isMajor) {
+                            val lblR = radius * 0.68f
+                            val lx = cx + (lblR * cos(rad)).toFloat()
+                            val ly = cy + (lblR * sin(rad)).toFloat()
+                            val degTxt = textMeasurer.measure(
+                                text = "$deg°",
+                                style = TextStyle(color = Color(0xFF064E47), fontSize = (9f * invZoom).sp, fontWeight = FontWeight.Bold)
+                            )
+                            drawText(degTxt, topLeft = Offset(lx - degTxt.size.width / 2f, ly - degTxt.size.height / 2f))
+                        }
+                    }
+                    drawCircle(Color(0xFF0D9488), radius = 4f * invZoom, center = Offset(cx, cy))
+                }
+                val snapDeg = activeProtractorSnapDeg
+                if (snapDeg != null) {
+                    val rad = Math.toRadians((180f + protractorAngleDeg + snapDeg).toDouble())
+                    drawLine(
+                        color = Color(0xFF38BDF8),
+                        start = Offset(cx, cy),
+                        end = Offset(cx + (radius * 1.1f * cos(rad)).toFloat(), cy + (radius * 1.1f * sin(rad)).toFloat()),
+                        strokeWidth = 2.6f * invZoom,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f * invZoom, 4f * invZoom))
+                    )
+                    val tag = "${snapDeg}° ${if (activeProtractorSnapArc) "ARC" else "RAY"}"
+                    val measured = textMeasurer.measure(
+                        text = tag,
+                        style = TextStyle(color = Color.White, fontSize = (11.5f * invZoom).sp, fontWeight = FontWeight.Bold)
+                    )
+                    val hp = 8f * invZoom
+                    val vp = 4f * invZoom
+                    val pw = measured.size.width + hp * 2f
+                    val ph = measured.size.height + vp * 2f
+                    val px = (cx - pw * 0.5f).coerceIn(6f, (w - pw - 6f).coerceAtLeast(6f))
+                    val py = (cy + 14f * invZoom).coerceIn(6f, (h - ph - 6f).coerceAtLeast(6f))
+                    drawRoundRect(Color(0xEE0F172A), Offset(px, py), Size(pw, ph), CornerRadius(ph / 2f, ph / 2f))
+                    drawRoundRect(Color(0xFF38BDF8), Offset(px, py), Size(pw, ph), CornerRadius(ph / 2f, ph / 2f), style = Stroke(1.4f * invZoom))
+                    drawText(measured, topLeft = Offset(px + hp, py + vp))
                 }
             }
 
@@ -1271,7 +1451,28 @@ fun InteractivePdfPageCanvas(
             }
         }
 
-        // 5. Ruler / Protractor drag handles when active
+        // 4b. Interactive Form Field Tap Targets in PAN_READ / FORM_FILL mode (Update 7)
+        if (!presentationMode && !readOnly && pageFormFields.isNotEmpty() && (activeTool == EditorTool.PAN_READ || activeTool == EditorTool.FORM_FILL)) {
+            val densityLocal = LocalDensity.current
+            pageFormFields.forEach { field ->
+                val minX = min(field.left, field.right).coerceIn(0f, 1f)
+                val maxX = max(field.left, field.right).coerceIn(minX, 1f)
+                val minY = min(field.top, field.bottom).coerceIn(0f, 1f)
+                val maxY = max(field.top, field.bottom).coerceIn(minY, 1f)
+                val xPx = (minX * widthPx).roundToInt()
+                val yPx = (minY * heightPx).roundToInt()
+                val boxW = with(densityLocal) { ((maxX - minX) * widthPx).coerceAtLeast(24f).toDp() }
+                val boxH = with(densityLocal) { ((maxY - minY) * heightPx).coerceAtLeast(22f).toDp() }
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(xPx, yPx) }
+                        .size(width = boxW, height = boxH)
+                        .clickable { onTapFormField?.invoke(field) }
+                )
+            }
+        }
+
+        // 5. Ruler / Protractor drag handles & quick angle snaps when active
         if (showRuler) {
             Surface(
                 modifier = Modifier
@@ -1280,18 +1481,53 @@ fun InteractivePdfPageCanvas(
                     .pointerInput(Unit) {
                         detectDragGestures { change, dragAmount ->
                             change.consume()
+                            rulerXNorm = (rulerXNorm + dragAmount.x / widthPx).coerceIn(0.1f, 0.9f)
                             rulerYNorm = (rulerYNorm + dragAmount.y / heightPx).coerceIn(0.1f, 0.9f)
-                            rulerAngleDeg = (rulerAngleDeg + dragAmount.x * 0.15f).coerceIn(-60f, 60f)
                         }
                     },
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.primaryContainer
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.95f)
             ) {
-                Text(
-                    "Ruler ${rulerAngleDeg.roundToInt()}° (Drag)",
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        "Ruler ${rulerAngleDeg.roundToInt()}°",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    listOf(-45f, -15f, 0f, 15f, 45f, 90f).forEach { targetDeg ->
+                        val isCur = abs(rulerAngleDeg - targetDeg) < 1f
+                        Surface(
+                            onClick = { rulerAngleDeg = targetDeg },
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isCur) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
+                        ) {
+                            Text(
+                                "${targetDeg.toInt()}°",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isCur) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.pointerInput(Unit) {
+                            detectDragGestures { change, dragAmount ->
+                                change.consume()
+                                val raw = (rulerAngleDeg + dragAmount.x * 0.25f).coerceIn(-89f, 90f)
+                                val snap15 = (raw / 15f).roundToInt() * 15f
+                                rulerAngleDeg = if (abs(raw - snap15) <= 2.0f) snap15 else raw
+                            }
+                        }
+                    ) {
+                        Text("↻", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                    }
+                }
             }
         }
         if (showProtractor) {
@@ -1309,38 +1545,94 @@ fun InteractivePdfPageCanvas(
                         }
                     },
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.95f)
             ) {
-                Text(
-                    "Protractor (Drag)",
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        "Protractor ${protractorAngleDeg.roundToInt()}°",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Surface(
+                        onClick = { protractorAngleDeg = (protractorAngleDeg - 15f) },
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
+                    ) { Text("-15°", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)) }
+                    Surface(
+                        onClick = { protractorAngleDeg = 0f },
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
+                    ) { Text("0°", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)) }
+                    Surface(
+                        onClick = { protractorAngleDeg = (protractorAngleDeg + 15f) },
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
+                    ) { Text("+15°", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)) }
+                }
             }
         }
 
-        // 5b. Long-press in PAN_READ when clipboard has annotations (#21)
+        // 5b. Long-press Paste pill & Audio-Synced Ink tap-to-seek in PAN_READ / readOnly mode
         val capturePointer = if (presentationMode) {
             presentationEditingEnabled
         } else {
             !readOnly && activeTool != EditorTool.PAN_READ
         }
-        if (!capturePointer && !readOnly && hasAnnotationClipboard) {
+        val hasAudioSyncedOnPage = remember(pageAnns) {
+            pageAnns.any { !it.audioNoteId.isNullOrBlank() && it.audioTimestampMs != null }
+        }
+        if (!capturePointer && ((!readOnly && hasAnnotationClipboard) || hasAudioSyncedOnPage)) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(hasAnnotationClipboard, readOnly) {
-                        detectTapGestures(
-                            onTap = { pastePillNorm = null },
-                            onLongPress = { off ->
-                                val w = size.width.toFloat().coerceAtLeast(1f)
-                                val h = size.height.toFloat().coerceAtLeast(1f)
-                                pastePillNorm = Offset((off.x / w).coerceIn(0.05f, 0.95f), (off.y / h).coerceIn(0.05f, 0.95f))
-                                try {
-                                    hostView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                } catch (_: Throwable) { }
+                    .pointerInput(hasAnnotationClipboard, readOnly, hasAudioSyncedOnPage, pageIndex) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val downPos = down.position
+                            val downTime = System.currentTimeMillis()
+                            var movedTooFar = false
+                            var multiTouch = false
+                            var longPressedTriggered = false
+                            val slop = viewConfiguration.touchSlop
+                            while (true) {
+                                val ev = awaitPointerEvent(PointerEventPass.Main)
+                                if (ev.changes.count { it.pressed } > 1) multiTouch = true
+                                val ch = ev.changes.firstOrNull { it.id == down.id }
+                                if (ch != null && (ch.position - downPos).getDistance() > slop) {
+                                    movedTooFar = true
+                                }
+                                if (!longPressedTriggered && !movedTooFar && !multiTouch && !curReadOnly && curHasClipboard && (System.currentTimeMillis() - downTime) > 500L) {
+                                    longPressedTriggered = true
+                                    val w = size.width.toFloat().coerceAtLeast(1f)
+                                    val h = size.height.toFloat().coerceAtLeast(1f)
+                                    pastePillNorm = Offset((downPos.x / w).coerceIn(0.05f, 0.95f), (downPos.y / h).coerceIn(0.05f, 0.95f))
+                                    try { hostView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) } catch (_: Throwable) { }
+                                }
+                                if (!ev.changes.any { it.pressed }) {
+                                    if (!multiTouch && !movedTooFar && !longPressedTriggered) {
+                                        if (pastePillNorm != null) {
+                                            pastePillNorm = null
+                                        } else {
+                                            val w = size.width.toFloat().coerceAtLeast(1f)
+                                            val h = size.height.toFloat().coerceAtLeast(1f)
+                                            val nx = (downPos.x / w).coerceIn(0f, 1f)
+                                            val ny = (downPos.y / h).coerceIn(0f, 1f)
+                                            val hit = findTopmostAnnotationAt(curPageAnns, nx, ny, w, h, curZoomScale, hostDensity)
+                                            val noteId = hit?.audioNoteId
+                                            val ts = hit?.audioTimestampMs
+                                            if (hit != null && !noteId.isNullOrBlank() && ts != null) {
+                                                curOnTapAudioSyncedAnnotation?.invoke(noteId, ts)
+                                            }
+                                        }
+                                    }
+                                    break
+                                }
                             }
-                        )
+                        }
                     }
             )
         }
@@ -1450,7 +1742,7 @@ fun InteractivePdfPageCanvas(
                                 y = (pos.y / cHeight).coerceIn(0f, 1f)
                             )
 
-                            fun applyToolSnaps(rawNorm: Offset): Offset {
+                            fun applyToolSnaps(rawNorm: Offset, updateLiveHud: Boolean = true): Offset {
                                 var snx = rawNorm.x
                                 var sny = rawNorm.y
                                 if (curGridSnap && (toolNow == EditorTool.SHAPE || toolNow == EditorTool.PEN)) {
@@ -1458,12 +1750,112 @@ fun InteractivePdfPageCanvas(
                                     snx = (snx / step).roundToInt() * step
                                     sny = (sny / step).roundToInt() * step
                                 }
-                                if (curShowRuler && (toolNow == EditorTool.PEN || toolNow == EditorTool.HIGHLIGHTER)) {
-                                    val dist = abs(sny - rulerYNorm)
-                                    if (dist < 0.035f) {
-                                        val dx = snx - 0.5f
-                                        sny = (rulerYNorm + dx * kotlin.math.tan(Math.toRadians(rulerAngleDeg.toDouble())).toFloat()).coerceIn(0f, 1f)
+                                val isGeometryDrawable = toolNow == EditorTool.PEN ||
+                                    toolNow == EditorTool.HIGHLIGHTER ||
+                                    (toolNow == EditorTool.SHAPE && !curShapeAutoMode && (
+                                        curShapeKind == ShapeKind.LINE ||
+                                            curShapeKind == ShapeKind.ARROW ||
+                                            curShapeKind == ShapeKind.DOUBLE_ARROW
+                                        ))
+                                var didRulerSnap = false
+                                if (curShowRuler && isGeometryDrawable) {
+                                    val rx = rulerXNorm * cWidth
+                                    val ry = rulerYNorm * cHeight
+                                    val rad = Math.toRadians(rulerAngleDeg.toDouble())
+                                    val cosA = cos(rad).toFloat()
+                                    val sinA = sin(rad).toFloat()
+                                    val dx = snx * cWidth - rx
+                                    val dy = sny * cHeight - ry
+                                    val along = dx * cosA + dy * sinA
+                                    val perp = -dx * sinA + dy * cosA
+                                    val snapThreshPx = (34f * hostDensity / curZoomScale.coerceAtLeast(1f)).coerceIn(14f, 68f)
+                                    val distTop = abs(perp + 26f)
+                                    val distBot = abs(perp - 28f)
+                                    val edgeOffset = if (distTop <= distBot) -26f else 28f
+                                    if (min(distTop, distBot) <= snapThreshPx) {
+                                        val snapPx = rx + along * cosA - edgeOffset * sinA
+                                        val snapPy = ry + along * sinA + edgeOffset * cosA
+                                        snx = (snapPx / cWidth).coerceIn(0f, 1f)
+                                        sny = (snapPy / cHeight).coerceIn(0f, 1f)
+                                        didRulerSnap = true
+                                        if (updateLiveHud) {
+                                            val curPt = Offset(snx, sny)
+                                            val startPt = activeRulerSnapStartNorm ?: curPt.also { activeRulerSnapStartNorm = it }
+                                            activeRulerSnapEndNorm = curPt
+                                            activeRulerSnapCm = hypot(
+                                                (curPt.x - startPt.x) * 21.0f,
+                                                (curPt.y - startPt.y) * (21.0f / curPageAspect.coerceIn(0.35f, 2.8f))
+                                            )
+                                            if (!lastRulerHapticSnap) {
+                                                try { hostView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) } catch (_: Throwable) { }
+                                                lastRulerHapticSnap = true
+                                            }
+                                        }
                                     }
+                                }
+                                if (updateLiveHud && !didRulerSnap) {
+                                    if (!curShowRuler) {
+                                        activeRulerSnapStartNorm = null
+                                        activeRulerSnapEndNorm = null
+                                        activeRulerSnapCm = null
+                                    }
+                                    lastRulerHapticSnap = false
+                                }
+
+                                var didProtractorSnap = false
+                                if (curShowProtractor && isGeometryDrawable && !didRulerSnap) {
+                                    val cx = protractorCenterNorm.x * cWidth
+                                    val cy = protractorCenterNorm.y * cHeight
+                                    val radius = min(cWidth, cHeight) * 0.28f
+                                    val vx = snx * cWidth - cx
+                                    val vy = sny * cHeight - cy
+                                    val r = hypot(vx, vy)
+                                    val arcThresh = (24f * hostDensity / curZoomScale.coerceAtLeast(1f)).coerceIn(10f, 44f)
+                                    val screenDeg = Math.toDegrees(atan2(vy.toDouble(), vx.toDouble())).toFloat()
+                                    val relDeg = (((screenDeg - (180f + protractorAngleDeg)) % 360f) + 360f) % 360f
+                                    if (relDeg <= 190f || relDeg >= 350f) {
+                                        val clampedRel = if (relDeg > 270f) 0f else relDeg.coerceIn(0f, 180f)
+                                        if (abs(r - radius) <= arcThresh) {
+                                            val nearest5 = (clampedRel / 5f).roundToInt() * 5f
+                                            val outDeg = if (abs(clampedRel - nearest5) <= 2.2f) nearest5 else clampedRel
+                                            val outRad = Math.toRadians((180f + protractorAngleDeg + outDeg).toDouble())
+                                            snx = ((cx + radius * cos(outRad).toFloat()) / cWidth).coerceIn(0f, 1f)
+                                            sny = ((cy + radius * sin(outRad).toFloat()) / cHeight).coerceIn(0f, 1f)
+                                            didProtractorSnap = true
+                                            if (updateLiveHud) {
+                                                activeProtractorSnapArc = true
+                                                activeProtractorSnapDeg = outDeg.roundToInt().coerceIn(0, 180)
+                                            }
+                                        } else if (r in (radius * 0.12f)..(radius * 1.25f)) {
+                                            val nearest15 = (clampedRel / 15f).roundToInt() * 15f
+                                            val nearest5 = (clampedRel / 5f).roundToInt() * 5f
+                                            val snapRay = when {
+                                                abs(clampedRel - nearest15) <= 4.0f -> nearest15
+                                                abs(clampedRel - nearest5) <= 1.8f -> nearest5
+                                                else -> null
+                                            }
+                                            if (snapRay != null) {
+                                                val rayRad = Math.toRadians((180f + protractorAngleDeg + snapRay).toDouble())
+                                                snx = ((cx + r * cos(rayRad).toFloat()) / cWidth).coerceIn(0f, 1f)
+                                                sny = ((cy + r * sin(rayRad).toFloat()) / cHeight).coerceIn(0f, 1f)
+                                                didProtractorSnap = true
+                                                if (updateLiveHud) {
+                                                    val degInt = snapRay.roundToInt().coerceIn(0, 180)
+                                                    activeProtractorSnapArc = false
+                                                    activeProtractorSnapDeg = degInt
+                                                    if (lastProtractorHapticDeg != degInt) {
+                                                        try { hostView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) } catch (_: Throwable) { }
+                                                        lastProtractorHapticDeg = degInt
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                if (updateLiveHud && !didProtractorSnap) {
+                                    activeProtractorSnapDeg = null
+                                    activeProtractorSnapArc = false
+                                    lastProtractorHapticDeg = null
                                 }
                                 return Offset(snx, sny)
                             }
@@ -1488,6 +1880,13 @@ fun InteractivePdfPageCanvas(
                                 textHighlightPreviewLines = emptyList()
                                 shapeStart = null
                                 shapeEnd = null
+                                activeRulerSnapStartNorm = null
+                                activeRulerSnapEndNorm = null
+                                activeRulerSnapCm = null
+                                lastRulerHapticSnap = false
+                                activeProtractorSnapDeg = null
+                                activeProtractorSnapArc = false
+                                lastProtractorHapticDeg = null
                                 selectDragMode = SelectDragMode.NONE
                                 isRotatingSelection = false
                                 snappedRotateAxis = null
@@ -1526,7 +1925,7 @@ fun InteractivePdfPageCanvas(
 
                             val downPos = firstDown.position
                             val rawDownNorm = toRawNorm(downPos)
-                            val downSnapped = applyToolSnaps(rawDownNorm)
+                            val downSnapped = applyToolSnaps(rawDownNorm, updateLiveHud = true)
                             val nxDown = downSnapped.x
                             val nyDown = downSnapped.y
                             val downPressure = firstDown.pressure.coerceIn(0.15f, 1f)
@@ -1969,7 +2368,7 @@ fun InteractivePdfPageCanvas(
                                                     .also { activeGestureLaserStroke = it }
                                             val nowMs = System.currentTimeMillis()
                                             ch.historical.forEach { hist ->
-                                                val hSnapped = applyToolSnaps(toRawNorm(hist.position))
+                                                val hSnapped = applyToolSnaps(toRawNorm(hist.position), updateLiveHud = false)
                                                 val prevH = active.points.lastOrNull()?.pos
                                                 if (prevH == null || hypot(hSnapped.x - prevH.x, hSnapped.y - prevH.y) > zoomScaledStep) {
                                                     active.points.add(LaserPoint(hSnapped, nowMs))
@@ -1990,7 +2389,7 @@ fun InteractivePdfPageCanvas(
                                             val smoothEnabled = settingsNow.handwritingSmoothing
                                             var changed = false
                                             ch.historical.forEach { hist ->
-                                                val hSnapped = applyToolSnaps(toRawNorm(hist.position))
+                                                val hSnapped = applyToolSnaps(toRawNorm(hist.position), updateLiveHud = false)
                                                 val prevH = mutableActivePoints.lastOrNull()
                                                 if (prevH == null || hypot(hSnapped.x - prevH.x, hSnapped.y - prevH.y) > zoomScaledStep) {
                                                     mutableActivePoints.add(StrokePoint(hSnapped.x, hSnapped.y, pressure, 0f))
@@ -2064,7 +2463,7 @@ fun InteractivePdfPageCanvas(
                                             } else {
                                                 var changed = false
                                                 ch.historical.forEach { hist ->
-                                                    val hSnapped = applyToolSnaps(toRawNorm(hist.position))
+                                                    val hSnapped = applyToolSnaps(toRawNorm(hist.position), updateLiveHud = false)
                                                     val prevH = mutableActivePoints.lastOrNull()
                                                     if (prevH == null || hypot(hSnapped.x - prevH.x, hSnapped.y - prevH.y) > zoomScaledStep) {
                                                         mutableActivePoints.add(StrokePoint(hSnapped.x, hSnapped.y, pressure, 0f))
@@ -2563,6 +2962,20 @@ fun InteractivePdfPageCanvas(
                                                     ?: findTappedBoxAnnotation(curPageAnns.filter { it.type == AnnotationType.VOICE_NOTE }, nxUp, nyUp)
                                                 onTapVoiceNote(nxUp, nyUp, hit)
                                             }
+                                            EditorTool.FORM_FILL -> if (upNormally) {
+                                                val pad = 0.008f
+                                                val hitField = curPageFormFields.firstOrNull { f ->
+                                                    val l = min(f.left, f.right) - pad
+                                                    val r = max(f.left, f.right) + pad
+                                                    val t = min(f.top, f.bottom) - pad
+                                                    val b = max(f.top, f.bottom) + pad
+                                                    nxUp in l..r && nyUp in t..b
+                                                }
+                                                if (hitField != null) {
+                                                    curOnPageInteraction?.invoke(pageIndex)
+                                                    curOnTapFormField?.invoke(hitField)
+                                                }
+                                            }
                                             else -> Unit
                                         }
                                     }
@@ -2573,6 +2986,13 @@ fun InteractivePdfPageCanvas(
                                 activeGestureLaserStroke = null
                                 longPressCancelled = true
                                 longPressOriginNorm = null
+                                activeRulerSnapStartNorm = null
+                                activeRulerSnapEndNorm = null
+                                activeRulerSnapCm = null
+                                lastRulerHapticSnap = false
+                                activeProtractorSnapDeg = null
+                                activeProtractorSnapArc = false
+                                lastProtractorHapticDeg = null
                                 if (didStartWritingLock) {
                                     didStartWritingLock = false
                                     onWritingActiveChanged(false)

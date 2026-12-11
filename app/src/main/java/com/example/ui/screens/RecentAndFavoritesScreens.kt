@@ -72,6 +72,7 @@ import com.example.ui.theme.contrastContentColorFor
 import com.example.viewmodel.MainViewModel
 import com.example.viewmodel.getLockedFolderHierarchyIds
 import java.io.File
+import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,7 +90,21 @@ fun RecentScreen(
     val mergeProgress by viewModel.mergeProgress.collectAsStateWithLifecycle()
     val lockedFolderIds = remember(allFolders) { getLockedFolderHierarchyIds(allFolders) }
     val recents = remember(allRecents, lockedFolderIds) {
-        allRecents.filter { it.folderId !in lockedFolderIds }.take(20)
+        allRecents.filter { it.folderId !in lockedFolderIds }
+    }
+    val recentSections = remember(recents) {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val startOfToday = cal.timeInMillis
+        val startOfWeek = startOfToday - 6L * 86_400_000L
+        val todayDocs = recents.filter { it.lastOpenedAt >= startOfToday }
+        val weekDocs = recents.filter { it.lastOpenedAt in startOfWeek until startOfToday }
+        val earlierDocs = recents.filter { it.lastOpenedAt < startOfWeek }
+        Triple(todayDocs, weekDocs, earlierDocs)
     }
     val trackedMap = remember(trackedFiles) { trackedFiles.associateBy { it.documentId } }
     val allFoldersMap = remember(allFolders) { allFolders.associateBy { it.id } }
@@ -160,7 +175,7 @@ fun RecentScreen(
         topBar = {
             Column {
                 TopAppBar(
-                    title = { Text(s.recentLast20Title) },
+                    title = { Text(s.navRecent) },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = slateTheme.surface,
                         scrolledContainerColor = slateTheme.solidSurface,
@@ -196,48 +211,67 @@ fun RecentScreen(
                     contentPadding = PaddingValues(14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(recents, key = { it.id }) { doc ->
-                        val tracked = trackedMap[doc.id]
-                        val folderChain = remember(doc.folderId, allFoldersMap) {
-                            buildFolderChainNames(doc.folderId, allFoldersMap)
+                    val groupedList = listOf(
+                        Triple("today", s.recentGroupToday, recentSections.first),
+                        Triple("week", s.recentGroupThisWeek, recentSections.second),
+                        Triple("earlier", s.recentGroupEarlier, recentSections.third)
+                    ).filter { it.third.isNotEmpty() }
+
+                    groupedList.forEach { (sectionKey, sectionTitle, sectionDocs) ->
+                        item(key = "hdr_$sectionKey") {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = "$sectionTitle (${sectionDocs.size})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = slateTheme.accent
+                                )
+                                HorizontalDivider(color = slateTheme.border.copy(alpha = 0.6f))
+                            }
                         }
-                        val compactLoc = remember(tracked?.realPath, doc.resolvedPath, doc.originUri, syncRootName, folderChain) {
-                            RealPathResolver.formatCompactLocationLabel(
-                                resolvedPath = tracked?.realPath ?: doc.resolvedPath,
-                                originUri = doc.originUri,
-                                syncRootName = syncRootName,
-                                folderChainNames = folderChain
+                        items(sectionDocs, key = { it.id }) { doc ->
+                            val tracked = trackedMap[doc.id]
+                            val folderChain = remember(doc.folderId, allFoldersMap) {
+                                buildFolderChainNames(doc.folderId, allFoldersMap)
+                            }
+                            val compactLoc = remember(tracked?.realPath, doc.resolvedPath, doc.originUri, syncRootName, folderChain) {
+                                RealPathResolver.formatCompactLocationLabel(
+                                    resolvedPath = tracked?.realPath ?: doc.resolvedPath,
+                                    originUri = doc.originUri,
+                                    syncRootName = syncRootName,
+                                    folderChainNames = folderChain
+                                )
+                            }
+                            DocumentCardItem(
+                                doc = doc,
+                                isGrid = false,
+                                isSelected = false,
+                                renderCache = viewModel.renderCache,
+                                trackedInfo = tracked,
+                                folderPathLabel = compactLoc,
+                                onClick = { onOpenDocument(doc) },
+                                onLongClick = { notesTagsDoc = doc },
+                                onFavorite = { viewModel.toggleFavorite(doc) },
+                                onRename = { renamingDoc = doc },
+                                onDuplicate = { viewModel.duplicateDocument(doc) },
+                                onMove = { movingDoc = doc },
+                                onShare = { PdfDocumentEngine.shareFile(context, File(doc.filePath)) },
+                                onSplit = { splitDoc = doc },
+                                onCompress = { viewModel.compressDocument(doc) },
+                                onProtect = { passwordDialogState = doc to true },
+                                onUnlock = { passwordDialogState = doc to false },
+                                onTagsNotes = { notesTagsDoc = doc },
+                                onReminder = { reminderDoc = doc },
+                                onPrint = { PdfDocumentEngine.printPdfFile(context, File(doc.filePath), doc.name) },
+                                onSendToDevice = { viewModel.shareDocumentAsSlate(context, doc) },
+                                onDelete = { viewModel.softDeleteDocument(doc) },
+                                onFileInfo = { fileInfoDoc = doc },
+                                onLocateMissing = {
+                                    relocatingDoc = doc
+                                    relocateLauncher.launch(arrayOf("application/pdf", "*/*"))
+                                }
                             )
                         }
-                        DocumentCardItem(
-                            doc = doc,
-                            isGrid = false,
-                            isSelected = false,
-                            renderCache = viewModel.renderCache,
-                            trackedInfo = tracked,
-                            folderPathLabel = compactLoc,
-                            onClick = { onOpenDocument(doc) },
-                            onLongClick = { notesTagsDoc = doc },
-                            onFavorite = { viewModel.toggleFavorite(doc) },
-                            onRename = { renamingDoc = doc },
-                            onDuplicate = { viewModel.duplicateDocument(doc) },
-                            onMove = { movingDoc = doc },
-                            onShare = { PdfDocumentEngine.shareFile(context, File(doc.filePath)) },
-                            onSplit = { splitDoc = doc },
-                            onCompress = { viewModel.compressDocument(doc) },
-                            onProtect = { passwordDialogState = doc to true },
-                            onUnlock = { passwordDialogState = doc to false },
-                            onTagsNotes = { notesTagsDoc = doc },
-                            onReminder = { reminderDoc = doc },
-                            onPrint = { PdfDocumentEngine.printPdfFile(context, File(doc.filePath), doc.name) },
-                            onSendToDevice = { viewModel.shareDocumentAsSlate(context, doc) },
-                            onDelete = { viewModel.softDeleteDocument(doc) },
-                            onFileInfo = { fileInfoDoc = doc },
-                            onLocateMissing = {
-                                relocatingDoc = doc
-                                relocateLauncher.launch(arrayOf("application/pdf", "*/*"))
-                            }
-                        )
                     }
                     item(key = "smart_relink_card") {
                         AppCard(

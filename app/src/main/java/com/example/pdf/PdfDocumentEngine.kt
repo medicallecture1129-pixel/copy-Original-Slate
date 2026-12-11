@@ -97,6 +97,7 @@ import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.P
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageXYZDestination
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDCheckBox
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDChoice
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDRadioButton
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
 import com.tom_roush.pdfbox.text.PDFTextStripper
@@ -1158,11 +1159,11 @@ object PdfDocumentEngine {
                 val out = mutableListOf<PdfFormField>()
                 for (field in form.fields) {
                     for (widget in field.widgets) {
-                        val page = widget.page ?: continue
+                        val page = widget.page ?: if (doc.pages.count == 1) doc.pages.get(0) else continue
                         val pageIdx = doc.pages.indexOf(page).takeIf { it >= 0 } ?: continue
                         val rect = widget.rectangle ?: continue
-                        val pw = page.mediaBox.width
-                        val ph = page.mediaBox.height
+                        val pw = page.mediaBox.width.coerceAtLeast(1f)
+                        val ph = page.mediaBox.height.coerceAtLeast(1f)
                         val left = (rect.lowerLeftX / pw).coerceIn(0f, 1f)
                         val right = (rect.upperRightX / pw).coerceIn(0f, 1f)
                         val top = (1f - rect.upperRightY / ph).coerceIn(0f, 1f)
@@ -1176,6 +1177,9 @@ object PdfDocumentEngine {
                             )
                             is PDRadioButton -> out.add(
                                 PdfFormField(field.fullyQualifiedName, "RADIO", pageIdx, left, top, right, bottom, value = field.value ?: "", options = field.onValues.toList())
+                            )
+                            is PDChoice -> out.add(
+                                PdfFormField(field.fullyQualifiedName, "CHOICE", pageIdx, left, top, right, bottom, value = field.value?.firstOrNull() ?: "", options = field.options.orEmpty().toList())
                             )
                         }
                     }
@@ -1197,6 +1201,7 @@ object PdfDocumentEngine {
                             is PDTextField -> f.value = u.value
                             is PDCheckBox -> if (u.isChecked) f.check() else f.unCheck()
                             is PDRadioButton -> if (u.value.isNotBlank()) f.value = u.value
+                            is PDChoice -> if (u.value.isNotBlank()) f.setValue(u.value)
                         }
                     }
                 }
@@ -8535,5 +8540,165 @@ $ctSlides
         }
         if (pdfSyntaxHits >= 3) return ""
         return sb.toString().lines().filterNot { isPdfSyntaxLine(it) }.distinct().take(240).joinToString("\n")
+    }
+
+    fun buildStudySummaryMarkdown(
+        docName: String,
+        annotations: List<PageAnnotation>,
+        flashcards: List<com.example.data.local.entity.FlashcardEntity>
+    ): String = buildString {
+        val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date())
+        appendLine("# Study Summary — $docName")
+        appendLine("_Generated on $stamp • ${annotations.size} highlights/notes • ${flashcards.size} flashcards_")
+        appendLine()
+        val grouped = annotations.groupBy { it.pageIndex }.toSortedMap()
+        if (grouped.isNotEmpty()) {
+            appendLine("## Highlights & Notes")
+            grouped.forEach { (pageIdx, items) ->
+                appendLine("### Page ${pageIdx + 1}")
+                items.forEach { ann ->
+                    val tag = when (ann.type) {
+                        AnnotationType.HIGHLIGHTER -> "Highlight"
+                        AnnotationType.STICKY_NOTE -> "Sticky Note"
+                        AnnotationType.TEXT_BOX -> "Note"
+                        else -> ann.type.name
+                    }
+                    val body = ann.text.ifBlank { "Highlighted region (${ann.points.size} pts)" }
+                    appendLine("- **[$tag]** $body")
+                }
+                appendLine()
+            }
+        }
+        if (flashcards.isNotEmpty()) {
+            appendLine("## Flashcards")
+            flashcards.forEachIndexed { idx, fc ->
+                appendLine("${idx + 1}. **Q (p.${fc.pageIndex + 1}):** ${fc.question}")
+                appendLine("   - **A:** ${fc.answer}")
+            }
+        }
+    }
+
+    suspend fun exportVisualStudySheetPdf(
+        outFile: File,
+        docName: String,
+        annotations: List<PageAnnotation>,
+        flashcards: List<com.example.data.local.entity.FlashcardEntity>
+    ): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val pdfDoc = android.graphics.pdf.PdfDocument()
+            val pageW = 595
+            val pageH = 842
+            val margin = 38f
+            val contentW = pageW - margin * 2f
+
+            val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0F172A.toInt() }
+            val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0D9488.toInt() }
+            val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF8FAFC.toInt() }
+            val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFCBD5E1.toInt()
+                style = Paint.Style.STROKE
+                strokeWidth = 1f
+            }
+            val titleTp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.WHITE
+                textSize = 18f
+                typeface = Typeface.DEFAULT_BOLD
+            }
+            val subTp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFCBD5E1.toInt()
+                textSize = 10f
+            }
+            val sectionTp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFF0F172A.toInt()
+                textSize = 13.5f
+                typeface = Typeface.DEFAULT_BOLD
+            }
+            val bodyTp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFF1E293B.toInt()
+                textSize = 10.5f
+            }
+            val metaTp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFF475569.toInt()
+                textSize = 9f
+                typeface = Typeface.DEFAULT_BOLD
+            }
+
+            var pageNum = 1
+            var page = pdfDoc.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(pageW, pageH, pageNum).create())
+            var canvas = page.canvas
+            var y = 0f
+
+            // Top Banner
+            canvas.drawRect(0f, 0f, pageW.toFloat(), 86f, headerPaint)
+            canvas.drawRect(0f, 82f, pageW.toFloat(), 86f, accentPaint)
+            canvas.drawText("SLATE Study Sheet — $docName".take(54), margin, 36f, titleTp)
+            val stamp = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date())
+            canvas.drawText("${annotations.size} Notes/Highlights  •  ${flashcards.size} Flashcards  •  $stamp", margin, 60f, subTp)
+            y = 106f
+
+            fun ensureSpace(neededH: Float) {
+                if (y + neededH > pageH - margin) {
+                    pdfDoc.finishPage(page)
+                    pageNum++
+                    page = pdfDoc.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(pageW, pageH, pageNum).create())
+                    canvas = page.canvas
+                    y = margin
+                }
+            }
+
+            if (annotations.isNotEmpty()) {
+                ensureSpace(32f)
+                canvas.drawText("Highlights & Page Notes", margin, y, sectionTp)
+                y += 14f
+                annotations.forEach { ann ->
+                    val label = "Page ${ann.pageIndex + 1} • ${ann.type.name.replace('_', ' ')}"
+                    val body = ann.text.ifBlank { "Highlighted region (${ann.points.size} points)" }
+                    val sl = StaticLayout.Builder.obtain(body, 0, body.length, bodyTp, (contentW - 28f).toInt()).build()
+                    val cardH = 26f + sl.height + 10f
+                    ensureSpace(cardH + 8f)
+                    val rect = android.graphics.RectF(margin, y, margin + contentW, y + cardH)
+                    canvas.drawRoundRect(rect, 8f, 8f, cardPaint)
+                    canvas.drawRoundRect(rect, 8f, 8f, borderPaint)
+                    val swatchPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ann.colorArgb or (0xFF shl 24) }
+                    canvas.drawRoundRect(android.graphics.RectF(margin, y, margin + 6f, y + cardH), 4f, 4f, swatchPaint)
+                    canvas.drawText(label, margin + 14f, y + 15f, metaTp)
+                    canvas.save()
+                    canvas.translate(margin + 14f, y + 22f)
+                    sl.draw(canvas)
+                    canvas.restore()
+                    y += cardH + 8f
+                }
+            }
+
+            if (flashcards.isNotEmpty()) {
+                ensureSpace(36f)
+                y += 8f
+                canvas.drawText("Flashcards Review Sheet", margin, y, sectionTp)
+                y += 14f
+                flashcards.forEachIndexed { idx, fc ->
+                    val qTxt = "Q${idx + 1} (p.${fc.pageIndex + 1}): ${fc.question}"
+                    val aTxt = "A: ${fc.answer}"
+                    val slQ = StaticLayout.Builder.obtain(qTxt, 0, qTxt.length, metaTp, (contentW - 22f).toInt()).build()
+                    val slA = StaticLayout.Builder.obtain(aTxt, 0, aTxt.length, bodyTp, (contentW - 22f).toInt()).build()
+                    val cardH = 14f + slQ.height + 4f + slA.height + 10f
+                    ensureSpace(cardH + 8f)
+                    val rect = android.graphics.RectF(margin, y, margin + contentW, y + cardH)
+                    canvas.drawRoundRect(rect, 8f, 8f, cardPaint)
+                    canvas.drawRoundRect(rect, 8f, 8f, borderPaint)
+                    canvas.save()
+                    canvas.translate(margin + 12f, y + 10f)
+                    slQ.draw(canvas)
+                    canvas.translate(0f, slQ.height + 4f)
+                    slA.draw(canvas)
+                    canvas.restore()
+                    y += cardH + 8f
+                }
+            }
+
+            pdfDoc.finishPage(page)
+            FileOutputStream(outFile).use { fos -> pdfDoc.writeTo(fos) }
+            pdfDoc.close()
+            outFile.exists() && outFile.length() > 0L
+        }.getOrDefault(false)
     }
 }

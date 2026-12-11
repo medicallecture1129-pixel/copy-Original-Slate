@@ -22,6 +22,7 @@ import com.example.data.local.entity.AudioNoteEntity
 import com.example.data.local.entity.BookmarkEntity
 import com.example.data.local.entity.DocumentEntity
 import com.example.data.local.entity.DocumentOrigin
+import com.example.data.local.entity.FlashcardEntity
 import com.example.data.local.entity.PenPresetEntity
 import com.example.data.local.entity.SavedSignatureEntity
 import com.example.data.local.entity.VersionSnapshotEntity
@@ -357,9 +358,10 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     private var shapeFillCache: Int? = null
     private var shapeWidthCache: Float = 3.5f
 
-    private var annotationClipboard: List<PageAnnotation> = emptyList()
-    private val _hasAnnotationClipboard = MutableStateFlow(false)
-    val hasAnnotationClipboard: StateFlow<Boolean> = _hasAnnotationClipboard.asStateFlow()
+    private val _speakerNotes = MutableStateFlow<Map<Int, String>>(emptyMap())
+    val speakerNotes: StateFlow<Map<Int, String>> = _speakerNotes.asStateFlow()
+
+    val hasAnnotationClipboard: StateFlow<Boolean> = sharedHasAnnotationClipboard
 
     private var pageClipboard: PageClipboardItem? = null
 
@@ -440,6 +442,15 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _audioNotes = MutableStateFlow<List<AudioNoteEntity>>(emptyList())
     val audioNotes: StateFlow<List<AudioNoteEntity>> = _audioNotes.asStateFlow()
+
+    private val _docFlashcards = MutableStateFlow<List<FlashcardEntity>>(emptyList())
+    val docFlashcards: StateFlow<List<FlashcardEntity>> = _docFlashcards.asStateFlow()
+
+    // Active Audio-Synced Ink recording tracker
+    private val _activeAudioSyncNoteId = MutableStateFlow<String?>(null)
+    val activeAudioSyncNoteId: StateFlow<String?> = _activeAudioSyncNoteId.asStateFlow()
+    private val _activeAudioSyncStartedAtMs = MutableStateFlow(0L)
+    val activeAudioSyncStartedAtMs: StateFlow<Long> = _activeAudioSyncStartedAtMs.asStateFlow()
 
     private val _versions = MutableStateFlow<List<VersionSnapshotEntity>>(emptyList())
     val versions: StateFlow<List<VersionSnapshotEntity>> = _versions.asStateFlow()
@@ -717,10 +728,14 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 _cleanRenderFile.value = file
             }
 
-            // Observe bookmarks, audio, versions
+            // Load private presenter speaker notes for this document
+            _speakerNotes.value = loadSpeakerNotesFromDisk(docId)
+
+            // Observe bookmarks, audio, versions, flashcards
             launch { repository.observeBookmarks(docId).collect { _bookmarks.value = it } }
             launch { repository.observeAudioNotes(docId).collect { _audioNotes.value = it } }
             launch { repository.observeVersions(docId).collect { _versions.value = it } }
+            launch { repository.observeFlashcardsForDoc(docId).collect { _docFlashcards.value = it } }
 
             // Background TOC, aspect ratios, forms, single-pass text + span extraction
             launch(Dispatchers.IO) {
@@ -1736,11 +1751,31 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         _canRedo.value = globalRedoStack.isNotEmpty()
     }
 
+    fun startAudioSyncSession(audioNoteId: String) {
+        _activeAudioSyncNoteId.value = audioNoteId
+        _activeAudioSyncStartedAtMs.value = System.currentTimeMillis()
+    }
+
+    fun stopAudioSyncSession() {
+        _activeAudioSyncNoteId.value = null
+        _activeAudioSyncStartedAtMs.value = 0L
+    }
+
     fun addAnnotation(ann: PageAnnotation) {
         if (_readOnlyMode.value) return
         pushGlobalAnnotationUndo(ann.pageIndex)
         val maxLayer = _annotations.value.filter { it.pageIndex == ann.pageIndex }.maxOfOrNull { it.layerOrder } ?: 0
-        val updated = _annotations.value + ann.copy(layerOrder = maxLayer + 1)
+        val activeSyncId = _activeAudioSyncNoteId.value
+        val startedAt = _activeAudioSyncStartedAtMs.value
+        val syncStampMs = if (activeSyncId != null && startedAt > 0L && ann.audioNoteId == null && ann.type != AnnotationType.VOICE_NOTE) {
+            (System.currentTimeMillis() - startedAt).coerceAtLeast(0L)
+        } else null
+        val enriched = if (syncStampMs != null) {
+            ann.copy(layerOrder = maxLayer + 1, audioNoteId = activeSyncId, audioTimestampMs = syncStampMs)
+        } else {
+            ann.copy(layerOrder = maxLayer + 1)
+        }
+        val updated = _annotations.value + enriched
         updateAnnotationsState(updated)
     }
 
@@ -2256,8 +2291,22 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun copySelectedAnnotations() {
         val sel = _selectedAnnotationIds.value
-        annotationClipboard = _annotations.value.filter { it.id in sel }
-        _hasAnnotationClipboard.value = annotationClipboard.isNotEmpty()
+        val items = _annotations.value.filter { it.id in sel }
+        sharedAnnotationClipboard = items
+        sharedHasAnnotationClipboard.value = items.isNotEmpty()
+        if (items.isNotEmpty()) {
+            _editorMessage.value = "Copied ${items.size} item(s) — ready to paste in either pane"
+        }
+    }
+
+    fun copySelectedAnnotationsToPane(targetVm: PdfEditorViewModel) {
+        val sel = _selectedAnnotationIds.value
+        val items = _annotations.value.filter { it.id in sel }
+        if (items.isEmpty()) return
+        sharedAnnotationClipboard = items
+        sharedHasAnnotationClipboard.value = true
+        targetVm.pasteAnnotationsOnCurrentPage()
+        _editorMessage.value = "Sent ${items.size} item(s) to other split pane"
     }
 
     fun cutSelectedAnnotations() {
@@ -2355,10 +2404,11 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun pasteAnnotationsOnCurrentPage() {
-        if (annotationClipboard.isEmpty() || _readOnlyMode.value) return
+        val clip = sharedAnnotationClipboard
+        if (clip.isEmpty() || _readOnlyMode.value) return
         val p = _currentPageIndex.value
         pushGlobalAnnotationUndo(p)
-        val pasted = annotationClipboard.map { ann ->
+        val pasted = clip.map { ann ->
             ann.copy(
                 id = UUID.randomUUID().toString(),
                 pageIndex = p,
@@ -2374,13 +2424,14 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun pasteAnnotationsOnCurrentPageAt(normX: Float, normY: Float) {
-        if (annotationClipboard.isEmpty() || _readOnlyMode.value) return
+        val clip = sharedAnnotationClipboard
+        if (clip.isEmpty() || _readOnlyMode.value) return
         val p = _currentPageIndex.value
         var minL = Float.MAX_VALUE
         var minT = Float.MAX_VALUE
         var maxR = -Float.MAX_VALUE
         var maxB = -Float.MAX_VALUE
-        annotationClipboard.forEach { ann ->
+        clip.forEach { ann ->
             if (ann.points.isNotEmpty()) {
                 ann.points.forEach { pt ->
                     minL = minOf(minL, pt.x)
@@ -2408,7 +2459,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
         pushGlobalAnnotationUndo(p)
         var maxLayer = _annotations.value.filter { it.pageIndex == p }.maxOfOrNull { it.layerOrder } ?: 0
-        val pasted = annotationClipboard.map { ann ->
+        val pasted = clip.map { ann ->
             maxLayer++
             ann.copy(
                 id = UUID.randomUUID().toString(),
@@ -3410,6 +3461,24 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             repository.saveFlashcard(doc.id, _currentPageIndex.value, question, answer)
         }
+    }
+
+    fun reviewFlashcardSm2(card: FlashcardEntity, quality: Int) {
+        viewModelScope.launch {
+            repository.updateFlashcard(MainViewModel.computeSm2Next(card, quality))
+        }
+    }
+
+    fun deleteFlashcard(id: String) {
+        viewModelScope.launch { repository.deleteFlashcard(id) }
+    }
+
+    fun updateSingleFormField(updatedField: PdfFormField) {
+        val current = _formFields.value
+        val replaced = current.map {
+            if (it.fieldName == updatedField.fieldName && it.pageIndex == updatedField.pageIndex) updatedField else it
+        }
+        updateFormFields(replaced)
     }
 
     fun updateFormFields(updates: List<PdfFormField>) {
@@ -4739,6 +4808,53 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun setSpeakerNoteForPage(pageIndex: Int, note: String) {
+        val docId = _document.value?.id ?: return
+        val next = _speakerNotes.value.toMutableMap()
+        if (note.isBlank()) {
+            next.remove(pageIndex)
+        } else {
+            next[pageIndex] = note
+        }
+        _speakerNotes.value = next
+        viewModelScope.launch(Dispatchers.IO) {
+            saveSpeakerNotesToDisk(docId, next)
+        }
+    }
+
+    private fun speakerNotesFile(docId: String): File = File(app.filesDir, "speaker_notes_${docId}.json")
+
+    private fun loadSpeakerNotesFromDisk(docId: String): Map<Int, String> {
+        return runCatching {
+            val f = speakerNotesFile(docId)
+            if (!f.exists()) return@runCatching emptyMap()
+            val obj = org.json.JSONObject(f.readText())
+            val out = mutableMapOf<Int, String>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                k.toIntOrNull()?.let { p ->
+                    val v = obj.optString(k, "")
+                    if (v.isNotBlank()) out[p] = v
+                }
+            }
+            out
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun saveSpeakerNotesToDisk(docId: String, notes: Map<Int, String>) {
+        runCatching {
+            val f = speakerNotesFile(docId)
+            if (notes.isEmpty()) {
+                if (f.exists()) f.delete()
+                return
+            }
+            val obj = org.json.JSONObject()
+            notes.forEach { (k, v) -> obj.put(k.toString(), v) }
+            f.writeText(obj.toString())
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         autoSaveJob?.cancel()
@@ -4753,5 +4869,11 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 VaultCryptoManager.secureWipeFile(File(app.cacheDir, "vault_open_${doc.id}.pdf"))
             }
         }
+    }
+
+    companion object {
+        @Volatile
+        private var sharedAnnotationClipboard: List<PageAnnotation> = emptyList()
+        private val sharedHasAnnotationClipboard = MutableStateFlow(false)
     }
 }

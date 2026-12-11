@@ -2890,6 +2890,7 @@ fun SelectionFloatingActionBar(
     onCopy: () -> Unit,
     onCut: () -> Unit,
     onPaste: () -> Unit,
+    onSendToOtherPane: (() -> Unit)? = null,
     onConvertToText: (() -> Unit)? = null,
     onDelete: () -> Unit,
     isFullscreen: Boolean = false,
@@ -2993,6 +2994,16 @@ fun SelectionFloatingActionBar(
                 )
             }
 
+            // 3c. Cross-pane Transfer quick button when Split-Screen is active
+            if (onSendToOtherPane != null) {
+                TooltipIconButton(
+                    icon = AppIcons.SwapHoriz,
+                    tooltip = s.sendToOtherPane,
+                    buttonSize = 36.dp,
+                    onClick = onSendToOtherPane
+                )
+            }
+
             // 4. Overflow (...)
             Box {
                 TooltipIconButton(Icons.Default.MoreVert, s.moreOptions, buttonSize = 36.dp) {
@@ -3032,6 +3043,13 @@ fun SelectionFloatingActionBar(
                         leadingIcon = { Icon(AppIcons.ContentPaste, null, modifier = Modifier.size(18.dp)) },
                         onClick = { showMoreMenu = false; onPaste() }
                     )
+                    if (onSendToOtherPane != null) {
+                        DropdownMenuItem(
+                            text = { Text(s.sendToOtherPane) },
+                            leadingIcon = { Icon(AppIcons.SwapHoriz, null, modifier = Modifier.size(18.dp)) },
+                            onClick = { showMoreMenu = false; onSendToOtherPane() }
+                        )
+                    }
                     if (allowFlip && onFlipHorizontal != null) {
                         DropdownMenuItem(
                             text = { Text(s.flipHorizontal) },

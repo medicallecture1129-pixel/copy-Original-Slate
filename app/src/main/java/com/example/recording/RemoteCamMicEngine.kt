@@ -82,6 +82,10 @@ private const val PKT_VIDEO: Byte = 1
 private const val PKT_AUDIO: Byte = 2
 private const val PKT_PING: Byte = 3
 private const val PKT_PONG: Byte = 4
+private const val PKT_VIDEO_H264_CONFIG: Byte = 5
+private const val PKT_VIDEO_H264_NAL: Byte = 6
+private const val PKT_AUDIO_AAC_CONFIG: Byte = 7
+private const val PKT_AUDIO_AAC_FRAME: Byte = 8
 
 enum class FacecamSourceOption(val labelEn: String, val labelBn: String) {
     NONE("Off", "বন্ধ"),
@@ -443,6 +447,9 @@ class RemoteCamMicSender(private val context: Context) {
     private val _previewTick = MutableStateFlow(0L)
     val previewTick: StateFlow<Long> = _previewTick.asStateFlow()
 
+    private val _streamCodecLabel = MutableStateFlow("H.264 + AAC")
+    val streamCodecLabel: StateFlow<String> = _streamCodecLabel.asStateFlow()
+
     @Volatile var useFrontCamera: Boolean = true
         private set
     @Volatile var micMuted: Boolean = false
@@ -457,7 +464,13 @@ class RemoteCamMicSender(private val context: Context) {
 
     private var boundProvider: ProcessCameraProvider? = null
     private var analysisUseCase: ImageAnalysis? = null
+    private var h264Encoder: MediaCodec? = null
+    private var h264InputSurface: android.view.Surface? = null
+    private val h264Lock = Any()
+    @Volatile private var h264ConfigPacket: ByteArray? = null
+    @Volatile private var aacConfigPacket: ByteArray? = null
     private var audioRecord: AudioRecord? = null
+    private var aacAudioEncoder: MediaCodec? = null
     private var noiseSuppressor: NoiseSuppressor? = null
     private var echoCanceler: AcousticEchoCanceler? = null
     private var autoGain: AutomaticGainControl? = null
@@ -515,6 +528,14 @@ class RemoteCamMicSender(private val context: Context) {
                     val conn = ClientConn(sock, dos)
                     clients.add(conn)
                     _connectedClients.value = clients.size
+                    h264ConfigPacket?.let { cfg -> sendPacket(conn, PKT_VIDEO_H264_CONFIG, System.currentTimeMillis(), cfg) }
+                    aacConfigPacket?.let { cfg -> sendPacket(conn, PKT_AUDIO_AAC_CONFIG, System.currentTimeMillis(), cfg) }
+                    synchronized(h264Lock) {
+                        runCatching {
+                            val b = android.os.Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) }
+                            h264Encoder?.setParameters(b)
+                        }
+                    }
                     launchClientReader(conn)
                 }
             }
@@ -624,6 +645,98 @@ class RemoteCamMicSender(private val context: Context) {
                 var fpsWindowStart = System.currentTimeMillis()
                 var lastSentNs = 0L
                 val minFrameIntervalNs = 33_000_000L // ~30 fps cap
+                var encWidth = 0
+                var encHeight = 0
+
+                fun ensureH264Encoder(w: Int, h: Int): Boolean {
+                    val evenW = (w and 1.inv()).coerceAtLeast(320)
+                    val evenH = (h and 1.inv()).coerceAtLeast(240)
+                    synchronized(h264Lock) {
+                        if (h264Encoder != null && encWidth == evenW && encHeight == evenH) return true
+                        runCatching { h264InputSurface?.release() }
+                        runCatching { h264Encoder?.stop() }
+                        runCatching { h264Encoder?.release() }
+                        h264InputSurface = null
+                        h264Encoder = null
+                        h264ConfigPacket = null
+                        return runCatching {
+                            val fmt = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, evenW, evenH).apply {
+                                setInteger(MediaFormat.KEY_COLOR_FORMAT, android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+                                setInteger(MediaFormat.KEY_BIT_RATE, 950_000)
+                                setInteger(MediaFormat.KEY_FRAME_RATE, 30)
+                                setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+                            }
+                            val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+                            codec.configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                            val surf = codec.createInputSurface()
+                            codec.start()
+                            h264Encoder = codec
+                            h264InputSurface = surf
+                            encWidth = evenW
+                            encHeight = evenH
+                            true
+                        }.getOrDefault(false)
+                    }
+                }
+
+                fun drainH264Packets(tsMs: Long) {
+                    val info = MediaCodec.BufferInfo()
+                    synchronized(h264Lock) {
+                        val enc = h264Encoder ?: return
+                        while (true) {
+                            val outIdx = runCatching { enc.dequeueOutputBuffer(info, 0L) }.getOrDefault(MediaCodec.INFO_TRY_AGAIN_LATER)
+                            when {
+                                outIdx == MediaCodec.INFO_TRY_AGAIN_LATER -> break
+                                outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                                    val fmt = enc.outputFormat
+                                    val csd0 = fmt.getByteBuffer("csd-0")
+                                    val csd1 = fmt.getByteBuffer("csd-1")
+                                    if (csd0 != null) {
+                                        val baos = ByteArrayOutputStream(128)
+                                        val dosCfg = DataOutputStream(baos)
+                                        dosCfg.writeInt(encWidth)
+                                        dosCfg.writeInt(encHeight)
+                                        val b0 = ByteArray(csd0.remaining()).also { csd0.duplicate().get(it) }
+                                        dosCfg.writeInt(b0.size)
+                                        dosCfg.write(b0)
+                                        val b1 = if (csd1 != null) ByteArray(csd1.remaining()).also { csd1.duplicate().get(it) } else ByteArray(0)
+                                        dosCfg.writeInt(b1.size)
+                                        if (b1.isNotEmpty()) dosCfg.write(b1)
+                                        dosCfg.flush()
+                                        val cfg = baos.toByteArray()
+                                        h264ConfigPacket = cfg
+                                        broadcastPacket(PKT_VIDEO_H264_CONFIG, tsMs, cfg)
+                                    }
+                                }
+                                outIdx >= 0 -> {
+                                    val buf = enc.getOutputBuffer(outIdx)
+                                    if (buf != null && info.size > 0) {
+                                        buf.position(info.offset)
+                                        buf.limit(info.offset + info.size)
+                                        val bytes = ByteArray(info.size)
+                                        buf.get(bytes)
+                                        if ((info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
+                                            val baos = ByteArrayOutputStream(128)
+                                            val dosCfg = DataOutputStream(baos)
+                                            dosCfg.writeInt(encWidth)
+                                            dosCfg.writeInt(encHeight)
+                                            dosCfg.writeInt(bytes.size)
+                                            dosCfg.write(bytes)
+                                            dosCfg.writeInt(0)
+                                            dosCfg.flush()
+                                            val cfg = baos.toByteArray()
+                                            h264ConfigPacket = cfg
+                                            broadcastPacket(PKT_VIDEO_H264_CONFIG, tsMs, cfg)
+                                        } else {
+                                            broadcastPacket(PKT_VIDEO_H264_NAL, tsMs, bytes)
+                                        }
+                                    }
+                                    runCatching { enc.releaseOutputBuffer(outIdx, false) }
+                                }
+                            }
+                        }
+                    }
+                }
 
                 fun createAnalysis(useRgba: Boolean): ImageAnalysis {
                     return ImageAnalysis.Builder().apply {
@@ -657,15 +770,43 @@ class RemoteCamMicSender(private val context: Context) {
                                 _previewTick.value = nowNs
 
                                 if (clients.isNotEmpty() && videoSending.compareAndSet(false, true)) {
-                                    val baos = ByteArrayOutputStream(32768)
-                                    finalBmp.compress(Bitmap.CompressFormat.JPEG, 66, baos)
-                                    val jpeg = baos.toByteArray()
                                     val tsMs = System.currentTimeMillis()
-                                    scope.launch {
-                                        try {
-                                            broadcastPacket(PKT_VIDEO, tsMs, jpeg)
-                                        } finally {
-                                            videoSending.set(false)
+                                    val useH264 = ensureH264Encoder(finalBmp.width, finalBmp.height)
+                                    if (useH264) {
+                                        _streamCodecLabel.value = if (aacAudioEncoder != null) "H.264 + AAC" else "H.264 + PCM"
+                                        val posted = synchronized(h264Lock) {
+                                            val surf = h264InputSurface
+                                            if (surf != null && surf.isValid) {
+                                                runCatching {
+                                                    val c = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                                                        surf.lockHardwareCanvas()
+                                                    } else {
+                                                        surf.lockCanvas(null)
+                                                    }
+                                                    try {
+                                                        c.drawBitmap(finalBmp, null, android.graphics.Rect(0, 0, encWidth, encHeight), null)
+                                                    } finally {
+                                                        surf.unlockCanvasAndPost(c)
+                                                    }
+                                                    true
+                                                }.getOrDefault(false)
+                                            } else false
+                                        }
+                                        if (posted) {
+                                            drainH264Packets(tsMs)
+                                        }
+                                        videoSending.set(false)
+                                    } else {
+                                        _streamCodecLabel.value = "JPEG + PCM"
+                                        val baos = ByteArrayOutputStream(32768)
+                                        finalBmp.compress(Bitmap.CompressFormat.JPEG, 66, baos)
+                                        val jpeg = baos.toByteArray()
+                                        scope.launch {
+                                            try {
+                                                broadcastPacket(PKT_VIDEO, tsMs, jpeg)
+                                            } finally {
+                                                videoSending.set(false)
+                                            }
                                         }
                                     }
                                 }
@@ -679,6 +820,7 @@ class RemoteCamMicSender(private val context: Context) {
                                     fpsWindowStart = nowMs
                                 }
                             } catch (_: Throwable) {
+                                videoSending.set(false)
                             } finally {
                                 proxy.close()
                             }
@@ -734,8 +876,26 @@ class RemoteCamMicSender(private val context: Context) {
                 ar.startRecording()
                 audioRecord = ar
 
+                val aacCodec = runCatching {
+                    val aFmt = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sr, 1).apply {
+                        setInteger(MediaFormat.KEY_AAC_PROFILE, android.media.MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+                        setInteger(MediaFormat.KEY_BIT_RATE, 64_000)
+                        setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
+                    }
+                    MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).apply {
+                        configure(aFmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                        start()
+                    }
+                }.getOrNull()
+                aacAudioEncoder = aacCodec
+                if (aacCodec != null) {
+                    _streamCodecLabel.value = if (h264Encoder != null) "H.264 + AAC" else "AAC"
+                }
+
                 val pcm = ShortArray(1024)
                 val bytes = ByteArray(pcm.size * 2)
+                val aacInfo = MediaCodec.BufferInfo()
+                var aacPtsUs = 0L
                 while (isActive && _isRunning.value) {
                     val read = runCatching { ar.read(pcm, 0, pcm.size) }.getOrDefault(-1)
                     if (read > 0) {
@@ -752,8 +912,50 @@ class RemoteCamMicSender(private val context: Context) {
                             }
                         }
                         if (clients.isNotEmpty()) {
-                            val pkt = bytes.copyOf(read * 2)
-                            broadcastPacket(PKT_AUDIO, System.currentTimeMillis(), pkt)
+                            if (aacCodec != null) {
+                                val inIdx = runCatching { aacCodec.dequeueInputBuffer(5_000L) }.getOrDefault(-1)
+                                if (inIdx >= 0) {
+                                    aacCodec.getInputBuffer(inIdx)?.let { ib ->
+                                        ib.clear()
+                                        val n = min(ib.remaining(), read * 2)
+                                        ib.put(bytes, 0, n)
+                                        runCatching { aacCodec.queueInputBuffer(inIdx, 0, n, aacPtsUs, 0) }
+                                        aacPtsUs += (read * 1_000_000L) / sr
+                                    }
+                                }
+                                while (true) {
+                                    val outIdx = runCatching { aacCodec.dequeueOutputBuffer(aacInfo, 0L) }.getOrDefault(MediaCodec.INFO_TRY_AGAIN_LATER)
+                                    when {
+                                        outIdx == MediaCodec.INFO_TRY_AGAIN_LATER -> break
+                                        outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                                            aacCodec.outputFormat.getByteBuffer("csd-0")?.let { csd ->
+                                                val cfg = ByteArray(csd.remaining()).also { csd.duplicate().get(it) }
+                                                aacConfigPacket = cfg
+                                                broadcastPacket(PKT_AUDIO_AAC_CONFIG, System.currentTimeMillis(), cfg)
+                                            }
+                                        }
+                                        outIdx >= 0 -> {
+                                            val ob = aacCodec.getOutputBuffer(outIdx)
+                                            if (ob != null && aacInfo.size > 0) {
+                                                ob.position(aacInfo.offset)
+                                                ob.limit(aacInfo.offset + aacInfo.size)
+                                                val frame = ByteArray(aacInfo.size)
+                                                ob.get(frame)
+                                                if ((aacInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
+                                                    aacConfigPacket = frame
+                                                    broadcastPacket(PKT_AUDIO_AAC_CONFIG, System.currentTimeMillis(), frame)
+                                                } else {
+                                                    broadcastPacket(PKT_AUDIO_AAC_FRAME, System.currentTimeMillis(), frame)
+                                                }
+                                            }
+                                            runCatching { aacCodec.releaseOutputBuffer(outIdx, false) }
+                                        }
+                                    }
+                                }
+                            } else {
+                                val pkt = bytes.copyOf(read * 2)
+                                broadcastPacket(PKT_AUDIO, System.currentTimeMillis(), pkt)
+                            }
                         }
                     } else {
                         delay(12L)
@@ -761,6 +963,10 @@ class RemoteCamMicSender(private val context: Context) {
                 }
             } catch (_: Throwable) {
             } finally {
+                runCatching { aacAudioEncoder?.stop() }
+                runCatching { aacAudioEncoder?.release() }
+                aacAudioEncoder = null
+                aacConfigPacket = null
                 runCatching { localAr?.stop() }
                 runCatching { localAr?.release() }
                 runCatching { localNs?.release() }
@@ -786,6 +992,15 @@ class RemoteCamMicSender(private val context: Context) {
         acceptJob = null
         beaconJob = null
         audioJob = null
+        synchronized(h264Lock) {
+            runCatching { h264InputSurface?.release() }
+            runCatching { h264Encoder?.stop() }
+            runCatching { h264Encoder?.release() }
+            h264InputSurface = null
+            h264Encoder = null
+            h264ConfigPacket = null
+        }
+        aacConfigPacket = null
         runCatching { serverSocket?.close() }
         serverSocket = null
         for (c in clients) runCatching { c.socket.close() }
@@ -835,21 +1050,128 @@ class RemoteCamMicReceiver {
     private val _previewTick = MutableStateFlow(0L)
     val previewTick: StateFlow<Long> = _previewTick.asStateFlow()
 
+    private val _jitterMs = MutableStateFlow(0L)
+    val jitterMs: StateFlow<Long> = _jitterMs.asStateFlow()
+
+    private val _streamCodecLabel = MutableStateFlow("Auto")
+    val streamCodecLabel: StateFlow<String> = _streamCodecLabel.asStateFlow()
+
     private var socket: Socket? = null
     private var connJob: Job? = null
     private var pingJob: Job? = null
 
+    private var h264Decoder: MediaCodec? = null
+    private var h264DecWidth = 0
+    private var h264DecHeight = 0
+    private var aacDecoder: MediaCodec? = null
+
     private val frameLock = Any()
     @Volatile private var latestBmp: Bitmap? = null
 
-    // Lock-protected circular PCM ShortArray buffer (~1.5s capacity at 44.1kHz)
+    // Adaptive RFC-3550 jitter buffer around a circular PCM ShortArray (~1.5s at 44.1kHz)
     private val audioBufLock = Any()
     private val pcmRing = ShortArray(65536)
     private var ringHead = 0
     private var ringTail = 0
     private var ringCount = 0
+    private var targetJitterSamples = 1540 // ~35ms initial cushion
+    private var jitterBufferingActive = true
+    private var lastAudioArrivalMs = 0L
+    private var lastAudioSenderTs = 0L
+    private var estimatedJitterMs = 12.0
 
     fun getLatestBitmapUnsafe(): Bitmap? = synchronized(frameLock) { latestBmp?.takeIf { !it.isRecycled } }
+
+    private fun updateAdaptiveJitter(senderTsMs: Long) {
+        val now = System.currentTimeMillis()
+        if (lastAudioArrivalMs > 0L && lastAudioSenderTs > 0L) {
+            val arrivalDelta = now - lastAudioArrivalMs
+            val senderDelta = senderTsMs - lastAudioSenderTs
+            val d = kotlin.math.abs(arrivalDelta - senderDelta).toDouble().coerceAtMost(250.0)
+            estimatedJitterMs += (d - estimatedJitterMs) / 16.0
+            val jRounded = estimatedJitterMs.toLong().coerceIn(0L, 250L)
+            _jitterMs.value = jRounded
+            val targetMs = (25L + (jRounded * 2L)).coerceIn(25L, 180L)
+            targetJitterSamples = ((targetMs * 44100L) / 1000L).toInt()
+            val rtt = _measuredRttMs.value
+            _recommendedSyncOffsetMs.value = ((rtt / 2L) + targetMs).coerceIn(15L, 320L)
+        }
+        lastAudioArrivalMs = now
+        lastAudioSenderTs = senderTsMs
+    }
+
+    private fun pushDecodedPcm(samples: ShortArray, count: Int) {
+        if (count <= 0) return
+        var sumSq = 0.0
+        synchronized(audioBufLock) {
+            for (i in 0 until count) {
+                val s = samples[i]
+                sumSq += (s * s).toDouble()
+                if (ringCount >= pcmRing.size) {
+                    ringTail = (ringTail + 1) % pcmRing.size
+                    ringCount--
+                }
+                pcmRing[ringHead] = s
+                ringHead = (ringHead + 1) % pcmRing.size
+                ringCount++
+            }
+            // Trim excess burst if queue exceeds 3x adaptive jitter target to avoid latency drift
+            val maxAllowed = (targetJitterSamples * 3).coerceAtLeast(8192)
+            if (ringCount > maxAllowed) {
+                val drop = ringCount - targetJitterSamples * 2
+                ringTail = (ringTail + drop) % pcmRing.size
+                ringCount -= drop
+            }
+            if (jitterBufferingActive && ringCount >= targetJitterSamples) {
+                jitterBufferingActive = false
+            }
+        }
+        val rms = kotlin.math.sqrt(sumSq / count).toFloat()
+        _micLevelNorm.value = (rms / 7000f).coerceIn(0f, 1f)
+    }
+
+    private fun imageYuv420ToBitmap(img: android.media.Image): Bitmap? {
+        val w = img.width
+        val h = img.height
+        if (w <= 0 || h <= 0 || img.planes.size < 3) return null
+        val yPlane = img.planes[0]
+        val uPlane = img.planes[1]
+        val vPlane = img.planes[2]
+        val yBuf = yPlane.buffer
+        val uBuf = uPlane.buffer
+        val vBuf = vPlane.buffer
+        val yRowStride = yPlane.rowStride
+        val uvRowStride = uPlane.rowStride
+        val uvPixStride = uPlane.pixelStride
+        val pixels = IntArray(w * h)
+        for (row in 0 until h) {
+            val yRowOff = row * yRowStride
+            val uvRowOff = (row shr 1) * uvRowStride
+            for (col in 0 until w) {
+                val yVal = (yBuf.get(yRowOff + col).toInt() and 0xFF) - 16
+                val uvOff = uvRowOff + (col shr 1) * uvPixStride
+                val uVal = (uBuf.get(uvOff).toInt() and 0xFF) - 128
+                val vVal = (vBuf.get(uvOff).toInt() and 0xFF) - 128
+                val yScaled = if (yVal < 0) 0 else yVal * 298
+                val r = ((yScaled + 409 * vVal + 128) shr 8).coerceIn(0, 255)
+                val g = ((yScaled - 100 * uVal - 208 * vVal + 128) shr 8).coerceIn(0, 255)
+                val b = ((yScaled + 516 * uVal + 128) shr 8).coerceIn(0, 255)
+                pixels[row * w + col] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+            }
+        }
+        return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    private fun releaseDecoders() {
+        runCatching { h264Decoder?.stop() }
+        runCatching { h264Decoder?.release() }
+        h264Decoder = null
+        h264DecWidth = 0
+        h264DecHeight = 0
+        runCatching { aacDecoder?.stop() }
+        runCatching { aacDecoder?.release() }
+        aacDecoder = null
+    }
 
     fun connect(hostIp: String, port: Int = SLATE_REMOTE_AV_PORT) {
         disconnect()
@@ -886,14 +1208,83 @@ class RemoteCamMicReceiver {
 
                 var fpsCount = 0
                 var fpsWindow = System.currentTimeMillis()
+                val decInfo = MediaCodec.BufferInfo()
+                val aacInfo = MediaCodec.BufferInfo()
+                var h264PtsUs = 0L
+                var aacPtsUs = 0L
                 while (isActive && !sock.isClosed) {
                     val type = dis.readByte()
-                    dis.readLong() // sender timestamp
+                    val senderTs = dis.readLong()
                     val len = dis.readInt().coerceIn(0, 4 * 1024 * 1024)
                     val payload = if (len > 0) ByteArray(len).also { dis.readFully(it) } else ByteArray(0)
 
                     when (type) {
+                        PKT_VIDEO_H264_CONFIG -> {
+                            runCatching {
+                                val cdis = DataInputStream(payload.inputStream())
+                                val w = cdis.readInt().coerceIn(160, 1920)
+                                val h = cdis.readInt().coerceIn(120, 1920)
+                                val s0 = cdis.readInt().coerceIn(0, 8192)
+                                val b0 = ByteArray(s0).also { if (s0 > 0) cdis.readFully(it) }
+                                val s1 = cdis.readInt().coerceIn(0, 8192)
+                                val b1 = ByteArray(s1).also { if (s1 > 0) cdis.readFully(it) }
+                                runCatching { h264Decoder?.stop() }
+                                runCatching { h264Decoder?.release() }
+                                val fmt = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
+                                    setInteger(MediaFormat.KEY_COLOR_FORMAT, android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
+                                    if (b0.isNotEmpty()) setByteBuffer("csd-0", ByteBuffer.wrap(b0))
+                                    if (b1.isNotEmpty()) setByteBuffer("csd-1", ByteBuffer.wrap(b1))
+                                }
+                                val dec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+                                dec.configure(fmt, null, null, 0)
+                                dec.start()
+                                h264Decoder = dec
+                                h264DecWidth = w
+                                h264DecHeight = h
+                                _streamCodecLabel.value = if (aacDecoder != null) "H.264 + AAC" else "H.264"
+                            }
+                        }
+                        PKT_VIDEO_H264_NAL -> {
+                            val dec = h264Decoder
+                            if (dec != null && payload.isNotEmpty()) {
+                                runCatching {
+                                    val inIdx = dec.dequeueInputBuffer(5_000L)
+                                    if (inIdx >= 0) {
+                                        dec.getInputBuffer(inIdx)?.let { ib ->
+                                            ib.clear()
+                                            val n = min(ib.remaining(), payload.size)
+                                            ib.put(payload, 0, n)
+                                            dec.queueInputBuffer(inIdx, 0, n, h264PtsUs, 0)
+                                            h264PtsUs += 33_333L
+                                        }
+                                    }
+                                    while (true) {
+                                        val outIdx = dec.dequeueOutputBuffer(decInfo, 0L)
+                                        if (outIdx == MediaCodec.INFO_TRY_AGAIN_LATER) break
+                                        if (outIdx >= 0) {
+                                            val img = runCatching { dec.getOutputImage(outIdx) }.getOrNull()
+                                            val bmp = if (img != null) {
+                                                try { imageYuv420ToBitmap(img) } finally { img.close() }
+                                            } else null
+                                            dec.releaseOutputBuffer(outIdx, false)
+                                            if (bmp != null) {
+                                                synchronized(frameLock) { latestBmp = bmp }
+                                                _previewTick.value = System.nanoTime()
+                                                fpsCount++
+                                                val now = System.currentTimeMillis()
+                                                if (now - fpsWindow >= 1000L) {
+                                                    _receivedFps.value = fpsCount
+                                                    fpsCount = 0
+                                                    fpsWindow = now
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         PKT_VIDEO -> {
+                            _streamCodecLabel.value = if (aacDecoder != null) "JPEG + AAC" else "JPEG + PCM"
                             val bmp = BitmapFactory.decodeByteArray(payload, 0, payload.size)
                             if (bmp != null) {
                                 synchronized(frameLock) {
@@ -909,27 +1300,66 @@ class RemoteCamMicReceiver {
                                 }
                             }
                         }
-                        PKT_AUDIO -> {
-                            val sampleCount = payload.size / 2
-                            if (sampleCount > 0) {
-                                var sumSq = 0.0
-                                synchronized(audioBufLock) {
-                                    for (i in 0 until sampleCount) {
-                                        val lo = payload[i * 2].toInt() and 0xFF
-                                        val hi = payload[i * 2 + 1].toInt()
-                                        val s = ((hi shl 8) or lo).toShort()
-                                        sumSq += (s * s).toDouble()
-                                        if (ringCount >= pcmRing.size) {
-                                            ringTail = (ringTail + 1) % pcmRing.size
-                                            ringCount--
+                        PKT_AUDIO_AAC_CONFIG -> {
+                            runCatching {
+                                runCatching { aacDecoder?.stop() }
+                                runCatching { aacDecoder?.release() }
+                                val fmt = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, 44100, 1).apply {
+                                    setInteger(MediaFormat.KEY_IS_ADTS, 0)
+                                    if (payload.isNotEmpty()) setByteBuffer("csd-0", ByteBuffer.wrap(payload))
+                                }
+                                val dec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+                                dec.configure(fmt, null, null, 0)
+                                dec.start()
+                                aacDecoder = dec
+                                _streamCodecLabel.value = if (h264Decoder != null) "H.264 + AAC" else "AAC"
+                            }
+                        }
+                        PKT_AUDIO_AAC_FRAME -> {
+                            updateAdaptiveJitter(senderTs)
+                            val dec = aacDecoder
+                            if (dec != null && payload.isNotEmpty()) {
+                                runCatching {
+                                    val inIdx = dec.dequeueInputBuffer(5_000L)
+                                    if (inIdx >= 0) {
+                                        dec.getInputBuffer(inIdx)?.let { ib ->
+                                            ib.clear()
+                                            val n = min(ib.remaining(), payload.size)
+                                            ib.put(payload, 0, n)
+                                            dec.queueInputBuffer(inIdx, 0, n, aacPtsUs, 0)
+                                            aacPtsUs += 23_220L
                                         }
-                                        pcmRing[ringHead] = s
-                                        ringHead = (ringHead + 1) % pcmRing.size
-                                        ringCount++
+                                    }
+                                    while (true) {
+                                        val outIdx = dec.dequeueOutputBuffer(aacInfo, 0L)
+                                        if (outIdx == MediaCodec.INFO_TRY_AGAIN_LATER) break
+                                        if (outIdx >= 0) {
+                                            val ob = dec.getOutputBuffer(outIdx)
+                                            if (ob != null && aacInfo.size >= 2) {
+                                                ob.position(aacInfo.offset)
+                                                ob.limit(aacInfo.offset + aacInfo.size)
+                                                val sampleCount = aacInfo.size / 2
+                                                val pcmOut = ShortArray(sampleCount)
+                                                ob.order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(pcmOut)
+                                                pushDecodedPcm(pcmOut, sampleCount)
+                                            }
+                                            dec.releaseOutputBuffer(outIdx, false)
+                                        }
                                     }
                                 }
-                                val rms = kotlin.math.sqrt(sumSq / sampleCount).toFloat()
-                                _micLevelNorm.value = (rms / 7000f).coerceIn(0f, 1f)
+                            }
+                        }
+                        PKT_AUDIO -> {
+                            updateAdaptiveJitter(senderTs)
+                            val sampleCount = payload.size / 2
+                            if (sampleCount > 0) {
+                                val pcmOut = ShortArray(sampleCount)
+                                for (i in 0 until sampleCount) {
+                                    val lo = payload[i * 2].toInt() and 0xFF
+                                    val hi = payload[i * 2 + 1].toInt()
+                                    pcmOut[i] = ((hi shl 8) or lo).toShort()
+                                }
+                                pushDecodedPcm(pcmOut, sampleCount)
                             }
                         }
                         PKT_PONG -> {
@@ -937,8 +1367,8 @@ class RemoteCamMicReceiver {
                                 val sentMs = ByteBuffer.wrap(payload).long
                                 val rtt = (System.currentTimeMillis() - sentMs).coerceIn(1L, 2000L)
                                 _measuredRttMs.value = rtt
-                                // One-way transport + JPEG decode cushion (~20ms) gives tight 0ms Pen-to-AV alignment
-                                _recommendedSyncOffsetMs.value = ((rtt / 2L) + 20L).coerceIn(10L, 300L)
+                                val jitterBufMs = ((targetJitterSamples * 1000L) / 44100L).coerceIn(25L, 180L)
+                                _recommendedSyncOffsetMs.value = ((rtt / 2L) + jitterBufMs).coerceIn(15L, 320L)
                             }
                         }
                     }
@@ -951,6 +1381,7 @@ class RemoteCamMicReceiver {
                 _micLevelNorm.value = 0f
                 pingJob?.cancel()
                 pingJob = null
+                releaseDecoders()
                 runCatching { socket?.close() }
                 socket = null
             }
@@ -959,12 +1390,19 @@ class RemoteCamMicReceiver {
 
     fun readAudioSamples(out: ShortArray, requested: Int): Int {
         synchronized(audioBufLock) {
+            if (jitterBufferingActive && ringCount < targetJitterSamples) {
+                for (i in 0 until requested) out[i] = 0
+                return requested
+            }
             val avail = min(requested, ringCount)
             for (i in 0 until avail) {
                 out[i] = pcmRing[ringTail]
                 ringTail = (ringTail + 1) % pcmRing.size
             }
             ringCount -= avail
+            if (avail == 0) {
+                jitterBufferingActive = true
+            }
             // Zero-fill any remainder so audio encoder timing remains rock-steady
             for (i in avail until requested) out[i] = 0
             return requested
@@ -976,6 +1414,11 @@ class RemoteCamMicReceiver {
             ringHead = 0
             ringTail = 0
             ringCount = 0
+            jitterBufferingActive = true
+            lastAudioArrivalMs = 0L
+            lastAudioSenderTs = 0L
+            estimatedJitterMs = 12.0
+            targetJitterSamples = 1540
         }
     }
 
@@ -984,11 +1427,13 @@ class RemoteCamMicReceiver {
         pingJob = null
         connJob?.cancel()
         connJob = null
+        releaseDecoders()
         runCatching { socket?.close() }
         socket = null
         _isConnected.value = false
         _receivedFps.value = 0
         _micLevelNorm.value = 0f
+        _jitterMs.value = 0L
         _statusText.value = "Disconnected"
         clearAudioBuffer()
         synchronized(frameLock) {

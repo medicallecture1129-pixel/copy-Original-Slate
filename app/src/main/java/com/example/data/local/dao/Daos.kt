@@ -64,7 +64,7 @@ interface DocumentDao {
     @Query("SELECT * FROM documents WHERE deletedAt IS NULL ORDER BY lastOpenedAt DESC, updatedAt DESC")
     fun getAllActiveDocuments(): Flow<List<DocumentEntity>>
 
-    @Query("SELECT * FROM documents WHERE deletedAt IS NULL AND isSecureLocked = 0 ORDER BY lastOpenedAt DESC LIMIT 20")
+    @Query("SELECT * FROM documents WHERE deletedAt IS NULL AND isSecureLocked = 0 ORDER BY lastOpenedAt DESC, updatedAt DESC")
     fun getRecentDocuments(): Flow<List<DocumentEntity>>
 
     @Query("SELECT * FROM documents WHERE deletedAt IS NULL AND isFavorite = 1 AND isSecureLocked = 0 ORDER BY lastOpenedAt DESC, updatedAt DESC")
@@ -150,6 +150,9 @@ interface AnnotationDao {
 
     @Query("DELETE FROM annotations WHERE documentId = :docId AND pageIndex = :pageIndex")
     suspend fun deleteForPage(docId: String, pageIndex: Int)
+
+    @Query("SELECT DISTINCT documentId FROM annotations")
+    fun observeAnnotatedDocumentIds(): Flow<List<String>>
 }
 
 @Dao
@@ -351,6 +354,9 @@ interface TrashDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entry: TrashEntryEntity)
+
+    @Update
+    suspend fun update(entry: TrashEntryEntity)
 
     @Query("DELETE FROM trash_entries WHERE trashId = :trashId")
     suspend fun deleteById(trashId: String)

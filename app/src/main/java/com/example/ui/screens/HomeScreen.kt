@@ -21,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -98,6 +100,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -107,17 +110,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
@@ -430,6 +441,24 @@ fun HomeScreen(
     val homeBgColor = settings.homeBgColorArgb?.let { Color(it) } ?: Color.Transparent
     val homeContentColor = contrastContentColorFor(settings.homeBgColorArgb, slateTheme.text)
 
+    // Drag-to-folder state
+    val folderBoundsMap = remember { mutableStateMapOf<String, Rect>() }
+    var homeContainerRootPos by remember { mutableStateOf(Offset.Zero) }
+    var draggingDoc by remember { mutableStateOf<DocumentEntity?>(null) }
+    var dragPointerRoot by remember { mutableStateOf<Offset?>(null) }
+    var dragActiveVisual by remember { mutableStateOf(false) }
+    val hoveredDropFolder = remember(dragPointerRoot, draggingDoc, visibleFolders, dragActiveVisual) {
+        if (!dragActiveVisual || draggingDoc == null) null
+        else dragPointerRoot?.let { pt ->
+            visibleFolders.firstOrNull { f -> folderBoundsMap[f.id]?.contains(pt) == true }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { homeContainerRootPos = it.positionInRoot() }
+    ) {
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = homeBgColor,
@@ -926,8 +955,15 @@ fun HomeScreen(
                             HomeSectionHeader(title = "Folders (${visibleFolders.size})")
                         }
                         items(visibleFolders, key = { "f_${it.id}" }) { folder ->
+                            DisposableEffect(folder.id) {
+                                onDispose { folderBoundsMap.remove(folder.id) }
+                            }
                             FolderGridCard(
                                 folder = folder,
+                                isDropTarget = hoveredDropFolder?.id == folder.id,
+                                modifier = Modifier.onGloballyPositioned { coords ->
+                                    folderBoundsMap[folder.id] = coords.boundsInRoot()
+                                },
                                 onClick = {
                                     if (folder.isLocked) {
                                         onRequestUnlockFolder(folder) { viewModel.navigateToFolder(folder.id) }
@@ -1012,6 +1048,36 @@ fun HomeScreen(
                                 onLongClick = {
                                     multiSelectIds = if (isSel) multiSelectIds - doc.id else multiSelectIds + doc.id
                                 },
+                                onDragToFolderStart = { startRoot ->
+                                    draggingDoc = doc
+                                    dragPointerRoot = startRoot
+                                    dragActiveVisual = false
+                                },
+                                onDragToFolderMove = { curRoot, movedPastSlop ->
+                                    dragPointerRoot = curRoot
+                                    if (movedPastSlop) dragActiveVisual = true
+                                },
+                                onDragToFolderEnd = {
+                                    val targetFolder = hoveredDropFolder
+                                    val movedDoc = draggingDoc
+                                    draggingDoc = null
+                                    dragPointerRoot = null
+                                    dragActiveVisual = false
+                                    if (targetFolder != null && movedDoc != null) {
+                                        if (targetFolder.isLocked) {
+                                            onRequestUnlockFolder(targetFolder) {
+                                                viewModel.moveDocument(movedDoc, targetFolder.id)
+                                            }
+                                        } else {
+                                            viewModel.moveDocument(movedDoc, targetFolder.id)
+                                        }
+                                    }
+                                },
+                                onDragToFolderCancel = {
+                                    draggingDoc = null
+                                    dragPointerRoot = null
+                                    dragActiveVisual = false
+                                },
                                 onFavorite = { viewModel.toggleFavorite(doc) },
                                 onRename = { renamingDoc = doc },
                                 onDuplicate = { viewModel.duplicateDocument(doc) },
@@ -1046,8 +1112,15 @@ fun HomeScreen(
                             HomeSectionHeader(title = "Folders (${visibleFolders.size})")
                         }
                         items(visibleFolders, key = { "fl_${it.id}" }) { folder ->
+                            DisposableEffect(folder.id) {
+                                onDispose { folderBoundsMap.remove(folder.id) }
+                            }
                             FolderGridCard(
                                 folder = folder,
+                                isDropTarget = hoveredDropFolder?.id == folder.id,
+                                modifier = Modifier.onGloballyPositioned { coords ->
+                                    folderBoundsMap[folder.id] = coords.boundsInRoot()
+                                },
                                 onClick = {
                                     if (folder.isLocked) {
                                         onRequestUnlockFolder(folder) { viewModel.navigateToFolder(folder.id) }
@@ -1132,6 +1205,36 @@ fun HomeScreen(
                                 onLongClick = {
                                     multiSelectIds = if (isSel) multiSelectIds - doc.id else multiSelectIds + doc.id
                                 },
+                                onDragToFolderStart = { startRoot ->
+                                    draggingDoc = doc
+                                    dragPointerRoot = startRoot
+                                    dragActiveVisual = false
+                                },
+                                onDragToFolderMove = { curRoot, movedPastSlop ->
+                                    dragPointerRoot = curRoot
+                                    if (movedPastSlop) dragActiveVisual = true
+                                },
+                                onDragToFolderEnd = {
+                                    val targetFolder = hoveredDropFolder
+                                    val movedDoc = draggingDoc
+                                    draggingDoc = null
+                                    dragPointerRoot = null
+                                    dragActiveVisual = false
+                                    if (targetFolder != null && movedDoc != null) {
+                                        if (targetFolder.isLocked) {
+                                            onRequestUnlockFolder(targetFolder) {
+                                                viewModel.moveDocument(movedDoc, targetFolder.id)
+                                            }
+                                        } else {
+                                            viewModel.moveDocument(movedDoc, targetFolder.id)
+                                        }
+                                    }
+                                },
+                                onDragToFolderCancel = {
+                                    draggingDoc = null
+                                    dragPointerRoot = null
+                                    dragActiveVisual = false
+                                },
                                 onFavorite = { viewModel.toggleFavorite(doc) },
                                 onRename = { renamingDoc = doc },
                                 onDuplicate = { viewModel.duplicateDocument(doc) },
@@ -1158,6 +1261,54 @@ fun HomeScreen(
             }
             }
         }
+    }
+    if (dragActiveVisual && draggingDoc != null && dragPointerRoot != null) {
+        val localPos = dragPointerRoot!! - homeContainerRootPos
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = if (hoveredDropFolder != null) slateTheme.accent else slateTheme.solidSurface2,
+            contentColor = if (hoveredDropFolder != null) slateTheme.accentFg else slateTheme.text,
+            border = BorderStroke(1.5.dp, slateTheme.accent),
+            shadowElevation = 8.dp,
+            modifier = Modifier.offset {
+                IntOffset(
+                    x = (localPos.x - 110f).roundToInt(),
+                    y = (localPos.y - 96f).roundToInt()
+                )
+            }
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ThemedIcon(
+                    imageVector = if (hoveredDropFolder != null) AppIcons.DriveFileMove else AppIcons.Description,
+                    contentDescription = null,
+                    tint = if (hoveredDropFolder != null) slateTheme.accentFg else slateTheme.accent,
+                    modifier = Modifier.size(18.dp)
+                )
+                Column {
+                    Text(
+                        text = draggingDoc?.name.orEmpty(),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.width(150.dp)
+                    )
+                    if (hoveredDropFolder != null) {
+                        Text(
+                            text = "${s.dropOnFolderHint}: ${hoveredDropFolder.name}",
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
     }
 
     // Dialogs
@@ -1740,6 +1891,8 @@ private fun HomeSectionHeader(
 @Composable
 private fun FolderGridCard(
     folder: FolderEntity,
+    isDropTarget: Boolean = false,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
     onRename: () -> Unit,
     onMove: () -> Unit,
@@ -1758,18 +1911,20 @@ private fun FolderGridCard(
     val slateTheme = LocalSlateTheme.current
     val folderStyle = customSpec.folderStyle
 
-    val cardContainer = when (folderStyle) {
-        SlateFolderStyle.GLASS_SLEEVE -> folderColor.copy(alpha = if (slateTheme.isDark) 0.16f else 0.10f)
-        SlateFolderStyle.NEON_HUD -> if (slateTheme.isDark) slateTheme.solidSurface else slateTheme.surface
+    val cardContainer = when {
+        isDropTarget -> slateTheme.accent.copy(alpha = 0.18f)
+        folderStyle == SlateFolderStyle.GLASS_SLEEVE -> folderColor.copy(alpha = if (slateTheme.isDark) 0.16f else 0.10f)
+        folderStyle == SlateFolderStyle.NEON_HUD -> if (slateTheme.isDark) slateTheme.solidSurface else slateTheme.surface
         else -> slateTheme.surface
     }
-    val cardBorder = when (folderStyle) {
-        SlateFolderStyle.NEON_HUD -> folderColor.copy(alpha = 0.78f)
-        SlateFolderStyle.GLASS_SLEEVE -> folderColor.copy(alpha = 0.45f)
+    val cardBorder = when {
+        isDropTarget -> slateTheme.accent
+        folderStyle == SlateFolderStyle.NEON_HUD -> folderColor.copy(alpha = 0.78f)
+        folderStyle == SlateFolderStyle.GLASS_SLEEVE -> folderColor.copy(alpha = 0.45f)
         else -> slateTheme.border
     }
 
-    Column(modifier = Modifier.fillMaxWidth().testTag("folder_card_${folder.id}")) {
+    Column(modifier = modifier.fillMaxWidth().testTag("folder_card_${folder.id}")) {
         if (folderStyle == SlateFolderStyle.CLASSIC_TAB) {
             Box(
                 modifier = Modifier
@@ -1789,7 +1944,12 @@ private fun FolderGridCard(
                     ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
                     onClick()
                 },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (isDropTarget) Modifier.border(2.5.dp, slateTheme.accent, RoundedCornerShape(designSpec.cardRadiusDp))
+                        else Modifier
+                    )
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (folderStyle == SlateFolderStyle.GLASS_SLEEVE) {
@@ -1947,9 +2107,14 @@ fun DocumentCardItem(
     trackedInfo: TrackedFileEntity? = null,
     folderPathLabel: String? = null,
     onFileInfo: (() -> Unit)? = null,
-    onLocateMissing: (() -> Unit)? = null
+    onLocateMissing: (() -> Unit)? = null,
+    onDragToFolderStart: ((Offset) -> Unit)? = null,
+    onDragToFolderMove: ((Offset, Boolean) -> Unit)? = null,
+    onDragToFolderEnd: (() -> Unit)? = null,
+    onDragToFolderCancel: (() -> Unit)? = null
 ) {
     val s = LocalAppStrings.current
+    val haptic = LocalHapticFeedback.current
     var menu by remember { mutableStateOf(false) }
     val dateFmt = remember { SimpleDateFormat("dd MMM", Locale.getDefault()) }
 
@@ -1980,6 +2145,52 @@ fun DocumentCardItem(
 
     val designSpec = LocalDesignTheme.current
     val slateTheme = LocalSlateTheme.current
+    val totalPages = doc.pageCount.coerceAtLeast(1)
+    val currentPageOneBased = (doc.lastOpenedPage + 1).coerceIn(1, totalPages)
+    val readingProgress = (currentPageOneBased.toFloat() / totalPages.toFloat()).coerceIn(0f, 1f)
+
+    var cardRootOrigin by remember { mutableStateOf(Offset.Zero) }
+    val interactionModifier = if (onDragToFolderStart != null) {
+        Modifier
+            .onGloballyPositioned { cardRootOrigin = it.positionInRoot() }
+            .clickable(onClick = onClick)
+            .pointerInput(doc.id, onLongClick) {
+                var movedPastSlop = false
+                var accumulated = 0f
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { localOffset ->
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        movedPastSlop = false
+                        accumulated = 0f
+                        onDragToFolderStart(cardRootOrigin + localOffset)
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        accumulated += dragAmount.getDistance()
+                        if (accumulated > 18f) movedPastSlop = true
+                        onDragToFolderMove?.invoke(cardRootOrigin + change.position, movedPastSlop)
+                    },
+                    onDragEnd = {
+                        if (!movedPastSlop) {
+                            onDragToFolderCancel?.invoke()
+                            onLongClick()
+                        } else {
+                            onDragToFolderEnd?.invoke()
+                        }
+                        movedPastSlop = false
+                        accumulated = 0f
+                    },
+                    onDragCancel = {
+                        onDragToFolderCancel?.invoke()
+                        movedPastSlop = false
+                        accumulated = 0f
+                    }
+                )
+            }
+    } else {
+        Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    }
+
     val cardBorderColor = when {
         isSelected -> slateTheme.accent
         sourceMissing -> missingRed.copy(alpha = 0.72f)
@@ -1997,7 +2208,7 @@ fun DocumentCardItem(
                     else -> Modifier
                 }
             )
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .then(interactionModifier)
             .testTag("doc_card_${doc.id}")
     ) {
         if (isGrid) {
@@ -2079,11 +2290,17 @@ fun DocumentCardItem(
                         }
                     }
                 }
+                LinearProgressIndicator(
+                    progress = { readingProgress },
+                    color = slateTheme.accent,
+                    trackColor = slateTheme.border.copy(alpha = 0.35f),
+                    modifier = Modifier.fillMaxWidth().height(3.dp)
+                )
                 Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(doc.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            "${s.pagesCount(doc.pageCount)} • ${formatFileSizeCompact(doc.sizeBytes)} • ${dateFmt.format(Date(doc.updatedAt))}",
+                            "$currentPageOneBased/$totalPages • ${formatFileSizeCompact(doc.sizeBytes)} • ${dateFmt.format(Date(doc.updatedAt))}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
@@ -2137,10 +2354,10 @@ fun DocumentCardItem(
                     }
                 }
                 Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(doc.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val metaParts = buildList {
-                        add(s.pagesCount(doc.pageCount))
+                        add("$currentPageOneBased/$totalPages")
                         add(formatFileSizeCompact(doc.sizeBytes))
                         if (!folderPathLabel.isNullOrBlank()) add(folderPathLabel)
                         else add(dateFmt.format(Date(doc.updatedAt)))
@@ -2151,6 +2368,15 @@ fun DocumentCardItem(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
+                    )
+                    LinearProgressIndicator(
+                        progress = { readingProgress },
+                        color = slateTheme.accent,
+                        trackColor = slateTheme.border.copy(alpha = 0.35f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(2.dp))
                     )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),

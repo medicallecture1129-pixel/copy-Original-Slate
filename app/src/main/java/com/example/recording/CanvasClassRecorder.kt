@@ -22,11 +22,23 @@ import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.AutomaticGainControl
 import android.media.audiofx.NoiseSuppressor
 import android.net.Uri
+import android.opengl.EGL14
+import android.opengl.EGLConfig
+import android.opengl.EGLContext
+import android.opengl.EGLDisplay
+import android.opengl.EGLExt
+import android.opengl.EGLSurface
+import android.opengl.GLES20
+import android.opengl.GLUtils
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.LruCache
 import android.view.Surface
+import org.json.JSONArray
+import org.json.JSONObject
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
 import com.example.model.PageAnnotation
 import com.example.model.PageBackgroundKind
 import com.example.model.PageBackgroundSpec
@@ -146,6 +158,13 @@ data class ClassCanvasSnapshot(
     val spotlightShadeFrac: Float? = null
 )
 
+data class AudioStrokeTimestampEntry(
+    val strokeId: String,
+    val pageIndex: Int,
+    val startMs: Long,
+    val endMs: Long
+)
+
 sealed interface ClassRecordingOutput {
     data class Success(
         val displayName: String,
@@ -154,6 +173,8 @@ sealed interface ClassRecordingOutput {
         val chaptersText: String = "",
         val chaptersUri: Uri? = null,
         val srtUri: Uri? = null,
+        val strokeTimestampsJson: String = "",
+        val strokeTimestampsUri: Uri? = null,
         val durationSec: Long = 0L
     ) : ClassRecordingOutput
 
@@ -235,6 +256,13 @@ class CanvasClassRecorder(
     private val chaptersLock = Any()
     private val chapters = mutableListOf<Pair<Long, String>>()
     private var lastChapterPageIndex = -1
+
+    // Audio-to-stroke timeline tracking
+    private val strokeTimestampsLock = Any()
+    private val strokeTimestamps = mutableListOf<AudioStrokeTimestampEntry>()
+
+    fun getRecordedStrokeTimestamps(): List<AudioStrokeTimestampEntry> =
+        synchronized(strokeTimestampsLock) { strokeTimestamps.toList() }
 
     fun setMicMuted(muted: Boolean) {
         isMicMuted = muted
@@ -336,6 +364,9 @@ class CanvasClassRecorder(
             synchronized(chaptersLock) {
                 chapters.clear()
                 lastChapterPageIndex = -1
+            }
+            synchronized(strokeTimestampsLock) {
+                strokeTimestamps.clear()
             }
 
             val outDir = File(context.cacheDir, "recordings").apply { mkdirs() }
@@ -546,12 +577,29 @@ class CanvasClassRecorder(
             RecordingLibraryManager.formatChaptersSrt(chapterSnapshot, totalSec)
         } else ""
 
+        val strokeTimeline = synchronized(strokeTimestampsLock) { strokeTimestamps.toList() }
+        val strokeTimestampsJson = if (strokeTimeline.isNotEmpty()) {
+            JSONArray().apply {
+                strokeTimeline.forEach { entry ->
+                    put(JSONObject().apply {
+                        put("strokeId", entry.strokeId)
+                        put("pageIndex", entry.pageIndex)
+                        put("startMs", entry.startMs)
+                        put("endMs", entry.endMs)
+                    })
+                }
+            }.toString(2)
+        } else ""
+
         val baseNoExt = displayName.removeSuffix(".mp4")
         val chaptersUri = if (chaptersTxt.isNotBlank()) {
             RecordingLibraryManager.saveTextCompanionFile(context, "${baseNoExt}_chapters.txt", "text/plain", chaptersTxt)
         } else null
         val srtUri = if (chaptersSrt.isNotBlank()) {
             RecordingLibraryManager.saveTextCompanionFile(context, "${baseNoExt}_captions.srt", "text/plain", chaptersSrt)
+        } else null
+        val strokeTimestampsUri = if (strokeTimestampsJson.isNotBlank()) {
+            RecordingLibraryManager.saveTextCompanionFile(context, "${baseNoExt}_strokes.json", "application/json", strokeTimestampsJson)
         } else null
 
         ClassRecordingOutput.Success(
@@ -561,6 +609,8 @@ class CanvasClassRecorder(
             chaptersText = chaptersTxt,
             chaptersUri = chaptersUri,
             srtUri = srtUri,
+            strokeTimestampsJson = strokeTimestampsJson,
+            strokeTimestampsUri = strokeTimestampsUri,
             durationSec = totalSec
         )
     }
@@ -992,21 +1042,44 @@ class CanvasClassRecorder(
                 canvas.drawText(wm, bx + padX, by + padY - fm.ascent, watermarkTextPaint)
             }
 
+            val staticStageBmp = Bitmap.createBitmap(encWidth.coerceAtLeast(64), encHeight.coerceAtLeast(64), Bitmap.Config.ARGB_8888)
+            val staticStageCanvas = Canvas(staticStageBmp)
+            var lastStaticStageKey: String? = null
+
             val frameBmp = Bitmap.createBitmap(encWidth.coerceAtLeast(64), encHeight.coerceAtLeast(64), Bitmap.Config.ARGB_8888)
             val frameCanvas = Canvas(frameBmp)
 
-            fun postFrameToSurface(surf: Surface) {
+            // Dirty-region state & active audio-to-stroke tracking
+            var activeTrackedStrokeId: String? = null
+            var activeTrackedStrokePage = 0
+            var activeTrackedStrokeStartMs = 0L
+            var lastActiveStrokeSeenMs = 0L
+            var lastDynamicStateKey: String? = null
+            var lastPiPBitmapRef: Bitmap? = null
+            val eglCompositor = HardwareEglSurfaceCompositor(encWidth, encHeight)
+            val eglReady = inputSurface?.let { eglCompositor.attach(it) } == true
+
+            fun postFrameToSurface(surf: Surface, ptsNs: Long, dirtyRect: android.graphics.Rect? = null) {
+                if (eglReady) {
+                    if (eglCompositor.drawBitmapAndSwap(frameBmp, ptsNs)) return
+                }
                 var sCanvas: Canvas? = null
                 try {
-                    sCanvas = surf.lockCanvas(null)
-                } catch (_: Throwable) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        sCanvas = runCatching { surf.lockHardwareCanvas() }.getOrNull()
+                    sCanvas = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && dirtyRect == null) {
+                        surf.lockHardwareCanvas()
+                    } else {
+                        surf.lockCanvas(dirtyRect)
                     }
+                } catch (_: Throwable) {
+                    sCanvas = runCatching { surf.lockCanvas(null) }.getOrNull()
                 }
                 if (sCanvas != null) {
                     try {
-                        sCanvas.drawBitmap(frameBmp, 0f, 0f, null)
+                        if (dirtyRect != null) {
+                            sCanvas.drawBitmap(frameBmp, dirtyRect, dirtyRect, null)
+                        } else {
+                            sCanvas.drawBitmap(frameBmp, 0f, 0f, null)
+                        }
                     } finally {
                         runCatching { surf.unlockCanvasAndPost(sCanvas) }
                     }
@@ -1049,7 +1122,7 @@ class CanvasClassRecorder(
                                     frameCanvas.drawText(title, cw * 0.5f, ch * 0.46f, introTitlePaint)
                                     val sub = config.watermarkText.trim().ifBlank { "SLATE Class Studio" }
                                     frameCanvas.drawText(sub, cw * 0.5f, ch * 0.56f, introSubPaint)
-                                    postFrameToSurface(surf)
+                                    postFrameToSurface(surf, currentRecordingPtsUs() * 1000L)
                                 }
                                 drainVideoEncoder(endOfStream = false)
                                 val spent = System.currentTimeMillis() - loopStart
@@ -1137,6 +1210,42 @@ class CanvasClassRecorder(
                                     cachedRightKey = null
                                 }
 
+                                // Record audio-to-stroke timestamp spans
+                                val curLiveStroke = snap.activeStroke
+                                if (curLiveStroke != null) {
+                                    if (activeTrackedStrokeId != curLiveStroke.id) {
+                                        activeTrackedStrokeId?.let { prevId ->
+                                            synchronized(strokeTimestampsLock) {
+                                                strokeTimestamps.add(
+                                                    AudioStrokeTimestampEntry(
+                                                        strokeId = prevId,
+                                                        pageIndex = activeTrackedStrokePage,
+                                                        startMs = activeTrackedStrokeStartMs,
+                                                        endMs = lastActiveStrokeSeenMs.coerceAtLeast(activeTrackedStrokeStartMs)
+                                                    )
+                                                )
+                                            }
+                                        }
+                                        activeTrackedStrokeId = curLiveStroke.id
+                                        activeTrackedStrokePage = curLiveStroke.pageIndex
+                                        activeTrackedStrokeStartMs = activeElapsedMs
+                                    }
+                                    lastActiveStrokeSeenMs = activeElapsedMs
+                                } else if (activeTrackedStrokeId != null) {
+                                    val prevId = activeTrackedStrokeId!!
+                                    synchronized(strokeTimestampsLock) {
+                                        strokeTimestamps.add(
+                                            AudioStrokeTimestampEntry(
+                                                strokeId = prevId,
+                                                pageIndex = activeTrackedStrokePage,
+                                                startMs = activeTrackedStrokeStartMs,
+                                                endMs = lastActiveStrokeSeenMs.coerceAtLeast(activeTrackedStrokeStartMs)
+                                            )
+                                        )
+                                    }
+                                    activeTrackedStrokeId = null
+                                }
+
                                 // Smooth Follow-Zoom camera interpolation
                                 val targetZoom = if (config.cameraMode == RecordingCameraMode.FOLLOW_ZOOM && !isSplit) {
                                     snap.zoomScale.coerceIn(1f, 4f)
@@ -1147,111 +1256,155 @@ class CanvasClassRecorder(
                                 smoothPanX += (targetPanX - smoothPanX) * 0.24f
                                 smoothPanY += (targetPanY - smoothPanY) * 0.24f
 
-                                runCatching {
-                                    backdropPaint.color = if (snap.nightMode) 0xFF0B1120.toInt() else 0xFF1E293B.toInt()
-                                    frameCanvas.drawRect(0f, 0f, cw, ch, backdropPaint)
-                                    if (smoothZoom <= 1.02f && (pad > 0f || isSplit)) {
-                                        frameCanvas.drawRoundRect(
-                                            RectF(primaryRect.left + 4f, primaryRect.top + 6f, primaryRect.right + 4f, primaryRect.bottom + 6f),
-                                            8f, 8f, pageShadowPaint
-                                        )
-                                        rightRect?.let { rr ->
-                                            frameCanvas.drawRoundRect(
-                                                RectF(rr.left + 4f, rr.top + 6f, rr.right + 4f, rr.bottom + 6f),
+                                val prevBmp = prevCompositeBmp?.takeIf { !it.isRecycled }
+                                val elapsedTrans = (System.currentTimeMillis() - transitionStartMs).coerceAtLeast(0L)
+                                val inTransition = prevBmp != null && elapsedTrans < transitionDurationMs
+                                val slideProgress = if (inTransition) {
+                                    val u = (elapsedTrans.toFloat() / transitionDurationMs.toFloat()).coerceIn(0f, 1f)
+                                    val inv = 1f - u
+                                    1f - inv * inv * inv
+                                } else {
+                                    if (prevBmp != null) prevCompositeBmp = null
+                                    1f
+                                }
+
+                                val zoomStable = abs(smoothZoom - targetZoom) < 0.005f &&
+                                    abs(smoothPanX - targetPanX) < 0.002f &&
+                                    abs(smoothPanY - targetPanY) < 0.002f
+                                val staticStageKey = "$compositeKey|$cachedRightKey|$inTransition|${(smoothZoom * 1000).toInt()}|${(smoothPanX * 1000).toInt()}|${(smoothPanY * 1000).toInt()}|${snap.nightMode}"
+
+                                if (inTransition || !zoomStable || staticStageKey != lastStaticStageKey) {
+                                    runCatching {
+                                        backdropPaint.color = if (snap.nightMode) 0xFF0B1120.toInt() else 0xFF1E293B.toInt()
+                                        staticStageCanvas.drawRect(0f, 0f, cw, ch, backdropPaint)
+                                        if (smoothZoom <= 1.02f && (pad > 0f || isSplit)) {
+                                            staticStageCanvas.drawRoundRect(
+                                                RectF(primaryRect.left + 4f, primaryRect.top + 6f, primaryRect.right + 4f, primaryRect.bottom + 6f),
                                                 8f, 8f, pageShadowPaint
                                             )
+                                            rightRect?.let { rr ->
+                                                staticStageCanvas.drawRoundRect(
+                                                    RectF(rr.left + 4f, rr.top + 6f, rr.right + 4f, rr.bottom + 6f),
+                                                    8f, 8f, pageShadowPaint
+                                                )
+                                            }
                                         }
-                                    }
 
-                                    val prevBmp = prevCompositeBmp?.takeIf { !it.isRecycled }
-                                    val elapsedTrans = (System.currentTimeMillis() - transitionStartMs).coerceAtLeast(0L)
-                                    val inTransition = prevBmp != null && elapsedTrans < transitionDurationMs
-                                    val slideProgress = if (inTransition) {
-                                        val u = (elapsedTrans.toFloat() / transitionDurationMs.toFloat()).coerceIn(0f, 1f)
-                                        val inv = 1f - u
-                                        1f - inv * inv * inv
-                                    } else {
-                                        if (prevBmp != null) prevCompositeBmp = null
-                                        1f
-                                    }
-
-                                    frameCanvas.save()
-                                    if (smoothZoom > 1.01f && !isSplit) {
-                                        val cx = cw * 0.5f
-                                        val cy = ch * 0.5f
-                                        frameCanvas.translate(cx + smoothPanX * pageW, cy + smoothPanY * pageH)
-                                        frameCanvas.scale(smoothZoom, smoothZoom)
-                                        frameCanvas.translate(-cx, -cy)
-                                    }
-                                    frameCanvas.clipRect(primaryRect)
-                                    frameCanvas.translate(primaryRect.left, primaryRect.top)
-
-                                    if (inTransition && prevBmp != null) {
-                                        val outDx = -transitionDirection * slideProgress * pageW
-                                        val inDx = transitionDirection * (1f - slideProgress) * pageW
-                                        frameCanvas.drawBitmap(prevBmp, null, RectF(outDx, 0f, outDx + pageW, pageH), blitPaint)
-                                        cachedCompositeBmp?.takeIf { !it.isRecycled }?.let { comp ->
-                                            frameCanvas.drawBitmap(comp, inDx, 0f, blitPaint)
+                                        staticStageCanvas.save()
+                                        if (smoothZoom > 1.01f && !isSplit) {
+                                            val cx = cw * 0.5f
+                                            val cy = ch * 0.5f
+                                            staticStageCanvas.translate(cx + smoothPanX * pageW, cy + smoothPanY * pageH)
+                                            staticStageCanvas.scale(smoothZoom, smoothZoom)
+                                            staticStageCanvas.translate(-cx, -cy)
                                         }
-                                    } else {
-                                        cachedCompositeBmp?.takeIf { !it.isRecycled }?.let { comp ->
-                                            frameCanvas.drawBitmap(comp, 0f, 0f, blitPaint)
+                                        staticStageCanvas.clipRect(primaryRect)
+                                        staticStageCanvas.translate(primaryRect.left, primaryRect.top)
+
+                                        if (inTransition && prevBmp != null) {
+                                            val outDx = -transitionDirection * slideProgress * pageW
+                                            val inDx = transitionDirection * (1f - slideProgress) * pageW
+                                            staticStageCanvas.drawBitmap(prevBmp, null, RectF(outDx, 0f, outDx + pageW, pageH), blitPaint)
+                                            cachedCompositeBmp?.takeIf { !it.isRecycled }?.let { comp ->
+                                                staticStageCanvas.drawBitmap(comp, inDx, 0f, blitPaint)
+                                            }
+                                        } else {
+                                            cachedCompositeBmp?.takeIf { !it.isRecycled }?.let { comp ->
+                                                staticStageCanvas.drawBitmap(comp, 0f, 0f, blitPaint)
+                                            }
                                         }
-                                    }
+                                        staticStageCanvas.restore()
 
-                                    val liveStroke = snap.activeStroke
-                                    if (liveStroke != null && liveStroke.pageIndex == snap.pageIndex) {
-                                        PdfDocumentEngine.drawAnnotationsOnAndroidCanvas(
-                                            context = context,
-                                            canvas = frameCanvas,
-                                            w = pageW,
-                                            h = pageH,
-                                            anns = listOf(liveStroke),
-                                            nightMode = snap.nightMode
-                                        )
-                                    }
-
-                                    drawLaserOnPageCanvas(frameCanvas, snap, pageW, pageH)
-                                    frameCanvas.restore()
-
-                                    // Right split pane rendering (#34)
-                                    if (splitPane != null && rightRect != null) {
-                                        frameCanvas.drawRect(cw * 0.5f - 1.5f, 0f, cw * 0.5f + 1.5f, ch, dividerPaint)
-                                        frameCanvas.save()
-                                        frameCanvas.clipRect(rightRect)
-                                        frameCanvas.translate(rightRect.left, rightRect.top)
-                                        cachedRightBmp?.takeIf { !it.isRecycled }?.let { rComp ->
-                                            frameCanvas.drawBitmap(rComp, 0f, 0f, blitPaint)
+                                        if (splitPane != null && rightRect != null) {
+                                            staticStageCanvas.drawRect(cw * 0.5f - 1.5f, 0f, cw * 0.5f + 1.5f, ch, dividerPaint)
+                                            staticStageCanvas.save()
+                                            staticStageCanvas.clipRect(rightRect)
+                                            staticStageCanvas.translate(rightRect.left, rightRect.top)
+                                            cachedRightBmp?.takeIf { !it.isRecycled }?.let { rComp ->
+                                                staticStageCanvas.drawBitmap(rComp, 0f, 0f, blitPaint)
+                                            }
+                                            staticStageCanvas.restore()
                                         }
-                                        val rLive = splitPane.activeStroke
-                                        if (rLive != null && rLive.pageIndex == splitPane.pageIndex) {
+                                        drawWatermark(staticStageCanvas, cw, ch)
+                                        lastStaticStageKey = staticStageKey
+                                    }
+                                }
+
+                                val pipBmp = pipBitmapProvider?.invoke()
+                                val hasDynamicOverlays = snap.activeStroke != null ||
+                                    splitPane?.activeStroke != null ||
+                                    (config.captureLaserAndSpotlight && (snap.laserStrokes.isNotEmpty() || snap.spotlightShadeFrac != null)) ||
+                                    (livePipEnabled && pipBmp != null && !pipBmp.isRecycled)
+
+                                val dynamicKey = "${staticStageKey}|${snap.activeStroke?.points?.size ?: 0}|${snap.activeStroke?.id}|" +
+                                    "${splitPane?.activeStroke?.points?.size ?: 0}|${snap.laserStrokes.sumOf { it.points.size }}|" +
+                                    "${if (snap.laserStrokes.isNotEmpty() && snap.laserBlink) (System.currentTimeMillis() / 90L) else 0}|" +
+                                    "${snap.spotlightShadeFrac}|${livePipEnabled}|${livePipCornerOverride}"
+
+                                val stageChanged = staticStageKey != lastDynamicStateKey?.substringBefore("|")
+                                val pipChanged = pipBmp !== lastPiPBitmapRef
+                                val needsComposite = hasDynamicOverlays || dynamicKey != lastDynamicStateKey || pipChanged || stageChanged
+
+                                if (needsComposite) {
+                                    runCatching {
+                                        // Blit pre-composited static stage, then layer ONLY active stroke, laser, spotlight & PiP
+                                        frameCanvas.drawBitmap(staticStageBmp, 0f, 0f, null)
+
+                                        if (snap.activeStroke != null || (config.captureLaserAndSpotlight && snap.laserStrokes.isNotEmpty())) {
+                                            frameCanvas.save()
+                                            if (smoothZoom > 1.01f && !isSplit) {
+                                                val cx = cw * 0.5f
+                                                val cy = ch * 0.5f
+                                                frameCanvas.translate(cx + smoothPanX * pageW, cy + smoothPanY * pageH)
+                                                frameCanvas.scale(smoothZoom, smoothZoom)
+                                                frameCanvas.translate(-cx, -cy)
+                                            }
+                                            frameCanvas.clipRect(primaryRect)
+                                            frameCanvas.translate(primaryRect.left, primaryRect.top)
+                                            val liveStroke = snap.activeStroke
+                                            if (liveStroke != null && liveStroke.pageIndex == snap.pageIndex) {
+                                                PdfDocumentEngine.drawAnnotationsOnAndroidCanvas(
+                                                    context = context,
+                                                    canvas = frameCanvas,
+                                                    w = pageW,
+                                                    h = pageH,
+                                                    anns = listOf(liveStroke),
+                                                    nightMode = snap.nightMode
+                                                )
+                                            }
+                                            drawLaserOnPageCanvas(frameCanvas, snap, pageW, pageH)
+                                            frameCanvas.restore()
+                                        }
+
+                                        if (splitPane != null && rightRect != null && splitPane.activeStroke != null && splitPane.activeStroke.pageIndex == splitPane.pageIndex) {
+                                            frameCanvas.save()
+                                            frameCanvas.clipRect(rightRect)
+                                            frameCanvas.translate(rightRect.left, rightRect.top)
                                             PdfDocumentEngine.drawAnnotationsOnAndroidCanvas(
                                                 context = context,
                                                 canvas = frameCanvas,
                                                 w = rightRect.width(),
                                                 h = rightRect.height(),
-                                                anns = listOf(rLive),
+                                                anns = listOf(splitPane.activeStroke),
                                                 nightMode = splitPane.nightMode
                                             )
+                                            frameCanvas.restore()
                                         }
-                                        frameCanvas.restore()
+
+                                        val shadeFrac = snap.spotlightShadeFrac
+                                        if (config.captureLaserAndSpotlight && shadeFrac != null) {
+                                            val shadeH = ch * shadeFrac.coerceIn(0.15f, 0.92f)
+                                            frameCanvas.drawRect(0f, 0f, cw, shadeH, spotlightPaint)
+                                        }
+
+                                        drawPipOverlay(frameCanvas, cw, ch, pipBmp)
+                                        lastDynamicStateKey = dynamicKey
+                                        lastPiPBitmapRef = pipBmp
+                                        postFrameToSurface(surf, currentRecordingPtsUs() * 1000L)
                                     }
-
-                                    // Spotlight Curtain overlay if active
-                                    val shadeFrac = snap.spotlightShadeFrac
-                                    if (config.captureLaserAndSpotlight && shadeFrac != null) {
-                                        val shadeH = ch * shadeFrac.coerceIn(0.15f, 0.92f)
-                                        frameCanvas.drawRect(0f, 0f, cw, shadeH, spotlightPaint)
-                                    }
-
-                                    // Facecam / External Camera / Remote Device PiP overlay
-                                    val pipBmp = pipBitmapProvider?.invoke()
-                                    drawPipOverlay(frameCanvas, cw, ch, pipBmp)
-
-                                    // Optional Corner Watermark
-                                    drawWatermark(frameCanvas, cw, ch)
-
-                                    postFrameToSurface(surf)
+                                } else {
+                                    // Static scene: still submit current frame on EGL or lightweight surface blit at target cadence
+                                    postFrameToSurface(surf, currentRecordingPtsUs() * 1000L)
                                 }
                             } else {
                                 // Still emit a valid backdrop + PiP frame if snapshot is momentarily null
@@ -1261,7 +1414,7 @@ class CanvasClassRecorder(
                                     val pipBmp = pipBitmapProvider?.invoke()
                                     drawPipOverlay(frameCanvas, cw, ch, pipBmp)
                                     drawWatermark(frameCanvas, cw, ch)
-                                    postFrameToSurface(surf)
+                                    postFrameToSurface(surf, currentRecordingPtsUs() * 1000L)
                                 }
                             }
                         }
@@ -1272,6 +1425,21 @@ class CanvasClassRecorder(
                     delay(sleepMs)
                 }
             } finally {
+                activeTrackedStrokeId?.let { prevId ->
+                    synchronized(strokeTimestampsLock) {
+                        strokeTimestamps.add(
+                            AudioStrokeTimestampEntry(
+                                strokeId = prevId,
+                                pageIndex = activeTrackedStrokePage,
+                                startMs = activeTrackedStrokeStartMs,
+                                endMs = lastActiveStrokeSeenMs.coerceAtLeast(activeTrackedStrokeStartMs)
+                            )
+                        )
+                    }
+                }
+                eglCompositor.release()
+                runCatching { staticStageBmp.recycle() }
+                runCatching { frameBmp.recycle() }
                 cachedCompositeBmp = null
                 cachedRightBmp = null
                 prevCompositeBmp = null
@@ -1800,63 +1968,285 @@ class NoiseCancelledVoiceRecorder(private val context: Context) {
 }
 
 /**
- * Stateful adaptive speech enhancer:
- * 1) 1st-order ~95Hz High-Pass Filter eliminating low-frequency rumble, wind & AC hum.
- * 2) Minimum-tracking adaptive ambient noise floor estimator.
- * 3) Smooth-knee spectral noise expander with fast speech attack and gentle release.
+ * Hardware EGL14 + GLES20 Surface compositor that uploads the dirty-composited ARGB frame
+ * as an OpenGL texture and draws a full-screen quad directly into MediaCodec's input Surface
+ * with presentation timestamp stamping (EGLExt.eglPresentationTimeANDROID).
+ */
+internal class HardwareEglSurfaceCompositor(
+    private val width: Int,
+    private val height: Int
+) {
+    private var eglDisplay: EGLDisplay = EGL14.EGL_NO_DISPLAY
+    private var eglContext: EGLContext = EGL14.EGL_NO_CONTEXT
+    private var eglSurface: EGLSurface = EGL14.EGL_NO_SURFACE
+    private var programId = 0
+    private var textureId = 0
+    private var posAttr = -1
+    private var texAttr = -1
+    private var texUniform = -1
+    private var attached = false
+
+    private val quadBuffer: FloatBuffer = ByteBuffer.allocateDirect(16 * 4)
+        .order(ByteOrder.nativeOrder())
+        .asFloatBuffer()
+        .apply {
+            put(
+                floatArrayOf(
+                    -1f, -1f, 0f, 1f,
+                    1f, -1f, 1f, 1f,
+                    -1f, 1f, 0f, 0f,
+                    1f, 1f, 1f, 0f
+                )
+            )
+            position(0)
+        }
+
+    fun attach(surface: Surface): Boolean {
+        return runCatching {
+            val dpy = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+            if (dpy == EGL14.EGL_NO_DISPLAY) return false
+            val vers = IntArray(2)
+            if (!EGL14.eglInitialize(dpy, vers, 0, vers, 1)) return false
+            val cfgAttribs = intArrayOf(
+                EGL14.EGL_RED_SIZE, 8,
+                EGL14.EGL_GREEN_SIZE, 8,
+                EGL14.EGL_BLUE_SIZE, 8,
+                EGL14.EGL_ALPHA_SIZE, 8,
+                EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+                EGL14.EGL_NONE
+            )
+            val configs = arrayOfNulls<EGLConfig>(1)
+            val numCfg = IntArray(1)
+            if (!EGL14.eglChooseConfig(dpy, cfgAttribs, 0, configs, 0, 1, numCfg, 0) || numCfg[0] <= 0) {
+                return false
+            }
+            val cfg = configs[0] ?: return false
+            val ctxAttribs = intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE)
+            val ctx = EGL14.eglCreateContext(dpy, cfg, EGL14.EGL_NO_CONTEXT, ctxAttribs, 0)
+            if (ctx == null || ctx == EGL14.EGL_NO_CONTEXT) return false
+            val surfAttribs = intArrayOf(EGL14.EGL_NONE)
+            val eSurf = EGL14.eglCreateWindowSurface(dpy, cfg, surface, surfAttribs, 0)
+            if (eSurf == null || eSurf == EGL14.EGL_NO_SURFACE) return false
+            if (!EGL14.eglMakeCurrent(dpy, eSurf, eSurf, ctx)) return false
+
+            eglDisplay = dpy
+            eglContext = ctx
+            eglSurface = eSurf
+            initGlObjects()
+            attached = programId != 0 && textureId != 0
+            attached
+        }.getOrDefault(false).also { ok ->
+            if (!ok) release()
+        }
+    }
+
+    private fun initGlObjects() {
+        val vsSrc = """
+            attribute vec2 aPos;
+            attribute vec2 aTex;
+            varying vec2 vTex;
+            void main() {
+                gl_Position = vec4(aPos, 0.0, 1.0);
+                vTex = aTex;
+            }
+        """.trimIndent()
+        val fsSrc = """
+            precision mediump float;
+            varying vec2 vTex;
+            uniform sampler2D uTex;
+            void main() {
+                gl_FragColor = texture2D(uTex, vTex);
+            }
+        """.trimIndent()
+        val vs = compileShader(GLES20.GL_VERTEX_SHADER, vsSrc)
+        val fs = compileShader(GLES20.GL_FRAGMENT_SHADER, fsSrc)
+        val prog = GLES20.glCreateProgram()
+        GLES20.glAttachShader(prog, vs)
+        GLES20.glAttachShader(prog, fs)
+        GLES20.glLinkProgram(prog)
+        programId = prog
+        posAttr = GLES20.glGetAttribLocation(prog, "aPos")
+        texAttr = GLES20.glGetAttribLocation(prog, "aTex")
+        texUniform = GLES20.glGetUniformLocation(prog, "uTex")
+
+        val texIds = IntArray(1)
+        GLES20.glGenTextures(1, texIds, 0)
+        textureId = texIds[0]
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+    }
+
+    private fun compileShader(type: Int, src: String): Int {
+        val sh = GLES20.glCreateShader(type)
+        GLES20.glShaderSource(sh, src)
+        GLES20.glCompileShader(sh)
+        return sh
+    }
+
+    fun drawBitmapAndSwap(bmp: Bitmap, ptsNs: Long): Boolean {
+        if (!attached || bmp.isRecycled) return false
+        return runCatching {
+            if (!EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)) return false
+            GLES20.glViewport(0, 0, width, height)
+            GLES20.glUseProgram(programId)
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId)
+            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0)
+            GLES20.glUniform1i(texUniform, 0)
+
+            quadBuffer.position(0)
+            GLES20.glEnableVertexAttribArray(posAttr)
+            GLES20.glVertexAttribPointer(posAttr, 2, GLES20.GL_FLOAT, false, 16, quadBuffer)
+
+            quadBuffer.position(2)
+            GLES20.glEnableVertexAttribArray(texAttr)
+            GLES20.glVertexAttribPointer(texAttr, 2, GLES20.GL_FLOAT, false, 16, quadBuffer)
+
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+            EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, ptsNs)
+            EGL14.eglSwapBuffers(eglDisplay, eglSurface)
+            true
+        }.getOrDefault(false)
+    }
+
+    fun release() {
+        attached = false
+        if (eglDisplay != EGL14.EGL_NO_DISPLAY) {
+            runCatching {
+                EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+            }
+            if (eglSurface != EGL14.EGL_NO_SURFACE) runCatching { EGL14.eglDestroySurface(eglDisplay, eglSurface) }
+            if (eglContext != EGL14.EGL_NO_CONTEXT) runCatching { EGL14.eglDestroyContext(eglDisplay, eglContext) }
+            runCatching { EGL14.eglTerminate(eglDisplay) }
+        }
+        eglDisplay = EGL14.EGL_NO_DISPLAY
+        eglContext = EGL14.EGL_NO_CONTEXT
+        eglSurface = EGL14.EGL_NO_SURFACE
+        programId = 0
+        textureId = 0
+    }
+}
+
+/**
+ * RNNoise-grade 4-band sub-band speech enhancer & noise suppressor:
+ * 1) 2-stage 105Hz high-pass filter eliminating rumble, wind & AC hum.
+ * 2) 4-band crossover filterbank: Low-mid (105-480Hz), Speech Formant (480-2800Hz),
+ *    Presence (2800-5600Hz), and High-frequency hiss (>5600Hz).
+ * 3) Per-band minimum-tracking adaptive noise floor + Wiener spectral gain + VAD hangover.
+ * 4) Soft-knee peak limiter preventing vocal clipping.
  */
 internal class VoiceNoiseCanceller(sampleRateHz: Int = 44100) {
-    private val hpAlpha = (sampleRateHz / (sampleRateHz + 2.0 * Math.PI * 95.0)).toFloat().coerceIn(0.95f, 0.995f)
-    private var prevIn = 0f
-    private var prevOut = 0f
-    private var noiseFloorRms = 140f
-    private var smoothedGain = 1f
+    private val hpAlpha = (sampleRateHz / (sampleRateHz + 2.0 * Math.PI * 105.0)).toFloat().coerceIn(0.95f, 0.995f)
+    private val lpLowAlpha = (1f - kotlin.math.exp(-2.0 * Math.PI * 480.0 / sampleRateHz)).toFloat().coerceIn(0.02f, 0.45f)
+    private val lpMidAlpha = (1f - kotlin.math.exp(-2.0 * Math.PI * 2800.0 / sampleRateHz)).toFloat().coerceIn(0.15f, 0.75f)
+    private val lpHighAlpha = (1f - kotlin.math.exp(-2.0 * Math.PI * 5600.0 / sampleRateHz)).toFloat().coerceIn(0.30f, 0.92f)
+
+    private var hp1In = 0f
+    private var hp1Out = 0f
+    private var hp2In = 0f
+    private var hp2Out = 0f
+    private var lpLow = 0f
+    private var lpMid = 0f
+    private var lpHigh = 0f
+
+    private val bandNoiseFloor = floatArrayOf(110f, 130f, 95f, 80f)
+    private val bandGain = floatArrayOf(1f, 1f, 1f, 1f)
+    private var vadHoldFrames = 0
 
     fun reset() {
-        prevIn = 0f
-        prevOut = 0f
-        noiseFloorRms = 140f
-        smoothedGain = 1f
+        hp1In = 0f; hp1Out = 0f
+        hp2In = 0f; hp2Out = 0f
+        lpLow = 0f; lpMid = 0f; lpHigh = 0f
+        bandNoiseFloor[0] = 110f
+        bandNoiseFloor[1] = 130f
+        bandNoiseFloor[2] = 95f
+        bandNoiseFloor[3] = 80f
+        bandGain.fill(1f)
+        vadHoldFrames = 0
     }
 
     fun processPcm(pcm: ShortArray, count: Int): Float {
         if (count <= 0) return 0f
-        var sumSq = 0.0
+        val b0 = FloatArray(count)
+        val b1 = FloatArray(count)
+        val b2 = FloatArray(count)
+        val b3 = FloatArray(count)
+
+        var e0 = 0.0; var e1 = 0.0; var e2 = 0.0; var e3 = 0.0
         for (i in 0 until count) {
             val x = pcm[i].toFloat()
-            val y = hpAlpha * (prevOut + x - prevIn)
-            prevIn = x
-            prevOut = y
+            val h1 = hpAlpha * (hp1Out + x - hp1In)
+            hp1In = x; hp1Out = h1
+            val h2 = hpAlpha * (hp2Out + h1 - hp2In)
+            hp2In = h1; hp2Out = h2
+
+            lpLow += lpLowAlpha * (h2 - lpLow)
+            lpMid += lpMidAlpha * (h2 - lpMid)
+            lpHigh += lpHighAlpha * (h2 - lpHigh)
+
+            val s0 = lpLow
+            val s1 = lpMid - lpLow
+            val s2 = lpHigh - lpMid
+            val s3 = h2 - lpHigh
+
+            b0[i] = s0; b1[i] = s1; b2[i] = s2; b3[i] = s3
+            e0 += (s0 * s0); e1 += (s1 * s1); e2 += (s2 * s2); e3 += (s3 * s3)
+        }
+
+        val rmsBands = floatArrayOf(
+            sqrt(e0 / count).toFloat(),
+            sqrt(e1 / count).toFloat(),
+            sqrt(e2 / count).toFloat(),
+            sqrt(e3 / count).toFloat()
+        )
+        val speechBandEnergy = rmsBands[1] * 0.72f + rmsBands[2] * 0.28f
+        val speechNoiseRef = bandNoiseFloor[1] * 0.72f + bandNoiseFloor[2] * 0.28f
+        val speechActive = speechBandEnergy > (speechNoiseRef * 2.15f).coerceAtLeast(160f)
+        if (speechActive) {
+            vadHoldFrames = 7 // ~160ms hangover preserves trailing syllables
+        } else if (vadHoldFrames > 0) {
+            vadHoldFrames--
+        }
+        val vadFactor = if (vadHoldFrames > 0) 1.0f else 0.12f
+
+        for (k in 0..3) {
+            val r = rmsBands[k]
+            val nf = bandNoiseFloor[k]
+            if (r < nf) {
+                bandNoiseFloor[k] = (nf * 0.88f + r * 0.12f).coerceIn(28f, 900f)
+            } else if (!speechActive && r < nf * 2.0f) {
+                bandNoiseFloor[k] = (nf * 0.990f + r * 0.010f).coerceIn(28f, 900f)
+            }
+            val snr = (r / bandNoiseFloor[k].coerceAtLeast(25f)).coerceAtLeast(0.1f)
+            // Wiener-style spectral gain: preserve formants (bands 1 & 2), suppress hiss/rumble (bands 0 & 3)
+            val overSub = when (k) {
+                0 -> 2.1f
+                3 -> 2.3f
+                else -> 1.35f
+            }
+            val wiener = ((snr - overSub) / snr).coerceIn(0.04f, 1.0f)
+            val target = (wiener * (0.25f + 0.75f * vadFactor)).coerceIn(0.03f, 1.0f)
+            val alpha = if (target > bandGain[k]) 0.45f else 0.12f
+            bandGain[k] += (target - bandGain[k]) * alpha
+        }
+
+        val g0 = bandGain[0]; val g1 = bandGain[1]; val g2 = bandGain[2]; val g3 = bandGain[3]
+        var outSumSq = 0.0
+        for (i in 0 until count) {
+            var y = b0[i] * g0 + b1[i] * g1 + b2[i] * g2 + b3[i] * g3
+            // Soft-knee limiter above 24000 to avoid harsh clipping
+            val ay = abs(y)
+            if (ay > 24000f) {
+                val excess = ay - 24000f
+                val limited = 24000f + excess / (1f + excess / 6000f)
+                y = if (y < 0f) -limited else limited
+            }
             pcm[i] = y.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
-            sumSq += (y * y).toDouble()
+            outSumSq += (y * y).toDouble()
         }
-        val rms = sqrt(sumSq / count).toFloat()
-
-        if (rms < noiseFloorRms) {
-            noiseFloorRms = (noiseFloorRms * 0.90f + rms * 0.10f).coerceIn(40f, 850f)
-        } else if (rms < noiseFloorRms * 2.2f) {
-            noiseFloorRms = (noiseFloorRms * 0.992f + rms * 0.008f).coerceIn(40f, 850f)
-        }
-
-        val openThresh = (noiseFloorRms * 2.25f).coerceIn(130f, 1600f)
-        val closeThresh = (noiseFloorRms * 1.15f).coerceIn(65f, 900f)
-        val targetGain = when {
-            rms >= openThresh -> 1f
-            rms <= closeThresh -> 0.06f
-            else -> {
-                val t = ((rms - closeThresh) / (openThresh - closeThresh)).coerceIn(0f, 1f)
-                0.06f + 0.94f * (t * t)
-            }
-        }
-        val coeff = if (targetGain > smoothedGain) 0.42f else 0.10f
-        smoothedGain += (targetGain - smoothedGain) * coeff
-
-        if (smoothedGain < 0.995f) {
-            val g = smoothedGain
-            for (i in 0 until count) {
-                pcm[i] = (pcm[i] * g).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
-            }
-        }
-        return rms
+        return sqrt(outSumSq / count).toFloat()
     }
 }

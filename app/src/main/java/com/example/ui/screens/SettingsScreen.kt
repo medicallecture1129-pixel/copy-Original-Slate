@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -19,10 +20,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -43,6 +46,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -104,6 +109,9 @@ import com.example.ui.theme.slateBorderEffect
 import com.example.ui.theme.slateStyledSurface
 import com.example.ui.theme.slateThemeBackground
 import com.example.viewmodel.MainViewModel
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -114,17 +122,33 @@ fun SettingsScreen(
 ) {
     val s = LocalAppStrings.current
     val context = LocalContext.current
+    val activity = context as? Activity
     val view = LocalView.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val storageUsage by viewModel.storageUsage.collectAsStateWithLifecycle()
     val isSyncingWorkspace by viewModel.isSyncingWorkspace.collectAsStateWithLifecycle()
+    val isCloudBusy by viewModel.isCloudBusy.collectAsStateWithLifecycle()
+    val driveProgress by viewModel.driveProgress.collectAsStateWithLifecycle()
+    val driveRemoteFiles by viewModel.driveRemoteFiles.collectAsStateWithLifecycle()
+    val backupProgress by viewModel.backupProgress.collectAsStateWithLifecycle()
+    val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
     val slateTheme = LocalSlateTheme.current
     val customSpec = LocalThemeCustomization.current
+    val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) { viewModel.refreshStorageStats() }
+    LaunchedEffect(statusBanner) {
+        statusBanner?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearStatusBanner()
+        }
+    }
 
     val exportZipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        uri?.let { viewModel.exportBackupZip(it) }
+        uri?.let { viewModel.exportBackupZip(it, incremental = false) }
+    }
+    val exportIncrementalZipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        uri?.let { viewModel.exportBackupZip(it, incremental = true) }
     }
     val importZipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { viewModel.restoreBackupZip(it) }
@@ -135,6 +159,7 @@ fun SettingsScreen(
 
     var showPinSetupDialog by remember { mutableStateOf(false) }
     var showPageLayoutDialog by remember { mutableStateOf(false) }
+    var showDriveBrowserDialog by remember { mutableStateOf(false) }
     var biometricErrorMsg by remember { mutableStateOf<String?>(null) }
 
     val biometricStatus = remember(context) {
@@ -163,6 +188,7 @@ fun SettingsScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
         contentColor = slateTheme.text,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         modifier = Modifier.fillMaxSize().slateThemeBackground(),
         topBar = {
             Column {
@@ -655,16 +681,38 @@ fun SettingsScreen(
                         label = "Wi-Fi Only Cloud Backup",
                         checked = settings.wifiOnlyCloudSync
                     ) { viewModel.setWifiOnlySync(it) }
+                    backupProgress?.let { bp ->
+                        val title = if (bp.isRestore) s.restoreProgressTitle else s.backupProgressTitle
+                        val pct = (bp.fraction * 100f).toInt().coerceIn(0, 100)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "$title • $pct% (${bp.processedFiles}/${bp.totalFiles})",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = slateTheme.accent
+                            )
+                            LinearProgressIndicator(
+                                progress = { bp.fraction.coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            onClick = { exportZipLauncher.launch("SLATE_Backup_${System.currentTimeMillis() % 10000}.zip") },
+                            onClick = { exportZipLauncher.launch("SLATE_Full_${System.currentTimeMillis() % 10000}.zip") },
+                            enabled = backupProgress == null,
                             modifier = Modifier.weight(1f)
-                        ) { Text(s.backupZipExport) }
-                        OutlinedButton(
-                            onClick = { importZipLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
+                        ) { Text(s.fullBackupBtn, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        Button(
+                            onClick = { exportIncrementalZipLauncher.launch("SLATE_Inc_${System.currentTimeMillis() % 10000}.zip") },
+                            enabled = backupProgress == null,
                             modifier = Modifier.weight(1f)
-                        ) { Text(s.restoreZipImport) }
+                        ) { Text(s.incrementalBackupBtn, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
+                    OutlinedButton(
+                        onClick = { importZipLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
+                        enabled = backupProgress == null,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(s.restoreZipImport) }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                         Text(s.allFilesAccessTitle, style = MaterialTheme.typography.labelMedium)
@@ -747,6 +795,63 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            // 9. Google Drive Two-Way Sync & Remote Browser
+            item {
+                SettingsCard(s.googleDriveBackupTitle) {
+                    Text(
+                        text = s.googleDriveBackupDesc,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = slateTheme.muted
+                    )
+                    SettingsToggleRow(
+                        label = s.driveBackupSync,
+                        checked = settings.googleDriveBackupEnabled
+                    ) { enabled ->
+                        viewModel.setGoogleDriveBackupEnabled(enabled, activity)
+                    }
+                    if (isCloudBusy || driveProgress != null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = if (driveProgress != null) {
+                                    "${s.driveSyncingLabel} ${((driveProgress ?: 0f) * 100).toInt().coerceIn(0, 100)}%"
+                                } else {
+                                    s.driveSyncingLabel
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = slateTheme.accent
+                            )
+                            if (driveProgress != null) {
+                                LinearProgressIndicator(
+                                    progress = { (driveProgress ?: 0f).coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            } else {
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { activity?.let { viewModel.syncTwoWayWithGoogleDrive(it) } },
+                            enabled = activity != null && !isCloudBusy,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(s.driveTwoWaySyncBtn, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                showDriveBrowserDialog = true
+                                activity?.let { viewModel.loadDriveFilesForBrowser(it) }
+                            },
+                            enabled = activity != null && !isCloudBusy,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(s.driveBrowseFilesBtn, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -807,6 +912,83 @@ fun SettingsScreen(
                 ) { Text(s.save) }
             },
             dismissButton = { TextButton(onClick = { showPinSetupDialog = false }) { Text(s.cancel) } }
+        )
+    }
+
+    if (showDriveBrowserDialog) {
+        val dateFmt = remember { SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()) }
+        val isImmersiveDrive = LocalImmersiveFullscreen.current || (onBack != null && settings.editorFullscreen)
+        SlateAlertDialog(
+            onDismissRequest = { showDriveBrowserDialog = false },
+            properties = DialogProperties(decorFitsSystemWindows = !isImmersiveDrive),
+            title = {
+                EnforceImmersiveStickyIfFullscreen(isImmersiveDrive)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(s.driveRemoteFilesTitle, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    IconButton(
+                        onClick = { activity?.let { viewModel.loadDriveFilesForBrowser(it) } },
+                        enabled = !isCloudBusy
+                    ) {
+                        ThemedIcon(AppIcons.SyncRefresh, contentDescription = null, tint = slateTheme.accent)
+                    }
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (isCloudBusy) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                    if (!isCloudBusy && driveRemoteFiles.isEmpty()) {
+                        Text(s.driveNoFilesFound, style = MaterialTheme.typography.bodySmall, color = slateTheme.muted)
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(driveRemoteFiles, key = { it.id }) { entry ->
+                                val sizeLabel = if (entry.sizeBytes < 1024L * 1024L) {
+                                    "${(entry.sizeBytes / 1024L).coerceAtLeast(1L)} KB"
+                                } else {
+                                    String.format(Locale.US, "%.1f MB", entry.sizeBytes / (1024.0 * 1024.0))
+                                }
+                                val dateLabel = if (entry.modifiedTimeMs > 0L) dateFmt.format(Date(entry.modifiedTimeMs)) else ""
+                                AppCard(innerPadding = 8.dp, modifier = Modifier.fillMaxWidth()) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        ThemedIcon(AppIcons.Description, contentDescription = null, tint = slateTheme.accent, modifier = Modifier.size(20.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(entry.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            if (entry.folderPath.isNotEmpty()) {
+                                                Text(entry.folderPath.joinToString("/"), style = MaterialTheme.typography.labelSmall, color = slateTheme.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                            Text(
+                                                listOfNotNull(sizeLabel, dateLabel.takeIf { it.isNotBlank() }).joinToString(" • "),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = slateTheme.muted
+                                            )
+                                        }
+                                        TextButton(
+                                            onClick = { activity?.let { viewModel.restoreFileFromGoogleDrive(it, entry) } },
+                                            enabled = !isCloudBusy
+                                        ) {
+                                            Text(s.driveRestoreFileBtn)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDriveBrowserDialog = false }) { Text(s.close) }
+            }
         )
     }
 }

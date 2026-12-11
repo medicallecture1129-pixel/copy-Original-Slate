@@ -187,6 +187,18 @@ object WorkspaceSyncManager {
                                 }
                             }
                             tmp.delete()
+                        } else if (localFile.exists() && child.canWrite && (currentDoc.lastSavedAt ?: 0L) > (currentDoc.safLastModified ?: 0L)) {
+                            val pushed = writeFileToSafUri(context, child.uri, localFile)
+                            if (pushed) {
+                                val newSafMod = DocumentFile.fromSingleUri(context, child.uri)?.lastModified() ?: System.currentTimeMillis()
+                                repository.updateDocument(
+                                    currentDoc.copy(
+                                        safLastModified = newSafMod,
+                                        lastSavedHash = PdfDocumentEngine.sha256Hex(localFile)
+                                    )
+                                )
+                                updated++
+                            }
                         }
                     } else {
                         val siblingNames = repository.getActiveDocsInFolderSnapshot(parentFolderId)

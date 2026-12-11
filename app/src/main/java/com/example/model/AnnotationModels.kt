@@ -204,7 +204,10 @@ data class PageAnnotation(
     val targetPageIndex: Int? = null,
     val targetUrl: String? = null,
     // Resource Object ID (F25)
-    val resourceId: String? = null
+    val resourceId: String? = null,
+    // Audio-Synced Ink timestamp metadata (Update 7)
+    val audioNoteId: String? = null,
+    val audioTimestampMs: Long? = null
 )
 
 @Serializable
