@@ -2777,6 +2777,9 @@ fun PdfEditorScreen(
                                 onCopy = { activeVm.copySelectedAnnotations() },
                                 onCut = { activeVm.cutSelectedAnnotations() },
                                 onPaste = { activeVm.pasteAnnotationsOnCurrentPage() },
+                                onConvertToText = if (selList.any { it.type == AnnotationType.INK_STROKE }) {
+                                    { activeVm.convertSelectedInkToText() }
+                                } else null,
                                 onDelete = { activeVm.deleteSelectedAnnotations() },
                                 isFullscreen = isFullscreen,
                                 modifier = barModifier
@@ -4988,6 +4991,7 @@ private fun EditorDocumentPane(
     val lazyListState = rememberLazyListState()
     val pagerState = rememberPagerState(initialPage = currentPageIndex.coerceIn(0, (pageCount - 1).coerceAtLeast(0))) { pageCount.coerceAtLeast(1) }
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
+    var viewportCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var lastScrolledHitKey by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var isProgrammaticScroll by remember { mutableStateOf(false) }
 
@@ -5140,12 +5144,7 @@ private fun EditorDocumentPane(
         val pageContent: @Composable (Int, Modifier) -> Unit = { pIdx, boxSizeMod ->
             var debouncedRenderWidth by remember { mutableIntStateOf(1400) }
             LaunchedEffect(zoomScale) {
-                val target = when {
-                    zoomScale >= 8.0f -> 3600
-                    zoomScale >= 4.5f -> 2800
-                    zoomScale >= 2.2f -> 2100
-                    else -> 1400
-                }
+                val target = if (zoomScale >= 2.2f) 2100 else 1400
                 if (target != debouncedRenderWidth) {
                     kotlinx.coroutines.delay(220L)
                     debouncedRenderWidth = target
@@ -5156,6 +5155,52 @@ private fun EditorDocumentPane(
                 val rendered = vm.renderCache.renderPage(renderSourceFile, pIdx, debouncedRenderWidth, nightMode)
                 if (rendered != null) bmp = rendered
             }
+            var pageLocalCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+            var zoomTile by remember(renderSourceFile.absolutePath, pIdx) {
+                mutableStateOf<com.example.pdf.PdfRenderCache.ZoomRegionTile?>(null)
+            }
+            LaunchedEffect(
+                renderSourceFile.absolutePath,
+                pIdx,
+                currentPageIndex,
+                pdfPageRevision,
+                nightMode,
+                zoomScale,
+                panOffset,
+                viewportSize
+            ) {
+                if (pIdx != currentPageIndex || zoomScale <= 2.2f) {
+                    zoomTile = null
+                    return@LaunchedEffect
+                }
+                kotlinx.coroutines.delay(150L)
+                val vpC = viewportCoords
+                val pgC = pageLocalCoords
+                if (vpC == null || !vpC.isAttached || pgC == null || !pgC.isAttached) return@LaunchedEffect
+                val vpTopLeft = vpC.localToWindow(Offset.Zero)
+                val vpBotRight = vpC.localToWindow(Offset(viewportSize.width.toFloat(), viewportSize.height.toFloat()))
+                val pgTopLeft = pgC.localToWindow(Offset.Zero)
+                val pgBotRight = pgC.localToWindow(Offset(pgC.size.width.toFloat(), pgC.size.height.toFloat()))
+                val pgW = (pgBotRight.x - pgTopLeft.x).coerceAtLeast(1f)
+                val pgH = (pgBotRight.y - pgTopLeft.y).coerceAtLeast(1f)
+                val visL = ((vpTopLeft.x - pgTopLeft.x) / pgW).coerceIn(0f, 1f)
+                val visT = ((vpTopLeft.y - pgTopLeft.y) / pgH).coerceIn(0f, 1f)
+                val visR = ((vpBotRight.x - pgTopLeft.x) / pgW).coerceIn(0f, 1f)
+                val visB = ((vpBotRight.y - pgTopLeft.y) / pgH).coerceIn(0f, 1f)
+                if (visR - visL > 0.02f && visB - visT > 0.02f) {
+                    val renderedTile = vm.renderCache.renderZoomRegion(
+                        file = renderSourceFile,
+                        pageIndex = pIdx,
+                        normLeft = visL,
+                        normTop = visT,
+                        normRight = visR,
+                        normBottom = visB,
+                        targetTileWidthPx = 1280,
+                        nightMode = nightMode
+                    )
+                    if (renderedTile != null) zoomTile = renderedTile
+                }
+            }
             val aspect = remember(bmp, pIdx, pageAspectRatios) {
                 pageAspectRatios.getOrNull(pIdx)?.coerceIn(0.45f, 2.2f)
                     ?: if (bmp != null && bmp!!.height > 0) (bmp!!.width.toFloat() / bmp!!.height.toFloat()).coerceIn(0.45f, 2.2f) else 0.707f
@@ -5165,12 +5210,15 @@ private fun EditorDocumentPane(
                     .aspectRatio(aspect)
                     .clip(RoundedCornerShape(6.dp))
                     .onGloballyPositioned { coords ->
+                        pageLocalCoords = coords
                         if (pIdx == currentPageIndex) onCurrentPageCoords(coords)
                     }
             ) {
                 InteractivePdfPageCanvas(
                     pageIndex = pIdx,
                     pageBitmap = bmp,
+                    zoomTileBitmap = zoomTile?.bitmap,
+                    zoomTileRect = zoomTile?.let { Rect(it.normLeft, it.normTop, it.normRight, it.normBottom) },
                     annotations = annotations,
                     activeTool = activeTool,
                     penStyle = penStyle,
@@ -5299,7 +5347,12 @@ private fun EditorDocumentPane(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
+                .onGloballyPositioned { viewportCoords = it }
                 .onSizeChanged { viewportSize = it }
+        ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
                 .then(
                     if ((readOnly || activeTool == EditorTool.PAN_READ) && !presentationMode) {
                         Modifier.pointerInput("double_tap_zoom", paneIndex, readOnly) {
@@ -5436,6 +5489,7 @@ private fun EditorDocumentPane(
                     }
                 }
             }
+        }
         }
     }
 }

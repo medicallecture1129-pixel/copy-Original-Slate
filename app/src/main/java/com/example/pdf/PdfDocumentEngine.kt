@@ -2308,18 +2308,18 @@ object PdfDocumentEngine {
             val normP = if (hasDynamicPressure) sub[i].pressure.coerceIn(0.2f, 1.0f) else 0.62f
             val endDistPx = min(cumDist[i], totalLen - cumDist[i])
             val factor = if (isBrush) {
-                val speedMod = (1.20f - (avgStep / 20f).coerceIn(0f, 0.48f))
-                val tipLenPx = (baseStroke * 3.2f).coerceIn(12f, 42f)
-                val endTaper = (endDistPx / tipLenPx).coerceIn(0f, 1f).let { 0.22f + 0.78f * sin(it * PI * 0.5).toFloat() }
-                ((0.42f + normP * 1.14f) * speedMod * endTaper).coerceIn(0.22f, 1.62f)
+                val speedMod = (1.24f - (avgStep / 18f).coerceIn(0f, 0.52f))
+                val tipLenPx = (baseStroke * 3.4f).coerceIn(12f, 46f)
+                val endTaper = (endDistPx / tipLenPx).coerceIn(0f, 1f).let { 0.20f + 0.80f * sin(it * PI * 0.5).toFloat() }
+                ((0.38f + normP * 1.24f) * speedMod * endTaper).coerceIn(0.20f, 1.72f)
             } else {
-                val speedFactor = (1.06f - (avgStep / 26f).coerceIn(0f, 0.34f))
+                val speedFactor = (1.08f - (avgStep / 24f).coerceIn(0f, 0.36f))
                 val dy = (sub[i1].y - sub[i0].y) * h
                 val dxy = hypot((sub[i1].x - sub[i0].x) * w, dy).coerceAtLeast(1e-3f)
-                val downBias = 0.88f + (dy / dxy) * 0.36f
-                val tipLenPx = (baseStroke * 1.6f).coerceIn(6f, 20f)
-                val endTaper = (endDistPx / tipLenPx).coerceIn(0f, 1f).let { 0.56f + 0.44f * it }
-                ((0.48f + normP * 0.68f) * speedFactor * downBias * endTaper).coerceIn(0.45f, 1.38f)
+                val downBias = 0.82f + (dy / dxy) * 0.46f
+                val tipLenPx = (baseStroke * 1.7f).coerceIn(6f, 22f)
+                val endTaper = (endDistPx / tipLenPx).coerceIn(0f, 1f).let { 0.50f + 0.50f * it }
+                ((0.42f + normP * 0.78f) * speedFactor * downBias * endTaper).coerceIn(0.36f, 1.46f)
             }
             radii[i] = (baseR * factor).coerceAtLeast(0.30f)
         }
@@ -2386,12 +2386,15 @@ object PdfDocumentEngine {
         sub: List<com.example.model.StrokePoint>,
         baseW: Float,
         pw: Float,
-        ph: Float
+        ph: Float,
+        majorMult: Float = 1.02f,
+        minorMult: Float = 0.11f,
+        angleDegPdf: Double = 42.0
     ) {
         if (sub.isEmpty()) return
-        val majorR = (baseW * 0.96f).coerceAtLeast(0.55f)
-        val minorR = (baseW * 0.12f).coerceAtLeast(0.18f)
-        val angleRad = Math.toRadians(42.0) // +42° in Y-up PDF coordinates matches -42° in Y-down screen coordinates
+        val majorR = (baseW * majorMult).coerceAtLeast(0.55f)
+        val minorR = (baseW * minorMult).coerceAtLeast(0.18f)
+        val angleRad = Math.toRadians(angleDegPdf) // +angle in Y-up PDF coordinates matches -angle in Y-down screen coordinates
         val cosA = cos(angleRad).toFloat()
         val sinA = sin(angleRad).toFloat()
         val kx = majorR * 0.55228475f
@@ -2508,19 +2511,22 @@ object PdfDocumentEngine {
         baseW: Float,
         w: Float,
         h: Float,
-        paint: Paint
+        paint: Paint,
+        majorMult: Float = 1.02f,
+        minorMult: Float = 0.11f,
+        angleDeg: Float = -42f
     ) {
         val n = sub.size
         if (n == 0) return
-        val majorR = (baseW * 0.96f).coerceAtLeast(0.55f)
-        val minorR = (baseW * 0.12f).coerceAtLeast(0.18f)
-        val angleRad = Math.toRadians(-42.0).toFloat()
+        val majorR = (baseW * majorMult).coerceAtLeast(0.55f)
+        val minorR = (baseW * minorMult).coerceAtLeast(0.18f)
+        val angleRad = Math.toRadians(angleDeg.toDouble()).toFloat()
         val cosA = cos(angleRad)
         val sinA = sin(angleRad)
         if (n == 1) {
             canvas.save()
             canvas.translate(sub[0].x * w, sub[0].y * h)
-            canvas.rotate(-42f)
+            canvas.rotate(angleDeg)
             canvas.drawOval(-majorR, -minorR, majorR, minorR, paint)
             canvas.restore()
             return
@@ -2535,7 +2541,7 @@ object PdfDocumentEngine {
         }
         val ovalTemplate = Path().apply {
             addOval(-majorR, -minorR, majorR, minorR, Path.Direction.CW)
-            transform(android.graphics.Matrix().apply { setRotate(-42f) })
+            transform(android.graphics.Matrix().apply { setRotate(angleDeg) })
         }
         val hull = Path().apply { fillType = Path.FillType.WINDING }
         var minX = Float.MAX_VALUE; var minY = Float.MAX_VALUE
@@ -2648,7 +2654,7 @@ object PdfDocumentEngine {
                 hlIsLineMode -> ann.opacity.coerceIn(0.10f, 0.95f)
                 isHighlighter -> ann.opacity.coerceIn(0.10f, 0.95f)
                 ann.penStyle == PenStyle.PENCIL -> (ann.opacity * 0.48f).coerceIn(0.08f, 0.72f)
-                ann.penStyle == PenStyle.MARKER -> (ann.opacity * 0.62f).coerceIn(0.1f, 0.86f)
+                ann.penStyle == PenStyle.MARKER -> (ann.opacity * 0.72f).coerceIn(0.12f, 0.90f)
                 ann.penStyle == PenStyle.BRUSH -> (ann.opacity * 0.92f).coerceIn(0.08f, 1f)
                 ann.penStyle == PenStyle.BALLPOINT -> (ann.opacity * 0.94f).coerceIn(0.05f, 1f)
                 else -> ann.opacity.coerceIn(0.05f, 1f)
@@ -2666,7 +2672,11 @@ object PdfDocumentEngine {
             val b = android.graphics.Color.blue(ann.colorArgb) / 255f
             cs.setStrokingColor(r, g, b)
             cs.setNonStrokingColor(r, g, b)
-            val capStyle = if (!isHighlighter && ann.penStyle == PenStyle.MARKER) 0 else 1
+            val capStyle = when {
+                isHighlighter && ann.highlighterMode == HighlighterMode.STRAIGHT -> 0
+                !isHighlighter && ann.penStyle == PenStyle.MARKER -> 0
+                else -> 1
+            }
             cs.setLineCapStyle(capStyle)
             cs.setLineJoinStyle(1)
 
@@ -2689,19 +2699,18 @@ object PdfDocumentEngine {
                         drawPdfFilledEllipse(cs, cx, cy, rad, rad)
                     }
                     ann.penStyle == PenStyle.CALLIGRAPHY -> {
-                        val majorR = (baseW * 0.96f).coerceAtLeast(0.75f)
-                        val minorR = (baseW * 0.12f).coerceAtLeast(0.22f)
+                        val majorR = (baseW * 1.02f).coerceAtLeast(0.75f)
+                        val minorR = (baseW * 0.11f).coerceAtLeast(0.22f)
                         drawPdfFilledEllipse(cs, cx, cy, majorR, minorR, angleDeg = 42f)
                     }
                     ann.penStyle == PenStyle.MARKER -> {
-                        val markerW = (baseW * 2.15f).coerceAtLeast(1.2f)
-                        val half = markerW * 0.5f
-                        cs.addRect(cx - half, cy - half, markerW, markerW)
-                        cs.fill()
+                        val majorR = (baseW * 1.15f).coerceAtLeast(0.9f)
+                        val minorR = (baseW * 0.42f).coerceAtLeast(0.45f)
+                        drawPdfFilledEllipse(cs, cx, cy, majorR, minorR, angleDeg = 32f)
                     }
                     else -> {
                         val mult = when (ann.penStyle) {
-                            PenStyle.HARD_TIPPED -> 0.64f
+                            PenStyle.HARD_TIPPED -> 0.62f
                             PenStyle.PENCIL -> 0.61f
                             PenStyle.FOUNTAIN, PenStyle.BRUSH -> 0.52f
                             else -> 0.39f
@@ -2764,7 +2773,7 @@ object PdfDocumentEngine {
                     cs.lineTo(x1, yMid)
                     cs.stroke()
                 }
-            } else if (isHighlighter && ann.highlighterMode == HighlighterMode.TEXT_HIGHLIGHT) {
+            } else if (isHighlighter && (ann.highlighterMode == HighlighterMode.TEXT_HIGHLIGHT || ann.highlighterMode == HighlighterMode.STRAIGHT)) {
                 cs.setLineWidth(baseW.coerceAtLeast(10f * (pw / 1080f)))
                 cs.moveTo(ann.points.first().x * pw, (1f - ann.points.first().y) * ph)
                 cs.lineTo(ann.points.last().x * pw, (1f - ann.points.last().y) * ph)
@@ -2772,12 +2781,28 @@ object PdfDocumentEngine {
             } else if (!isHighlighter && ann.penStyle == PenStyle.CALLIGRAPHY) {
                 val sub = dedupeStrokePointsForExport(subdivideSmoothPointsForExport(cleanPts, stepsPerSeg = 4), pw, ph, minDistPx = 0.65f)
                 if (sub.size >= 2) {
-                    drawSweptCalligraphyPdfStroke(cs, sub, baseW, pw, ph)
+                    drawSweptCalligraphyPdfStroke(cs, sub, baseW, pw, ph, majorMult = 1.02f, minorMult = 0.11f, angleDegPdf = 42.0)
+                }
+            } else if (!isHighlighter && ann.penStyle == PenStyle.MARKER) {
+                val sub = dedupeStrokePointsForExport(subdivideSmoothPointsForExport(cleanPts, stepsPerSeg = 3), pw, ph, minDistPx = 0.70f)
+                if (sub.size >= 2) {
+                    drawSweptCalligraphyPdfStroke(cs, sub, baseW, pw, ph, majorMult = 1.15f, minorMult = 0.42f, angleDegPdf = 32.0)
                 }
             } else if (!isHighlighter && (ann.penStyle == PenStyle.FOUNTAIN || ann.penStyle == PenStyle.BRUSH)) {
                 val sub = dedupeStrokePointsForExport(subdivideSmoothPointsForExport(cleanPts, stepsPerSeg = 4), pw, ph, minDistPx = 0.65f)
                 if (sub.size >= 2) {
                     val radii = computeExportVariableRadii(sub, baseW, pw, ph, isBrush = ann.penStyle == PenStyle.BRUSH)
+                    if (ann.penStyle == PenStyle.BRUSH) {
+                        val haloAlpha = (effectiveAlpha * 0.16f).coerceIn(0.03f, 0.24f)
+                        val haloGs = PDExtendedGraphicsState().apply {
+                            nonStrokingAlphaConstant = haloAlpha
+                            strokingAlphaConstant = haloAlpha
+                        }
+                        cs.setGraphicsStateParameters(haloGs)
+                        val haloRadii = FloatArray(radii.size) { radii[it] * 1.16f }
+                        drawSweptVariablePdfStroke(cs, sub, haloRadii, pw, ph)
+                        cs.setGraphicsStateParameters(gs)
+                    }
                     drawSweptVariablePdfStroke(cs, sub, radii, pw, ph)
                 }
             } else if (!isHighlighter && ann.penStyle == PenStyle.PENCIL) {
@@ -2845,8 +2870,7 @@ object PdfDocumentEngine {
             } else {
                 val widthMult = when {
                     isHighlighter -> 1f
-                    ann.penStyle == PenStyle.MARKER -> 2.15f
-                    ann.penStyle == PenStyle.HARD_TIPPED -> 1.28f
+                    ann.penStyle == PenStyle.HARD_TIPPED -> 1.24f
                     else -> 0.78f
                 }
                 val minStroke = if (isHighlighter) 10f * (pw / 1080f) else 0.7f
@@ -5098,14 +5122,18 @@ $ctSlides
                     hlIsLineMode -> (ann.opacity.coerceIn(0.05f, 1.0f) * 255).toInt().coerceIn(12, 255)
                     isHighlighter -> (ann.opacity.coerceIn(0.05f, 1.0f) * 255).toInt().coerceIn(12, 255)
                     ann.penStyle == PenStyle.PENCIL -> (ann.opacity * 0.90f * 255).toInt().coerceIn(22, 245)
-                    ann.penStyle == PenStyle.MARKER -> (ann.opacity * 0.62f * 255).toInt().coerceIn(25, 220)
+                    ann.penStyle == PenStyle.MARKER -> (ann.opacity * 0.72f * 255).toInt().coerceIn(28, 232)
                     ann.penStyle == PenStyle.BRUSH -> (ann.opacity * 0.92f * 255).toInt().coerceIn(20, 255)
                     ann.penStyle == PenStyle.BALLPOINT -> (ann.opacity * 0.94f * 255).toInt().coerceIn(0, 255)
                     else -> (ann.opacity * 255).toInt().coerceIn(0, 255)
                 }
                 strokeWidth = (ann.strokeWidth * (w / 420f)).coerceAtLeast(0.25f)
                 style = Paint.Style.STROKE
-                strokeCap = if (!isHighlighter && ann.penStyle == PenStyle.MARKER) Paint.Cap.SQUARE else Paint.Cap.ROUND
+                strokeCap = when {
+                    isHighlighter && ann.highlighterMode == HighlighterMode.STRAIGHT -> Paint.Cap.SQUARE
+                    !isHighlighter && ann.penStyle == PenStyle.MARKER -> Paint.Cap.SQUARE
+                    else -> Paint.Cap.ROUND
+                }
                 strokeJoin = if (!isHighlighter && ann.penStyle == PenStyle.MARKER) Paint.Join.BEVEL else Paint.Join.ROUND
                 if (!isHighlighter && ann.penStyle == PenStyle.PENCIL) {
                     shader = getPencilGrainShader(scaleHint = w / 680f)
@@ -5167,6 +5195,19 @@ $ctSlides
                             } else {
                                 canvas.drawLine(x0, yMid, x1, yMid, p)
                             }
+                        } else if (isHighlighter && ann.highlighterMode == HighlighterMode.STRAIGHT) {
+                            p.strokeWidth = p.strokeWidth.coerceAtLeast(6f)
+                            val layerAlpha = (ann.opacity.coerceIn(0.05f, 1.0f) * 255).toInt().coerceIn(12, 255)
+                            p.alpha = 255
+                            val saveId = canvas.saveLayerAlpha(0f, 0f, w, h, layerAlpha)
+                            canvas.drawLine(
+                                ann.points.first().x * w,
+                                ann.points.first().y * h,
+                                ann.points.last().x * w,
+                                ann.points.last().y * h,
+                                p
+                            )
+                            canvas.restoreToCount(saveId)
                         } else if (!isHighlighter && ann.penStyle == PenStyle.CALLIGRAPHY) {
                             val sub = dedupeStrokePointsForExport(subdivideSmoothPointsForExport(cleanPts, stepsPerSeg = 4), w, h, minDistPx = 0.75f)
                             if (sub.size >= 2) {
@@ -5175,13 +5216,38 @@ $ctSlides
                                     alpha = (ann.opacity.coerceIn(0.05f, 1f) * 255).toInt()
                                     style = Paint.Style.FILL
                                 }
-                                drawSweptCalligraphyOnAndroidCanvasExport(canvas, sub, p.strokeWidth, w, h, fillCal)
+                                drawSweptCalligraphyOnAndroidCanvasExport(
+                                    canvas, sub, p.strokeWidth, w, h, fillCal,
+                                    majorMult = 1.02f, minorMult = 0.11f, angleDeg = -42f
+                                )
+                            }
+                        } else if (!isHighlighter && ann.penStyle == PenStyle.MARKER) {
+                            val sub = dedupeStrokePointsForExport(subdivideSmoothPointsForExport(cleanPts, stepsPerSeg = 3), w, h, minDistPx = 0.75f)
+                            if (sub.size >= 2) {
+                                val fillMarker = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                                    color = ann.colorArgb
+                                    alpha = (ann.opacity.coerceIn(0.05f, 1f) * 0.72f * 255).toInt().coerceIn(28, 232)
+                                    style = Paint.Style.FILL
+                                }
+                                drawSweptCalligraphyOnAndroidCanvasExport(
+                                    canvas, sub, p.strokeWidth, w, h, fillMarker,
+                                    majorMult = 1.15f, minorMult = 0.42f, angleDeg = -32f
+                                )
                             }
                         } else if (!isHighlighter && (ann.penStyle == PenStyle.FOUNTAIN || ann.penStyle == PenStyle.BRUSH)) {
                             val baseW = p.strokeWidth
                             val sub = dedupeStrokePointsForExport(subdivideSmoothPointsForExport(cleanPts, stepsPerSeg = 4), w, h, minDistPx = 0.75f)
                             if (sub.size >= 2) {
                                 val radii = computeExportVariableRadii(sub, baseW, w, h, isBrush = ann.penStyle == PenStyle.BRUSH)
+                                if (ann.penStyle == PenStyle.BRUSH) {
+                                    val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                                        color = ann.colorArgb
+                                        alpha = (p.alpha * 0.16f).toInt().coerceIn(8, 60)
+                                        style = Paint.Style.FILL
+                                    }
+                                    val haloRadii = FloatArray(radii.size) { radii[it] * 1.16f }
+                                    drawSweptCirclesOnAndroidCanvasExport(canvas, sub, haloRadii, w, h, haloPaint)
+                                }
                                 val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                                     color = ann.colorArgb
                                     alpha = p.alpha
@@ -5192,8 +5258,7 @@ $ctSlides
                         } else {
                             if (!isHighlighter) {
                                 p.strokeWidth = (p.strokeWidth * when (ann.penStyle) {
-                                    PenStyle.MARKER -> 2.15f
-                                    PenStyle.HARD_TIPPED -> 1.28f
+                                    PenStyle.HARD_TIPPED -> 1.24f
                                     PenStyle.PENCIL -> 1.22f
                                     else -> 0.78f
                                 }).coerceAtLeast(0.25f)
@@ -5218,12 +5283,6 @@ $ctSlides
                                 p.alpha = 255
                                 p.xfermode = null
                                 val saveId = canvas.saveLayerAlpha(0f, 0f, w, h, layerAlpha)
-                                canvas.drawPath(path, p)
-                                canvas.restoreToCount(saveId)
-                            } else if (!isHighlighter && ann.penStyle == PenStyle.MARKER) {
-                                val markerAlpha = p.alpha
-                                p.alpha = 255
-                                val saveId = canvas.saveLayerAlpha(0f, 0f, w, h, markerAlpha)
                                 canvas.drawPath(path, p)
                                 canvas.restoreToCount(saveId)
                             } else {

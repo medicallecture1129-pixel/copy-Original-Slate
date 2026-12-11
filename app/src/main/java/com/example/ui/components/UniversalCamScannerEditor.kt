@@ -187,6 +187,22 @@ internal fun rotateBitmapQuarterTurns(src: Bitmap, rotationDeg: Int): Bitmap {
     }.getOrDefault(src)
 }
 
+internal fun rotateQuadQuarterTurns(quad: List<Offset>, deltaQuarterTurnsCw: Int): List<Offset> {
+    if (quad.size != 4) return quad
+    var cur = quad
+    val steps = ((deltaQuarterTurnsCw % 4) + 4) % 4
+    repeat(steps) {
+        // +90 CW maps (x, y) -> (1 - y, x), and shifts [TL, TR, BR, BL] -> [old BL, old TL, old TR, old BR]
+        cur = listOf(
+            Offset(1f - cur[3].y, cur[3].x),
+            Offset(1f - cur[0].y, cur[0].x),
+            Offset(1f - cur[1].y, cur[1].x),
+            Offset(1f - cur[2].y, cur[2].x)
+        )
+    }
+    return cur
+}
+
 internal fun decodeRotatedBitmapFromFile(file: File, maxDim: Int = 2048): Bitmap? {
     if (!file.exists()) return null
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -244,6 +260,13 @@ internal fun buildEdgeSnapMap(src: Bitmap): EdgeSnapMap? {
         val c = px[i]
         0.299f * ((c shr 16) and 0xFF) + 0.587f * ((c shr 8) and 0xFF) + 0.114f * (c and 0xFF)
     }
+    val chMax = FloatArray(w * h) { i ->
+        val c = px[i]
+        val r = ((c shr 16) and 0xFF).toFloat()
+        val g = ((c shr 8) and 0xFF).toFloat()
+        val b = (c and 0xFF).toFloat()
+        max(lum[i], max(r, max(g, b)))
+    }
     val gx = FloatArray(w * h)
     val gy = FloatArray(w * h)
     var sumGrad = 0.0
@@ -253,12 +276,16 @@ internal fun buildEdgeSnapMap(src: Bitmap): EdgeSnapMap? {
         val r1 = y * w
         val r2 = (y + 1) * w
         for (x in 1 until w - 1) {
-            val sx = -lum[r0 + x - 1] - 2f * lum[r1 + x - 1] - lum[r2 + x - 1] +
+            val sxL = -lum[r0 + x - 1] - 2f * lum[r1 + x - 1] - lum[r2 + x - 1] +
                 lum[r0 + x + 1] + 2f * lum[r1 + x + 1] + lum[r2 + x + 1]
-            val sy = -lum[r0 + x - 1] - 2f * lum[r0 + x] - lum[r0 + x + 1] +
+            val syL = -lum[r0 + x - 1] - 2f * lum[r0 + x] - lum[r0 + x + 1] +
                 lum[r2 + x - 1] + 2f * lum[r2 + x] + lum[r2 + x + 1]
-            val ax = abs(sx)
-            val ay = abs(sy)
+            val sxC = -chMax[r0 + x - 1] - 2f * chMax[r1 + x - 1] - chMax[r2 + x - 1] +
+                chMax[r0 + x + 1] + 2f * chMax[r1 + x + 1] + chMax[r2 + x + 1]
+            val syC = -chMax[r0 + x - 1] - 2f * chMax[r0 + x] - chMax[r0 + x + 1] +
+                chMax[r2 + x - 1] + 2f * chMax[r2 + x] + chMax[r2 + x + 1]
+            val ax = max(abs(sxL), abs(sxC))
+            val ay = max(abs(syL), abs(syC))
             gx[r1 + x] = ax
             gy[r1 + x] = ay
             sumGrad += (ax + ay)
@@ -486,45 +513,12 @@ internal fun applyCamScannerEffect(
         CamScannerFilter.BW -> {
             val copy = warped.copy(Bitmap.Config.ARGB_8888, true)
             val noShadow = applyIlluminationDocEnhance(copy, gridSize = 14, boostColor = false, shadowAggressive = true, recycleSrc = true)
-            val bwOut = Bitmap.createBitmap(noShadow.width, noShadow.height, Bitmap.Config.ARGB_8888)
-            val bw = ColorMatrix().apply { setSaturation(0f) }
-            val cMat = ColorMatrix(
-                floatArrayOf(
-                    1.92f, 0f, 0f, 0f, -88f,
-                    0f, 1.92f, 0f, 0f, -88f,
-                    0f, 0f, 1.92f, 0f, -88f,
-                    0f, 0f, 0f, 1f, 0f
-                )
-            )
-            bw.postConcat(cMat)
-            val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                colorFilter = ColorMatrixColorFilter(bw)
-            }
-            android.graphics.Canvas(bwOut).drawBitmap(noShadow, 0f, 0f, p)
-            if (noShadow !== bwOut) noShadow.recycle()
-            bwOut
+            applyAdaptiveLocalThreshold(noShadow, ecoMode = false, recycleSrc = true)
         }
         CamScannerFilter.ECO -> {
             val copy = warped.copy(Bitmap.Config.ARGB_8888, true)
             val clean = applyIlluminationDocEnhance(copy, gridSize = 14, boostColor = false, shadowAggressive = true, recycleSrc = true)
-            val ecoOut = Bitmap.createBitmap(clean.width, clean.height, Bitmap.Config.ARGB_8888)
-            // Ink-saving Eco profile: crisp white paper + softened solid fills while keeping dark ink text sharp
-            val sat = ColorMatrix().apply { setSaturation(0.32f) }
-            val lift = ColorMatrix(
-                floatArrayOf(
-                    1.22f, 0f, 0f, 0f, 18f,
-                    0f, 1.22f, 0f, 0f, 18f,
-                    0f, 0f, 1.22f, 0f, 18f,
-                    0f, 0f, 0f, 1f, 0f
-                )
-            )
-            sat.postConcat(lift)
-            val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                colorFilter = ColorMatrixColorFilter(sat)
-            }
-            android.graphics.Canvas(ecoOut).drawBitmap(clean, 0f, 0f, p)
-            if (clean !== ecoOut) clean.recycle()
-            ecoOut
+            applyAdaptiveLocalThreshold(clean, ecoMode = true, recycleSrc = true)
         }
         CamScannerFilter.GRAYSCALE -> {
             val copy = warped.copy(Bitmap.Config.ARGB_8888, true)
@@ -703,6 +697,98 @@ internal fun applyIlluminationDocEnhance(
         }
     }
     return out
+}
+
+/**
+ * O(W*H) Integral-Image Bradley Adaptive Local Thresholding for razor-sharp black-on-white
+ * document scans (B&W) and ink-saving crisp charcoal/white scans (Eco) even across deep folds.
+ */
+internal fun applyAdaptiveLocalThreshold(bmp: Bitmap, ecoMode: Boolean, recycleSrc: Boolean): Bitmap {
+    val w = bmp.width
+    val h = bmp.height
+    if (w < 8 || h < 8) return bmp
+    val pixels = IntArray(w * h)
+    bmp.getPixels(pixels, 0, w, 0, 0, w, h)
+
+    val lum = IntArray(w * h)
+    val integral = LongArray((w + 1) * (h + 1))
+    val iw = w + 1
+    for (y in 0 until h) {
+        val rowOff = y * w
+        val intRow = (y + 1) * iw
+        val intPrev = y * iw
+        var rowSum = 0L
+        for (x in 0 until w) {
+            val c = pixels[rowOff + x]
+            val l = (((c shr 16) and 0xFF) * 3 + ((c shr 8) and 0xFF) * 6 + (c and 0xFF)) / 10
+            lum[rowOff + x] = l
+            rowSum += l.toLong()
+            integral[intRow + x + 1] = integral[intPrev + x + 1] + rowSum
+        }
+    }
+
+    val radius = (min(w, h) / 26).coerceIn(10, 44)
+    val tBias = if (ecoMode) 0.145f else 0.125f
+    val softBand = if (ecoMode) 18f else 14f
+    val inkFloorVal = if (ecoMode) 52f else 12f
+
+    for (y in 0 until h) {
+        val y0 = (y - radius).coerceAtLeast(0)
+        val y1 = (y + radius).coerceAtMost(h - 1)
+        val rowOff = y * w
+        val rowTop = y0 * iw
+        val rowBot = (y1 + 1) * iw
+        for (x in 0 until w) {
+            val x0 = (x - radius).coerceAtLeast(0)
+            val x1 = (x + radius).coerceAtMost(w - 1)
+            val area = ((x1 - x0 + 1) * (y1 - y0 + 1)).toFloat().coerceAtLeast(1f)
+            val sum = integral[rowBot + x1 + 1] - integral[rowBot + x0] - integral[rowTop + x1 + 1] + integral[rowTop + x0]
+            val localMean = sum.toFloat() / area
+
+            val pxLum = lum[rowOff + x].toFloat()
+            val thresh = (localMean * (1f - tBias)).coerceIn(48f, 226f)
+            val c = pixels[rowOff + x]
+
+            val alphaMask = when {
+                pxLum < 52f -> 0f
+                pxLum > 234f && pxLum >= localMean * 0.94f -> 1f
+                pxLum <= thresh - softBand -> 0f
+                pxLum >= thresh + softBand -> 1f
+                else -> ((pxLum - (thresh - softBand)) / (2f * softBand)).coerceIn(0f, 1f)
+            }
+
+            if (ecoMode) {
+                // Keep subtle dark ink (charcoal 52..255) & preserve colored highlighter ink when saturated
+                val r = (c shr 16) and 0xFF
+                val g = (c shr 8) and 0xFF
+                val b = c and 0xFF
+                val sat = max(r, max(g, b)) - min(r, min(g, b))
+                if (alphaMask < 0.85f && sat > 42) {
+                    val liftFactor = 0.25f + 0.75f * alphaMask
+                    val nr = (r + (255 - r) * (liftFactor * 0.35f)).roundToInt().coerceIn(0, 255)
+                    val ng = (g + (255 - g) * (liftFactor * 0.35f)).roundToInt().coerceIn(0, 255)
+                    val nb = (b + (255 - b) * (liftFactor * 0.35f)).roundToInt().coerceIn(0, 255)
+                    pixels[rowOff + x] = (c and 0xFF000000.toInt()) or (nr shl 16) or (ng shl 8) or nb
+                } else {
+                    val v = (inkFloorVal + (255f - inkFloorVal) * alphaMask).roundToInt().coerceIn(0, 255)
+                    pixels[rowOff + x] = (c and 0xFF000000.toInt()) or (v shl 16) or (v shl 8) or v
+                }
+            } else {
+                val v = (inkFloorVal + (255f - inkFloorVal) * alphaMask).roundToInt().coerceIn(0, 255)
+                pixels[rowOff + x] = (c and 0xFF000000.toInt()) or (v shl 16) or (v shl 8) or v
+            }
+        }
+    }
+
+    return if (bmp.isMutable) {
+        bmp.setPixels(pixels, 0, w, 0, 0, w, h)
+        bmp
+    } else {
+        Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also {
+            it.setPixels(pixels, 0, w, 0, 0, w, h)
+            if (recycleSrc && !bmp.isRecycled) bmp.recycle()
+        }
+    }
 }
 
 internal fun applyVariableSharpness(bmp: Bitmap, amount: Float, recycleSrc: Boolean): Bitmap {
@@ -1824,10 +1910,22 @@ fun UniversalCamScannerEditor(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         CamBottomToolButton(AppIcons.Rotate90, "Left", tint = cs.onSurface) {
-                            updateCurrent { it.copy(rotationDeg = (it.rotationDeg + 270) % 360) }
+                            updateCurrent {
+                                it.copy(
+                                    rotationDeg = (it.rotationDeg + 270) % 360,
+                                    quad = rotateQuadQuarterTurns(it.quad, 3),
+                                    defaultAutoQuad = rotateQuadQuarterTurns(it.defaultAutoQuad, 3)
+                                )
+                            }
                         }
                         CamBottomToolButton(AppIcons.Rotate90, "Right", tint = cs.onSurface) {
-                            updateCurrent { it.copy(rotationDeg = (it.rotationDeg + 90) % 360) }
+                            updateCurrent {
+                                it.copy(
+                                    rotationDeg = (it.rotationDeg + 90) % 360,
+                                    quad = rotateQuadQuarterTurns(it.quad, 1),
+                                    defaultAutoQuad = rotateQuadQuarterTurns(it.defaultAutoQuad, 1)
+                                )
+                            }
                         }
                         CamBottomToolButton(
                             icon = if (isFullQuad) AppIcons.CropFree else AppIcons.Fullscreen,
@@ -1867,7 +1965,13 @@ fun UniversalCamScannerEditor(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             CamBottomToolButton(AppIcons.Rotate90, "Left", tint = cs.onSurface) {
-                                updateCurrent { it.copy(rotationDeg = (it.rotationDeg + 270) % 360) }
+                                updateCurrent {
+                                    it.copy(
+                                        rotationDeg = (it.rotationDeg + 270) % 360,
+                                        quad = rotateQuadQuarterTurns(it.quad, 3),
+                                        defaultAutoQuad = rotateQuadQuarterTurns(it.defaultAutoQuad, 3)
+                                    )
+                                }
                             }
                             CamBottomToolButton(AppIcons.Crop, "Markup", tint = cs.onSurface) {
                                 step = 0

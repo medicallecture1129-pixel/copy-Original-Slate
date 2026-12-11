@@ -186,6 +186,107 @@ class PdfRenderCache {
         }
     }
 
+    data class ZoomRegionTile(
+        val bitmap: Bitmap,
+        val normLeft: Float,
+        val normTop: Float,
+        val normRight: Float,
+        val normBottom: Float
+    )
+
+    /**
+     * Renders only the visible normalized sub-region [normLeft..normRight, normTop..normBottom]
+     * of a PDF page using a native PdfRenderer transform matrix so text and vector diagrams stay
+     * razor-sharp at 2.2x-15x zoom without allocating giant multi-megapixel full-page bitmaps.
+     */
+    suspend fun renderZoomRegion(
+        file: File,
+        pageIndex: Int,
+        normLeft: Float,
+        normTop: Float,
+        normRight: Float,
+        normBottom: Float,
+        targetTileWidthPx: Int = 1280,
+        nightMode: Boolean = false
+    ): ZoomRegionTile? = withContext(Dispatchers.IO) {
+        if (!file.exists() || file.length() == 0L) return@withContext null
+        // Pad slightly and snap to a 2% grid so micro-pans reuse cached tiles cleanly
+        val pad = 0.04f
+        val qStep = 0.02f
+        val rawL = (normLeft - pad).coerceIn(0f, 0.94f)
+        val rawT = (normTop - pad).coerceIn(0f, 0.94f)
+        val rawR = (normRight + pad).coerceIn(rawL + 0.06f, 1f)
+        val rawB = (normBottom + pad).coerceIn(rawT + 0.06f, 1f)
+        val qL = (kotlin.math.floor(rawL / qStep) * qStep).coerceIn(0f, 0.94f)
+        val qT = (kotlin.math.floor(rawT / qStep) * qStep).coerceIn(0f, 0.94f)
+        val qR = (kotlin.math.ceil(rawR / qStep) * qStep).coerceIn(qL + 0.06f, 1f)
+        val qB = (kotlin.math.ceil(rawB / qStep) * qStep).coerceIn(qT + 0.06f, 1f)
+        val regW = (qR - qL).coerceAtLeast(0.05f)
+        val regH = (qB - qT).coerceAtLeast(0.05f)
+
+        val safeTileW = targetTileWidthPx.coerceIn(480, 1500)
+        val key = "${file.absolutePath}|${file.lastModified()}|$pageIndex|tile|" +
+            "${(qL * 100).toInt()},${(qT * 100).toInt()},${(qR * 100).toInt()},${(qB * 100).toInt()}|$safeTileW|$nightMode"
+        bitmapCache.get(key)?.takeIf { !it.isRecycled }?.let { cached ->
+            return@withContext ZoomRegionTile(cached, qL, qT, qR, qB)
+        }
+
+        renderMutex.withLock {
+            bitmapCache.get(key)?.takeIf { !it.isRecycled }?.let { cached ->
+                return@withContext ZoomRegionTile(cached, qL, qT, qR, qB)
+            }
+            try {
+                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                    PdfRenderer(pfd).use { renderer ->
+                        if (pageIndex !in 0 until renderer.pageCount) return@withContext null
+                        renderer.openPage(pageIndex).use { page ->
+                            val pageW = page.width.toFloat().coerceAtLeast(1f)
+                            val pageH = page.height.toFloat().coerceAtLeast(1f)
+                            val pageRatio = pageH / pageW
+                            val regionPixelAspect = (regH * pageRatio) / regW
+                            val tileW: Int
+                            val tileH: Int
+                            if (regionPixelAspect <= 1.6f) {
+                                tileW = safeTileW
+                                tileH = (safeTileW * regionPixelAspect).toInt().coerceIn(240, 1800)
+                            } else {
+                                tileH = 1600
+                                tileW = (tileH / regionPixelAspect).toInt().coerceIn(240, safeTileW)
+                            }
+                            val bmp = Bitmap.createBitmap(tileW, tileH, Bitmap.Config.ARGB_8888)
+                            bmp.eraseColor(Color.WHITE)
+
+                            val fullPageW = tileW.toFloat() / regW
+                            val fullPageH = tileH.toFloat() / regH
+                            val matrix = android.graphics.Matrix().apply {
+                                setScale(fullPageW / pageW, fullPageH / pageH)
+                                postTranslate(-qL * fullPageW, -qT * fullPageH)
+                            }
+                            page.render(bmp, null, matrix, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+
+                            val finalBmp = if (nightMode) {
+                                try {
+                                    invertBitmapColors(bmp)
+                                } catch (_: OutOfMemoryError) {
+                                    bitmapCache.evictAll()
+                                    bmp
+                                }
+                            } else bmp
+                            if (nightMode && finalBmp !== bmp) bmp.recycle()
+                            bitmapCache.put(key, finalBmp)
+                            ZoomRegionTile(finalBmp, qL, qT, qR, qB)
+                        }
+                    }
+                }
+            } catch (_: OutOfMemoryError) {
+                bitmapCache.evictAll()
+                null
+            } catch (_: Throwable) {
+                null
+            }
+        }
+    }
+
     private val nightGammaLut = IntArray(256) { v ->
         val lum = v / 255f
         val vNorm = (0.075f + 0.875f * Math.pow((1.0f - lum).toDouble(), 0.70)).toFloat().coerceIn(0.07f, 0.95f)

@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
@@ -178,6 +179,8 @@ private object CommittedStrokeGeomCache {
 fun InteractivePdfPageCanvas(
     pageIndex: Int,
     pageBitmap: Bitmap?,
+    zoomTileBitmap: Bitmap? = null,
+    zoomTileRect: Rect? = null,
     annotations: List<PageAnnotation>,
     activeTool: EditorTool,
     penStyle: PenStyle,
@@ -312,6 +315,9 @@ fun InteractivePdfPageCanvas(
     // Live eraser circle indicator & continuous sweep tracking + bounded IO-decoded image cache
     var eraserCursorNorm by remember { mutableStateOf<Offset?>(null) }
     var lastPixelEraseNorm by remember { mutableStateOf<Offset?>(null) }
+    var lastStylusSeenMs by remember { mutableLongStateOf(0L) }
+    var hoverCursorNorm by remember { mutableStateOf<Offset?>(null) }
+    var hoverIsEraser by remember { mutableStateOf(false) }
     val imageBitmapCache = remember {
         object : LruCache<String, Bitmap>(24 * 1024) {
             override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
@@ -537,6 +543,26 @@ fun InteractivePdfPageCanvas(
             )
         }
 
+        // 1a. High-Zoom Region Tile Overlay (crisp PDF detail at >2.05x zoom without OOM)
+        val zoomTileImage = remember(zoomTileBitmap) {
+            zoomTileBitmap?.takeIf { !it.isRecycled }?.asImageBitmap()
+        }
+        if (zoomScale > 2.05f && zoomTileImage != null && zoomTileRect != null) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val dstL = (zoomTileRect.left * size.width).roundToInt()
+                val dstT = (zoomTileRect.top * size.height).roundToInt()
+                val dstR = (zoomTileRect.right * size.width).roundToInt()
+                val dstB = (zoomTileRect.bottom * size.height).roundToInt()
+                if (dstR > dstL && dstB > dstT) {
+                    drawImage(
+                        image = zoomTileImage,
+                        dstOffset = IntOffset(dstL, dstT),
+                        dstSize = IntSize(dstR - dstL, dstB - dstT)
+                    )
+                }
+            }
+        }
+
         // 1b. Non-destructive PageBackgroundSpec layer (F13 / F27: preserved independently from ink/objects)
         if (pageBackground != null && pageBackground.kind != PageBackgroundKind.NONE) {
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -651,10 +677,11 @@ fun InteractivePdfPageCanvas(
                         )
                     }
                 } else {
+                    val dp1 = with(this) { 1.dp.toPx() }
                     if (selectedPageAnns.size > 1) {
                         selectedPageAnns.forEach { sub ->
                             val sb = annotationBounds(sub)
-                            val pad = 3f * invZoom
+                            val pad = 1.8f * dp1 * invZoom
                             val subCx = ((sb.left + sb.right) / 2f) * w
                             val subCy = ((sb.top + sb.bottom) / 2f) * h
                             val subRot = if (sub.points.isEmpty() || sub.type == AnnotationType.SIGNATURE) sub.rotationDeg else 0f
@@ -662,8 +689,8 @@ fun InteractivePdfPageCanvas(
                                 drawRect(
                                     color = Color(0x662563EB),
                                     topLeft = Offset(sb.left * w - pad, sb.top * h - pad),
-                                    size = Size(((sb.right - sb.left) * w + pad * 2f).coerceAtLeast(12f * invZoom), ((sb.bottom - sb.top) * h + pad * 2f).coerceAtLeast(12f * invZoom)),
-                                    style = Stroke(width = 1.5f * invZoom, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f * invZoom, 4f * invZoom)))
+                                    size = Size(((sb.right - sb.left) * w + pad * 2f).coerceAtLeast(6f * dp1 * invZoom), ((sb.bottom - sb.top) * h + pad * 2f).coerceAtLeast(6f * dp1 * invZoom)),
+                                    style = Stroke(width = 0.9f * dp1 * invZoom, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f * dp1 * invZoom, 2.5f * dp1 * invZoom)))
                                 )
                             }
                         }
@@ -673,26 +700,29 @@ fun InteractivePdfPageCanvas(
                     val boxRot = if (singleAnn != null && (singleAnn.points.isEmpty() || singleAnn.type == AnnotationType.SIGNATURE)) {
                         singleAnn.rotationDeg
                     } else 0f
-                    val boxPad = 8f * invZoom
+                    val boxPad = 4.5f * dp1 * invZoom
                     val sl = b.left * w - boxPad
                     val st = b.top * h - boxPad
                     val sr = b.right * w + boxPad
                     val sb = b.bottom * h + boxPad
-                    val boxW = (sr - sl).coerceAtLeast(24f * invZoom)
-                    val boxH = (sb - st).coerceAtLeast(24f * invZoom)
+                    val boxW = (sr - sl).coerceAtLeast(12f * dp1 * invZoom)
+                    val boxH = (sb - st).coerceAtLeast(12f * dp1 * invZoom)
                     val cx = (sl + sr) / 2f
                     val cy = st + boxH / 2f
                     val isSnappedAxis = isRotatingSelection && snappedRotateAxis != null
                     val boxAccentColor = if (isSnappedAxis) Color(0xFF059669) else Color(0xFF2563EB)
+                    val boxStrokePx = 1.35f * dp1 * invZoom
+                    val handleStrokePx = 1.25f * dp1 * invZoom
+                    val rotStemPx = 18f * dp1 * invZoom
 
                     if (isRotatingSelection) {
                         val snappedAxis = snappedRotateAxis
                         if (snappedAxis != null) {
                             val isVerticalAxis = (snappedAxis == 0f || snappedAxis == 180f)
-                            val primaryDash = PathEffect.dashPathEffect(floatArrayOf(10f * invZoom, 7f * invZoom))
-                            val secondaryDash = PathEffect.dashPathEffect(floatArrayOf(8f * invZoom, 8f * invZoom))
-                            val arrowLen = 11f * invZoom
-                            val arrowHalfW = 5.5f * invZoom
+                            val primaryDash = PathEffect.dashPathEffect(floatArrayOf(5f * dp1 * invZoom, 3.5f * dp1 * invZoom))
+                            val secondaryDash = PathEffect.dashPathEffect(floatArrayOf(4f * dp1 * invZoom, 4f * dp1 * invZoom))
+                            val arrowLen = 6f * dp1 * invZoom
+                            val arrowHalfW = 3f * dp1 * invZoom
                             val guideColor = Color(0xFF059669)
                             val crossColor = Color(0x5510B981)
 
@@ -702,7 +732,7 @@ fun InteractivePdfPageCanvas(
                                     color = crossColor,
                                     start = Offset(0f, cy),
                                     end = Offset(w, cy),
-                                    strokeWidth = 1.4f * invZoom,
+                                    strokeWidth = 0.8f * dp1 * invZoom,
                                     pathEffect = secondaryDash
                                 )
                                 // Prominent vertical dotted axis guide line with directional arrowheads
@@ -710,18 +740,18 @@ fun InteractivePdfPageCanvas(
                                     color = guideColor,
                                     start = Offset(cx, 0f),
                                     end = Offset(cx, h),
-                                    strokeWidth = 2.4f * invZoom,
+                                    strokeWidth = 1.35f * dp1 * invZoom,
                                     pathEffect = primaryDash
                                 )
-                                drawAxisChevronArrow(cx, 12f * invZoom, 0f, -1f, arrowLen, arrowHalfW, guideColor, 2.4f * invZoom)
-                                drawAxisChevronArrow(cx, h - 12f * invZoom, 0f, 1f, arrowLen, arrowHalfW, guideColor, 2.4f * invZoom)
+                                drawAxisChevronArrow(cx, 6f * dp1 * invZoom, 0f, -1f, arrowLen, arrowHalfW, guideColor, 1.35f * dp1 * invZoom)
+                                drawAxisChevronArrow(cx, h - 6f * dp1 * invZoom, 0f, 1f, arrowLen, arrowHalfW, guideColor, 1.35f * dp1 * invZoom)
                             } else {
                                 // Subtle perpendicular vertical cross-axis
                                 drawLine(
                                     color = crossColor,
                                     start = Offset(cx, 0f),
                                     end = Offset(cx, h),
-                                    strokeWidth = 1.4f * invZoom,
+                                    strokeWidth = 0.8f * dp1 * invZoom,
                                     pathEffect = secondaryDash
                                 )
                                 // Prominent horizontal dotted axis guide line with directional arrowheads
@@ -729,19 +759,19 @@ fun InteractivePdfPageCanvas(
                                     color = guideColor,
                                     start = Offset(0f, cy),
                                     end = Offset(w, cy),
-                                    strokeWidth = 2.4f * invZoom,
+                                    strokeWidth = 1.35f * dp1 * invZoom,
                                     pathEffect = primaryDash
                                 )
-                                drawAxisChevronArrow(12f * invZoom, cy, -1f, 0f, arrowLen, arrowHalfW, guideColor, 2.4f * invZoom)
-                                drawAxisChevronArrow(w - 12f * invZoom, cy, 1f, 0f, arrowLen, arrowHalfW, guideColor, 2.4f * invZoom)
+                                drawAxisChevronArrow(6f * dp1 * invZoom, cy, -1f, 0f, arrowLen, arrowHalfW, guideColor, 1.35f * dp1 * invZoom)
+                                drawAxisChevronArrow(w - 6f * dp1 * invZoom, cy, 1f, 0f, arrowLen, arrowHalfW, guideColor, 1.35f * dp1 * invZoom)
                             }
                         } else {
                             // Subtle quadrant crosshair guide while rotating freely
-                            val subtleDash = PathEffect.dashPathEffect(floatArrayOf(8f * invZoom, 8f * invZoom))
-                            drawLine(Color(0x382563EB), Offset(cx, 0f), Offset(cx, h), strokeWidth = 1.3f * invZoom, pathEffect = subtleDash)
-                            drawLine(Color(0x382563EB), Offset(0f, cy), Offset(w, cy), strokeWidth = 1.3f * invZoom, pathEffect = subtleDash)
+                            val subtleDash = PathEffect.dashPathEffect(floatArrayOf(4f * dp1 * invZoom, 4f * dp1 * invZoom))
+                            drawLine(Color(0x382563EB), Offset(cx, 0f), Offset(cx, h), strokeWidth = 0.8f * dp1 * invZoom, pathEffect = subtleDash)
+                            drawLine(Color(0x382563EB), Offset(0f, cy), Offset(w, cy), strokeWidth = 0.8f * dp1 * invZoom, pathEffect = subtleDash)
                         }
-                        drawCircle(color = boxAccentColor, radius = 4f * invZoom, center = Offset(cx, cy))
+                        drawCircle(color = boxAccentColor, radius = 2.0f * dp1 * invZoom, center = Offset(cx, cy))
                     }
 
                     rotate(boxRot, pivot = Offset(cx, cy)) {
@@ -749,42 +779,43 @@ fun InteractivePdfPageCanvas(
                             color = Color(0xFF2563EB),
                             topLeft = Offset(sl, st),
                             size = Size(boxW, boxH),
-                            style = Stroke(width = 2.5f * invZoom, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f * invZoom, 6f * invZoom)))
+                            style = Stroke(width = boxStrokePx, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f * dp1 * invZoom, 3.2f * dp1 * invZoom)))
                         )
 
                         // Top rotation stem & handle
-                        val rotY = st - 32f * invZoom
-                        val rotHandleRadius = if (isSnappedAxis) 10.5f * invZoom else 9f * invZoom
-                        drawLine(boxAccentColor, Offset(cx, st), Offset(cx, rotY), strokeWidth = 2.5f * invZoom)
+                        val rotY = st - rotStemPx
+                        val rotHandleRadius = (if (isSnappedAxis) 3.8f else 3.2f) * dp1 * invZoom
+                        drawLine(boxAccentColor, Offset(cx, st), Offset(cx, rotY), strokeWidth = boxStrokePx)
                         drawCircle(Color.White, radius = rotHandleRadius, center = Offset(cx, rotY))
-                        drawCircle(boxAccentColor, radius = rotHandleRadius, center = Offset(cx, rotY), style = Stroke(width = 2.5f * invZoom))
+                        drawCircle(boxAccentColor, radius = rotHandleRadius, center = Offset(cx, rotY), style = Stroke(width = handleStrokePx))
 
                         // 4 corner (aspect-ratio proportional) + 4 edge midpoint (stretch/squash) resize handles
-                        val handleR = 8.5f * invZoom
+                        val cornerR = 3.0f * dp1 * invZoom
+                        val edgeR = 2.4f * dp1 * invZoom
                         listOf(
-                            Offset(sl, st),
-                            Offset(sl + boxW, st),
-                            Offset(sl, st + boxH),
-                            Offset(sl + boxW, st + boxH),
-                            Offset(cx, st),
-                            Offset(cx, st + boxH),
-                            Offset(sl, cy),
-                            Offset(sl + boxW, cy)
-                        ).forEach { pt ->
-                            drawCircle(Color.White, radius = handleR, center = pt)
-                            drawCircle(Color(0xFF2563EB), radius = handleR, center = pt, style = Stroke(width = 2.5f * invZoom))
+                            Offset(sl, st) to cornerR,
+                            Offset(sl + boxW, st) to cornerR,
+                            Offset(sl, st + boxH) to cornerR,
+                            Offset(sl + boxW, st + boxH) to cornerR,
+                            Offset(cx, st) to edgeR,
+                            Offset(cx, st + boxH) to edgeR,
+                            Offset(sl, cy) to edgeR,
+                            Offset(sl + boxW, cy) to edgeR
+                        ).forEach { (pt, rPx) ->
+                            drawCircle(Color.White, radius = rPx, center = pt)
+                            drawCircle(Color(0xFF2563EB), radius = rPx, center = pt, style = Stroke(width = handleStrokePx))
                         }
                     }
 
                     if (selectDragMode == SelectDragMode.MOVE && (snapCenterX || snapCenterY)) {
-                        val centerDash = PathEffect.dashPathEffect(floatArrayOf(10f * invZoom, 7f * invZoom))
+                        val centerDash = PathEffect.dashPathEffect(floatArrayOf(5f * dp1 * invZoom, 3.5f * dp1 * invZoom))
                         val centerGuideColor = Color(0xFF06B6D4)
                         if (snapCenterX) {
                             drawLine(
                                 color = centerGuideColor,
                                 start = Offset(w * 0.5f, 0f),
                                 end = Offset(w * 0.5f, h),
-                                strokeWidth = 2.2f * invZoom,
+                                strokeWidth = 1.25f * dp1 * invZoom,
                                 pathEffect = centerDash
                             )
                         }
@@ -793,7 +824,7 @@ fun InteractivePdfPageCanvas(
                                 color = centerGuideColor,
                                 start = Offset(0f, h * 0.5f),
                                 end = Offset(w, h * 0.5f),
-                                strokeWidth = 2.2f * invZoom,
+                                strokeWidth = 1.25f * dp1 * invZoom,
                                 pathEffect = centerDash
                             )
                         }
@@ -802,7 +833,7 @@ fun InteractivePdfPageCanvas(
                     if (isRotatingSelection) {
                         val displayDeg = normalizeAngle360(activeRotateDeg)
                         val degRad = Math.toRadians(displayDeg.toDouble())
-                        val stemDist = (boxH / 2f) + 32f * invZoom
+                        val stemDist = (boxH / 2f) + rotStemPx
                         val handleWorldX = cx + stemDist * sin(degRad).toFloat()
                         val handleWorldY = cy - stemDist * cos(degRad).toFloat()
                         val ccwDeg = normalizeAngle360(-displayDeg)
@@ -812,17 +843,17 @@ fun InteractivePdfPageCanvas(
                             text = angleText,
                             style = TextStyle(
                                 color = Color.White,
-                                fontSize = (12.5f * invZoom).coerceAtLeast(1.2f).sp,
+                                fontSize = with(this) { ((11f * invZoom).coerceAtLeast(1.2f)).dp.toSp() },
                                 fontWeight = FontWeight.Bold
                             )
                         )
-                        val hPad = 10f * invZoom
-                        val vPad = 5f * invZoom
+                        val hPad = 6f * dp1 * invZoom
+                        val vPad = 3f * dp1 * invZoom
                         val pillW = measuredAngle.size.width.toFloat() + hPad * 2f
                         val pillH = measuredAngle.size.height.toFloat() + vPad * 2f
-                        val margin = 8f * invZoom
-                        val preferAboveY = handleWorldY - pillH - 18f * invZoom
-                        val rawTop = if (preferAboveY >= margin) preferAboveY else handleWorldY + 18f * invZoom
+                        val margin = 6f * dp1 * invZoom
+                        val preferAboveY = handleWorldY - pillH - 10f * dp1 * invZoom
+                        val rawTop = if (preferAboveY >= margin) preferAboveY else handleWorldY + 10f * dp1 * invZoom
                         val pillLeft = (handleWorldX - pillW / 2f).coerceIn(margin, (w - pillW - margin).coerceAtLeast(margin))
                         val pillTop = rawTop.coerceIn(margin, (h - pillH - margin).coerceAtLeast(margin))
                         val pillBg = if (snappedRotateAxis != null) Color(0xFF059669) else Color(0xE60F172A)
@@ -838,7 +869,7 @@ fun InteractivePdfPageCanvas(
                             topLeft = Offset(pillLeft, pillTop),
                             size = Size(pillW, pillH),
                             cornerRadius = CornerRadius(pillH / 2f, pillH / 2f),
-                            style = Stroke(width = 1.5f * invZoom)
+                            style = Stroke(width = 1.0f * dp1 * invZoom)
                         )
                         drawText(
                             textLayoutResult = measuredAngle,
@@ -974,17 +1005,43 @@ fun InteractivePdfPageCanvas(
 
             // Live Eraser pointer ring under stylus / finger (matches exact zoom-invariant radius)
             eraserCursorNorm?.let { ep ->
+                val dp1 = with(this) { 1.dp.toPx() }
                 val radiusNorm = ((eraserSize / 420f) / zoomScale.coerceAtLeast(1f)).coerceIn(0.004f, 0.14f)
-                val rPx = (radiusNorm * w).coerceAtLeast(3f)
+                val rPx = (radiusNorm * w).coerceAtLeast(3f * invZoom)
                 val center = Offset(ep.x * w, ep.y * h)
                 drawCircle(color = Color(0x28EF4444), radius = rPx, center = center)
-                drawCircle(color = Color.White.copy(alpha = 0.9f), radius = rPx, center = center, style = Stroke(width = 3.5f * invZoom))
-                drawCircle(color = Color(0xFFEF4444), radius = rPx, center = center, style = Stroke(width = 1.8f * invZoom))
-                drawCircle(color = Color(0xFFEF4444), radius = 3f * invZoom, center = center)
+                drawCircle(color = Color.White.copy(alpha = 0.9f), radius = rPx, center = center, style = Stroke(width = 2.0f * dp1 * invZoom))
+                drawCircle(color = Color(0xFFEF4444), radius = rPx, center = center, style = Stroke(width = 1.1f * dp1 * invZoom))
+                drawCircle(color = Color(0xFFEF4444), radius = 1.6f * dp1 * invZoom, center = center)
+            }
+
+            // Stylus / Pen hover preview ring (shown before pen touches paper)
+            if (hoverCursorNorm != null && !isLiveStrokeActive && eraserCursorNorm == null) {
+                val hp = hoverCursorNorm!!
+                val dp1 = with(this) { 1.dp.toPx() }
+                val center = Offset(hp.x * w, hp.y * h)
+                val isEraserHover = hoverIsEraser ||
+                    activeTool == EditorTool.ERASER ||
+                    activeTool == EditorTool.ERASER_STROKE ||
+                    activeTool == EditorTool.ERASER_PIXEL
+                if (isEraserHover) {
+                    val radiusNorm = ((eraserSize / 420f) / zoomScale.coerceAtLeast(1f)).coerceIn(0.004f, 0.14f)
+                    val rPx = (radiusNorm * w).coerceAtLeast(3f * invZoom)
+                    drawCircle(color = Color(0x18EF4444), radius = rPx, center = center)
+                    drawCircle(color = Color(0xCCEF4444), radius = rPx, center = center, style = Stroke(width = 1.1f * dp1 * invZoom))
+                } else if (activeTool == EditorTool.PEN || activeTool == EditorTool.HIGHLIGHTER) {
+                    val hoverColor = Color(resolveNightInkColorArgb(activeColor, nightMode))
+                    val rawNibR = ((strokeWidth * (w / 420f)) * 0.5f).coerceAtLeast(2.2f * dp1 * invZoom)
+                    val ringR = rawNibR.coerceIn(2.5f * dp1 * invZoom, 22f * dp1 * invZoom)
+                    drawCircle(color = Color.White.copy(alpha = 0.85f), radius = ringR + 0.8f * dp1 * invZoom, center = center, style = Stroke(width = 1.6f * dp1 * invZoom))
+                    drawCircle(color = hoverColor.copy(alpha = 0.90f), radius = ringR, center = center, style = Stroke(width = 1.1f * dp1 * invZoom))
+                    drawCircle(color = hoverColor.copy(alpha = 0.65f), radius = (1.6f * dp1 * invZoom).coerceAtMost(ringR * 0.55f), center = center)
+                }
             }
 
             // Lasso selection polygon
             if (lassoPoints.size >= 2) {
+                val dp1 = with(this) { 1.dp.toPx() }
                 val p = Path().apply {
                     moveTo(lassoPoints.first().x * w, lassoPoints.first().y * h)
                     for (i in 1 until lassoPoints.size) {
@@ -994,12 +1051,13 @@ fun InteractivePdfPageCanvas(
                 drawPath(
                     p,
                     color = Color(0xFF2563EB),
-                    style = Stroke(width = 3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)))
+                    style = Stroke(width = 1.6f * dp1 * invZoom, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f * dp1 * invZoom, 4f * dp1 * invZoom)))
                 )
             }
 
             // Stroke selection trail
             if (strokeSelectPoints.size >= 2) {
+                val dp1 = with(this) { 1.dp.toPx() }
                 val sp = Path().apply {
                     moveTo(strokeSelectPoints.first().x * w, strokeSelectPoints.first().y * h)
                     for (i in 1 until strokeSelectPoints.size) {
@@ -1009,26 +1067,27 @@ fun InteractivePdfPageCanvas(
                 drawPath(
                     sp,
                     color = Color(0x380EA5E9),
-                    style = Stroke(width = 14f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    style = Stroke(width = 6f * dp1 * invZoom, cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
                 drawPath(
                     sp,
                     color = Color(0xFF0284C7),
                     style = Stroke(
-                        width = 4.2f,
+                        width = 1.8f * dp1 * invZoom,
                         cap = StrokeCap.Round,
                         join = StrokeJoin.Round,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 8f))
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f * dp1 * invZoom, 4f * dp1 * invZoom))
                     )
                 )
                 val firstPt = strokeSelectPoints.first()
                 val lastPt = strokeSelectPoints.last()
-                drawCircle(color = Color(0xFF0284C7), radius = 5.5f, center = Offset(firstPt.x * w, firstPt.y * h))
-                drawCircle(color = Color(0xFF0284C7), radius = 5.5f, center = Offset(lastPt.x * w, lastPt.y * h))
+                drawCircle(color = Color(0xFF0284C7), radius = 2.6f * dp1 * invZoom, center = Offset(firstPt.x * w, firstPt.y * h))
+                drawCircle(color = Color(0xFF0284C7), radius = 2.6f * dp1 * invZoom, center = Offset(lastPt.x * w, lastPt.y * h))
             }
 
             // Rectangular selection box
             if (rectSelectStart != null && rectSelectEnd != null) {
+                val dp1 = with(this) { 1.dp.toPx() }
                 val l = min(rectSelectStart!!.x, rectSelectEnd!!.x) * w
                 val t = min(rectSelectStart!!.y, rectSelectEnd!!.y) * h
                 val r = max(rectSelectStart!!.x, rectSelectEnd!!.x) * w
@@ -1038,7 +1097,7 @@ fun InteractivePdfPageCanvas(
                     color = Color(0xFF2563EB),
                     topLeft = Offset(l, t),
                     size = Size(r - l, b - t),
-                    style = Stroke(width = 2.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f)))
+                    style = Stroke(width = 1.4f * dp1 * invZoom, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f * dp1 * invZoom, 3.2f * dp1 * invZoom)))
                 )
             }
 
@@ -1291,6 +1350,43 @@ fun InteractivePdfPageCanvas(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .pointerInput("hover_$pageIndex", pageIndex) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val ev = awaitPointerEvent(PointerEventPass.Main)
+                                val sizeNow = curCanvasSize
+                                val cw = sizeNow.width.toFloat().coerceAtLeast(1f)
+                                val ch = sizeNow.height.toFloat().coerceAtLeast(1f)
+                                val chg = ev.changes.firstOrNull {
+                                    it.type == PointerType.Stylus || it.type == PointerType.Eraser || it.type == PointerType.Mouse
+                                }
+                                if (chg != null) {
+                                    if (chg.type == PointerType.Stylus || chg.type == PointerType.Eraser) {
+                                        lastStylusSeenMs = System.currentTimeMillis()
+                                    }
+                                    when (ev.type) {
+                                        PointerEventType.Move, PointerEventType.Enter -> {
+                                            if (!chg.pressed) {
+                                                hoverCursorNorm = Offset(
+                                                    (chg.position.x / cw).coerceIn(0f, 1f),
+                                                    (chg.position.y / ch).coerceIn(0f, 1f)
+                                                )
+                                                hoverIsEraser = chg.type == PointerType.Eraser
+                                            } else {
+                                                hoverCursorNorm = null
+                                            }
+                                        }
+                                        PointerEventType.Exit, PointerEventType.Press -> {
+                                            hoverCursorNorm = null
+                                        }
+                                        else -> Unit
+                                    }
+                                } else if (ev.type == PointerEventType.Exit || ev.type == PointerEventType.Press) {
+                                    hoverCursorNorm = null
+                                }
+                            }
+                        }
+                    }
                     .pointerInput(pageIndex) {
                         awaitEachGesture {
                             val sizeNow = curCanvasSize
@@ -1307,9 +1403,29 @@ fun InteractivePdfPageCanvas(
                             val selectedIdsNow = curSelectedIds
 
                             val isStylus = firstDown.type == PointerType.Stylus || firstDown.type == PointerType.Eraser
+                            val nowTouchMs = System.currentTimeMillis()
+                            if (isStylus) {
+                                lastStylusSeenMs = nowTouchMs
+                                hoverCursorNorm = null
+                            }
 
                             // Stylus-only mode: let fingers pan/scroll cleanly without consuming
                             if (!curPresentationMode && settingsNow.stylusOnlyMode && !isStylus) {
+                                return@awaitEachGesture
+                            }
+
+                            // Smart Palm Rejection: if a real stylus hovered/wrote within the last 900ms,
+                            // ignore accidental single-finger/palm rest touches while keeping 2-finger pinch-zoom working
+                            if (!curPresentationMode &&
+                                !isStylus &&
+                                downEvent.changes.count { it.pressed } == 1 &&
+                                (nowTouchMs - lastStylusSeenMs) < 900L &&
+                                toolNow != EditorTool.SELECT &&
+                                toolNow != EditorTool.PAN_READ
+                            ) {
+                                do {
+                                    val ev = awaitPointerEvent(PointerEventPass.Main)
+                                } while (ev.changes.any { it.pressed })
                                 return@awaitEachGesture
                             }
 
@@ -1484,8 +1600,9 @@ fun InteractivePdfPageCanvas(
                                     else -> if (curSelectionMode == SelectionMode.BOX && curSelectIsLasso) SelectionMode.LASSO else curSelectionMode
                                 }
                                 val invZoom = 1f / curZoomScale.coerceAtLeast(1f)
-                                val handleThresholdX = (28f * invZoom) / cWidth
-                                val handleThresholdY = (28f * invZoom) / cHeight
+                                val handleHitPx = (22f * hostDensity * invZoom).coerceAtLeast(14f * invZoom)
+                                val handleThresholdX = handleHitPx / cWidth
+                                val handleThresholdY = handleHitPx / cHeight
 
                                 var abortedDoubleTap = false
 
@@ -1617,15 +1734,17 @@ fun InteractivePdfPageCanvas(
                                                         if (unlockedSel.size == 1) activeSinglePinCandidate = hitSelectedPin
                                                     }
                                                 } else {
-                                                    val boxPadX = (8f * invZoom) / cWidth
-                                                    val boxPadY = (8f * invZoom) / cHeight
+                                                    val boxPadPx = 4.5f * hostDensity * invZoom
+                                                    val rotStemPx = 18f * hostDensity * invZoom
+                                                    val boxPadX = boxPadPx / cWidth
+                                                    val boxPadY = boxPadPx / cHeight
                                                     val sl = activeBounds.left - boxPadX
                                                     val st = activeBounds.top - boxPadY
                                                     val sr = activeBounds.right + boxPadX
                                                     val sb = activeBounds.bottom + boxPadY
                                                     val cx = (sl + sr) / 2f
                                                     val cy = (st + sb) / 2f
-                                                    val rotY = st - (32f * invZoom) / cHeight
+                                                    val rotY = st - rotStemPx / cHeight
                                                     val localPt = if (singleRotDeg != 0f) {
                                                         rotatePointNorm(nxDown, nyDown, cx, cy, -singleRotDeg, cWidth, cHeight)
                                                     } else Offset(nxDown, nyDown)
@@ -1646,7 +1765,7 @@ fun InteractivePdfPageCanvas(
                                                     val nearestHandle = handleCandidates
                                                         .mapNotNull { (mode, hPt) ->
                                                             val distPx = hypot((lx - hPt.x) * cWidth, (ly - hPt.y) * cHeight)
-                                                            if (distPx <= 28f * invZoom) mode to distPx else null
+                                                            if (distPx <= handleHitPx) mode to distPx else null
                                                         }
                                                         .minByOrNull { it.second }
                                                         ?.first
@@ -3161,47 +3280,60 @@ internal fun DrawScope.drawSingleAnnotation(
                         drawSweptCalligraphyRibbonOnAndroidCanvas(nc, ann.points, pxStroke.coerceAtLeast(1.8f), w, h, fillPaint, safeZoom)
                     }
                     PenStyle.MARKER -> {
-                        val markerW = (pxStroke * 2.15f).coerceAtLeast(minVisR * 2.4f)
-                        val markerAlpha = (safeOpacity * 0.62f * 255f).roundToInt().coerceIn(0, 220)
-                        val half = markerW * 0.5f
+                        val sub = listOf(ann.points[0])
+                        val markerAlpha = (safeOpacity * 0.72f * 255f).roundToInt().coerceIn(0, 225)
                         val markPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                             color = effectiveArgb or (0xFF shl 24)
                             alpha = markerAlpha
                             style = android.graphics.Paint.Style.FILL
                         }
-                        nc.drawRect(cx - half, cy - half, cx + half, cy + half, markPaint)
+                        drawSweptCalligraphyRibbonOnAndroidCanvas(
+                            canvas = nc,
+                            sub = sub,
+                            pxStroke = pxStroke.coerceAtLeast(1.8f),
+                            w = w,
+                            h = h,
+                            paint = markPaint,
+                            zoomScale = safeZoom,
+                            majorMult = 1.15f,
+                            minorMult = 0.42f,
+                            angleDeg = -32f
+                        )
                     }
                     PenStyle.PENCIL -> {
                         val opaque = effectiveArgb or (0xFF shl 24)
-                        val dotR = (pxStroke * 0.61f).coerceAtLeast(minVisR)
+                        val dotR = (pxStroke * 0.62f).coerceAtLeast(minVisR)
                         val grainScale = (w / 640f).coerceIn(0.65f, 2.8f)
                         val shaderMat = android.graphics.Matrix().apply { setScale(grainScale, grainScale) }
                         val corePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                             color = opaque
-                            alpha = (safeOpacity * 110f).roundToInt().coerceIn(0, 170)
+                            alpha = (safeOpacity * 96f).roundToInt().coerceIn(0, 165)
                             style = android.graphics.Paint.Style.FILL
                         }
-                        nc.drawCircle(cx, cy, dotR * 0.62f, corePaint)
+                        nc.drawCircle(cx, cy, dotR * 0.65f, corePaint)
                         val toothShader = PencilGrainTextureCache.shader()
                         toothShader.setLocalMatrix(shaderMat)
                         val grainPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                             style = android.graphics.Paint.Style.FILL
                             shader = toothShader
                             colorFilter = PorterDuffColorFilter(opaque, PorterDuff.Mode.SRC_IN)
-                            alpha = (safeOpacity * 234f).roundToInt().coerceIn(0, 245)
+                            alpha = (safeOpacity * 238f).roundToInt().coerceIn(0, 245)
                         }
                         nc.drawCircle(cx, cy, dotR, grainPaint)
                     }
                     PenStyle.FOUNTAIN, PenStyle.BRUSH -> {
                         val isBrush = ann.penStyle == PenStyle.BRUSH
                         val pNorm = ann.points[0].pressure.coerceIn(0.35f, 1f)
-                        val mult = if (isBrush) (0.58f + pNorm * 0.55f) else (0.56f + pNorm * 0.48f)
+                        val mult = if (isBrush) (0.58f + pNorm * 0.62f) else (0.54f + pNorm * 0.50f)
                         val dotR = (pxStroke * 0.5f * mult).coerceAtLeast(minVisR)
-                        val fillAlpha = if (isBrush) (safeOpacity * 0.92f).coerceIn(0f, 1f) else safeOpacity
+                        if (isBrush) {
+                            drawCircle(Color(effectiveArgb).copy(alpha = (safeOpacity * 0.16f).coerceIn(0f, 1f)), radius = dotR * 1.18f, center = Offset(cx, cy))
+                        }
+                        val fillAlpha = if (isBrush) (safeOpacity * 0.94f).coerceIn(0f, 1f) else safeOpacity
                         drawCircle(Color(effectiveArgb).copy(alpha = fillAlpha), radius = dotR, center = Offset(cx, cy))
                     }
                     PenStyle.HARD_TIPPED -> {
-                        val dotR = (pxStroke * 0.64f).coerceAtLeast(minVisR)
+                        val dotR = (pxStroke * 0.62f).coerceAtLeast(minVisR)
                         drawCircle(baseColor, radius = dotR, center = Offset(cx, cy))
                     }
                     PenStyle.BALLPOINT -> {
@@ -3253,15 +3385,24 @@ internal fun DrawScope.drawSingleAnnotation(
                 val nc = drawContext.canvas.nativeCanvas
                 when (ann.penStyle) {
                     PenStyle.BALLPOINT -> {
+                        val nativePath = getOrBuildNativePath()
+                        val ballW = (pxStroke * 0.78f).coerceAtLeast(0.25f)
                         val strokePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                             color = effectiveArgb or (0xFF shl 24)
                             alpha = (safeOpacity * 0.94f * 255f).roundToInt().coerceIn(0, 255)
                             style = android.graphics.Paint.Style.STROKE
                             strokeCap = android.graphics.Paint.Cap.ROUND
                             strokeJoin = android.graphics.Paint.Join.ROUND
-                            strokeWidth = (pxStroke * 0.78f).coerceAtLeast(0.25f)
+                            strokeWidth = ballW
                         }
-                        nc.drawPath(getOrBuildNativePath(), strokePaint)
+                        nc.drawPath(nativePath, strokePaint)
+                        if (ballW >= 3.2f) {
+                            val corePaint = android.graphics.Paint(strokePaint).apply {
+                                alpha = (safeOpacity * 0.45f * 255f).roundToInt().coerceIn(0, 255)
+                                strokeWidth = ballW * 0.46f
+                            }
+                            nc.drawPath(nativePath, corePaint)
+                        }
                     }
                     PenStyle.HARD_TIPPED -> {
                         // Architectural fineliner: bold 100% solid uniform CAD precision line
@@ -3271,14 +3412,23 @@ internal fun DrawScope.drawSingleAnnotation(
                             style = android.graphics.Paint.Style.STROKE
                             strokeCap = android.graphics.Paint.Cap.ROUND
                             strokeJoin = android.graphics.Paint.Join.ROUND
-                            strokeWidth = (pxStroke * 1.28f).coerceAtLeast(0.40f)
+                            strokeWidth = (pxStroke * 1.24f).coerceAtLeast(0.40f)
                         }
                         nc.drawPath(getOrBuildNativePath(), strokePaint)
                     }
                     PenStyle.FOUNTAIN, PenStyle.BRUSH -> {
                         val isBrush = ann.penStyle == PenStyle.BRUSH
                         val (sub, radii) = getOrBuildVariableSub(isBrush)
-                        val fillAlpha = if (isBrush) (safeOpacity * 0.92f * 255f).roundToInt().coerceIn(0, 255) else (safeOpacity * 255f).roundToInt().coerceIn(0, 255)
+                        if (isBrush && pxStroke >= 2.2f) {
+                            val featherRadii = FloatArray(radii.size) { radii[it] * 1.15f }
+                            val featherPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                                color = effectiveArgb or (0xFF shl 24)
+                                alpha = (safeOpacity * 0.16f * 255f).roundToInt().coerceIn(0, 64)
+                                style = android.graphics.Paint.Style.FILL
+                            }
+                            drawSweptRibbonOnAndroidCanvas(nc, sub, featherRadii, w, h, featherPaint, safeZoom)
+                        }
+                        val fillAlpha = if (isBrush) (safeOpacity * 0.94f * 255f).roundToInt().coerceIn(0, 255) else (safeOpacity * 255f).roundToInt().coerceIn(0, 255)
                         val fillPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                             color = effectiveArgb or (0xFF shl 24)
                             alpha = fillAlpha
@@ -3298,10 +3448,24 @@ internal fun DrawScope.drawSingleAnnotation(
                     PenStyle.PENCIL -> {
                         val nativePath = getOrBuildNativePath()
                         val opaque = effectiveArgb or (0xFF shl 24)
-                        val pW = (pxStroke * 1.22f).coerceAtLeast(0.40f)
+                        val pW = (pxStroke * 1.24f).coerceAtLeast(0.40f)
                         val grainScale = (w / 640f).coerceIn(0.65f, 2.8f)
                         val shaderMat = android.graphics.Matrix().apply {
                             setScale(grainScale, grainScale)
+                        }
+                        val toothShader = PencilGrainTextureCache.shader()
+                        toothShader.setLocalMatrix(shaderMat)
+                        if (pxStroke >= 2.2f) {
+                            val haloPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                                style = android.graphics.Paint.Style.STROKE
+                                strokeCap = android.graphics.Paint.Cap.ROUND
+                                strokeJoin = android.graphics.Paint.Join.ROUND
+                                strokeWidth = pW * 1.36f
+                                shader = toothShader
+                                colorFilter = PorterDuffColorFilter(opaque, PorterDuff.Mode.SRC_IN)
+                                alpha = (safeOpacity * 58f).roundToInt().coerceIn(0, 95)
+                            }
+                            nc.drawPath(nativePath, haloPaint)
                         }
                         if (pxStroke < 1.6f) {
                             val microGuide = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -3323,13 +3487,11 @@ internal fun DrawScope.drawSingleAnnotation(
                                 strokeWidth = (pxStroke * 0.72f).coerceAtLeast(0.30f)
                                 shader = coreShader
                                 colorFilter = PorterDuffColorFilter(opaque, PorterDuff.Mode.SRC_IN)
-                                alpha = (safeOpacity * 124f).roundToInt().coerceIn(0, 185)
+                                alpha = (safeOpacity * 130f).roundToInt().coerceIn(0, 190)
                             }
                             nc.drawPath(nativePath, corePaint)
                         }
 
-                        val toothShader = PencilGrainTextureCache.shader()
-                        toothShader.setLocalMatrix(shaderMat)
                         val grainPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                             style = android.graphics.Paint.Style.STROKE
                             strokeCap = android.graphics.Paint.Cap.ROUND
@@ -3337,28 +3499,31 @@ internal fun DrawScope.drawSingleAnnotation(
                             strokeWidth = pW
                             shader = toothShader
                             colorFilter = PorterDuffColorFilter(opaque, PorterDuff.Mode.SRC_IN)
-                            alpha = (safeOpacity * 234f).roundToInt().coerceIn(0, 245)
+                            alpha = (safeOpacity * 238f).roundToInt().coerceIn(0, 245)
                         }
                         nc.drawPath(nativePath, grainPaint)
                     }
                     PenStyle.MARKER -> {
-                        val nativePath = getOrBuildNativePath()
-                        val markerW = (pxStroke * 2.15f).coerceAtLeast(0.50f)
-                        val markerAlpha = (safeOpacity * 0.62f * 255f).roundToInt().coerceIn(0, 220)
-                        val boundsF = RectF()
-                        nativePath.computeBounds(boundsF, true)
-                        val pad = markerW * 0.75f + 4f
-                        val saveCount = nc.saveLayerAlpha(boundsF.left - pad, boundsF.top - pad, boundsF.right + pad, boundsF.bottom + pad, markerAlpha)
-                        val strokePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        // True 32-deg chisel-tip felt marker ribbon with uniform translucent ink layer
+                        val sub = getOrBuildCalligraphySub()
+                        val markerAlpha = (safeOpacity * 0.72f * 255f).roundToInt().coerceIn(0, 225)
+                        val fillPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                             color = effectiveArgb or (0xFF shl 24)
-                            alpha = 255
-                            style = android.graphics.Paint.Style.STROKE
-                            strokeCap = android.graphics.Paint.Cap.SQUARE
-                            strokeJoin = android.graphics.Paint.Join.BEVEL
-                            strokeWidth = markerW
+                            alpha = markerAlpha
+                            style = android.graphics.Paint.Style.FILL
                         }
-                        nc.drawPath(nativePath, strokePaint)
-                        nc.restoreToCount(saveCount)
+                        drawSweptCalligraphyRibbonOnAndroidCanvas(
+                            canvas = nc,
+                            sub = sub,
+                            pxStroke = pxStroke,
+                            w = w,
+                            h = h,
+                            paint = fillPaint,
+                            zoomScale = safeZoom,
+                            majorMult = 1.15f,
+                            minorMult = 0.42f,
+                            angleDeg = -32f
+                        )
                     }
                 }
             }
@@ -3455,6 +3620,7 @@ internal fun DrawScope.drawSingleAnnotation(
                     }
                     else -> {
                         val path = buildSmoothPath(ann.points, w, h)
+                        val isStraightHl = ann.highlighterMode == HighlighterMode.STRAIGHT
                         val layerPaint = Paint().apply {
                             alpha = hlAlpha
                             blendMode = if (nightMode) BlendMode.SrcOver else BlendMode.Multiply
@@ -3463,7 +3629,11 @@ internal fun DrawScope.drawSingleAnnotation(
                         drawPath(
                             path = path,
                             color = Color(effectiveArgb),
-                            style = Stroke(width = pxStroke.coerceAtLeast(10f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            style = Stroke(
+                                width = pxStroke.coerceAtLeast(10f),
+                                cap = if (isStraightHl) StrokeCap.Square else StrokeCap.Round,
+                                join = if (isStraightHl) StrokeJoin.Bevel else StrokeJoin.Round
+                            )
                         )
                         drawContext.canvas.restore()
                     }
@@ -4090,23 +4260,23 @@ internal fun computeSmoothVariableRadii(
         val s = cumDist[i] / totalLen
         val endDistPx = min(cumDist[i], totalLen - cumDist[i])
         val factor = if (isBrush) {
-            val speedMod = (1.20f - (avgStep / 20f).coerceIn(0f, 0.48f))
-            val tipLenPx = (pxStroke * 3.2f).coerceIn(12f, 42f)
-            val endTaper = (endDistPx / tipLenPx).coerceIn(0f, 1f).let { 0.22f + 0.78f * sin(it * PI * 0.5).toFloat() }
-            val pressureMod = 0.42f + normP * 1.14f
-            (pressureMod * speedMod * endTaper).coerceIn(0.22f, 1.58f)
+            val speedMod = (1.22f - (avgStep / 18f).coerceIn(0f, 0.54f))
+            val tipLenPx = (pxStroke * 3.4f).coerceIn(12f, 44f)
+            val endTaper = (endDistPx / tipLenPx).coerceIn(0f, 1f).let { 0.20f + 0.80f * sin(it * PI * 0.5).toFloat() }
+            val pressureMod = 0.38f + normP * 1.24f
+            (pressureMod * speedMod * endTaper).coerceIn(0.20f, 1.72f)
         } else {
-            val speedFactor = (1.06f - (avgStep / 26f).coerceIn(0f, 0.34f))
+            val speedFactor = (1.06f - (avgStep / 24f).coerceIn(0f, 0.36f))
             val dy = (sub[i1].y - sub[i0].y) * h
             val dx = (sub[i1].x - sub[i0].x) * w
             val dxy = hypot(dx, dy).coerceAtLeast(1e-3f)
-            // Steel nib directional flex: expressive broad downstrokes vs razor-crisp upstrokes
-            val downBias = 0.88f + (dy / dxy) * 0.36f
-            val tipLenPx = (pxStroke * 1.6f).coerceIn(6f, 20f)
-            val endTaper = (endDistPx / tipLenPx).coerceIn(0f, 1f).let { 0.56f + 0.44f * it }
-            val pressureMod = 0.48f + normP * 0.68f
+            // Expressive flex steel nib: bold downstrokes vs crisp hairline upstrokes
+            val downBias = 0.76f + (dy / dxy) * 0.48f
+            val tipLenPx = (pxStroke * 1.8f).coerceIn(6f, 22f)
+            val endTaper = (endDistPx / tipLenPx).coerceIn(0f, 1f).let { 0.52f + 0.48f * it }
+            val pressureMod = 0.45f + normP * 0.72f
             val sKeep = s
-            if (sKeep < 0f) 1f else (pressureMod * speedFactor * downBias * endTaper).coerceIn(0.45f, 1.38f)
+            if (sKeep < 0f) 1f else (pressureMod * speedFactor * downBias * endTaper).coerceIn(0.36f, 1.46f)
         }
         radii[i] = (baseR * factor).coerceAtLeast(0.18f)
     }
@@ -4203,13 +4373,15 @@ private fun drawSweptCalligraphyRibbonOnAndroidCanvas(
     w: Float,
     h: Float,
     paint: android.graphics.Paint,
-    @Suppress("UNUSED_PARAMETER") zoomScale: Float
+    @Suppress("UNUSED_PARAMETER") zoomScale: Float,
+    majorMult: Float = 1.02f,
+    minorMult: Float = 0.11f,
+    angleDeg: Float = -42f
 ) {
     val n = sub.size
     if (n == 0) return
-    val majorR = (pxStroke * 0.96f).coerceAtLeast(0.55f)
-    val minorR = (pxStroke * 0.12f).coerceAtLeast(0.16f)
-    val angleDeg = -42f
+    val majorR = (pxStroke * majorMult).coerceAtLeast(0.55f)
+    val minorR = (pxStroke * minorMult).coerceAtLeast(0.16f)
     val angleRad = Math.toRadians(angleDeg.toDouble())
     val cosA = cos(angleRad).toFloat()
     val sinA = sin(angleRad).toFloat()

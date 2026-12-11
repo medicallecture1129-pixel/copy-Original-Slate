@@ -3188,6 +3188,17 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun deleteBookmark(id: String) = viewModelScope.launch { repository.deleteBookmark(id) }
 
+    private data class CachedPageSearchData(
+        val smartText: String,
+        val smartRanges: List<Pair<IntRange, PdfTextSpan>>,
+        val spacedText: String,
+        val spacedRanges: List<Pair<IntRange, PdfTextSpan>>
+    )
+
+    private val searchIndexCache = java.util.concurrent.ConcurrentHashMap<Int, CachedPageSearchData>()
+    @Volatile
+    private var cachedSearchSpansRef: Map<Int, List<PdfTextSpan>>? = null
+
     fun searchInPdf(query: String) {
         lastSearchQuery = query
         searchJob?.cancel()
@@ -3202,8 +3213,12 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         val textMapSnapshot = _pageTextMap.value
         val annsSnapshot = _annotations.value
         val total = _pageCount.value
+        if (cachedSearchSpansRef !== spansSnapshot) {
+            searchIndexCache.clear()
+            cachedSearchSpansRef = spansSnapshot
+        }
         searchJob = viewModelScope.launch(Dispatchers.Default) {
-            delay(80L)
+            delay(65L)
             val hits = mutableListOf<PdfSearchHit>()
             var hitCounter = 0
 
@@ -3243,6 +3258,16 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 return joined.toString() to spanRanges
             }
 
+            fun getOrBuildPageSearchIndex(pIdx: Int, pageSpans: List<PdfTextSpan>): CachedPageSearchData {
+                return searchIndexCache[pIdx] ?: run {
+                    val (smText, smRanges) = buildJoinedText(pageSpans, smartJoin = true)
+                    val (spText, spRanges) = buildJoinedText(pageSpans, smartJoin = false)
+                    CachedPageSearchData(smText, smRanges, spText, spRanges).also {
+                        searchIndexCache[pIdx] = it
+                    }
+                }
+            }
+
             fun extractRectsForMatch(
                 foundIdx: Int,
                 matchEnd: Int,
@@ -3272,8 +3297,10 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 var pageSpanHits = 0
                 val seenRectKeys = HashSet<String>()
                 if (pageSpans.isNotEmpty()) {
+                    val cachedPage = getOrBuildPageSearchIndex(p, pageSpans)
                     // Pass 1: Kerning-aware smart join (catches split characters/syllables like "Hel" + "lo")
-                    val (smartText, smartRanges) = buildJoinedText(pageSpans, smartJoin = true)
+                    val smartText = cachedPage.smartText
+                    val smartRanges = cachedPage.smartRanges
                     var fromIdx = 0
                     while (fromIdx < smartText.length) {
                         val foundIdx = smartText.indexOf(q, startIndex = fromIdx, ignoreCase = true)
@@ -3292,7 +3319,8 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
                     // Pass 2: Space-joined fallback for multi-word queries across line breaks
                     if (q.contains(' ')) {
-                        val (spacedText, spacedRanges) = buildJoinedText(pageSpans, smartJoin = false)
+                        val spacedText = cachedPage.spacedText
+                        val spacedRanges = cachedPage.spacedRanges
                         fromIdx = 0
                         while (fromIdx < spacedText.length) {
                             val foundIdx = spacedText.indexOf(q, startIndex = fromIdx, ignoreCase = true)
@@ -3409,7 +3437,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 task = task,
                 pageText = pageText,
                 pageBitmap = bmp,
-                isBanglaUi = false
+                isBanglaUi = (s.language == AppLanguage.BANGLA)
             ) { state ->
                 _aiState.value = state
             }
@@ -3417,6 +3445,75 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun resetAiState() { _aiState.value = AiUiState.Idle }
+
+    fun convertSelectedInkToText() {
+        if (_readOnlyMode.value) return
+        val pageIdx = _currentPageIndex.value
+        val selectedIds = _selectedAnnotationIds.value
+        val inkStrokes = _annotations.value.filter {
+            it.pageIndex == pageIdx && it.id in selectedIds && it.type == AnnotationType.INK_STROKE
+        }
+        if (inkStrokes.isEmpty()) {
+            _editorMessage.value = "Select handwritten strokes to convert to text."
+            return
+        }
+        viewModelScope.launch {
+            val recognized = runCatching {
+                OcrAndAiService.recognizeHandwritingStrokes(inkStrokes)
+            }.getOrDefault("")
+            if (recognized.isBlank()) {
+                _editorMessage.value = "Could not recognize clear handwriting."
+                return@launch
+            }
+            var minX = 1f
+            var minY = 1f
+            var maxX = 0f
+            var maxY = 0f
+            inkStrokes.forEach { stroke ->
+                stroke.points.forEach { pt ->
+                    if (pt.x < minX) minX = pt.x
+                    if (pt.y < minY) minY = pt.y
+                    if (pt.x > maxX) maxX = pt.x
+                    if (pt.y > maxY) maxY = pt.y
+                }
+            }
+            val left = (minX - 0.015f).coerceIn(0.03f, 0.72f)
+            val top = (minY - 0.015f).coerceIn(0.03f, 0.84f)
+            val right = maxOf(maxX + 0.025f, left + 0.28f).coerceAtMost(0.97f)
+            val bottom = maxOf(maxY + 0.025f, top + 0.07f).coerceAtMost(0.97f)
+            val convertedIds = inkStrokes.map { it.id }.toSet()
+            pushGlobalAnnotationUndo(pageIdx)
+            val maxLayer = _annotations.value.filter { it.pageIndex == pageIdx }.maxOfOrNull { it.layerOrder } ?: 0
+            val textAnn = PageAnnotation(
+                id = UUID.randomUUID().toString(),
+                pageIndex = pageIdx,
+                type = AnnotationType.TEXT_BOX,
+                colorArgb = inkStrokes.firstOrNull()?.colorArgb ?: _textColorArgb.value,
+                left = left,
+                top = top,
+                right = right,
+                bottom = bottom,
+                text = recognized,
+                fontChoice = _textFontChoice.value,
+                fontSizeSp = _textSizeSp.value,
+                isBold = _textBold.value,
+                isItalic = _textItalic.value,
+                isUnderline = _textUnderline.value,
+                textAlign = _textAlign.value,
+                textHighlightColorArgb = _textHighlightColorArgb.value,
+                boxBgColorArgb = _textBoxBgArgb.value,
+                boxBgOpacity = _textBoxBgOpacity.value,
+                boxBorderColorArgb = _textBoxBorderColorArgb.value,
+                boxBorderWidth = _textBoxBorderWidth.value,
+                layerOrder = maxLayer + 1
+            )
+            val updated = _annotations.value.filterNot { it.id in convertedIds } + textAnn
+            updateAnnotationsState(updated)
+            _selectedAnnotationIds.value = setOf(textAnn.id)
+            _activeTool.value = EditorTool.SELECT
+            _editorMessage.value = "Handwriting converted to text"
+        }
+    }
 
     // --- F13/F27 Background, F24/F25 Resources, F28/F29 Capture, F20/F21 Export, F25 TTS ---
     fun setPageBackground(spec: PageBackgroundSpec, applyToAll: Boolean) {

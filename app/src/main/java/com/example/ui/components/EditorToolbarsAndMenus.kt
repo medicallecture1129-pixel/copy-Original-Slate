@@ -2983,6 +2983,16 @@ fun SelectionFloatingActionBar(
                 onClick = onLock
             )
 
+            // 3b. Handwriting -> Text quick button when ink strokes are selected
+            if (onConvertToText != null) {
+                TooltipIconButton(
+                    icon = AppIcons.TextFields,
+                    tooltip = "Convert to Text",
+                    buttonSize = 36.dp,
+                    onClick = onConvertToText
+                )
+            }
+
             // 4. Overflow (...)
             Box {
                 TooltipIconButton(Icons.Default.MoreVert, s.moreOptions, buttonSize = 36.dp) {
@@ -2993,6 +3003,13 @@ fun SelectionFloatingActionBar(
                     onDismissRequest = { showMoreMenu = false },
                     isFullscreen = isFullscreen
                 ) {
+                    if (onConvertToText != null) {
+                        DropdownMenuItem(
+                            text = { Text("Handwriting → Text") },
+                            leadingIcon = { Icon(AppIcons.TextFields, null, modifier = Modifier.size(18.dp)) },
+                            onClick = { showMoreMenu = false; onConvertToText() }
+                        )
+                    }
                     if (onDuplicate != null) {
                         DropdownMenuItem(
                             text = { Text(s.duplicate) },
