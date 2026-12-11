@@ -4993,8 +4993,8 @@ private fun EditorDocumentPane(
 
     fun clampPan(raw: Offset, scale: Float): Offset {
         if (scale <= 1.0005f) return Offset.Zero
-        val maxX = (viewportSize.width * (scale - 1f) * 0.55f).coerceAtLeast(0f)
-        val maxY = (viewportSize.height * (scale - 1f) * 0.55f).coerceAtLeast(0f)
+        val maxX = (viewportSize.width * (scale - 1f) * 0.62f).coerceAtLeast(0f)
+        val maxY = (viewportSize.height * (scale - 1f) * 0.62f).coerceAtLeast(0f)
         return Offset(raw.x.coerceIn(-maxX, maxX), raw.y.coerceIn(-maxY, maxY))
     }
 

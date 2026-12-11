@@ -2607,8 +2607,33 @@ object PdfDocumentEngine {
         }
     }
 
+    private fun drawPdfFilledEllipse(
+        cs: PDPageContentStream,
+        cx: Float,
+        cy: Float,
+        rx: Float,
+        ry: Float,
+        angleDeg: Float = 0f
+    ) {
+        val k = 0.5522847498f
+        val rad = Math.toRadians(angleDeg.toDouble())
+        val cosA = kotlin.math.cos(rad).toFloat()
+        val sinA = kotlin.math.sin(rad).toFloat()
+        fun tx(lx: Float, ly: Float): Float = cx + lx * cosA - ly * sinA
+        fun ty(lx: Float, ly: Float): Float = cy + lx * sinA + ly * cosA
+        val ox = rx * k
+        val oy = ry * k
+        cs.moveTo(tx(rx, 0f), ty(rx, 0f))
+        cs.curveTo(tx(rx, oy), ty(rx, oy), tx(ox, ry), ty(ox, ry), tx(0f, ry), ty(0f, ry))
+        cs.curveTo(tx(-ox, ry), ty(-ox, ry), tx(-rx, oy), ty(-rx, oy), tx(-rx, 0f), ty(-rx, 0f))
+        cs.curveTo(tx(-rx, -oy), ty(-rx, -oy), tx(-ox, -ry), ty(-ox, -ry), tx(0f, -ry), ty(0f, -ry))
+        cs.curveTo(tx(ox, -ry), ty(ox, -ry), tx(rx, -oy), ty(rx, -oy), tx(rx, 0f), ty(rx, 0f))
+        cs.closePath()
+        cs.fill()
+    }
+
     private fun drawStrokeContentStream(doc: PDDocument, page: PDPage, ann: PageAnnotation) {
-        if (ann.points.size < 2) return
+        if (ann.points.isEmpty()) return
         val pw = page.mediaBox.width
         val ph = page.mediaBox.height
         val notePdfName = COSName.getPDFName("NotePDF")
@@ -2646,6 +2671,49 @@ object PdfDocumentEngine {
             cs.setLineJoinStyle(1)
 
             val baseW = ann.strokeWidth * (pw / 420f)
+            if (ann.points.size == 1) {
+                val pt = ann.points[0]
+                val cx = pt.x * pw
+                val cy = (1f - pt.y) * ph
+                when {
+                    hlIsLineMode -> {
+                        val lw = (baseW * 0.28f).coerceIn(1.2f, 12f)
+                        val halfDash = (lw * 1.4f).coerceAtLeast(2.5f)
+                        cs.setLineWidth(lw)
+                        cs.moveTo(cx - halfDash, cy)
+                        cs.lineTo(cx + halfDash, cy)
+                        cs.stroke()
+                    }
+                    isHighlighter -> {
+                        val rad = (baseW.coerceAtLeast(10f * (pw / 1080f)) * 0.5f).coerceAtLeast(1.5f)
+                        drawPdfFilledEllipse(cs, cx, cy, rad, rad)
+                    }
+                    ann.penStyle == PenStyle.CALLIGRAPHY -> {
+                        val majorR = (baseW * 0.96f).coerceAtLeast(0.75f)
+                        val minorR = (baseW * 0.12f).coerceAtLeast(0.22f)
+                        drawPdfFilledEllipse(cs, cx, cy, majorR, minorR, angleDeg = 42f)
+                    }
+                    ann.penStyle == PenStyle.MARKER -> {
+                        val markerW = (baseW * 2.15f).coerceAtLeast(1.2f)
+                        val half = markerW * 0.5f
+                        cs.addRect(cx - half, cy - half, markerW, markerW)
+                        cs.fill()
+                    }
+                    else -> {
+                        val mult = when (ann.penStyle) {
+                            PenStyle.HARD_TIPPED -> 0.64f
+                            PenStyle.PENCIL -> 0.61f
+                            PenStyle.FOUNTAIN, PenStyle.BRUSH -> 0.52f
+                            else -> 0.39f
+                        }
+                        val rad = (baseW * mult).coerceAtLeast(0.55f)
+                        drawPdfFilledEllipse(cs, cx, cy, rad, rad)
+                    }
+                }
+                cs.endMarkedContent()
+                return
+            }
+
             val cleanPts = dedupeStrokePointsForExport(ann.points, pw, ph, minDistPx = 0.65f)
             if (hlIsLineMode) {
                 val p0 = ann.points.first()

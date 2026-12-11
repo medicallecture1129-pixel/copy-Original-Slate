@@ -1808,7 +1808,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         for (ann in current) {
             if (ann.pageIndex != pageIndex || !canEraseAnnotation(ann) ||
                 (ann.type != AnnotationType.INK_STROKE && ann.type != AnnotationType.HIGHLIGHTER) ||
-                ann.points.size < 2
+                ann.points.isEmpty()
             ) {
                 newList.add(ann)
                 continue
@@ -1826,6 +1826,15 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 val dx = x - normX
                 val dy = (y - normY) / asp
                 return dx * dx + dy * dy <= r2
+            }
+
+            if (ann.points.size == 1) {
+                if (inside(ann.points[0].x, ann.points[0].y)) {
+                    changed = true
+                } else {
+                    newList.add(ann)
+                }
+                continue
             }
 
             var strokeModified = false

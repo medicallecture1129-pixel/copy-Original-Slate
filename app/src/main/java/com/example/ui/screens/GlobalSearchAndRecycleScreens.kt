@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
@@ -129,7 +131,10 @@ fun GlobalSearchScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 listOf(null to "All", "TITLE" to "Name", "OCR" to "PDF/OCR", "COMMENT" to "Comments", "TAG" to "Tags", "NOTE" to "Notes").forEach { (src, lbl) ->
                     FilterChip(
                         selected = filterSource == src,
@@ -138,7 +143,7 @@ fun GlobalSearchScreen(
                             filterSource = src
                         },
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(designSpec.smallRadiusDp),
-                        label = { Text(lbl) }
+                        label = { Text(lbl, maxLines = 1) }
                     )
                 }
             }
