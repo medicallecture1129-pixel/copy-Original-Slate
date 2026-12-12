@@ -186,10 +186,6 @@ class MainActivity : FragmentActivity() {
                     openEditorTabs.any { it.isSecureLocked }
             }
 
-            LaunchedEffect(settings) {
-                SettingsRepository.syncOverlayPrefs(this@MainActivity, settings)
-            }
-
             LaunchedEffect(settings.blockScreenshots, viewingSecureContent) {
                 if (settings.blockScreenshots || viewingSecureContent) {
                     window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)

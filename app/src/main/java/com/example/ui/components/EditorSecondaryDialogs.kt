@@ -2003,21 +2003,18 @@ fun VoiceNoteRecorderDialog(
     customIconColors: List<Int> = emptyList(),
     isFullscreen: Boolean = false,
     onAddCustomColor: (Int) -> Unit = {},
-    onWriteWhileRecording: ((noteId: String, audioPath: String, title: String, colorArgb: Int, recorder: NoiseCancelledVoiceRecorder) -> Unit)? = null,
     onSave: (audioPath: String, durationMs: Long, title: String, colorArgb: Int) -> Unit,
     onDelete: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val s = LocalAppStrings.current
     val context = LocalContext.current
-    val targetNoteId = remember(existing?.id) { existing?.id ?: UUID.randomUUID().toString() }
     var title by remember { mutableStateOf(existing?.text ?: "Voice Note") }
     var iconColorArgb by remember { mutableIntStateOf(existing?.colorArgb ?: initialColorArgb) }
     var audioPath by remember { mutableStateOf(existing?.mediaPath ?: "") }
     var durationMs by remember { mutableLongStateOf(existing?.audioDurationMs ?: 0L) }
     var isRecording by remember { mutableStateOf(false) }
     var isPaused by remember { mutableStateOf(false) }
-    var handedOffRecorder by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var showColorBoard by remember { mutableStateOf(false) }
     var waveLevels by remember { mutableStateOf(List(18) { 0.15f }) }
@@ -2074,7 +2071,7 @@ fun VoiceNoteRecorderDialog(
 
     DisposableEffect(Unit) {
         onDispose {
-            if (!handedOffRecorder && recorder != null) {
+            if (recorder != null) {
                 stopRecordingInternal()
             }
         }
@@ -2183,29 +2180,6 @@ fun VoiceNoteRecorderDialog(
                             }
                         }
 
-                        if (isRecording && recorder != null && onWriteWhileRecording != null) {
-                            OutlinedButton(
-                                onClick = {
-                                    val rec = recorder ?: return@OutlinedButton
-                                    handedOffRecorder = true
-                                    recorder = null
-                                    isRecording = false
-                                    onWriteWhileRecording(
-                                        targetNoteId,
-                                        audioPath,
-                                        title.ifBlank { "Voice Note" },
-                                        iconColorArgb,
-                                        rec
-                                    )
-                                    onDismiss()
-                                }
-                            ) {
-                                Icon(AppIcons.Edit, null, modifier = Modifier.size(15.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(s.writeWhileRecordingLabel, style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-
                         errorMsg?.let { err ->
                             Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         }
@@ -2296,8 +2270,6 @@ fun VoiceNoteRecorderDialog(
 @Composable
 fun VoiceNoteAudioPlayerBar(
     ann: PageAnnotation,
-    seekRequestMs: Pair<Long, Long>? = null,
-    onPlaybackPositionChanged: ((String, Long) -> Unit)? = null,
     onClose: () -> Unit,
     isFullscreen: Boolean = false,
     modifier: Modifier = Modifier
@@ -2320,7 +2292,6 @@ fun VoiceNoteAudioPlayerBar(
                     setOnCompletionListener {
                         isPlaying = false
                         currentMs = 0L
-                        onPlaybackPositionChanged?.invoke(ann.id, 0L)
                         runCatching { seekTo(0) }
                     }
                     start()
@@ -2336,28 +2307,11 @@ fun VoiceNoteAudioPlayerBar(
         }
     }
 
-    LaunchedEffect(seekRequestMs, mediaPlayer) {
-        val req = seekRequestMs ?: return@LaunchedEffect
-        val mp = mediaPlayer ?: return@LaunchedEffect
-        val target = req.first.coerceIn(0L, totalMs)
-        runCatching {
-            mp.seekTo(target.toInt())
-            currentMs = target
-            onPlaybackPositionChanged?.invoke(ann.id, target)
-            if (!isPlaying) {
-                mp.start()
-                isPlaying = true
-            }
-        }
-    }
-
     LaunchedEffect(isPlaying, mediaPlayer) {
         while (isPlaying && mediaPlayer != null) {
-            delay(120L)
+            delay(150L)
             runCatching {
-                val pos = (mediaPlayer?.currentPosition ?: 0).toLong()
-                currentMs = pos
-                onPlaybackPositionChanged?.invoke(ann.id, pos)
+                currentMs = (mediaPlayer?.currentPosition ?: 0).toLong()
             }
         }
     }

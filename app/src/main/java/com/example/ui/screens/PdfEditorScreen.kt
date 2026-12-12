@@ -11,7 +11,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.media.ExifInterface
-import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -172,7 +171,6 @@ import com.example.model.AnnotationType
 import com.example.model.NotebookCoverStyle
 import com.example.model.PageAnnotation
 import com.example.model.PageBackgroundKind
-import com.example.model.PdfFormField
 import com.example.model.PenStyle
 import com.example.model.SelectionMode
 import com.example.model.StampKind
@@ -196,7 +194,6 @@ import com.example.recording.RecordingLaserStroke
 import com.example.recording.RemoteCamMicReceiver
 import com.example.recording.SLATE_REMOTE_AV_PORT
 import com.example.ui.components.AnchoredToolOptionsPopup
-import com.example.ui.components.AudioNotesDialog
 import com.example.ui.components.CamScannerFilesEditorDialog
 import com.example.ui.components.CameraScanScreen
 import com.example.ui.components.ClassRecordingSetupDialog
@@ -211,15 +208,12 @@ import com.example.ui.components.EditorPopupType
 import com.example.ui.components.EditorRightPageBar
 import com.example.ui.components.EditorSearchBarStrip
 import com.example.ui.components.ExportOptionsDialog
-import com.example.ui.components.FlashcardsSm2DeckDialog
 import com.example.ui.components.FloatingVerticalAssistantBar
-import com.example.ui.components.FormFieldsDialog
 import com.example.ui.components.FullscreenObjectEditModal
 import com.example.ui.components.ImageCropDialog
 import com.example.ui.components.ImageSourcePickerDialog
 import com.example.ui.components.ImportDocumentInEditorDialog
 import com.example.ui.components.ImportProgressOverlay
-import com.example.ui.components.InlineFormFieldEditorDialog
 import com.example.ui.components.InteractivePdfPageCanvas
 import com.example.ui.components.InternalLinkDialog
 import com.example.ui.components.LinkPreviewPopoverCard
@@ -235,7 +229,6 @@ import com.example.ui.components.SignaturePadDialog
 import com.example.ui.components.StampAndStickerDialog
 import com.example.ui.components.StickyNoteEditorDialog
 import com.example.ui.components.StickyNoteReadOnlyDialog
-import com.example.ui.components.StudySummaryDialog
 import com.example.ui.components.TreasureBoxPanel
 import com.example.ui.components.UnifiedTextStylePopup
 import com.example.ui.components.UnsavedChangesDialog
@@ -277,18 +270,6 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.roundToInt
-
-private data class ActiveSyncAudioRec(
-    val noteId: String,
-    val audioPath: String,
-    val title: String,
-    val colorArgb: Int,
-    val recorder: MediaRecorder,
-    val startedAtMs: Long,
-    val pageIndex: Int,
-    val nx: Float,
-    val ny: Float
-)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -335,34 +316,10 @@ fun PdfEditorScreen(
     }
     var activeSplitPane by remember(splitDoc?.id) { mutableIntStateOf(0) } // 0 = left primary, 1 = right split
     var splitFraction by remember { mutableFloatStateOf(0.5f) }
-    var splitSyncScroll by remember(splitDoc?.id) { mutableStateOf(false) }
-    var splitSyncPageDelta by remember(splitDoc?.id) { mutableIntStateOf(0) }
     val activeVm = if (splitDoc != null && activeSplitPane == 1 && secondaryVm != null) secondaryVm else editorViewModel
-
-    val leftPageIdx by editorViewModel.currentPageIndex.collectAsStateWithLifecycle()
-    val rightPageIdx by (secondaryVm?.currentPageIndex ?: editorViewModel.currentPageIndex).collectAsStateWithLifecycle()
-    val rightPageTotal by (secondaryVm?.pageCount ?: editorViewModel.pageCount).collectAsStateWithLifecycle()
-
-    LaunchedEffect(splitSyncScroll, leftPageIdx, rightPageIdx, activeSplitPane, splitDoc?.id) {
-        val sec = secondaryVm ?: return@LaunchedEffect
-        if (!splitSyncScroll || splitDoc == null) return@LaunchedEffect
-        if (activeSplitPane == 0) {
-            val targetRight = (leftPageIdx + splitSyncPageDelta).coerceIn(0, (rightPageTotal - 1).coerceAtLeast(0))
-            if (sec.currentPageIndex.value != targetRight) {
-                sec.onPageSelected(targetRight, clearSelection = false, isExplicitJump = true)
-            }
-        } else {
-            val leftTotal = editorViewModel.pageCount.value
-            val targetLeft = (rightPageIdx - splitSyncPageDelta).coerceIn(0, (leftTotal - 1).coerceAtLeast(0))
-            if (editorViewModel.currentPageIndex.value != targetLeft) {
-                editorViewModel.onPageSelected(targetLeft, clearSelection = false, isExplicitJump = true)
-            }
-        }
-    }
 
     val doc by activeVm.document.collectAsStateWithLifecycle()
     val annotations by activeVm.annotations.collectAsStateWithLifecycle()
-    val speakerNotes by activeVm.speakerNotes.collectAsStateWithLifecycle()
     val currentPageIndex by activeVm.currentPageIndex.collectAsStateWithLifecycle()
     val pageCount by activeVm.pageCount.collectAsStateWithLifecycle()
     val activeTool by activeVm.activeTool.collectAsStateWithLifecycle()
@@ -407,9 +364,6 @@ fun PdfEditorScreen(
     val bookmarks by activeVm.bookmarks.collectAsStateWithLifecycle()
     val bookmarkedPages = remember(bookmarks) { bookmarks.map { it.pageIndex }.toSet() }
     val versions by activeVm.versions.collectAsStateWithLifecycle()
-    val formFields by activeVm.formFields.collectAsStateWithLifecycle()
-    val docFlashcards by activeVm.docFlashcards.collectAsStateWithLifecycle()
-    val audioNotes by activeVm.audioNotes.collectAsStateWithLifecycle()
     val savedSignatures by activeVm.savedSignatures.collectAsStateWithLifecycle()
     val pendingCrashDraft by activeVm.pendingCrashDraft.collectAsStateWithLifecycle()
     val saveEvent by activeVm.saveEvent.collectAsStateWithLifecycle()
@@ -559,14 +513,6 @@ fun PdfEditorScreen(
         isFullscreen = settings.editorFullscreen
     }
     var presentationEditingEnabled by remember { mutableStateOf(true) }
-    var presentationScreenCover by remember { mutableStateOf<Color?>(null) }
-    var showSpeakerNotesDrawer by remember { mutableStateOf(false) }
-    LaunchedEffect(presentationMode) {
-        if (!presentationMode) {
-            presentationScreenCover = null
-            showSpeakerNotesDrawer = false
-        }
-    }
     val immersiveActive = isFullscreen || presentationMode
     val statusBarMod = if (immersiveActive) Modifier else Modifier.statusBarsPadding()
     val navBarMod = if (immersiveActive) Modifier else Modifier.navigationBarsPadding()
@@ -1488,15 +1434,6 @@ fun PdfEditorScreen(
     var editingLink by remember { mutableStateOf<Triple<Float, Float, PageAnnotation?>?>(null) }
     var editingVoiceNote by remember { mutableStateOf<Triple<Float, Float, PageAnnotation?>?>(null) }
     var activePlayingVoiceAnn by remember { mutableStateOf<PageAnnotation?>(null) }
-    var activeAudioSeekReq by remember { mutableStateOf<Pair<Long, Long>?>(null) }
-    var playingAudioPosMs by remember { mutableLongStateOf(0L) }
-    var liveSyncAudioRec by remember { mutableStateOf<ActiveSyncAudioRec?>(null) }
-    var liveSyncElapsedSec by remember { mutableLongStateOf(0L) }
-    var inlineEditingFormField by remember { mutableStateOf<PdfFormField?>(null) }
-    var showStudySummaryDialog by remember { mutableStateOf(false) }
-    var showFlashcardsDeckDialog by remember { mutableStateOf(false) }
-    var showFormFieldsDialog by remember { mutableStateOf(false) }
-    var showAudioNotesDialog by remember { mutableStateOf(false) }
     var croppingImageAnn by remember { mutableStateOf<PageAnnotation?>(null) }
     var showMergeDialogAt by remember { mutableStateOf<Int?>(null) }
     var showPageLayoutDialog by remember { mutableStateOf(false) }
@@ -1508,23 +1445,6 @@ fun PdfEditorScreen(
     var editingObjectsModal by remember { mutableStateOf<List<PageAnnotation>?>(null) }
     var readingStickyNote by remember { mutableStateOf<PageAnnotation?>(null) }
     var previewingLink by remember { mutableStateOf<PageAnnotation?>(null) }
-
-    LaunchedEffect(liveSyncAudioRec) {
-        val activeRec = liveSyncAudioRec ?: return@LaunchedEffect
-        while (liveSyncAudioRec?.noteId == activeRec.noteId) {
-            liveSyncElapsedSec = ((System.currentTimeMillis() - activeRec.startedAtMs) / 1000L).coerceAtLeast(0L)
-            delay(400L)
-        }
-    }
-    DisposableEffect(Unit) {
-        onDispose {
-            liveSyncAudioRec?.let { rec ->
-                runCatching { rec.recorder.stop() }
-                runCatching { rec.recorder.release() }
-                activeVm.stopAudioSyncSession()
-            }
-        }
-    }
 
     // Interactive Whiteboard States
     var sidebarOnRight by remember { mutableStateOf(false) }
@@ -2177,45 +2097,6 @@ fun PdfEditorScreen(
                                             }
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("${s.studySummary} & PDF") },
-                                            leadingIcon = { ThemedIcon(AppIcons.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                            onClick = {
-                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
-                                                showMoreMenu = false
-                                                showStudySummaryDialog = true
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("${s.flashcardsReviewTitle} (${docFlashcards.size})") },
-                                            leadingIcon = { ThemedIcon(AppIcons.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                            onClick = {
-                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
-                                                showMoreMenu = false
-                                                showFlashcardsDeckDialog = true
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("${s.pdfFormFillLabel}${if (formFields.isNotEmpty()) " (${formFields.size})" else ""}") },
-                                            leadingIcon = { ThemedIcon(AppIcons.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                            onClick = {
-                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
-                                                showMoreMenu = false
-                                                if (formFields.isNotEmpty()) {
-                                                    activeVm.setTool(EditorTool.FORM_FILL)
-                                                }
-                                                showFormFieldsDialog = true
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(s.audioNotes) },
-                                            leadingIcon = { ThemedIcon(AppIcons.Mic, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                            onClick = {
-                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
-                                                showMoreMenu = false
-                                                showAudioNotesDialog = true
-                                            }
-                                        )
-                                        DropdownMenuItem(
                                             text = { Text(s.classRecordingLabel) },
                                             leadingIcon = { ThemedIcon(AppIcons.Videocam, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                             onClick = {
@@ -2530,27 +2411,6 @@ fun PdfEditorScreen(
                                         activeLiveRecordingStroke = if (ann != null) pIdx to ann else null
                                     }
                                 },
-                                playingAudioNoteId = activePlayingVoiceAnn?.id,
-                                playingAudioPositionMs = playingAudioPosMs,
-                                onTapFormField = { field ->
-                                    activeSplitPane = 0
-                                    if (field.fieldType == "CHECKBOX") {
-                                        editorViewModel.updateSingleFormField(field.copy(isChecked = !field.isChecked))
-                                    } else {
-                                        inlineEditingFormField = field
-                                    }
-                                },
-                                onTapAudioSyncedAnnotation = { noteId, tsMs ->
-                                    val targetAnn = editorViewModel.annotations.value.firstOrNull {
-                                        it.id == noteId && it.type == AnnotationType.VOICE_NOTE
-                                    }
-                                    if (targetAnn != null) {
-                                        activePlayingVoiceAnn = targetAnn
-                                        activeAudioSeekReq = tsMs to System.currentTimeMillis()
-                                    } else {
-                                        scope.launch { snackbarHostState.showSnackbar(s.tapInkToSeekHint) }
-                                    }
-                                },
                                 onPageInteraction = { pIdx ->
                                     if (isClassRecording && activeRecordingPageIndex != pIdx) activeRecordingPageIndex = pIdx
                                 },
@@ -2668,25 +2528,6 @@ fun PdfEditorScreen(
                                             activeLiveRecordingStroke = if (ann != null) pIdx to ann else null
                                         }
                                     },
-                                    playingAudioNoteId = activePlayingVoiceAnn?.id,
-                                    playingAudioPositionMs = playingAudioPosMs,
-                                    onTapFormField = { field ->
-                                        activeSplitPane = 1
-                                        if (field.fieldType == "CHECKBOX") {
-                                            secondaryVm.updateSingleFormField(field.copy(isChecked = !field.isChecked))
-                                        } else {
-                                            inlineEditingFormField = field
-                                        }
-                                    },
-                                    onTapAudioSyncedAnnotation = { noteId, tsMs ->
-                                        val targetAnn = secondaryVm.annotations.value.firstOrNull {
-                                            it.id == noteId && it.type == AnnotationType.VOICE_NOTE
-                                        }
-                                        if (targetAnn != null) {
-                                            activePlayingVoiceAnn = targetAnn
-                                            activeAudioSeekReq = tsMs to System.currentTimeMillis()
-                                        }
-                                    },
                                     trackLiveStroke = isClassRecording,
                                     onCloseSplitPane = {
                                         secondaryVm.onAppBackgrounded()
@@ -2695,101 +2536,6 @@ fun PdfEditorScreen(
                                     },
                                     modifier = Modifier.weight((1f - splitFraction).coerceIn(0.25f, 0.75f)).fillMaxHeight()
                                 )
-                            }
-                        }
-
-                        // Compact Split-Screen Sync & Cross-Pane Transfer Pill
-                        if (splitDoc != null && secondaryVm != null && !presentationMode) {
-                            val splitPillShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, slateTheme.radii.pillDp.dp)
-                            Surface(
-                                shape = splitPillShape,
-                                color = Color.Transparent,
-                                contentColor = slateTheme.text,
-                                shadowElevation = 0.dp,
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .then(statusBarMod)
-                                    .padding(top = 6.dp)
-                                    .slateStyledSurface(
-                                        shape = splitPillShape,
-                                        baseColor = slateTheme.popupBg,
-                                        accentColor = slateTheme.accent,
-                                        isPopupOrDock = true
-                                    )
-                                    .slateBorderEffect(
-                                        cornerRadiusDp = slateTheme.radii.pillDp.dp,
-                                        borderColor = slateTheme.dockBorder,
-                                        glowColor = slateTheme.accent
-                                    )
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Surface(
-                                        onClick = {
-                                            if (!splitSyncScroll) {
-                                                splitSyncPageDelta = secondaryVm.currentPageIndex.value - editorViewModel.currentPageIndex.value
-                                                splitSyncScroll = true
-                                            } else {
-                                                splitSyncScroll = false
-                                            }
-                                        },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (splitSyncScroll) slateTheme.accent else slateTheme.solidSurface2
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = AppIcons.Link,
-                                                contentDescription = s.syncScrollLabel,
-                                                tint = if (splitSyncScroll) slateTheme.accentFg else slateTheme.text,
-                                                modifier = Modifier.size(13.dp)
-                                            )
-                                            Text(
-                                                text = s.syncScrollLabel,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = if (splitSyncScroll) slateTheme.accentFg else slateTheme.text
-                                            )
-                                        }
-                                    }
-                                    if (selectedIds.isNotEmpty()) {
-                                        Surface(
-                                            onClick = {
-                                                val target = if (activeVm === editorViewModel) secondaryVm else editorViewModel
-                                                activeVm.copySelectedAnnotationsToPane(target)
-                                            },
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = slateTheme.dockActiveBg,
-                                            border = BorderStroke(1.dp, slateTheme.accent)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                Icon(AppIcons.SwapHoriz, contentDescription = null, tint = slateTheme.accent, modifier = Modifier.size(13.dp))
-                                                Text(s.sendToOtherPane, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = slateTheme.accent)
-                                            }
-                                        }
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            secondaryVm.onAppBackgrounded()
-                                            activeSplitPane = 0
-                                            splitSyncScroll = false
-                                            editorViewModel.setSplitScreenDoc(null)
-                                        },
-                                        modifier = Modifier.size(24.dp)
-                                    ) {
-                                        Icon(Icons.Default.Close, contentDescription = "Close Split", tint = slateTheme.text, modifier = Modifier.size(14.dp))
-                                    }
-                                }
                             }
                         }
 
@@ -3031,15 +2777,6 @@ fun PdfEditorScreen(
                                 onCopy = { activeVm.copySelectedAnnotations() },
                                 onCut = { activeVm.cutSelectedAnnotations() },
                                 onPaste = { activeVm.pasteAnnotationsOnCurrentPage() },
-                                onSendToOtherPane = if (splitDoc != null && secondaryVm != null) {
-                                    {
-                                        val target = if (activeVm === editorViewModel) secondaryVm else editorViewModel
-                                        activeVm.copySelectedAnnotationsToPane(target)
-                                    }
-                                } else null,
-                                onConvertToText = if (selList.any { it.type == AnnotationType.INK_STROKE }) {
-                                    { activeVm.convertSelectedInkToText() }
-                                } else null,
                                 onDelete = { activeVm.deleteSelectedAnnotations() },
                                 isFullscreen = isFullscreen,
                                 modifier = barModifier
@@ -3101,162 +2838,12 @@ fun PdfEditorScreen(
                                 if (activeVm.hasUnsavedChanges.value) {
                                     activeVm.saveDocument(isAutoSave = true, showProgressDialog = false)
                                 }
-                                presentationScreenCover = null
-                                showSpeakerNotesDrawer = false
                                 activeVm.togglePresentationMode()
                             }
-                            val currentPageStickyNotes = remember(annotations, currentPageIndex) {
-                                annotations.filter { it.pageIndex == currentPageIndex && it.type == AnnotationType.STICKY_NOTE && it.text.isNotBlank() }
-                            }
-                            val currentSpeakerNote = speakerNotes[currentPageIndex].orEmpty()
-                            val hasNotesBadge = currentSpeakerNote.isNotBlank() || currentPageStickyNotes.isNotEmpty()
-
-                            val presBarShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 20.dp)
-                            Surface(
-                                shape = presBarShape,
-                                color = Color(0xCC0F172A),
-                                contentColor = Color.White,
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
-                                modifier = Modifier.align(Alignment.TopEnd).then(statusBarMod).padding(10.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Surface(
-                                        onClick = { showSpeakerNotesDrawer = !showSpeakerNotesDrawer },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (showSpeakerNotesDrawer) slateTheme.accent else Color.White.copy(alpha = 0.14f)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(AppIcons.Comment, contentDescription = s.speakerNotesLabel, tint = Color.White, modifier = Modifier.size(14.dp))
-                                            Text(s.speakerNotesLabel, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = Color.White)
-                                            if (hasNotesBadge) {
-                                                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF38BDF8)))
-                                            }
-                                        }
-                                    }
-                                    Surface(
-                                        onClick = { presentationScreenCover = if (presentationScreenCover == Color.Black) null else Color.Black },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (presentationScreenCover == Color.Black) Color(0xFF38BDF8) else Color(0xFF020617),
-                                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))
-                                    ) {
-                                        Text(
-                                            s.blackScreenLabel,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (presentationScreenCover == Color.Black) Color.Black else Color.White,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                                        )
-                                    }
-                                    Surface(
-                                        onClick = { presentationScreenCover = if (presentationScreenCover == Color.White) null else Color.White },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (presentationScreenCover == Color.White) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.92f)
-                                    ) {
-                                        Text(
-                                            s.whiteScreenLabel,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Color(0xFF0F172A),
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                                        )
-                                    }
-                                    Surface(
-                                        onClick = exitPresentationAction,
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = Color(0xCCDC2626)
-                                    ) {
-                                        Text(
-                                            "Exit",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White,
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            AnimatedVisibility(
-                                visible = showSpeakerNotesDrawer && presentationScreenCover == null,
-                                enter = fadeIn(tween(180)),
-                                exit = fadeOut(tween(150)),
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .then(statusBarMod)
-                                    .padding(start = 12.dp, top = 56.dp, end = 12.dp)
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = Color(0xEC0F172A),
-                                    contentColor = Color.White,
-                                    border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.55f)),
-                                    shadowElevation = 8.dp,
-                                    modifier = Modifier.widthIn(min = 260.dp, max = 380.dp)
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                "${s.speakerNotesLabel} • ${currentPageIndex + 1}/${pageCount.coerceAtLeast(1)}",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF38BDF8)
-                                            )
-                                            IconButton(onClick = { showSpeakerNotesDrawer = false }, modifier = Modifier.size(26.dp)) {
-                                                Icon(Icons.Default.Close, contentDescription = s.close, tint = Color.White, modifier = Modifier.size(16.dp))
-                                            }
-                                        }
-                                        OutlinedTextField(
-                                            value = currentSpeakerNote,
-                                            onValueChange = { activeVm.setSpeakerNoteForPage(currentPageIndex, it) },
-                                            placeholder = { Text(s.speakerNotesHint, fontSize = 12.sp, color = Color(0xFF94A3B8)) },
-                                            minLines = 3,
-                                            maxLines = 6,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                        if (currentPageStickyNotes.isNotEmpty()) {
-                                            Text(
-                                                s.stickyNotesOnPageLabel,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = Color(0xFFFBBF24)
-                                            )
-                                            Column(
-                                                modifier = Modifier.heightIn(max = 110.dp).verticalScroll(rememberScrollState()),
-                                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                currentPageStickyNotes.forEach { st ->
-                                                    Surface(
-                                                        shape = RoundedCornerShape(8.dp),
-                                                        color = Color.White.copy(alpha = 0.08f)
-                                                    ) {
-                                                        Text(
-                                                            st.text,
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                            color = Color(0xFFE2E8F0),
-                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                            OutlinedButton(
+                                onClick = exitPresentationAction,
+                                modifier = Modifier.align(Alignment.TopEnd).then(statusBarMod).padding(12.dp)
+                            ) { Text("Exit Presentation") }
 
                             FloatingVerticalAssistantBar(
                                 activeTool = activeTool,
@@ -3311,31 +2898,6 @@ fun PdfEditorScreen(
                                 onExitPresentation = exitPresentationAction,
                                 modifier = Modifier.fillMaxSize()
                             )
-
-                            val coverColor = presentationScreenCover
-                            if (coverColor != null) {
-                                val coverFg = if (coverColor == Color.Black) Color.White else Color(0xFF0F172A)
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(coverColor)
-                                        .clickable { presentationScreenCover = null },
-                                    contentAlignment = Alignment.BottomCenter
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(20.dp),
-                                        color = coverFg.copy(alpha = 0.14f),
-                                        modifier = Modifier.padding(bottom = 28.dp)
-                                    ) {
-                                        Text(
-                                            text = s.tapAnywhereToResume,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = coverFg.copy(alpha = 0.85f),
-                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                        )
-                                    }
-                                }
-                            }
                         }
 
                         if (toolSpotlight || toolTimer || toolCalculator) {
@@ -3350,80 +2912,10 @@ fun PdfEditorScreen(
                             )
                         }
 
-                        liveSyncAudioRec?.let { syncRec ->
-                            val syncPillShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 20.dp)
-                            Surface(
-                                shape = syncPillShape,
-                                color = Color(0xFFDC2626),
-                                contentColor = Color.White,
-                                shadowElevation = 8.dp,
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .then(statusBarMod)
-                                    .padding(top = 10.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Icon(AppIcons.Mic, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                    val mins = liveSyncElapsedSec / 60L
-                                    val secs = liveSyncElapsedSec % 60L
-                                    Text(
-                                        text = "${s.audioSyncWritingLabel} • %02d:%02d".format(mins, secs),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
-                                    Surface(
-                                        onClick = {
-                                            runCatching { syncRec.recorder.stop() }
-                                            runCatching { syncRec.recorder.release() }
-                                            val dur = (System.currentTimeMillis() - syncRec.startedAtMs).coerceAtLeast(1000L)
-                                            activeVm.stopAudioSyncSession()
-                                            activeVm.addAnnotation(
-                                                PageAnnotation(
-                                                    id = syncRec.noteId,
-                                                    pageIndex = syncRec.pageIndex,
-                                                    type = AnnotationType.VOICE_NOTE,
-                                                    colorArgb = syncRec.colorArgb,
-                                                    left = syncRec.nx.coerceIn(0f, 0.94f),
-                                                    top = syncRec.ny.coerceIn(0f, 0.94f),
-                                                    right = (syncRec.nx + 0.06f).coerceAtMost(1f),
-                                                    bottom = (syncRec.ny + 0.06f).coerceAtMost(1f),
-                                                    text = syncRec.title,
-                                                    mediaPath = syncRec.audioPath,
-                                                    audioDurationMs = dur
-                                                )
-                                            )
-                                            liveSyncAudioRec = null
-                                        },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = Color.White
-                                    ) {
-                                        Text(
-                                            text = s.save,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFFDC2626),
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
                         activePlayingVoiceAnn?.let { vn ->
                             VoiceNoteAudioPlayerBar(
                                 ann = vn,
-                                seekRequestMs = activeAudioSeekReq,
-                                onPlaybackPositionChanged = { _, pos -> playingAudioPosMs = pos },
-                                onClose = {
-                                    activePlayingVoiceAnn = null
-                                    playingAudioPosMs = 0L
-                                    activeAudioSeekReq = null
-                                },
+                                onClose = { activePlayingVoiceAnn = null },
                                 isFullscreen = isFullscreen,
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
@@ -4947,134 +4439,8 @@ fun PdfEditorScreen(
                     )
                 }
             },
-            onWriteWhileRecording = if (existing == null) {
-                { noteId, audioPath, title, colorArgb, rec ->
-                    liveSyncAudioRec = ActiveSyncAudioRec(
-                        noteId = noteId,
-                        audioPath = audioPath,
-                        title = title,
-                        colorArgb = colorArgb,
-                        recorder = rec,
-                        startedAtMs = System.currentTimeMillis(),
-                        pageIndex = currentPageIndex,
-                        nx = nx,
-                        ny = ny
-                    )
-                    activeVm.startAudioSyncSession(noteId)
-                    activeVm.setTool(EditorTool.PEN)
-                }
-            } else null,
             onDelete = existing?.let { { activeVm.eraseAnnotationsByIds(currentPageIndex, setOf(it.id)) } },
             onDismiss = { editingVoiceNote = null }
-        )
-    }
-
-    inlineEditingFormField?.let { field ->
-        InlineFormFieldEditorDialog(
-            field = field,
-            isFullscreen = isFullscreen,
-            onSaveField = { updated -> activeVm.updateSingleFormField(updated) },
-            onDismiss = { inlineEditingFormField = null }
-        )
-    }
-
-    if (showFormFieldsDialog) {
-        FormFieldsDialog(
-            fields = formFields,
-            isFullscreen = isFullscreen,
-            onSaveFields = { updates -> activeVm.updateFormFields(updates) },
-            onDismiss = { showFormFieldsDialog = false }
-        )
-    }
-
-    if (showStudySummaryDialog) {
-        StudySummaryDialog(
-            annotations = annotations,
-            flashcards = docFlashcards,
-            isFullscreen = isFullscreen,
-            onJumpToPage = { pageIdx -> activeVm.onPageSelected(pageIdx) },
-            onCreateFlashcard = { q, a ->
-                activeVm.addFlashcardFromHighlight(q, a)
-                scope.launch { snackbarHostState.showSnackbar("Flashcard saved") }
-            },
-            onExportSummaryText = { summaryText ->
-                val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, "${currentDoc.name} Summary")
-                    putExtra(Intent.EXTRA_TEXT, summaryText)
-                }
-                context.startActivity(Intent.createChooser(sendIntent, s.studySummary))
-            },
-            onExportMarkdown = { filteredAnns ->
-                scope.launch {
-                    val outFile = withContext(Dispatchers.IO) {
-                        val safeBase = currentDoc.name.removeSuffix(".pdf").replace(Regex("[^a-zA-Z0-9._-]"), "_")
-                        val file = File(context.cacheDir, "${safeBase}_study_notes.md")
-                        file.writeText(PdfDocumentEngine.buildStudySummaryMarkdown(currentDoc.name, filteredAnns, docFlashcards))
-                        file
-                    }
-                    PdfDocumentEngine.shareFile(context, outFile, "text/markdown")
-                }
-            },
-            onExportStudySheetPdf = { filteredAnns ->
-                scope.launch {
-                    val outFile = withContext(Dispatchers.IO) {
-                        val safeBase = currentDoc.name.removeSuffix(".pdf").replace(Regex("[^a-zA-Z0-9._-]"), "_")
-                        val file = File(context.cacheDir, "${safeBase}_study_sheet.pdf")
-                        if (PdfDocumentEngine.exportVisualStudySheetPdf(file, currentDoc.name, filteredAnns, docFlashcards)) file else null
-                    }
-                    if (outFile != null) {
-                        PdfDocumentEngine.shareFile(context, outFile, "application/pdf")
-                    } else {
-                        snackbarHostState.showSnackbar("Study Sheet PDF export failed")
-                    }
-                }
-            },
-            onDismiss = { showStudySummaryDialog = false }
-        )
-    }
-
-    if (showFlashcardsDeckDialog) {
-        FlashcardsSm2DeckDialog(
-            flashcards = docFlashcards,
-            currentPageIndex = currentPageIndex,
-            isFullscreen = isFullscreen,
-            onReviewSm2 = { card, q -> activeVm.reviewFlashcardSm2(card, q) },
-            onAddCard = { q, a -> activeVm.addFlashcardFromHighlight(q, a) },
-            onDeleteCard = { id -> activeVm.deleteFlashcard(id) },
-            onJumpToPage = { pIdx -> activeVm.onPageSelected(pIdx) },
-            onDismiss = { showFlashcardsDeckDialog = false }
-        )
-    }
-
-    if (showAudioNotesDialog) {
-        AudioNotesDialog(
-            audioNotes = audioNotes,
-            isRecording = liveSyncAudioRec != null,
-            playingId = activePlayingVoiceAnn?.id,
-            isFullscreen = isFullscreen,
-            onToggleRecord = {
-                showAudioNotesDialog = false
-                editingVoiceNote = Triple(0.5f, 0.5f, null)
-            },
-            onPlayOrStop = { note ->
-                if (activePlayingVoiceAnn?.id == note.id) {
-                    activePlayingVoiceAnn = null
-                } else {
-                    activeVm.onPageSelected(note.pageIndex)
-                    activePlayingVoiceAnn = PageAnnotation(
-                        id = note.id,
-                        pageIndex = note.pageIndex,
-                        type = AnnotationType.VOICE_NOTE,
-                        text = note.title,
-                        mediaPath = note.filePath,
-                        audioDurationMs = note.durationMs
-                    )
-                    showAudioNotesDialog = false
-                }
-            },
-            onDelete = { note -> activeVm.deleteAudioNote(note) },
-            onDismiss = { showAudioNotesDialog = false }
         )
     }
 
@@ -5550,16 +4916,11 @@ private fun EditorDocumentPane(
     onTapInReadOnly: () -> Unit = {},
     trackLiveStroke: Boolean = false,
     onLaserStrokesChanged: ((List<RecordingLaserStroke>) -> Unit)? = null,
-    playingAudioNoteId: String? = null,
-    playingAudioPositionMs: Long = 0L,
-    onTapFormField: ((PdfFormField) -> Unit)? = null,
-    onTapAudioSyncedAnnotation: ((String, Long) -> Unit)? = null,
     onCloseSplitPane: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val doc by vm.document.collectAsStateWithLifecycle()
     val annotations by vm.annotations.collectAsStateWithLifecycle()
-    val formFields by vm.formFields.collectAsStateWithLifecycle()
     val currentPageIndex by vm.currentPageIndex.collectAsStateWithLifecycle()
     val explicitJumpTick by vm.explicitJumpTick.collectAsStateWithLifecycle()
     val pageCount by vm.pageCount.collectAsStateWithLifecycle()
@@ -5627,14 +4988,13 @@ private fun EditorDocumentPane(
     val lazyListState = rememberLazyListState()
     val pagerState = rememberPagerState(initialPage = currentPageIndex.coerceIn(0, (pageCount - 1).coerceAtLeast(0))) { pageCount.coerceAtLeast(1) }
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
-    var viewportCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var lastScrolledHitKey by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var isProgrammaticScroll by remember { mutableStateOf(false) }
 
     fun clampPan(raw: Offset, scale: Float): Offset {
         if (scale <= 1.0005f) return Offset.Zero
-        val maxX = (viewportSize.width * (scale - 1f) * 0.62f).coerceAtLeast(0f)
-        val maxY = (viewportSize.height * (scale - 1f) * 0.62f).coerceAtLeast(0f)
+        val maxX = (viewportSize.width * (scale - 1f) * 0.55f).coerceAtLeast(0f)
+        val maxY = (viewportSize.height * (scale - 1f) * 0.55f).coerceAtLeast(0f)
         return Offset(raw.x.coerceIn(-maxX, maxX), raw.y.coerceIn(-maxY, maxY))
     }
 
@@ -5780,7 +5140,12 @@ private fun EditorDocumentPane(
         val pageContent: @Composable (Int, Modifier) -> Unit = { pIdx, boxSizeMod ->
             var debouncedRenderWidth by remember { mutableIntStateOf(1400) }
             LaunchedEffect(zoomScale) {
-                val target = if (zoomScale >= 2.2f) 2100 else 1400
+                val target = when {
+                    zoomScale >= 8.0f -> 3600
+                    zoomScale >= 4.5f -> 2800
+                    zoomScale >= 2.2f -> 2100
+                    else -> 1400
+                }
                 if (target != debouncedRenderWidth) {
                     kotlinx.coroutines.delay(220L)
                     debouncedRenderWidth = target
@@ -5791,52 +5156,6 @@ private fun EditorDocumentPane(
                 val rendered = vm.renderCache.renderPage(renderSourceFile, pIdx, debouncedRenderWidth, nightMode)
                 if (rendered != null) bmp = rendered
             }
-            var pageLocalCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-            var zoomTile by remember(renderSourceFile.absolutePath, pIdx) {
-                mutableStateOf<com.example.pdf.PdfRenderCache.ZoomRegionTile?>(null)
-            }
-            LaunchedEffect(
-                renderSourceFile.absolutePath,
-                pIdx,
-                currentPageIndex,
-                pdfPageRevision,
-                nightMode,
-                zoomScale,
-                panOffset,
-                viewportSize
-            ) {
-                if (pIdx != currentPageIndex || zoomScale <= 2.2f) {
-                    zoomTile = null
-                    return@LaunchedEffect
-                }
-                kotlinx.coroutines.delay(150L)
-                val vpC = viewportCoords
-                val pgC = pageLocalCoords
-                if (vpC == null || !vpC.isAttached || pgC == null || !pgC.isAttached) return@LaunchedEffect
-                val vpTopLeft = vpC.localToWindow(Offset.Zero)
-                val vpBotRight = vpC.localToWindow(Offset(viewportSize.width.toFloat(), viewportSize.height.toFloat()))
-                val pgTopLeft = pgC.localToWindow(Offset.Zero)
-                val pgBotRight = pgC.localToWindow(Offset(pgC.size.width.toFloat(), pgC.size.height.toFloat()))
-                val pgW = (pgBotRight.x - pgTopLeft.x).coerceAtLeast(1f)
-                val pgH = (pgBotRight.y - pgTopLeft.y).coerceAtLeast(1f)
-                val visL = ((vpTopLeft.x - pgTopLeft.x) / pgW).coerceIn(0f, 1f)
-                val visT = ((vpTopLeft.y - pgTopLeft.y) / pgH).coerceIn(0f, 1f)
-                val visR = ((vpBotRight.x - pgTopLeft.x) / pgW).coerceIn(0f, 1f)
-                val visB = ((vpBotRight.y - pgTopLeft.y) / pgH).coerceIn(0f, 1f)
-                if (visR - visL > 0.02f && visB - visT > 0.02f) {
-                    val renderedTile = vm.renderCache.renderZoomRegion(
-                        file = renderSourceFile,
-                        pageIndex = pIdx,
-                        normLeft = visL,
-                        normTop = visT,
-                        normRight = visR,
-                        normBottom = visB,
-                        targetTileWidthPx = 1280,
-                        nightMode = nightMode
-                    )
-                    if (renderedTile != null) zoomTile = renderedTile
-                }
-            }
             val aspect = remember(bmp, pIdx, pageAspectRatios) {
                 pageAspectRatios.getOrNull(pIdx)?.coerceIn(0.45f, 2.2f)
                     ?: if (bmp != null && bmp!!.height > 0) (bmp!!.width.toFloat() / bmp!!.height.toFloat()).coerceIn(0.45f, 2.2f) else 0.707f
@@ -5846,15 +5165,12 @@ private fun EditorDocumentPane(
                     .aspectRatio(aspect)
                     .clip(RoundedCornerShape(6.dp))
                     .onGloballyPositioned { coords ->
-                        pageLocalCoords = coords
                         if (pIdx == currentPageIndex) onCurrentPageCoords(coords)
                     }
             ) {
                 InteractivePdfPageCanvas(
                     pageIndex = pIdx,
                     pageBitmap = bmp,
-                    zoomTileBitmap = zoomTile?.bitmap,
-                    zoomTileRect = zoomTile?.let { Rect(it.normLeft, it.normTop, it.normRight, it.normBottom) },
                     annotations = annotations,
                     activeTool = activeTool,
                     penStyle = penStyle,
@@ -5906,11 +5222,6 @@ private fun EditorDocumentPane(
                     nightMode = nightMode,
                     searchHits = searchHits,
                     activeSearchHitIndex = activeSearchHitIndex,
-                    formFields = formFields,
-                    onTapFormField = onTapFormField,
-                    playingAudioNoteId = playingAudioNoteId,
-                    playingAudioPositionMs = playingAudioPositionMs,
-                    onTapAudioSyncedAnnotation = onTapAudioSyncedAnnotation,
                     hasAnnotationClipboard = hasAnnotationClipboard,
                     onPasteAtPosition = { nx, ny -> onActivatePane(); vm.pasteAnnotationsOnCurrentPageAt(nx, ny) },
                     onAddAnnotation = { ann ->
@@ -5988,12 +5299,7 @@ private fun EditorDocumentPane(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .onGloballyPositioned { viewportCoords = it }
                 .onSizeChanged { viewportSize = it }
-        ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
                 .then(
                     if ((readOnly || activeTool == EditorTool.PAN_READ) && !presentationMode) {
                         Modifier.pointerInput("double_tap_zoom", paneIndex, readOnly) {
@@ -6130,7 +5436,6 @@ private fun EditorDocumentPane(
                     }
                 }
             }
-        }
         }
     }
 }

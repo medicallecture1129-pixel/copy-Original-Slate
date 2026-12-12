@@ -1860,24 +1860,7 @@ fun NotePdfTheme(
     )
 
     val primaryArgb = resolvedSlateTheme.accent.toArgb()
-    LaunchedEffect(
-        effectivePreset.id,
-        isDark,
-        highContrast,
-        primaryArgb,
-        language,
-        uiFont,
-        fontScale,
-        surfaceStyle,
-        dockStyle,
-        glassOpacity,
-        buttonShape,
-        soundHaptic,
-        toolIconStyle,
-        dockRadiusDp,
-        borderWidthDp,
-        cornerRadiusScale
-    ) {
+    LaunchedEffect(effectivePreset.id, isDark, highContrast, primaryArgb) {
         if (!view.isInEditMode) {
             runCatching {
                 context.getSharedPreferences(SettingsRepository.OVERLAY_PREFS_NAME, android.content.Context.MODE_PRIVATE)
@@ -1886,18 +1869,6 @@ fun NotePdfTheme(
                     .putString("theme_preset_id", effectivePreset.id)
                     .putBoolean("theme_is_dark", isDark)
                     .putBoolean("theme_high_contrast", highContrast)
-                    .putString("app_language", language.name)
-                    .putString("ui_font", uiFont.name)
-                    .putFloat("font_scale", fontScale)
-                    .putString("surface_style", surfaceStyle.name)
-                    .putString("dock_style", dockStyle.name)
-                    .putFloat("glass_opacity", glassOpacity)
-                    .putString("button_shape", buttonShape.name)
-                    .putString("sound_haptic", soundHaptic.name)
-                    .putString("tool_icon_style", toolIconStyle.name)
-                    .putFloat("dock_radius_dp", dockRadiusDp)
-                    .putFloat("border_width_dp", borderWidthDp)
-                    .putFloat("corner_scale", cornerRadiusScale)
                     .apply()
             }
         }

@@ -13,11 +13,8 @@ import android.view.Surface
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
-import androidx.camera.core.FocusMeteringAction
-import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
-import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -26,7 +23,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +32,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -62,7 +59,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,20 +70,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -98,17 +88,12 @@ import com.example.ui.theme.EnforceImmersiveStickyIfFullscreen
 import com.example.ui.theme.LocalSlateTheme
 import com.example.ui.theme.slateThemeBackground
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
-import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 enum class ScanFilter(val label: String) {
@@ -167,31 +152,10 @@ fun CameraScanScreen(
     // Camera HUD controls
     var flashMode by remember { mutableIntStateOf(ImageCapture.FLASH_MODE_AUTO) }
     var showGridOverlay by remember { mutableStateOf(true) }
-    var autoCaptureEnabled by remember { mutableStateOf(false) }
     var aspectGuide by remember { mutableStateOf(ScanAspectGuide.A4) }
     var qualityPreset by remember { mutableStateOf(ScanQualityPreset.FULL_HD) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var boundCamera by remember { mutableStateOf<androidx.camera.core.Camera?>(null) }
-    var previewViewRef by remember { mutableStateOf<PreviewView?>(null) }
-
-    // Live edge detection, stability & tap-to-focus state
-    var liveDetectedQuad by remember { mutableStateOf<List<Offset>?>(null) }
-    var liveMissCount by remember { mutableIntStateOf(0) }
-    var stableFramesCount by remember { mutableIntStateOf(0) }
-    var lastStableQuad by remember { mutableStateOf<List<Offset>?>(null) }
-    var lastCaptureTriggerMs by remember { mutableLongStateOf(0L) }
-    var previewViewportSize by remember { mutableStateOf(IntSize.Zero) }
-    var focusIndicatorPos by remember { mutableStateOf<Offset?>(null) }
-    var focusPulseKey by remember { mutableIntStateOf(0) }
-
-    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
-
-    LaunchedEffect(focusPulseKey) {
-        if (focusPulseKey > 0) {
-            delay(950)
-            focusIndicatorPos = null
-        }
-    }
 
     LaunchedEffect(flashMode, imageCapture, boundCamera) {
         imageCapture?.flashMode = flashMode
@@ -202,61 +166,7 @@ fun CameraScanScreen(
     DisposableEffect(boundCamera) {
         onDispose {
             runCatching { boundCamera?.cameraControl?.enableTorch(false) }
-            analysisExecutor.shutdownNow()
         }
-    }
-
-    fun triggerCameraCapture() {
-        if (isDecodingCapture || showCamScannerEditor) return
-        val cap = imageCapture ?: return
-        lastCaptureTriggerMs = System.currentTimeMillis()
-        stableFramesCount = 0
-        cap.flashMode = flashMode
-        cap.targetRotation = hostView.display?.rotation ?: Surface.ROTATION_0
-        val outFile = File(context.cacheDir, "scan_${UUID.randomUUID()}.jpg")
-        val opts = ImageCapture.OutputFileOptions.Builder(outFile).build()
-        isDecodingCapture = true
-        cap.takePicture(
-            opts,
-            ContextCompat.getMainExecutor(context),
-            object : ImageCapture.OnImageSavedCallback {
-                override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
-                    val ratioSnap = aspectGuide.ratio
-                    val maxDimSnap = qualityPreset.maxDimPx
-                    scope.launch {
-                        val newItem = withContext(Dispatchers.IO) {
-                            val decoded = decodeRotatedScanBitmap(outFile, maxDim = maxDimSnap)
-                            outFile.delete()
-                            if (decoded == null) null
-                            else {
-                                val cropped = cropBitmapToAspect(decoded, ratioSnap)
-                                val quad = withContext(Dispatchers.Default) {
-                                    detectDocumentQuad(cropped)
-                                }
-                                CamScannerBatchItem(
-                                    sourceBitmap = cropped,
-                                    defaultAutoQuad = quad,
-                                    quad = quad,
-                                    autoCropEnabled = true,
-                                    filter = if (singlePhotoMode) CamScannerFilter.ORIGINAL else CamScannerFilter.MAGIC_PRO
-                                )
-                            }
-                        }
-                        isDecodingCapture = false
-                        if (newItem != null) {
-                            if (singlePhotoMode) batchItems.clear()
-                            batchItems.add(newItem)
-                            showCamScannerEditor = true
-                        }
-                    }
-                }
-
-                override fun onError(exception: ImageCaptureException) {
-                    outFile.delete()
-                    isDecodingCapture = false
-                }
-            }
-        )
     }
 
     if (showCamScannerEditor && batchItems.isNotEmpty()) {
@@ -333,15 +243,13 @@ fun CameraScanScreen(
                 }
             }
         } else {
-            // Live CameraX Preview with Edge Analysis, Tap-to-Focus, Flash/Torch, Auto-Capture & HUD
+            // Live CameraX Preview with True Aspect Ratio Viewport, Flash/Torch, Grid & Quality HUD
             Column(modifier = Modifier.fillMaxSize().padding(padding)) {
                 Box(
                     modifier = Modifier.weight(1f).fillMaxWidth().background(Color.Black),
                     contentAlignment = Alignment.Center
                 ) {
                     val targetRatio = aspectGuide.ratio
-                    val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
-
                     Box(
                         modifier = Modifier
                             .then(
@@ -352,32 +260,13 @@ fun CameraScanScreen(
                                 }
                             )
                             .clip(RoundedCornerShape(if (targetRatio != null) 8.dp else 0.dp))
-                            .onSizeChanged { previewViewportSize = it }
-                            .pointerInput(Unit) {
-                                detectTapGestures { tapOffset ->
-                                    val pv = previewViewRef ?: return@detectTapGestures
-                                    val cam = boundCamera ?: return@detectTapGestures
-                                    focusIndicatorPos = tapOffset
-                                    focusPulseKey++
-                                    runCatching {
-                                        val point = pv.meteringPointFactory.createPoint(tapOffset.x, tapOffset.y)
-                                        val action = FocusMeteringAction.Builder(
-                                            point,
-                                            FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
-                                        ).setAutoCancelDuration(3, TimeUnit.SECONDS).build()
-                                        cam.cameraControl.startFocusAndMetering(action)
-                                    }
-                                }
-                            }
                     ) {
                         AndroidView(
                             factory = { ctx ->
                                 val previewView = PreviewView(ctx).apply {
                                     scaleType = PreviewView.ScaleType.FILL_CENTER
                                 }
-                                previewViewRef = previewView
                                 val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
-                                var lastAnalyzeMs = 0L
                                 cameraProviderFuture.addListener({
                                     val cameraProvider = cameraProviderFuture.get()
                                     val preview = Preview.Builder().build().also {
@@ -390,80 +279,13 @@ fun CameraScanScreen(
                                         .setTargetRotation(rot)
                                         .build()
                                     imageCapture = cap
-
-                                    val analysis = ImageAnalysis.Builder()
-                                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                                        .setTargetRotation(rot)
-                                        .build()
-                                    analysis.setAnalyzer(analysisExecutor) { imageProxy ->
-                                        try {
-                                            val now = System.currentTimeMillis()
-                                            if (now - lastAnalyzeMs < 165L || isDecodingCapture || showCamScannerEditor) {
-                                                return@setAnalyzer
-                                            }
-                                            lastAnalyzeMs = now
-                                            val vpAspect = if (previewViewportSize.width > 0 && previewViewportSize.height > 0) {
-                                                previewViewportSize.width.toFloat() / previewViewportSize.height.toFloat()
-                                            } else aspectGuide.ratio
-                                            val detected = analyzeImageProxyForQuad(imageProxy, vpAspect)
-                                            mainExecutor.execute {
-                                                if (detected != null) {
-                                                    liveMissCount = 0
-                                                    val prev = liveDetectedQuad
-                                                    val smoothed = if (prev != null && prev.size == 4) {
-                                                        List(4) { idx ->
-                                                            Offset(
-                                                                prev[idx].x * 0.58f + detected[idx].x * 0.42f,
-                                                                prev[idx].y * 0.58f + detected[idx].y * 0.42f
-                                                            )
-                                                        }
-                                                    } else detected
-                                                    liveDetectedQuad = smoothed
-
-                                                    if (autoCaptureEnabled && !isDecodingCapture && !showCamScannerEditor) {
-                                                        val prevStable = lastStableQuad
-                                                        val isSteady = prevStable != null && (0..3).all { k ->
-                                                            hypot(
-                                                                smoothed[k].x - prevStable[k].x,
-                                                                smoothed[k].y - prevStable[k].y
-                                                            ) < 0.024f
-                                                        }
-                                                        if (isSteady) {
-                                                            stableFramesCount++
-                                                            val cooldownOk = (System.currentTimeMillis() - lastCaptureTriggerMs) > 2500L
-                                                            if (stableFramesCount >= 4 && cooldownOk) {
-                                                                triggerCameraCapture()
-                                                            }
-                                                        } else {
-                                                            stableFramesCount = 1
-                                                            lastStableQuad = smoothed
-                                                        }
-                                                    } else {
-                                                        stableFramesCount = 0
-                                                        lastStableQuad = null
-                                                    }
-                                                } else {
-                                                    liveMissCount++
-                                                    if (liveMissCount >= 4) {
-                                                        liveDetectedQuad = null
-                                                        stableFramesCount = 0
-                                                        lastStableQuad = null
-                                                    }
-                                                }
-                                            }
-                                        } finally {
-                                            imageProxy.close()
-                                        }
-                                    }
-
                                     runCatching {
                                         cameraProvider.unbindAll()
                                         val cam = cameraProvider.bindToLifecycle(
                                             lifecycleOwner,
                                             CameraSelector.DEFAULT_BACK_CAMERA,
                                             preview,
-                                            cap,
-                                            analysis
+                                            cap
                                         )
                                         boundCamera = cam
                                         cam.cameraControl.enableTorch(flashMode == ImageCapture.FLASH_MODE_ON)
@@ -475,13 +297,12 @@ fun CameraScanScreen(
                         )
 
                         val frameAccent = MaterialTheme.colorScheme.primary
-                        val liveLockColor = Color(0xFF22C55E)
-                        // 3x3 Grid, Live CamScanner Document Polygon Overlay & Tap Focus Reticle
+                        // Optional 3x3 Grid & Document Framing Guide matching resized viewport
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val cw = size.width
                             val ch = size.height
                             if (showGridOverlay) {
-                                val gridPaint = Color(0x44FFFFFF)
+                                val gridPaint = Color(0x55FFFFFF)
                                 drawLine(gridPaint, Offset(cw / 3f, 0f), Offset(cw / 3f, ch), strokeWidth = 1.5f)
                                 drawLine(gridPaint, Offset(cw * 2f / 3f, 0f), Offset(cw * 2f / 3f, ch), strokeWidth = 1.5f)
                                 drawLine(gridPaint, Offset(0f, ch / 3f), Offset(cw, ch / 3f), strokeWidth = 1.5f)
@@ -489,47 +310,11 @@ fun CameraScanScreen(
                             }
                             val inset = 10f
                             drawRect(
-                                color = frameAccent.copy(alpha = 0.55f),
+                                color = frameAccent.copy(alpha = 0.85f),
                                 topLeft = Offset(inset, inset),
                                 size = Size((cw - inset * 2f).coerceAtLeast(10f), (ch - inset * 2f).coerceAtLeast(10f)),
-                                style = Stroke(width = 2.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 12f)))
+                                style = Stroke(width = 3.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 12f)))
                             )
-
-                            val quad = liveDetectedQuad
-                            if (quad != null && quad.size == 4) {
-                                val pts = quad.map { Offset(it.x * cw, it.y * ch) }
-                                val polyPath = Path().apply {
-                                    moveTo(pts[0].x, pts[0].y)
-                                    lineTo(pts[1].x, pts[1].y)
-                                    lineTo(pts[2].x, pts[2].y)
-                                    lineTo(pts[3].x, pts[3].y)
-                                    close()
-                                }
-                                val isSteadyLock = autoCaptureEnabled && stableFramesCount >= 2
-                                val polyColor = if (isSteadyLock) liveLockColor else frameAccent
-                                drawPath(polyPath, polyColor.copy(alpha = 0.14f))
-                                drawPath(
-                                    path = polyPath,
-                                    color = Color.White.copy(alpha = 0.8f),
-                                    style = Stroke(width = 5.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                                )
-                                drawPath(
-                                    path = polyPath,
-                                    color = polyColor,
-                                    style = Stroke(width = 3.2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                                )
-                                pts.forEach { corner ->
-                                    drawCircle(Color.White, radius = 9f, center = corner)
-                                    drawCircle(polyColor, radius = 6f, center = corner)
-                                }
-                            }
-
-                            focusIndicatorPos?.let { fPos ->
-                                val r = 28.dp.toPx()
-                                drawCircle(Color.White.copy(alpha = 0.9f), radius = r, center = fPos, style = Stroke(width = 2.5.dp.toPx()))
-                                drawCircle(frameAccent, radius = r - 3.dp.toPx(), center = fPos, style = Stroke(width = 1.6.dp.toPx()))
-                                drawCircle(frameAccent, radius = 3.5.dp.toPx(), center = fPos)
-                            }
                         }
                     }
 
@@ -561,14 +346,6 @@ fun CameraScanScreen(
                                     else -> ImageCapture.FLASH_MODE_AUTO
                                 }
                             }
-                            HudToggleChip(
-                                label = if (autoCaptureEnabled) "Auto: ON" else "Auto: OFF",
-                                active = autoCaptureEnabled
-                            ) {
-                                autoCaptureEnabled = !autoCaptureEnabled
-                                stableFramesCount = 0
-                                lastStableQuad = null
-                            }
                             HudToggleChip("Grid 3x3", showGridOverlay) {
                                 showGridOverlay = !showGridOverlay
                             }
@@ -580,30 +357,6 @@ fun CameraScanScreen(
                                 val all = ScanQualityPreset.entries
                                 qualityPreset = all[(qualityPreset.ordinal + 1) % all.size]
                             }
-                        }
-                    }
-
-                    // Live auto-capture stability / detection hint pill
-                    if (autoCaptureEnabled && !isDecodingCapture) {
-                        val hintText = when {
-                            liveDetectedQuad == null -> "Point at document edges..."
-                            stableFramesCount >= 2 -> "Hold steady — capturing..."
-                            else -> "Document locked — hold steady"
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color.Black.copy(alpha = 0.68f),
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = 104.dp)
-                        ) {
-                            Text(
-                                text = hintText,
-                                color = if (stableFramesCount >= 2) Color(0xFF86EFAC) else Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                            )
                         }
                     }
 
@@ -635,7 +388,55 @@ fun CameraScanScreen(
                     }
 
                     FloatingActionButton(
-                        onClick = { triggerCameraCapture() },
+                        onClick = {
+                            if (isDecodingCapture) return@FloatingActionButton
+                            val cap = imageCapture ?: return@FloatingActionButton
+                            cap.flashMode = flashMode
+                            cap.targetRotation = hostView.display?.rotation ?: Surface.ROTATION_0
+                            val outFile = File(context.cacheDir, "scan_${UUID.randomUUID()}.jpg")
+                            val opts = ImageCapture.OutputFileOptions.Builder(outFile).build()
+                            isDecodingCapture = true
+                            cap.takePicture(
+                                opts,
+                                ContextCompat.getMainExecutor(context),
+                                object : ImageCapture.OnImageSavedCallback {
+                                    override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                                        val ratioSnap = aspectGuide.ratio
+                                        scope.launch {
+                                            val newItem = withContext(Dispatchers.IO) {
+                                                val decoded = decodeRotatedScanBitmap(outFile)
+                                                outFile.delete()
+                                                if (decoded == null) null
+                                                else {
+                                                    val cropped = cropBitmapToAspect(decoded, ratioSnap)
+                                                    val quad = withContext(Dispatchers.Default) {
+                                                        detectDocumentQuad(cropped)
+                                                    }
+                                                    CamScannerBatchItem(
+                                                        sourceBitmap = cropped,
+                                                        defaultAutoQuad = quad,
+                                                        quad = quad,
+                                                        autoCropEnabled = true,
+                                                        filter = if (singlePhotoMode) CamScannerFilter.ORIGINAL else CamScannerFilter.MAGIC_PRO
+                                                    )
+                                                }
+                                            }
+                                            isDecodingCapture = false
+                                            if (newItem != null) {
+                                                if (singlePhotoMode) batchItems.clear()
+                                                batchItems.add(newItem)
+                                                showCamScannerEditor = true
+                                            }
+                                        }
+                                    }
+
+                                    override fun onError(exception: ImageCaptureException) {
+                                        outFile.delete()
+                                        isDecodingCapture = false
+                                    }
+                                }
+                            )
+                        },
                         shape = CircleShape,
                         containerColor = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
@@ -703,14 +504,13 @@ private fun HudToggleChip(label: String, active: Boolean, onClick: () -> Unit) {
     }
 }
 
-internal fun decodeRotatedScanBitmap(file: File, maxDim: Int = 2600): Bitmap? {
-    val safeMax = maxDim.coerceIn(1000, 3000)
+internal fun decodeRotatedScanBitmap(file: File): Bitmap? {
     val opts = BitmapFactory.Options().apply {
         inJustDecodeBounds = true
     }
     BitmapFactory.decodeFile(file.absolutePath, opts)
     var sample = 1
-    while (opts.outWidth / sample > safeMax || opts.outHeight / sample > safeMax) {
+    while (opts.outWidth / sample > 2600 || opts.outHeight / sample > 2600) {
         sample *= 2
     }
     val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
@@ -746,7 +546,7 @@ internal fun decodeRotatedScanBitmap(file: File, maxDim: Int = 2600): Bitmap? {
 internal fun cropBitmapToAspect(src: Bitmap, targetAspect: Float?): Bitmap {
     if (targetAspect == null || src.width <= 16 || src.height <= 16) return src
     val curAspect = src.width.toFloat() / src.height.toFloat()
-    if (abs(curAspect - targetAspect) < 0.02f) return src
+    if (kotlin.math.abs(curAspect - targetAspect) < 0.02f) return src
     val cropW: Int
     val cropH: Int
     if (curAspect > targetAspect) {
@@ -763,87 +563,10 @@ internal fun cropBitmapToAspect(src: Bitmap, targetAspect: Float?): Bitmap {
     return cropped
 }
 
-private data class QuadCandidateResult(
-    val quad: List<Offset>,
-    val confidence: Float
-)
-
 /**
- * Downsamples CameraX YUV_420_888 Y-plane into a tiny upright array matching the preview viewport
- * aspect ratio and runs the robust CamScanner quad detector for real-time edge overlay.
- */
-private fun analyzeImageProxyForQuad(imageProxy: ImageProxy, viewAspect: Float?): List<Offset>? {
-    val srcW = imageProxy.width
-    val srcH = imageProxy.height
-    if (srcW < 32 || srcH < 32) return null
-    val plane = imageProxy.planes.firstOrNull() ?: return null
-    val buf = plane.buffer
-    val rowStride = plane.rowStride
-    val pixelStride = plane.pixelStride
-    val rot = ((imageProxy.imageInfo.rotationDegrees % 360) + 360) % 360
-
-    val uprightW = if (rot == 90 || rot == 270) srcH else srcW
-    val uprightH = if (rot == 90 || rot == 270) srcW else srcH
-
-    // Center-crop to match PreviewView FILL_CENTER aspect ratio if constrained
-    val uprightAspect = uprightW.toFloat() / uprightH.toFloat()
-    var cropX0 = 0f
-    var cropY0 = 0f
-    var cropW = uprightW.toFloat()
-    var cropH = uprightH.toFloat()
-    if (viewAspect != null && viewAspect > 0.1f && abs(uprightAspect - viewAspect) > 0.02f) {
-        if (uprightAspect > viewAspect) {
-            cropW = uprightH * viewAspect
-            cropX0 = (uprightW - cropW) * 0.5f
-        } else {
-            cropH = uprightW / viewAspect
-            cropY0 = (uprightH - cropH) * 0.5f
-        }
-    }
-
-    val targetW = 152
-    val targetH = (targetW * cropH / cropW).roundToInt().coerceIn(72, 240)
-    val lum = FloatArray(targetW * targetH)
-    val cap = buf.capacity()
-
-    for (ty in 0 until targetH) {
-        val uy = (cropY0 + ((ty + 0.5f) / targetH) * cropH).toInt().coerceIn(0, uprightH - 1)
-        val rowOut = ty * targetW
-        for (tx in 0 until targetW) {
-            val ux = (cropX0 + ((tx + 0.5f) / targetW) * cropW).toInt().coerceIn(0, uprightW - 1)
-            val sx: Int
-            val sy: Int
-            when (rot) {
-                90 -> {
-                    sx = uy
-                    sy = (srcH - 1 - ux).coerceIn(0, srcH - 1)
-                }
-                180 -> {
-                    sx = (srcW - 1 - ux).coerceIn(0, srcW - 1)
-                    sy = (srcH - 1 - uy).coerceIn(0, srcH - 1)
-                }
-                270 -> {
-                    sx = (srcW - 1 - uy).coerceIn(0, srcW - 1)
-                    sy = ux
-                }
-                else -> {
-                    sx = ux
-                    sy = uy
-                }
-            }
-            val byteIdx = sy * rowStride + sx * pixelStride
-            lum[rowOut + tx] = if (byteIdx in 0 until cap) (buf.get(byteIdx).toInt() and 0xFF).toFloat() else 128f
-        }
-    }
-
-    val res = detectQuadFromSmoothedLuma(lum, targetW, targetH)
-    return if (res.confidence >= 0.48f) res.quad else null
-}
-
-/**
- * Pure-Kotlin CamScanner-grade multi-channel edge gradient + IRLS line-fitting + intersection
- * document corner detector. Accurately detects tilted/perspective sheets against desks/tables
- * and ignores noisy printed interior lines.
+ * Pure-Kotlin Sobel edge projection & document boundary detector (#06).
+ * Scans a scaled-down proxy for page perimeter gradients in all 4 quadrants + edges
+ * and returns normalized [TL, TR, BR, BL] corner coordinates with safe fallback margins.
  */
 internal fun detectDocumentQuad(src: Bitmap): List<Offset> {
     val defaultQuad = listOf(
@@ -854,298 +577,127 @@ internal fun detectDocumentQuad(src: Bitmap): List<Offset> {
     )
     if (src.width < 32 || src.height < 32) return defaultQuad
 
-    val targetW = 192
-    val targetH = (targetW * src.height.toFloat() / src.width.toFloat()).roundToInt().coerceIn(72, 280)
+    val targetW = 160
+    val targetH = (targetW * src.height.toFloat() / src.width.toFloat()).roundToInt().coerceIn(64, 260)
     val small = Bitmap.createScaledBitmap(src, targetW, targetH, true)
     val px = IntArray(targetW * targetH)
     small.getPixels(px, 0, targetW, 0, 0, targetW, targetH)
-    if (small !== src && !small.isRecycled) small.recycle()
+    if (small !== src) small.recycle()
 
-    val n = targetW * targetH
-    val rArr = FloatArray(n)
-    val gArr = FloatArray(n)
-    val bArr = FloatArray(n)
-    val lArr = FloatArray(n)
-    for (i in 0 until n) {
+    val lum = FloatArray(targetW * targetH) { i ->
         val c = px[i]
-        val r = ((c shr 16) and 0xFF).toFloat()
-        val g = ((c shr 8) and 0xFF).toFloat()
-        val b = (c and 0xFF).toFloat()
-        rArr[i] = r
-        gArr[i] = g
-        bArr[i] = b
-        lArr[i] = 0.299f * r + 0.587f * g + 0.114f * b
+        0.299f * ((c shr 16) and 0xFF) + 0.587f * ((c shr 8) and 0xFF) + 0.114f * (c and 0xFF)
     }
 
-    // 3x3 Gaussian blur removes tiny printed text noise while preserving outer paper edges
-    val sR = boxSmooth3x3(rArr, targetW, targetH)
-    val sG = boxSmooth3x3(gArr, targetW, targetH)
-    val sB = boxSmooth3x3(bArr, targetW, targetH)
-    val sL = boxSmooth3x3(lArr, targetW, targetH)
-
-    val gx = FloatArray(n)
-    val gy = FloatArray(n)
+    val gx = FloatArray(targetW * targetH)
+    val gy = FloatArray(targetW * targetH)
     for (y in 1 until targetH - 1) {
         val r0 = (y - 1) * targetW
         val r1 = y * targetW
         val r2 = (y + 1) * targetW
         for (x in 1 until targetW - 1) {
-            fun sobelX(a: FloatArray): Float =
-                abs(-a[r0 + x - 1] - 2f * a[r1 + x - 1] - a[r2 + x - 1] + a[r0 + x + 1] + 2f * a[r1 + x + 1] + a[r2 + x + 1])
-            fun sobelY(a: FloatArray): Float =
-                abs(-a[r0 + x - 1] - 2f * a[r0 + x] - a[r0 + x + 1] + a[r2 + x - 1] + 2f * a[r2 + x] + a[r2 + x + 1])
-
-            gx[r1 + x] = max(max(sobelX(sR), sobelX(sG)), max(sobelX(sB), sobelX(sL)))
-            gy[r1 + x] = max(max(sobelY(sR), sobelY(sG)), max(sobelY(sB), sobelY(sL)))
+            val sx = -lum[r0 + x - 1] - 2f * lum[r1 + x - 1] - lum[r2 + x - 1] +
+                lum[r0 + x + 1] + 2f * lum[r1 + x + 1] + lum[r2 + x + 1]
+            val sy = -lum[r0 + x - 1] - 2f * lum[r0 + x] - lum[r0 + x + 1] +
+                lum[r2 + x - 1] + 2f * lum[r2 + x] + lum[r2 + x + 1]
+            gx[r1 + x] = kotlin.math.abs(sx)
+            gy[r1 + x] = kotlin.math.abs(sy)
         }
     }
 
-    val detected = solveQuadFromGradients(gx, gy, targetW, targetH)
-    return if (detected.confidence >= 0.32f) detected.quad else defaultQuad
-}
+    // Find strong outer horizontal boundaries (top edge & bottom edge)
+    val topSearchEnd = (targetH * 0.38f).toInt()
+    val botSearchStart = (targetH * 0.62f).toInt()
+    val leftSearchEnd = (targetW * 0.38f).toInt()
+    val rightSearchStart = (targetW * 0.62f).toInt()
 
-private fun detectQuadFromSmoothedLuma(lum: FloatArray, w: Int, h: Int): QuadCandidateResult {
-    val sL = boxSmooth3x3(lum, w, h)
-    val gx = FloatArray(w * h)
-    val gy = FloatArray(w * h)
-    for (y in 1 until h - 1) {
-        val r0 = (y - 1) * w
-        val r1 = y * w
-        val r2 = (y + 1) * w
-        for (x in 1 until w - 1) {
-            gx[r1 + x] = abs(-sL[r0 + x - 1] - 2f * sL[r1 + x - 1] - sL[r2 + x - 1] + sL[r0 + x + 1] + 2f * sL[r1 + x + 1] + sL[r2 + x + 1])
-            gy[r1 + x] = abs(-sL[r0 + x - 1] - 2f * sL[r0 + x] - sL[r0 + x + 1] + sL[r2 + x - 1] + 2f * sL[r2 + x] + sL[r2 + x + 1])
+    var topY = (targetH * 0.06f).toInt()
+    var bestTopScore = 0f
+    for (y in 4 until topSearchEnd) {
+        var score = 0f
+        for (x in (targetW * 0.18f).toInt() until (targetW * 0.82f).toInt()) {
+            score += gy[y * targetW + x]
+        }
+        if (score > bestTopScore) {
+            bestTopScore = score
+            topY = y
         }
     }
-    return solveQuadFromGradients(gx, gy, w, h)
-}
 
-private fun boxSmooth3x3(src: FloatArray, w: Int, h: Int): FloatArray {
-    val out = src.copyOf()
-    for (y in 1 until h - 1) {
-        val r0 = (y - 1) * w
-        val r1 = y * w
-        val r2 = (y + 1) * w
-        for (x in 1 until w - 1) {
-            out[r1 + x] = (
-                src[r0 + x - 1] + 2f * src[r0 + x] + src[r0 + x + 1] +
-                    2f * src[r1 + x - 1] + 4f * src[r1 + x] + 2f * src[r1 + x + 1] +
-                    src[r2 + x - 1] + 2f * src[r2 + x] + src[r2 + x + 1]
-                ) / 16f
+    var botY = (targetH * 0.94f).toInt()
+    var bestBotScore = 0f
+    for (y in botSearchStart until targetH - 4) {
+        var score = 0f
+        for (x in (targetW * 0.18f).toInt() until (targetW * 0.82f).toInt()) {
+            score += gy[y * targetW + x]
+        }
+        if (score > bestBotScore) {
+            bestBotScore = score
+            botY = y
         }
     }
-    return out
-}
 
-/**
- * Splits perimeter bands into strips, picks outer-boundary gradient peaks per strip,
- * fits tilted edge lines via 2-pass IRLS robust regression, and intersects adjacent edges
- * to yield crisp tilted perspective corners [TL, TR, BR, BL].
- */
-private fun solveQuadFromGradients(gx: FloatArray, gy: FloatArray, w: Int, h: Int): QuadCandidateResult {
-    val defaultQuad = listOf(
-        Offset(0.06f, 0.06f),
-        Offset(0.94f, 0.06f),
-        Offset(0.94f, 0.94f),
-        Offset(0.06f, 0.94f)
-    )
-
-    var gradSum = 0.0
-    var gradCnt = 0
-    for (y in 2 until h - 2) {
-        val r = y * w
-        for (x in 2 until w - 2) {
-            gradSum += (gx[r + x] + gy[r + x]) * 0.5
-            gradCnt++
+    var leftX = (targetW * 0.06f).toInt()
+    var bestLeftScore = 0f
+    for (x in 4 until leftSearchEnd) {
+        var score = 0f
+        for (y in (targetH * 0.18f).toInt() until (targetH * 0.82f).toInt()) {
+            score += gx[y * targetW + x]
+        }
+        if (score > bestLeftScore) {
+            bestLeftScore = score
+            leftX = x
         }
     }
-    val meanGrad = (if (gradCnt > 0) gradSum / gradCnt else 15.0).toFloat().coerceAtLeast(8f)
-    val minPeakFloor = meanGrad * 1.35f
 
-    data class SamplePt(val indep: Float, val dep: Float, val weight: Float)
+    var rightX = (targetW * 0.94f).toInt()
+    var bestRightScore = 0f
+    for (x in rightSearchStart until targetW - 4) {
+        var score = 0f
+        for (y in (targetH * 0.18f).toInt() until (targetH * 0.82f).toInt()) {
+            score += gx[y * targetW + x]
+        }
+        if (score > bestRightScore) {
+            bestRightScore = score
+            rightX = x
+        }
+    }
 
-    // Robust IRLS line fit: dep = slope * indep + intercept
-    fun fitRobustLine(pts: List<SamplePt>, fallbackConst: Float): Pair<Float, Float>? {
-        if (pts.size < 4) return null
-        val weights = FloatArray(pts.size) { pts[it].weight }
-        var slope = 0f
-        var intercept = fallbackConst
-        repeat(3) {
-            var sw = 0.0
-            var sx = 0.0
-            var sy = 0.0
-            var sxx = 0.0
-            var sxy = 0.0
-            for (i in pts.indices) {
-                val wt = weights[i].toDouble().coerceAtLeast(1e-4)
-                val xi = pts[i].indep.toDouble()
-                val yi = pts[i].dep.toDouble()
-                sw += wt
-                sx += wt * xi
-                sy += wt * yi
-                sxx += wt * xi * xi
-                sxy += wt * xi * yi
-            }
-            if (sw <= 1e-6) return null
-            val denom = sw * sxx - sx * sx
-            if (abs(denom) > 1e-5) {
-                slope = ((sw * sxy - sx * sy) / denom).toFloat().coerceIn(-0.45f, 0.45f)
-                intercept = ((sy - slope * sx) / sw).toFloat()
-            } else {
-                slope = 0f
-                intercept = (sy / sw).toFloat()
-            }
-            // Reweight outliers down (Huber-like damping)
-            val residuals = pts.map { abs(it.dep - (slope * it.indep + intercept)) }.sorted()
-            val mad = residuals[residuals.size / 2].coerceAtLeast(2.2f)
-            for (i in pts.indices) {
-                val r = abs(pts[i].dep - (slope * pts[i].indep + intercept))
-                val huber = if (r <= mad * 1.8f) 1.0f else (mad * 1.8f / r).coerceAtLeast(0.05f)
-                weights[i] = pts[i].weight * huber * huber
+    // Refine each corner locally based on quadrant edge intensity
+    fun refineCorner(baseX: Int, baseY: Int, xDir: Int, yDir: Int): Offset {
+        val rx0 = (baseX - 8).coerceIn(2, targetW - 3)
+        val rx1 = (baseX + 8).coerceIn(rx0, targetW - 3)
+        val ry0 = (baseY - 8).coerceIn(2, targetH - 3)
+        val ry1 = (baseY + 8).coerceIn(ry0, targetH - 3)
+        var bestX = baseX
+        var bestY = baseY
+        var bestVal = -1f
+        for (y in ry0..ry1) {
+            for (x in rx0..rx1) {
+                val edgeMag = gx[y * targetW + x] + gy[y * targetW + x]
+                val outerBias = (xDir * (baseX - x) + yDir * (baseY - y)) * 2f
+                val v = edgeMag + outerBias
+                if (v > bestVal) {
+                    bestVal = v
+                    bestX = x
+                    bestY = y
+                }
             }
         }
-        return slope to intercept
+        return Offset(
+            (bestX.toFloat() / targetW).coerceIn(0.02f, 0.98f),
+            (bestY.toFloat() / targetH).coerceIn(0.02f, 0.98f)
+        )
     }
 
-    val numStrips = 10
-    val topPts = mutableListOf<SamplePt>()
-    val botPts = mutableListOf<SamplePt>()
-    val stripX0 = (w * 0.12f).toInt()
-    val stripX1 = (w * 0.88f).toInt()
-    val stripW = ((stripX1 - stripX0) / numStrips).coerceAtLeast(3)
-    val topMaxY = (h * 0.46f).toInt()
-    val botMinY = (h * 0.54f).toInt()
+    val tl = refineCorner(leftX, topY, 1, 1)
+    val tr = refineCorner(rightX, topY, -1, 1)
+    val br = refineCorner(rightX, botY, -1, -1)
+    val bl = refineCorner(leftX, botY, 1, -1)
 
-    for (s in 0 until numStrips) {
-        val sx0 = (stripX0 + s * stripW).coerceIn(2, w - 4)
-        val sx1 = (sx0 + stripW).coerceAtMost(w - 2)
-        val midX = (sx0 + sx1) * 0.5f
-
-        var bestTY = -1
-        var bestTScore = -1f
-        for (y in 3 until topMaxY) {
-            var acc = 0f
-            for (x in sx0 until sx1) acc += gy[y * w + x]
-            val avg = acc / (sx1 - sx0)
-            // Mild outer bias favors page top edge over interior table/heading lines
-            val outerWeight = 1.0f - 0.25f * (y.toFloat() / topMaxY)
-            val sc = avg * outerWeight
-            if (avg >= minPeakFloor && sc > bestTScore) {
-                bestTScore = sc
-                bestTY = y
-            }
-        }
-        if (bestTY >= 3) topPts.add(SamplePt(midX, bestTY.toFloat(), bestTScore))
-
-        var bestBY = -1
-        var bestBScore = -1f
-        for (y in (h - 4) downTo botMinY) {
-            var acc = 0f
-            for (x in sx0 until sx1) acc += gy[y * w + x]
-            val avg = acc / (sx1 - sx0)
-            val depth = (h - 1 - y).toFloat() / (h - botMinY).coerceAtLeast(1)
-            val outerWeight = 1.0f - 0.25f * depth
-            val sc = avg * outerWeight
-            if (avg >= minPeakFloor && sc > bestBScore) {
-                bestBScore = sc
-                bestBY = y
-            }
-        }
-        if (bestBY >= botMinY) botPts.add(SamplePt(midX, bestBY.toFloat(), bestBScore))
-    }
-
-    val leftPts = mutableListOf<SamplePt>()
-    val rightPts = mutableListOf<SamplePt>()
-    val stripY0 = (h * 0.12f).toInt()
-    val stripY1 = (h * 0.88f).toInt()
-    val stripH = ((stripY1 - stripY0) / numStrips).coerceAtLeast(3)
-    val leftMaxX = (w * 0.46f).toInt()
-    val rightMinX = (w * 0.54f).toInt()
-
-    for (s in 0 until numStrips) {
-        val sy0 = (stripY0 + s * stripH).coerceIn(2, h - 4)
-        val sy1 = (sy0 + stripH).coerceAtMost(h - 2)
-        val midY = (sy0 + sy1) * 0.5f
-
-        var bestLX = -1
-        var bestLScore = -1f
-        for (x in 3 until leftMaxX) {
-            var acc = 0f
-            for (y in sy0 until sy1) acc += gx[y * w + x]
-            val avg = acc / (sy1 - sy0)
-            val outerWeight = 1.0f - 0.25f * (x.toFloat() / leftMaxX)
-            val sc = avg * outerWeight
-            if (avg >= minPeakFloor && sc > bestLScore) {
-                bestLScore = sc
-                bestLX = x
-            }
-        }
-        if (bestLX >= 3) leftPts.add(SamplePt(midY, bestLX.toFloat(), bestLScore))
-
-        var bestRX = -1
-        var bestRScore = -1f
-        for (x in (w - 4) downTo rightMinX) {
-            var acc = 0f
-            for (y in sy0 until sy1) acc += gx[y * w + x]
-            val avg = acc / (sy1 - sy0)
-            val depth = (w - 1 - x).toFloat() / (w - rightMinX).coerceAtLeast(1)
-            val outerWeight = 1.0f - 0.25f * depth
-            val sc = avg * outerWeight
-            if (avg >= minPeakFloor && sc > bestRScore) {
-                bestRScore = sc
-                bestRX = x
-            }
-        }
-        if (bestRX >= rightMinX) rightPts.add(SamplePt(midY, bestRX.toFloat(), bestRScore))
-    }
-
-    val topLine = fitRobustLine(topPts, h * 0.06f) ?: return QuadCandidateResult(defaultQuad, 0.1f)
-    val botLine = fitRobustLine(botPts, h * 0.94f) ?: return QuadCandidateResult(defaultQuad, 0.1f)
-    val leftLine = fitRobustLine(leftPts, w * 0.06f) ?: return QuadCandidateResult(defaultQuad, 0.1f)
-    val rightLine = fitRobustLine(rightPts, w * 0.94f) ?: return QuadCandidateResult(defaultQuad, 0.1f)
-
-    // Intersect horizontal (y = mh*x + ch) and vertical (x = mv*y + cv) lines
-    fun intersectHV(horiz: Pair<Float, Float>, vert: Pair<Float, Float>): Offset? {
-        val (mh, ch) = horiz
-        val (mv, cv) = vert
-        val denom = 1f - mh * mv
-        if (abs(denom) < 0.15f) return null
-        val x = (mv * ch + cv) / denom
-        val y = mh * x + ch
-        if (!x.isFinite() || !y.isFinite()) return null
-        if (x < -w * 0.06f || x > w * 1.06f || y < -h * 0.06f || y > h * 1.06f) return null
-        return Offset((x / w).coerceIn(0.015f, 0.985f), (y / h).coerceIn(0.015f, 0.985f))
-    }
-
-    val tl = intersectHV(topLine, leftLine) ?: return QuadCandidateResult(defaultQuad, 0.1f)
-    val tr = intersectHV(topLine, rightLine) ?: return QuadCandidateResult(defaultQuad, 0.1f)
-    val br = intersectHV(botLine, rightLine) ?: return QuadCandidateResult(defaultQuad, 0.1f)
-    val bl = intersectHV(botLine, leftLine) ?: return QuadCandidateResult(defaultQuad, 0.1f)
-
-    val quad = listOf(tl, tr, br, bl)
-    // Verify convexity (clockwise cross-products in Y-down space > 0) and area >= 18%
-    var area2 = 0f
-    for (i in 0..3) {
-        val a = quad[i]
-        val b = quad[(i + 1) % 4]
-        val c = quad[(i + 2) % 4]
-        val cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x)
-        if (cross <= 0.015f) return QuadCandidateResult(defaultQuad, 0.15f)
-        area2 += (a.x * b.y - b.x * a.y)
-    }
-    val normArea = abs(area2) * 0.5f
-    val topSpan = hypot(tr.x - tl.x, tr.y - tl.y)
-    val botSpan = hypot(br.x - bl.x, br.y - bl.y)
-    val leftSpan = hypot(bl.x - tl.x, bl.y - tl.y)
-    val rightSpan = hypot(br.x - tr.x, br.y - tr.y)
-
-    if (normArea < 0.18f || topSpan < 0.28f || botSpan < 0.28f || leftSpan < 0.28f || rightSpan < 0.28f) {
-        return QuadCandidateResult(defaultQuad, 0.15f)
-    }
-
-    val stripCoverage = ((topPts.size + botPts.size + leftPts.size + rightPts.size) / 40f).coerceIn(0f, 1f)
-    val conf = (0.35f + 0.65f * stripCoverage).coerceIn(0f, 1f)
-    return QuadCandidateResult(quad, conf)
+    val widthOk = (tr.x - tl.x) > 0.35f && (br.x - bl.x) > 0.35f
+    val heightOk = (bl.y - tl.y) > 0.35f && (br.y - tr.y) > 0.35f
+    return if (widthOk && heightOk) listOf(tl, tr, br, bl) else defaultQuad
 }
 
 internal fun applyPerspectiveAndFilter(
@@ -1271,6 +823,7 @@ internal fun applyCamScannerEnhance(bmp: Bitmap, boostColor: Boolean): Bitmap {
             val x1 = ((gx + 1) * w / gw).coerceAtMost(w)
             var bestLum = 0
             var bestC = 0xFFFFFFFF.toInt()
+            // Stride sample inside cell for speed
             val stepY = ((y1 - y0) / 8).coerceAtLeast(1)
             val stepX = ((x1 - x0) / 8).coerceAtLeast(1)
             var y = y0
@@ -1325,6 +878,7 @@ internal fun applyCamScannerEnhance(bmp: Bitmap, boostColor: Boolean): Bitmap {
             var ng = ((c shr 8) and 0xFF) / refG * 255f * gain
             var nb = (c and 0xFF) / refB * 255f * gain
 
+            // Push bright paper >= 224 cleanly toward crisp white while deepening dark ink
             val lum = (nr + ng + nb) / 3f
             if (lum > 224f) {
                 val boost = (lum - 224f) / 31f
@@ -1332,6 +886,7 @@ internal fun applyCamScannerEnhance(bmp: Bitmap, boostColor: Boolean): Bitmap {
                 ng += (255f - ng) * boost
                 nb += (255f - nb) * boost
             } else {
+                // Local contrast & optional vibrance for text/diagrams
                 nr = 224f - (224f - nr) * 1.18f
                 ng = 224f - (224f - ng) * 1.18f
                 nb = 224f - (224f - nb) * 1.18f

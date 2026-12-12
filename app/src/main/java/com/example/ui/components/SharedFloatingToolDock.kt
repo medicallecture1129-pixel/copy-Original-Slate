@@ -217,7 +217,6 @@ fun SharedDockBarContent(
     onToggleEditing: () -> Unit,
     onPrevPage: () -> Unit = {},
     onNextPage: () -> Unit = {},
-    onCapture: (() -> Unit)? = null,
     onClose: () -> Unit,
     buttonSizeDp: Dp = 30.dp,
     spacingDp: Dp = 3.dp,
@@ -430,20 +429,6 @@ fun SharedDockBarContent(
                     contentDescription = "Next Page",
                     tint = iconTint,
                     modifier = Modifier.size(iconSize * 0.9f)
-                )
-            }
-        }
-
-        if (onCapture != null) {
-            IconButton(
-                onClick = { tap(); onCapture() },
-                modifier = Modifier.size(effectiveBtnDp)
-            ) {
-                ThemedIcon(
-                    AppIcons.CameraAlt,
-                    contentDescription = com.example.core.i18n.LocalAppStrings.current.overlayCaptureToSlate,
-                    tint = themeAccent,
-                    modifier = Modifier.size(iconSize * 0.85f)
                 )
             }
         }

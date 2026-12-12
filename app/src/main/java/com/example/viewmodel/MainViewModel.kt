@@ -57,10 +57,7 @@ import com.example.model.PageSizeOption
 import com.example.model.PageTemplate
 import com.example.model.PenStyle
 import com.example.model.SelectionMode
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import com.example.pdf.BackupAndReminderManager
-import com.example.pdf.BackupProgressState
 import com.example.model.EmbeddedMetadataPayload
 import com.example.pdf.DetectedImportFormat
 import com.example.pdf.MergeInputSource
@@ -70,7 +67,6 @@ import com.example.pdf.PdfRenderCache
 import com.example.pdf.RealPathResolver
 import com.example.security.VaultCryptoManager
 import com.example.sync.DriveAuthOutcome
-import com.example.sync.DriveRemoteFileEntry
 import com.example.sync.DriveSyncOutcome
 import com.example.sync.GoogleDriveSyncManager
 import com.example.sync.SlatePackageManager
@@ -82,7 +78,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -189,10 +184,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val recentTrackedFiles: StateFlow<List<TrackedFileEntity>> = repository.recentTrackedFiles
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val annotatedDocIds: StateFlow<Set<String>> = repository.annotatedDocumentIds
-        .map { it.toSet() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
-
     private val _currentFolderId = MutableStateFlow<String?>(null)
     val currentFolderId: StateFlow<String?> = _currentFolderId.asStateFlow()
 
@@ -228,15 +219,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _isCloudBusy = MutableStateFlow(false)
     val isCloudBusy: StateFlow<Boolean> = _isCloudBusy.asStateFlow()
-
-    private val _driveProgress = MutableStateFlow<Float?>(null)
-    val driveProgress: StateFlow<Float?> = _driveProgress.asStateFlow()
-
-    private val _driveRemoteFiles = MutableStateFlow<List<DriveRemoteFileEntry>>(emptyList())
-    val driveRemoteFiles: StateFlow<List<DriveRemoteFileEntry>> = _driveRemoteFiles.asStateFlow()
-
-    private val _backupProgress = MutableStateFlow<BackupProgressState?>(null)
-    val backupProgress: StateFlow<BackupProgressState?> = _backupProgress.asStateFlow()
 
     private val _appReady = MutableStateFlow(false)
     val appReady: StateFlow<Boolean> = _appReady.asStateFlow()
@@ -1772,25 +1754,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun restoreSingleDocFromTrashFolder(entry: TrashEntryEntity, docId: String) {
-        viewModelScope.launch {
-            when (val res = repository.restoreSingleDocFromTrashFolder(entry.trashId, docId)) {
-                is TrashActionOutcome.InsufficientSpace -> {
-                    _statusBanner.value = activeStrings().insufficientSpaceTrash
-                }
-                is TrashActionOutcome.Error -> {
-                    _statusBanner.value = res.message
-                }
-                is TrashActionOutcome.Success -> {
-                    repository.getDocument(docId)?.let { restored ->
-                        mirrorDocIfWorkspaceLinked(restored)
-                    }
-                    refreshStorageStats()
-                }
-            }
-        }
-    }
-
     fun permanentlyDeleteTrashEntry(entry: TrashEntryEntity) {
         viewModelScope.launch {
             repository.permanentlyDeleteTrashEntry(entry.trashId)
@@ -1905,74 +1868,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun reviewFlashcard(card: FlashcardEntity, known: Boolean) {
-        reviewFlashcardSm2(card, quality = if (known) 4 else 1)
-    }
-
-    /**
-     * SuperMemo-2 (SM-2) spaced repetition review:
-     * quality: 1 = Again, 2 = Hard, 4 = Good, 5 = Easy
-     */
-    fun reviewFlashcardSm2(card: FlashcardEntity, quality: Int) {
         viewModelScope.launch {
-            repository.updateFlashcard(computeSm2Next(card, quality))
-        }
-    }
-
-    companion object Sm2Scheduler {
-        fun computeSm2Next(
-            card: FlashcardEntity,
-            quality: Int,
-            nowMs: Long = System.currentTimeMillis()
-        ): FlashcardEntity {
-            val q = quality.coerceIn(0, 5)
-            val oldEf = card.easeFactor.coerceIn(1.3f, 3.5f)
-            val newEf = (oldEf + (0.1f - (5 - q) * (0.08f + (5 - q) * 0.02f))).coerceAtLeast(1.3f)
-
-            val newReps: Int
-            val newIntervalDays: Int
-            val nextReviewAt: Long
-            val status: String
-
-            if (q < 2) {
-                // Again: reset streak, show again in 10 minutes
-                newReps = 0
-                newIntervalDays = 0
-                nextReviewAt = nowMs + 10L * 60_000L
-                status = "LEARNING"
-            } else {
-                newReps = card.repetitions + 1
-                newIntervalDays = when {
-                    q == 2 && card.repetitions == 0 -> 1
-                    q == 2 -> kotlin.math.max(1, (card.intervalDays * 1.2f).toInt())
-                    card.repetitions == 0 -> if (q == 5) 4 else 1
-                    card.repetitions == 1 -> if (q == 5) 8 else 6
-                    else -> {
-                        val mult = if (q == 5) newEf * 1.3f else newEf
-                        kotlin.math.max(1, kotlin.math.round(card.intervalDays * mult).toInt())
-                    }
-                }
-                nextReviewAt = nowMs + newIntervalDays.toLong() * 24L * 3600_000L
-                status = if (newReps >= 3 && newIntervalDays >= 10) "MASTERED" else "REVIEW"
-            }
-
-            return card.copy(
-                status = status,
-                easeFactor = newEf,
-                intervalDays = newIntervalDays,
-                repetitions = newReps,
-                lastReviewedAt = nowMs,
-                nextReviewAt = nextReviewAt
-            )
-        }
-
-        fun previewSm2IntervalLabel(card: FlashcardEntity, quality: Int): String {
-            val next = computeSm2Next(card, quality, 0L)
-            return when {
-                next.intervalDays <= 0 -> "10m"
-                next.intervalDays == 1 -> "1d"
-                next.intervalDays < 30 -> "${next.intervalDays}d"
-                else -> "${next.intervalDays / 30}mo"
-            }
+            val next = if (known) System.currentTimeMillis() + 3L * 24 * 3600_000L else System.currentTimeMillis() + 3600_000L
+            repository.updateFlashcard(card.copy(status = if (known) "KNOWN" else "UNKNOWN", nextReviewAt = next))
         }
     }
 
@@ -1984,40 +1882,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.deleteFlashcard(id) }
     }
 
-    fun exportBackupZip(uri: Uri, incremental: Boolean = false) {
+    fun exportBackupZip(uri: Uri) {
         viewModelScope.launch {
-            _backupProgress.value = BackupProgressState(0.02f, 0, 1, incremental, false)
-            try {
-                val res = BackupAndReminderManager.exportBackupZipDetailed(
-                    context = app,
-                    targetUri = uri,
-                    incremental = incremental
-                ) { processed, total, frac ->
-                    _backupProgress.value = BackupProgressState(frac, processed, total, incremental, false)
-                }
-                _statusBanner.value = when {
-                    !res.success -> "Backup export failed"
-                    res.isIncremental -> "Incremental Backup: ${res.exportedCount} packed, ${res.skippedUnchangedCount} unchanged skipped"
-                    else -> "Backup ZIP exported (${res.exportedCount} files)"
-                }
-            } finally {
-                _backupProgress.value = null
-            }
+            val ok = BackupAndReminderManager.exportFullBackupZip(app, uri)
+            _statusBanner.value = if (ok) "Backup ZIP exported successfully" else "Backup export failed"
         }
     }
 
     fun restoreBackupZip(uri: Uri) {
         viewModelScope.launch {
-            _backupProgress.value = BackupProgressState(0.02f, 0, 1, false, true)
-            try {
-                val ok = BackupAndReminderManager.importBackupZipWithProgress(app, uri) { processed, total, frac ->
-                    _backupProgress.value = BackupProgressState(frac, processed, total, false, true)
-                }
-                _statusBanner.value = if (ok) "Backup restored successfully" else "Restore failed"
-                refreshStorageStats()
-            } finally {
-                _backupProgress.value = null
-            }
+            val ok = BackupAndReminderManager.importBackupZip(app, uri)
+            _statusBanner.value = if (ok) "Backup restored successfully" else "Restore failed"
+            refreshStorageStats()
         }
     }
 
@@ -2447,130 +2323,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun isOnUnmeteredWifi(): Boolean {
-        val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return true
-        val net = cm.activeNetwork ?: return false
-        val caps = cm.getNetworkCapabilities(net) ?: return false
-        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-    }
-
     fun backupAllWorkspaceToGoogleDrive(activity: Activity) {
         viewModelScope.launch {
-            val curSettings = settingsRepository.settingsFlow.first()
-            if (curSettings.wifiOnlyCloudSync && !isOnUnmeteredWifi()) {
-                _statusBanner.value = "Wi-Fi Only Cloud Backup is enabled. Connect to Wi-Fi or turn it off in Settings."
-                return@launch
-            }
             when (val auth = GoogleDriveSyncManager.authorizeDriveAccess(activity)) {
                 is DriveAuthOutcome.NeedsResolution -> _pendingDriveResolution.value = auth.pendingIntent
                 is DriveAuthOutcome.Error -> _statusBanner.value = auth.message
                 is DriveAuthOutcome.Authorized -> {
                     _isCloudBusy.value = true
-                    _driveProgress.value = 0.02f
-                    try {
-                        val (_, devName) = settingsRepository.ensureDeviceIdentity("${Build.MANUFACTURER} ${Build.MODEL}")
-                        val docs = repository.getAllActiveDocsSnapshot().filter { !it.isSecureLocked }
-                        val hierarchyCache = mutableMapOf<String, String>()
-                        var uploaded = 0
-                        var skipped = 0
-                        val total = docs.size.coerceAtLeast(1)
-                        docs.forEachIndexed { idx, doc ->
-                            when (GoogleDriveSyncManager.backupDocumentToDrive(app, auth.accessToken, doc, devName, repository, hierarchyCache)) {
-                                is DriveSyncOutcome.Uploaded -> uploaded++
-                                is DriveSyncOutcome.SkippedUnchanged -> skipped++
-                                else -> Unit
-                            }
-                            _driveProgress.value = ((idx + 1).toFloat() / total.toFloat()).coerceIn(0.02f, 1f)
+                    val (_, devName) = settingsRepository.ensureDeviceIdentity("${Build.MANUFACTURER} ${Build.MODEL}")
+                    val docs = repository.getAllActiveDocsSnapshot()
+                    var uploaded = 0
+                    var skipped = 0
+                    for (doc in docs) {
+                        when (GoogleDriveSyncManager.backupDocumentToDrive(app, auth.accessToken, doc, devName, repository)) {
+                            is DriveSyncOutcome.Uploaded -> uploaded++
+                            is DriveSyncOutcome.SkippedUnchanged -> skipped++
+                            else -> Unit
                         }
-                        settingsRepository.setGoogleDriveBackup(true)
-                        _statusBanner.value = "Google Drive: uploaded $uploaded, unchanged $skipped"
-                    } finally {
-                        _driveProgress.value = null
-                        _isCloudBusy.value = false
                     }
-                }
-            }
-        }
-    }
-
-    fun syncTwoWayWithGoogleDrive(activity: Activity) {
-        viewModelScope.launch {
-            val curSettings = settingsRepository.settingsFlow.first()
-            if (curSettings.wifiOnlyCloudSync && !isOnUnmeteredWifi()) {
-                _statusBanner.value = "Wi-Fi Only Cloud Backup is enabled. Connect to Wi-Fi or turn it off in Settings."
-                return@launch
-            }
-            when (val auth = GoogleDriveSyncManager.authorizeDriveAccess(activity)) {
-                is DriveAuthOutcome.NeedsResolution -> _pendingDriveResolution.value = auth.pendingIntent
-                is DriveAuthOutcome.Error -> _statusBanner.value = auth.message
-                is DriveAuthOutcome.Authorized -> {
-                    _isCloudBusy.value = true
-                    _driveProgress.value = 0.02f
-                    try {
-                        val (_, devName) = settingsRepository.ensureDeviceIdentity("${Build.MANUFACTURER} ${Build.MODEL}")
-                        val sum = GoogleDriveSyncManager.syncTwoWayWithDrive(
-                            context = app,
-                            accessToken = auth.accessToken,
-                            deviceName = devName,
-                            repository = repository,
-                            renderCache = renderCache
-                        ) { frac ->
-                            _driveProgress.value = frac
-                        }
-                        settingsRepository.setGoogleDriveBackup(true)
-                        refreshStorageStats()
-                        _statusBanner.value = "Drive Sync: ↑${sum.uploaded} ↓${sum.downloaded} • ${sum.skipped} unchanged"
-                    } finally {
-                        _driveProgress.value = null
-                        _isCloudBusy.value = false
-                    }
-                }
-            }
-        }
-    }
-
-    fun loadDriveFilesForBrowser(activity: Activity) {
-        viewModelScope.launch {
-            when (val auth = GoogleDriveSyncManager.authorizeDriveAccess(activity)) {
-                is DriveAuthOutcome.NeedsResolution -> _pendingDriveResolution.value = auth.pendingIntent
-                is DriveAuthOutcome.Error -> _statusBanner.value = auth.message
-                is DriveAuthOutcome.Authorized -> {
-                    _isCloudBusy.value = true
-                    try {
-                        _driveRemoteFiles.value = GoogleDriveSyncManager.listDriveFilesRecursively(auth.accessToken)
-                    } finally {
-                        _isCloudBusy.value = false
-                    }
-                }
-            }
-        }
-    }
-
-    fun restoreFileFromGoogleDrive(activity: Activity, entry: DriveRemoteFileEntry) {
-        viewModelScope.launch {
-            when (val auth = GoogleDriveSyncManager.authorizeDriveAccess(activity)) {
-                is DriveAuthOutcome.NeedsResolution -> _pendingDriveResolution.value = auth.pendingIntent
-                is DriveAuthOutcome.Error -> _statusBanner.value = auth.message
-                is DriveAuthOutcome.Authorized -> {
-                    _isCloudBusy.value = true
-                    try {
-                        val imported = GoogleDriveSyncManager.downloadAndImportDriveFile(
-                            context = app,
-                            accessToken = auth.accessToken,
-                            entry = entry,
-                            repository = repository,
-                            renderCache = renderCache
-                        )
-                        if (imported != null) {
-                            refreshStorageStats()
-                            _statusBanner.value = "Restored from Drive: ${imported.name}"
-                        } else {
-                            _statusBanner.value = "Failed restoring ${entry.name}"
-                        }
-                    } finally {
-                        _isCloudBusy.value = false
-                    }
+                    _isCloudBusy.value = false
+                    _statusBanner.value = "Google Drive: uploaded $uploaded, unchanged $skipped"
                 }
             }
         }

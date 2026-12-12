@@ -38,9 +38,6 @@ import com.example.data.local.entity.VersionSnapshotEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.File
@@ -51,52 +48,9 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-@Serializable
-data class BackupManifestEntry(
-    val zipPath: String,
-    val sizeBytes: Long,
-    val lastModified: Long
-)
-
-@Serializable
-data class BackupManifest(
-    val version: Int = 2,
-    val incremental: Boolean = false,
-    val createdAt: Long = System.currentTimeMillis(),
-    val includedCount: Int = 0,
-    val skippedUnchangedCount: Int = 0,
-    val entries: List<BackupManifestEntry> = emptyList()
-)
-
-data class BackupExportResult(
-    val success: Boolean,
-    val exportedCount: Int = 0,
-    val skippedUnchangedCount: Int = 0,
-    val isIncremental: Boolean = false
-)
-
-data class BackupProgressState(
-    val fraction: Float,
-    val processedFiles: Int,
-    val totalFiles: Int,
-    val isIncremental: Boolean,
-    val isRestore: Boolean
-)
-
 object BackupAndReminderManager {
-    private val manifestJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    private const val MANIFEST_ZIP_NAME = "backup_manifest.json"
-    private const val MANIFEST_LOCAL_NAME = "last_backup_manifest.json"
 
-    suspend fun exportFullBackupZip(context: Context, targetUri: Uri): Boolean =
-        exportBackupZipDetailed(context, targetUri, incremental = false).success
-
-    suspend fun exportBackupZipDetailed(
-        context: Context,
-        targetUri: Uri,
-        incremental: Boolean,
-        onProgress: (processed: Int, total: Int, fraction: Float) -> Unit = { _, _, _ -> }
-    ): BackupExportResult = withContext(Dispatchers.IO) {
+    suspend fun exportFullBackupZip(context: Context, targetUri: Uri): Boolean = withContext(Dispatchers.IO) {
         val snapDb = File(context.cacheDir, "backup_snapshot_${System.currentTimeMillis()}.db")
         try {
             val app = context.applicationContext as NotePdfApp
@@ -119,129 +73,59 @@ object BackupAndReminderManager {
             val walFile = File(dbFile.absolutePath + "-wal")
             val shmFile = File(dbFile.absolutePath + "-shm")
             val dsFile = File(context.filesDir, "datastore/notepdf_settings.preferences_pb")
-            val vaultPrefs = File(context.applicationInfo.dataDir, "shared_prefs/slate_vault_index_key.xml")
-            val treeUriStr = runCatching { app.settingsRepository.settingsFlow.first().workspaceTreeUri }.getOrNull()
-            val vaultRoot = app.repository.resolveVaultRoot(treeUriStr)
-            val syncReal = RealPathResolver.resolveTreeRealPath(context, treeUriStr)
-
-            // Always include atomic DB + prefs files
-            val coreFiles = mutableListOf<Pair<File, String>>()
-            if (vacuumed) {
-                coreFiles.add(snapDb to "db/notepdf_database.db")
-            } else {
-                if (dbFile.exists()) coreFiles.add(dbFile to "db/notepdf_database.db")
-                if (walFile.exists() && walFile.length() > 0L) coreFiles.add(walFile to "db/notepdf_database.db-wal")
-                if (shmFile.exists() && shmFile.length() > 0L) coreFiles.add(shmFile to "db/notepdf_database.db-shm")
-            }
-            if (dsFile.exists()) coreFiles.add(dsFile to "datastore/notepdf_settings.preferences_pb")
-            if (vaultPrefs.exists()) coreFiles.add(vaultPrefs to "vault_prefs/slate_vault_index_key.xml")
-
-            // Collect data files whose changes we can diff against last_backup_manifest.json
-            val assetFiles = mutableListOf<Pair<File, String>>()
-            collectDirFiles(app.repository.documentsDir, "documents", assetFiles)
-            collectDirFiles(app.repository.mediaDir, "media", assetFiles)
-            collectDirFiles(app.repository.audioDir, "audio", assetFiles)
-            collectDirFiles(app.repository.thumbsDir, "thumbs", assetFiles)
-            collectDirFiles(app.repository.versionsDir, "versions", assetFiles)
-            collectDirFiles(vaultRoot, "vault", assetFiles)
-            if (!syncReal.isNullOrBlank()) {
-                val syncDir = File(syncReal)
-                if (syncDir.exists() && syncDir.isDirectory) {
-                    syncDir.walkTopDown()
-                        .filter { it.isFile && !it.absolutePath.contains("/.AppTrash/") && !it.absolutePath.contains("/.Vault/") }
-                        .forEach { f ->
-                            val rel = f.relativeTo(syncDir).path.replace('\\', '/')
-                            assetFiles.add(f to "sync_workspace/$rel")
-                        }
-                }
-            }
-
-            val manifestFile = File(app.repository.backupsDir, MANIFEST_LOCAL_NAME)
-            val prevEntries = if (incremental && manifestFile.exists()) {
-                runCatching {
-                    manifestJson.decodeFromString<BackupManifest>(manifestFile.readText()).entries
-                }.getOrDefault(emptyList()).associateBy { it.zipPath }
-            } else {
-                emptyMap()
-            }
-
-            val filesToPack = mutableListOf<Pair<File, String>>()
-            filesToPack.addAll(coreFiles)
-            var skippedUnchanged = 0
-            val newManifestEntries = ArrayList<BackupManifestEntry>(assetFiles.size)
-
-            for ((file, zipPath) in assetFiles) {
-                val len = file.length()
-                val mod = file.lastModified()
-                newManifestEntries.add(BackupManifestEntry(zipPath = zipPath, sizeBytes = len, lastModified = mod))
-                val prev = prevEntries[zipPath]
-                if (incremental && prev != null && prev.sizeBytes == len && prev.lastModified == mod) {
-                    skippedUnchanged++
-                } else {
-                    filesToPack.add(file to zipPath)
-                }
-            }
-
-            val totalToPack = filesToPack.size.coerceAtLeast(1)
-            onProgress(0, totalToPack, 0.02f)
-
-            val manifestPayload = BackupManifest(
-                version = 2,
-                incremental = incremental && prevEntries.isNotEmpty(),
-                createdAt = System.currentTimeMillis(),
-                includedCount = filesToPack.size,
-                skippedUnchangedCount = skippedUnchanged,
-                entries = newManifestEntries
-            )
-
-            val wrote = context.contentResolver.openOutputStream(targetUri)?.use { rawOut ->
+            context.contentResolver.openOutputStream(targetUri)?.use { rawOut ->
                 ZipOutputStream(BufferedOutputStream(rawOut)).use { zos ->
-                    var processed = 0
-                    filesToPack.forEach { (file, entryName) ->
-                        if (file.exists()) {
-                            addFileToZip(zos, file, entryName)
+                    if (vacuumed) {
+                        addFileToZip(zos, snapDb, "db/notepdf_database.db")
+                    } else {
+                        if (dbFile.exists()) {
+                            addFileToZip(zos, dbFile, "db/notepdf_database.db")
                         }
-                        processed++
-                        onProgress(processed, totalToPack, (processed.toFloat() / totalToPack).coerceIn(0.02f, 0.96f))
+                        if (walFile.exists() && walFile.length() > 0L) {
+                            addFileToZip(zos, walFile, "db/notepdf_database.db-wal")
+                        }
+                        if (shmFile.exists() && shmFile.length() > 0L) {
+                            addFileToZip(zos, shmFile, "db/notepdf_database.db-shm")
+                        }
                     }
-                    val manifestBytes = manifestJson.encodeToString(manifestPayload).toByteArray(Charsets.UTF_8)
-                    zos.putNextEntry(ZipEntry(MANIFEST_ZIP_NAME))
-                    zos.write(manifestBytes)
-                    zos.closeEntry()
+                    if (dsFile.exists()) {
+                        addFileToZip(zos, dsFile, "datastore/notepdf_settings.preferences_pb")
+                    }
+                    addDirToZip(zos, app.repository.documentsDir, "documents")
+                    addDirToZip(zos, app.repository.mediaDir, "media")
+                    addDirToZip(zos, app.repository.audioDir, "audio")
+                    addDirToZip(zos, app.repository.thumbsDir, "thumbs")
+                    addDirToZip(zos, app.repository.versionsDir, "versions")
+                    val treeUriStr = runCatching { app.settingsRepository.settingsFlow.first().workspaceTreeUri }.getOrNull()
+                    val vaultRoot = app.repository.resolveVaultRoot(treeUriStr)
+                    addDirToZip(zos, vaultRoot, "vault")
+                    val vaultPrefs = File(context.applicationInfo.dataDir, "shared_prefs/slate_vault_index_key.xml")
+                    if (vaultPrefs.exists()) {
+                        addFileToZip(zos, vaultPrefs, "vault_prefs/slate_vault_index_key.xml")
+                    }
+                    val syncReal = RealPathResolver.resolveTreeRealPath(context, treeUriStr)
+                    if (!syncReal.isNullOrBlank()) {
+                        val syncDir = File(syncReal)
+                        if (syncDir.exists() && syncDir.isDirectory) {
+                            syncDir.walkTopDown()
+                                .filter { it.isFile && !it.absolutePath.contains("/.AppTrash/") && !it.absolutePath.contains("/.Vault/") }
+                                .forEach { f ->
+                                    val rel = f.relativeTo(syncDir).path.replace('\\', '/')
+                                    addFileToZip(zos, f, "sync_workspace/$rel")
+                                }
+                        }
+                    }
                 }
-                true
-            } ?: false
-
-            if (!wrote) {
-                return@withContext BackupExportResult(success = false)
-            }
-
-            runCatching {
-                manifestFile.parentFile?.mkdirs()
-                manifestFile.writeText(manifestJson.encodeToString(manifestPayload))
-            }
-            onProgress(totalToPack, totalToPack, 1f)
-            BackupExportResult(
-                success = true,
-                exportedCount = filesToPack.size,
-                skippedUnchangedCount = skippedUnchanged,
-                isIncremental = incremental && prevEntries.isNotEmpty()
-            )
+            } ?: return@withContext false
+            true
         } catch (_: Throwable) {
-            BackupExportResult(success = false)
+            false
         } finally {
             runCatching { snapDb.delete() }
         }
     }
 
-    suspend fun importBackupZip(context: Context, sourceUri: Uri): Boolean =
-        importBackupZipWithProgress(context, sourceUri)
-
-    suspend fun importBackupZipWithProgress(
-        context: Context,
-        sourceUri: Uri,
-        onProgress: (processed: Int, total: Int, fraction: Float) -> Unit = { _, _, _ -> }
-    ): Boolean = withContext(Dispatchers.IO) {
+    suspend fun importBackupZip(context: Context, sourceUri: Uri): Boolean = withContext(Dispatchers.IO) {
         val app = context.applicationContext as NotePdfApp
         val stamp = System.currentTimeMillis()
         val tempDb = File(context.cacheDir, "restore_db_$stamp.db")
@@ -252,22 +136,7 @@ object BackupAndReminderManager {
             val treeUriStr = runCatching { app.settingsRepository.settingsFlow.first().workspaceTreeUri }.getOrNull()
             val vaultRoot = app.repository.resolveVaultRoot(treeUriStr)
             val syncReal = RealPathResolver.resolveTreeRealPath(context, treeUriStr)?.let { File(it) }
-            var totalZipEntries = 0
-            context.contentResolver.openInputStream(sourceUri)?.use { countIn ->
-                ZipInputStream(BufferedInputStream(countIn)).use { countZis ->
-                    var e = countZis.nextEntry
-                    while (e != null) {
-                        if (!e.isDirectory) totalZipEntries++
-                        countZis.closeEntry()
-                        e = countZis.nextEntry
-                    }
-                }
-            }
-            val safeTotal = totalZipEntries.coerceAtLeast(1)
-            onProgress(0, safeTotal, 0.02f)
-
             var hasDbEntry = false
-            var processed = 0
             context.contentResolver.openInputStream(sourceUri)?.use { rawIn ->
                 ZipInputStream(BufferedInputStream(rawIn)).use { zis ->
                     var entry: ZipEntry? = zis.nextEntry
@@ -275,7 +144,6 @@ object BackupAndReminderManager {
                         val name = entry.name
                         if (!entry.isDirectory && !name.contains("..")) {
                             val targetFile: File? = when {
-                                name == MANIFEST_ZIP_NAME -> null
                                 name == "db/notepdf_database.db" -> {
                                     hasDbEntry = true
                                     tempDb
@@ -307,8 +175,6 @@ object BackupAndReminderManager {
                                 FileOutputStream(targetFile).use { out -> zis.copyTo(out) }
                                 restoredAnyData = true
                             }
-                            processed++
-                            onProgress(processed, safeTotal, ((processed.toFloat() / safeTotal) * 0.88f).coerceIn(0.02f, 0.88f))
                         }
                         zis.closeEntry()
                         entry = zis.nextEntry
@@ -317,11 +183,9 @@ object BackupAndReminderManager {
             } ?: return@withContext false
 
             if (hasDbEntry && tempDb.exists() && tempDb.length() > 0L) {
-                onProgress(safeTotal, safeTotal, 0.92f)
                 importDatabaseIntoLiveRoom(app, tempDb)
                 restoredAnyData = true
             }
-            onProgress(safeTotal, safeTotal, 1f)
             restoredAnyData
         } catch (_: Throwable) {
             false
@@ -583,10 +447,6 @@ object BackupAndReminderManager {
             val flashcards = mutableListOf<FlashcardEntity>()
             if ("flashcards" in existingTables) {
                 db.rawQuery("SELECT * FROM flashcards", null).use { c ->
-                    val idxEf = c.getColumnIndex("easeFactor")
-                    val idxInt = c.getColumnIndex("intervalDays")
-                    val idxRep = c.getColumnIndex("repetitions")
-                    val idxLast = c.getColumnIndex("lastReviewedAt")
                     while (c.moveToNext()) {
                         flashcards.add(
                             FlashcardEntity(
@@ -597,10 +457,6 @@ object BackupAndReminderManager {
                                 answer = c.str("answer"),
                                 status = c.strOrNull("status") ?: "NEW",
                                 nextReviewAt = c.lng("nextReviewAt"),
-                                easeFactor = if (idxEf >= 0 && !c.isNull(idxEf)) c.getFloat(idxEf) else 2.5f,
-                                intervalDays = if (idxInt >= 0 && !c.isNull(idxInt)) c.getInt(idxInt) else 0,
-                                repetitions = if (idxRep >= 0 && !c.isNull(idxRep)) c.getInt(idxRep) else 0,
-                                lastReviewedAt = if (idxLast >= 0 && !c.isNull(idxLast)) c.getLong(idxLast) else null,
                                 createdAt = c.lng("createdAt")
                             )
                         )
@@ -778,11 +634,11 @@ object BackupAndReminderManager {
         return if (idx >= 0 && !isNull(idx)) getInt(idx) != 0 else fallback
     }
 
-    private fun collectDirFiles(dir: File, prefix: String, out: MutableList<Pair<File, String>>) {
+    private fun addDirToZip(zos: ZipOutputStream, dir: File, prefix: String) {
         if (!dir.exists()) return
         dir.walkTopDown().filter { it.isFile }.forEach { f ->
             val rel = f.relativeTo(dir).path.replace("\\", "/")
-            out.add(f to "$prefix/$rel")
+            addFileToZip(zos, f, "$prefix/$rel")
         }
     }
 

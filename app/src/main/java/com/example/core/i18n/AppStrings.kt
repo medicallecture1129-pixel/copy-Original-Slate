@@ -602,68 +602,6 @@ interface AppStrings {
     val themeBarRightLabel: String
     val themeBarSubHlLabel: String
     val themeBarSubInsertLabel: String
-    // Update 6: Whiteboard Geometry, Split-Screen & Presentation Mode
-    val syncScrollLabel: String
-    val sendToOtherPane: String
-    val speakerNotesLabel: String
-    val speakerNotesHint: String
-    val blackScreenLabel: String
-    val whiteScreenLabel: String
-    val tapAnywhereToResume: String
-    val stickyNotesOnPageLabel: String
-    // Update 7: Inline PDF Forms, Audio-Synced Ink & SM-2 Flashcards
-    val pdfFormFillLabel: String
-    val inlineFormTapHint: String
-    val flashcardsReviewTitle: String
-    val dueCardsCount: (Int) -> String
-    val sm2Again: String
-    val sm2Hard: String
-    val sm2Good: String
-    val sm2Easy: String
-    val createFlashcardLabel: String
-    val exportMarkdownLabel: String
-    val exportStudySheetPdfLabel: String
-    val audioSyncWritingLabel: String
-    val writeWhileRecordingLabel: String
-    val tapInkToSeekHint: String
-    // Update 8: Desktop Overlay Dock, Edge-Peek & One-Tap Capture
-    val overlayCaptureToSlate: String
-    val overlayCaptureSavedMsg: String
-    val overlayEdgePeekTapHint: String
-    val overlayServiceActiveTitle: String
-    val overlayServiceActiveSubtitle: String
-    val overlayStopAction: String
-    val overlayOpenInSlate: String
-    // Update 9: Home Drag-Drop, Recents Grouping, Global Search Filters & Recycle Bin Preview
-    val recentGroupToday: String
-    val recentGroupThisWeek: String
-    val recentGroupEarlier: String
-    val dropOnFolderHint: String
-    val filterDateAll: String
-    val filterDateToday: String
-    val filterDateWeek: String
-    val filterDateMonth: String
-    val filterTypeAll: String
-    val filterTypePdf: String
-    val filterTypeAnnotated: String
-    val filterTypeOcr: String
-    val previewFolderContents: String
-    val restoreWholeFolder: String
-    val restoreSingleItem: String
-    val folderEmptyInside: String
-    val globalSearchTitle: String
-    val noSearchResults: String
-    // Update 10: Google Drive Two-Way Sync, Browser & Incremental Backup
-    val driveTwoWaySyncBtn: String
-    val driveBrowseFilesBtn: String
-    val driveRemoteFilesTitle: String
-    val driveRestoreFileBtn: String
-    val driveNoFilesFound: String
-    val driveSyncingLabel: String
-    val incrementalBackupBtn: String
-    val fullBackupBtn: String
-    val backupProgressTitle: String
-    val restoreProgressTitle: String
 }
 
 object BanglaStrings : AppStrings {
@@ -1246,63 +1184,6 @@ object BanglaStrings : AppStrings {
     override val themeBarRightLabel = "ডান ছোট টুলবার"
     override val themeBarSubHlLabel = "হাইলাইটার সাব-টুল (৭টি)"
     override val themeBarSubInsertLabel = "ইনসার্ট (+) সাব-টুল (৭টি)"
-    override val syncScrollLabel = "সিঙ্ক স্ক্রল"
-    override val sendToOtherPane = "অন্য প্যানে পাঠান"
-    override val speakerNotesLabel = "স্পিকার নোটস"
-    override val speakerNotesHint = "প্রেজেন্টারের গোপন নোট লিখুন (শুধু আপনার স্ক্রিনের জন্য)..."
-    override val blackScreenLabel = "ব্ল্যাক স্ক্রিন"
-    override val whiteScreenLabel = "হোয়াইট স্ক্রিন"
-    override val tapAnywhereToResume = "স্লাইডে ফিরে যেতে ট্যাপ করুন"
-    override val stickyNotesOnPageLabel = "এই পেজের স্টিকি নোট"
-    override val pdfFormFillLabel = "PDF ফর্ম পূরণ"
-    override val inlineFormTapHint = "সরাসরি পেজের ফর্ম বক্সে ট্যাপ করে পূরণ করুন"
-    override val flashcardsReviewTitle = "SM-2 ফ্ল্যাশকার্ড রিভিউ"
-    override val dueCardsCount: (Int) -> String = { n -> "${toBanglaDigits(n)}টি কার্ড রিভিউ বাকি" }
-    override val sm2Again = "আবার"
-    override val sm2Hard = "কঠিন"
-    override val sm2Good = "ভালো"
-    override val sm2Easy = "সহজ"
-    override val createFlashcardLabel = "নতুন কার্ড"
-    override val exportMarkdownLabel = "Markdown (.md)"
-    override val exportStudySheetPdfLabel = "স্টাডি শীট PDF"
-    override val audioSyncWritingLabel = "অডিও-সিঙ্কড লেখা চালু"
-    override val writeWhileRecordingLabel = "পেজে লিখতে থাকুন"
-    override val tapInkToSeekHint = "সিঙ্ক করা লেখায় ট্যাপ করলে অডিও সেই সময় থেকে বাজবে"
-    override val overlayCaptureToSlate = "SLATE-এ ক্যাপচার"
-    override val overlayCaptureSavedMsg = "স্ক্রিন ও লেখা PDF হিসেবে SLATE-এ সেভ হয়েছে"
-    override val overlayEdgePeekTapHint = "ওভারলে খুলতে ট্যাপ করুন"
-    override val overlayServiceActiveTitle = "SLATE স্ক্রিন ওভারলে চালু আছে"
-    override val overlayServiceActiveSubtitle = "এডিটরে ফিরে যেতে ট্যাপ করুন বা ওভারলে বন্ধ করুন"
-    override val overlayStopAction = "বন্ধ করুন"
-    override val overlayOpenInSlate = "SLATE-এ খুলুন"
-    override val recentGroupToday = "আজ"
-    override val recentGroupThisWeek = "এই সপ্তাহ"
-    override val recentGroupEarlier = "আগে"
-    override val dropOnFolderHint = "ফোল্ডারে ছেড়ে দিন"
-    override val filterDateAll = "সব সময়"
-    override val filterDateToday = "আজ"
-    override val filterDateWeek = "এই সপ্তাহ"
-    override val filterDateMonth = "এই মাস"
-    override val filterTypeAll = "সব ফরম্যাট"
-    override val filterTypePdf = "PDF"
-    override val filterTypeAnnotated = "অ্যানোটেটেড"
-    override val filterTypeOcr = "টেক্সট/OCR"
-    override val previewFolderContents = "ভেতরের ফাইল দেখুন"
-    override val restoreWholeFolder = "পুরো ফোল্ডার রিস্টোর"
-    override val restoreSingleItem = "রিস্টোর"
-    override val folderEmptyInside = "এই ফোল্ডারে কোনো ফাইল ছিল না"
-    override val globalSearchTitle = "গ্লোবাল সার্চ"
-    override val noSearchResults = "কোনো মিল পাওয়া যায়নি"
-    override val driveTwoWaySyncBtn = "দুই-মুখী সিঙ্ক (Drive)"
-    override val driveBrowseFilesBtn = "Drive ফাইল দেখুন / রিস্টোর"
-    override val driveRemoteFilesTitle = "Google Drive ব্যাকআপ ফাইলসমূহ"
-    override val driveRestoreFileBtn = "ইম্পোর্ট"
-    override val driveNoFilesFound = "Google Drive-এ এখনো কোনো SLATE PDF পাওয়া যায়নি"
-    override val driveSyncingLabel = "Google Drive সিঙ্ক হচ্ছে..."
-    override val incrementalBackupBtn = "ইনক্রিমেন্টাল ব্যাকআপ"
-    override val fullBackupBtn = "ফুল ZIP ব্যাকআপ"
-    override val backupProgressTitle = "ব্যাকআপ তৈরি হচ্ছে"
-    override val restoreProgressTitle = "ব্যাকআপ রিস্টোর হচ্ছে"
 }
 
 object EnglishStrings : AppStrings {
@@ -1885,63 +1766,6 @@ object EnglishStrings : AppStrings {
     override val themeBarRightLabel = "Right Small Toolbar"
     override val themeBarSubHlLabel = "Highlighter Sub-Tools (7)"
     override val themeBarSubInsertLabel = "Insert (+) Sub-Tools (7)"
-    override val syncScrollLabel = "Sync Scroll"
-    override val sendToOtherPane = "To Other Pane"
-    override val speakerNotesLabel = "Speaker Notes"
-    override val speakerNotesHint = "Write private presenter notes (saved per page)..."
-    override val blackScreenLabel = "Black Screen"
-    override val whiteScreenLabel = "White Screen"
-    override val tapAnywhereToResume = "Tap anywhere to resume slide"
-    override val stickyNotesOnPageLabel = "Sticky Notes on Page"
-    override val pdfFormFillLabel = "PDF Form Fill"
-    override val inlineFormTapHint = "Tap any highlighted form box on the page to edit inline"
-    override val flashcardsReviewTitle = "SM-2 Flashcards Review"
-    override val dueCardsCount: (Int) -> String = { n -> "$n due for review" }
-    override val sm2Again = "Again"
-    override val sm2Hard = "Hard"
-    override val sm2Good = "Good"
-    override val sm2Easy = "Easy"
-    override val createFlashcardLabel = "New Card"
-    override val exportMarkdownLabel = "Markdown (.md)"
-    override val exportStudySheetPdfLabel = "Study Sheet PDF"
-    override val audioSyncWritingLabel = "Audio-Synced Ink"
-    override val writeWhileRecordingLabel = "Write on Page"
-    override val tapInkToSeekHint = "Tap synced ink on page to jump audio playback"
-    override val overlayCaptureToSlate = "Capture to SLATE"
-    override val overlayCaptureSavedMsg = "Screen & ink captured as PDF in SLATE"
-    override val overlayEdgePeekTapHint = "Tap to expand SLATE overlay"
-    override val overlayServiceActiveTitle = "SLATE Screen Overlay Active"
-    override val overlayServiceActiveSubtitle = "Tap to return to editor or stop floating overlay"
-    override val overlayStopAction = "Stop"
-    override val overlayOpenInSlate = "Open in SLATE"
-    override val recentGroupToday = "Today"
-    override val recentGroupThisWeek = "This Week"
-    override val recentGroupEarlier = "Earlier"
-    override val dropOnFolderHint = "Drop into folder"
-    override val filterDateAll = "Any Time"
-    override val filterDateToday = "Today"
-    override val filterDateWeek = "This Week"
-    override val filterDateMonth = "This Month"
-    override val filterTypeAll = "All Types"
-    override val filterTypePdf = "PDF"
-    override val filterTypeAnnotated = "Annotated"
-    override val filterTypeOcr = "Text / OCR"
-    override val previewFolderContents = "Preview contents"
-    override val restoreWholeFolder = "Restore Whole Folder"
-    override val restoreSingleItem = "Restore"
-    override val folderEmptyInside = "This trashed folder has no files"
-    override val globalSearchTitle = "Global Search"
-    override val noSearchResults = "No matching results found"
-    override val driveTwoWaySyncBtn = "Two-Way Sync"
-    override val driveBrowseFilesBtn = "Browse & Restore Drive"
-    override val driveRemoteFilesTitle = "Google Drive Backup Files"
-    override val driveRestoreFileBtn = "Restore"
-    override val driveNoFilesFound = "No SLATE PDF backups found on Google Drive yet"
-    override val driveSyncingLabel = "Syncing with Google Drive..."
-    override val incrementalBackupBtn = "Incremental Backup"
-    override val fullBackupBtn = "Full ZIP Backup"
-    override val backupProgressTitle = "Creating Backup"
-    override val restoreProgressTitle = "Restoring Backup"
 }
 
 fun toBanglaDigits(number: Int): String = toBanglaDigits(number.toString())

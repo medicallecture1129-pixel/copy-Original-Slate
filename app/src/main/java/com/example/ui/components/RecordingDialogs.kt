@@ -207,8 +207,6 @@ fun ClassRecordingSetupDialog(
     val remoteRtt by (remoteReceiver?.measuredRttMs?.collectAsState() ?: remember { mutableStateOf(0L) })
     val remoteRecommendedSync by (remoteReceiver?.recommendedSyncOffsetMs?.collectAsState() ?: remember { mutableStateOf(45L) })
     val remoteFps by (remoteReceiver?.receivedFps?.collectAsState() ?: remember { mutableStateOf(0) })
-    val remoteJitter by (remoteReceiver?.jitterMs?.collectAsState() ?: remember { mutableStateOf(0L) })
-    val remoteCodec by (remoteReceiver?.streamCodecLabel?.collectAsState() ?: remember { mutableStateOf("Auto") })
 
     val needsDiscovery = selectedTab == 1 ||
         facecamSource == FacecamSourceOption.REMOTE_DEVICE ||
@@ -638,7 +636,7 @@ fun ClassRecordingSetupDialog(
                                     }
                                     Text(
                                         if (remoteConnected) {
-                                            "Connected ($remoteCodec) • ${remoteFps}fps • RTT ${remoteRtt}ms • Jitter ${remoteJitter}ms (Sync ${remoteRecommendedSync}ms)"
+                                            "Connected • ${remoteFps}fps • RTT ${remoteRtt}ms (Auto 0ms Sync: ${remoteRecommendedSync}ms)"
                                         } else {
                                             remoteStatus.ifBlank { "Open 'Use Device as Webcam & Mic' on the second phone to stream." }
                                         },
@@ -847,7 +845,6 @@ fun RemoteCamSenderDialog(
     val sentFps by sender.sentFps.collectAsState()
     val micLevel by sender.micLevelNorm.collectAsState()
     val previewTick by sender.previewTick.collectAsState()
-    val streamCodec by sender.streamCodecLabel.collectAsState()
 
     var micMuted by remember { mutableStateOf(false) }
     var askedPermsOnce by remember { mutableStateOf(false) }
@@ -961,7 +958,7 @@ fun RemoteCamSenderDialog(
                                 style = MaterialTheme.typography.labelSmall
                             )
                             Text(
-                                "Clients: $clients • ${sentFps} fps • $streamCodec",
+                                "Clients: $clients • ${sentFps} fps",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (clients > 0) Color(0xFF16A34A) else MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.SemiBold

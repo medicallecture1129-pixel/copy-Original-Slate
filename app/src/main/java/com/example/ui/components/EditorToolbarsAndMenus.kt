@@ -2890,7 +2890,6 @@ fun SelectionFloatingActionBar(
     onCopy: () -> Unit,
     onCut: () -> Unit,
     onPaste: () -> Unit,
-    onSendToOtherPane: (() -> Unit)? = null,
     onConvertToText: (() -> Unit)? = null,
     onDelete: () -> Unit,
     isFullscreen: Boolean = false,
@@ -2984,26 +2983,6 @@ fun SelectionFloatingActionBar(
                 onClick = onLock
             )
 
-            // 3b. Handwriting -> Text quick button when ink strokes are selected
-            if (onConvertToText != null) {
-                TooltipIconButton(
-                    icon = AppIcons.TextFields,
-                    tooltip = "Convert to Text",
-                    buttonSize = 36.dp,
-                    onClick = onConvertToText
-                )
-            }
-
-            // 3c. Cross-pane Transfer quick button when Split-Screen is active
-            if (onSendToOtherPane != null) {
-                TooltipIconButton(
-                    icon = AppIcons.SwapHoriz,
-                    tooltip = s.sendToOtherPane,
-                    buttonSize = 36.dp,
-                    onClick = onSendToOtherPane
-                )
-            }
-
             // 4. Overflow (...)
             Box {
                 TooltipIconButton(Icons.Default.MoreVert, s.moreOptions, buttonSize = 36.dp) {
@@ -3014,13 +2993,6 @@ fun SelectionFloatingActionBar(
                     onDismissRequest = { showMoreMenu = false },
                     isFullscreen = isFullscreen
                 ) {
-                    if (onConvertToText != null) {
-                        DropdownMenuItem(
-                            text = { Text("Handwriting → Text") },
-                            leadingIcon = { Icon(AppIcons.TextFields, null, modifier = Modifier.size(18.dp)) },
-                            onClick = { showMoreMenu = false; onConvertToText() }
-                        )
-                    }
                     if (onDuplicate != null) {
                         DropdownMenuItem(
                             text = { Text(s.duplicate) },
@@ -3043,13 +3015,6 @@ fun SelectionFloatingActionBar(
                         leadingIcon = { Icon(AppIcons.ContentPaste, null, modifier = Modifier.size(18.dp)) },
                         onClick = { showMoreMenu = false; onPaste() }
                     )
-                    if (onSendToOtherPane != null) {
-                        DropdownMenuItem(
-                            text = { Text(s.sendToOtherPane) },
-                            leadingIcon = { Icon(AppIcons.SwapHoriz, null, modifier = Modifier.size(18.dp)) },
-                            onClick = { showMoreMenu = false; onSendToOtherPane() }
-                        )
-                    }
                     if (allowFlip && onFlipHorizontal != null) {
                         DropdownMenuItem(
                             text = { Text(s.flipHorizontal) },

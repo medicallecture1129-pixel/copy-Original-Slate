@@ -1615,33 +1615,9 @@ class SettingsRepository(private val context: Context) {
                 val hlCols = resolveHighlighterQuickPalette(settings)
                 val laserCols = resolveLaserQuickPalette(settings)
                 val activeTheme = resolveActiveSlateTheme(settings)
-                val isNightMode = when (settings.themeMode) {
-                    ThemeMode.DARK -> true
-                    ThemeMode.LIGHT -> false
-                    ThemeMode.SYSTEM -> {
-                        val uiMode = context.resources.configuration.uiMode and
-                            android.content.res.Configuration.UI_MODE_NIGHT_MASK
-                        uiMode == android.content.res.Configuration.UI_MODE_NIGHT_YES
-                    }
-                }
-                val accentArgb = if (isNightMode) activeTheme.dark.accent else activeTheme.light.accent
+                val accentArgb = if (settings.themeMode == ThemeMode.DARK) activeTheme.dark.accent else activeTheme.light.accent
                 context.getSharedPreferences(OVERLAY_PREFS_NAME, Context.MODE_PRIVATE).edit()
                     .putInt("theme_accent_argb", accentArgb)
-                    .putString("theme_preset_id", activeTheme.id)
-                    .putBoolean("theme_is_dark", isNightMode)
-                    .putBoolean("theme_high_contrast", settings.highContrast)
-                    .putString("app_language", settings.language.name)
-                    .putString("ui_font", settings.uiFont.name)
-                    .putFloat("font_scale", settings.fontScale)
-                    .putString("surface_style", settings.surfaceStyle.name)
-                    .putString("dock_style", settings.dockStyle.name)
-                    .putFloat("glass_opacity", settings.glassOpacity)
-                    .putString("button_shape", settings.buttonShape.name)
-                    .putString("sound_haptic", settings.soundHapticProfile.name)
-                    .putString("tool_icon_style", settings.toolIconStyle.name)
-                    .putFloat("dock_radius_dp", settings.dockRadiusDp)
-                    .putFloat("border_width_dp", settings.borderWidthDp)
-                    .putFloat("corner_scale", settings.cornerRadiusScale)
                     .putString("pen_colors_csv", penCols.joinToString(","))
                     .putString("hl_colors_csv", hlCols.joinToString(","))
                     .putString("laser_colors_csv", laserCols.joinToString(","))
