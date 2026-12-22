@@ -8,9 +8,11 @@ import android.os.Bundle
 import androidx.core.content.ContextCompat
 
 /**
- * Transparent helper Activity used exclusively when the user taps Capture on the
- * Desktop Overlay dock to obtain a single-use MediaProjection consent token and
- * forward it cleanly back to [OverlayDrawService].
+ * Transparent trampoline activity whose sole job is to host the system
+ * MediaProjection consent dialog. [OverlayDrawService] (a Service) cannot
+ * call startActivityForResult, so it launches this Activity, which requests
+ * the screen-capture permission and forwards the result back to the service
+ * via a foreground-service Intent.
  */
 class OverlayScreenCaptureActivity : Activity() {
 
@@ -40,9 +42,9 @@ class OverlayScreenCaptureActivity : Activity() {
             dispatchedResult = true
             if (resultCode == RESULT_OK && data != null) {
                 val svcIntent = Intent(this, OverlayDrawService::class.java).apply {
-                    action = OverlayDrawService.ACTION_SCREEN_CAPTURE_RESULT
-                    putExtra(OverlayDrawService.EXTRA_CAPTURE_RESULT_CODE, resultCode)
-                    putExtra(OverlayDrawService.EXTRA_CAPTURE_DATA, data)
+                    action = ACTION_SCREEN_CAPTURE_RESULT
+                    putExtra(EXTRA_CAPTURE_RESULT_CODE, resultCode)
+                    putExtra(EXTRA_CAPTURE_DATA, data)
                 }
                 ContextCompat.startForegroundService(this, svcIntent)
             } else {
@@ -63,12 +65,16 @@ class OverlayScreenCaptureActivity : Activity() {
     private fun notifyDenied() {
         dispatchedResult = true
         val svcIntent = Intent(this, OverlayDrawService::class.java).apply {
-            action = OverlayDrawService.ACTION_SCREEN_CAPTURE_DENIED
+            action = ACTION_SCREEN_CAPTURE_DENIED
         }
         runCatching { ContextCompat.startForegroundService(this, svcIntent) }
     }
 
     companion object {
         private const val REQ_CAPTURE = 7104
+        const val ACTION_SCREEN_CAPTURE_RESULT = "com.example.action.SCREEN_CAPTURE_RESULT"
+        const val ACTION_SCREEN_CAPTURE_DENIED = "com.example.action.SCREEN_CAPTURE_DENIED"
+        const val EXTRA_CAPTURE_RESULT_CODE = "extra_capture_result_code"
+        const val EXTRA_CAPTURE_DATA = "extra_capture_data"
     }
 }
