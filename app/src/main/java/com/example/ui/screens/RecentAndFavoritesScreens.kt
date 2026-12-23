@@ -51,9 +51,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.core.i18n.AppLanguage
 import com.example.core.i18n.LocalAppStrings
 import com.example.data.local.entity.DocumentEntity
 import com.example.data.preferences.SlateIconSlot
@@ -70,7 +74,7 @@ import com.example.ui.theme.SlateAlertDialog
 import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.contrastContentColorFor
 import com.example.viewmodel.MainViewModel
-import com.example.viewmodel.getLockedFolderHierarchyIds
+import com.example.viewmodel.effectiveLockedFolderIds
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,7 +91,10 @@ fun RecentScreen(
     val trackedFiles by viewModel.trackedFiles.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
     val mergeProgress by viewModel.mergeProgress.collectAsStateWithLifecycle()
-    val lockedFolderIds = remember(allFolders) { getLockedFolderHierarchyIds(allFolders) }
+    val sessionUnlockedFolderIds by viewModel.sessionUnlockedFolderIds.collectAsStateWithLifecycle()
+    val lockedFolderIds = remember(allFolders, sessionUnlockedFolderIds) {
+        effectiveLockedFolderIds(allFolders, sessionUnlockedFolderIds)
+    }
     val recents = remember(allRecents, lockedFolderIds) {
         allRecents.filter { it.folderId !in lockedFolderIds }.take(20)
     }
@@ -115,9 +122,10 @@ fun RecentScreen(
         viewModel.refreshTrackedFilesAvailability()
     }
     LaunchedEffect(statusBanner) {
-        statusBanner?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.clearStatusBanner()
+        val shown = statusBanner
+        if (shown != null) {
+            snackbarHostState.showSnackbar(shown)
+            if (viewModel.statusBanner.value == shown) viewModel.clearStatusBanner()
         }
     }
 
@@ -129,6 +137,8 @@ fun RecentScreen(
     var reminderDoc by remember { mutableStateOf<DocumentEntity?>(null) }
     var fileInfoDoc by remember { mutableStateOf<DocumentEntity?>(null) }
     var relocatingDoc by remember { mutableStateOf<DocumentEntity?>(null) }
+    var pendingDeleteDoc by remember { mutableStateOf<DocumentEntity?>(null) }
+    var pendingCompressDoc by remember { mutableStateOf<DocumentEntity?>(null) }
 
     val openSinglePersistableContract = remember {
         object : ActivityResultContracts.OpenDocument() {
@@ -217,21 +227,30 @@ fun RecentScreen(
                             trackedInfo = tracked,
                             folderPathLabel = compactLoc,
                             onClick = { onOpenDocument(doc) },
-                            onLongClick = { notesTagsDoc = doc },
+                            onLongClick = { fileInfoDoc = doc },
                             onFavorite = { viewModel.toggleFavorite(doc) },
                             onRename = { renamingDoc = doc },
                             onDuplicate = { viewModel.duplicateDocument(doc) },
                             onMove = { movingDoc = doc },
-                            onShare = { PdfDocumentEngine.shareFile(context, File(doc.filePath)) },
+                            onShare = {
+                                if (doc.isSecureLocked) {
+                                    viewModel.showBanner(
+                                        if (settings.language == AppLanguage.BANGLA)
+                                            "সিকিউর ফাইল share করা যায় না" else "Secure files cannot be shared"
+                                    )
+                                } else {
+                                    PdfDocumentEngine.shareFile(context, File(doc.filePath))
+                                }
+                            },
                             onSplit = { splitDoc = doc },
-                            onCompress = { viewModel.compressDocument(doc) },
+                            onCompress = { pendingCompressDoc = doc },
                             onProtect = { passwordDialogState = doc to true },
                             onUnlock = { passwordDialogState = doc to false },
                             onTagsNotes = { notesTagsDoc = doc },
                             onReminder = { reminderDoc = doc },
                             onPrint = { PdfDocumentEngine.printPdfFile(context, File(doc.filePath), doc.name) },
                             onSendToDevice = { viewModel.shareDocumentAsSlate(context, doc) },
-                            onDelete = { viewModel.softDeleteDocument(doc) },
+                            onDelete = { pendingDeleteDoc = doc },
                             onFileInfo = { fileInfoDoc = doc },
                             onLocateMissing = {
                                 relocatingDoc = doc
@@ -240,10 +259,23 @@ fun RecentScreen(
                         )
                     }
                     item(key = "smart_relink_card") {
+                        val missingDocs = recents.filter { trackedMap[it.id]?.isMissing == true }
                         AppCard(
                             innerPadding = 12.dp,
                             containerColor = slateTheme.surface2,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                val target = missingDocs.firstOrNull()
+                                if (target != null) {
+                                    relocatingDoc = target
+                                    relocateLauncher.launch(arrayOf("application/pdf", "*/*"))
+                                } else {
+                                    viewModel.showBanner(
+                                        if (settings.language == AppLanguage.BANGLA)
+                                            "কোনো হারানো ফাইল নেই" else "No missing files"
+                                    )
+                                }
+                            }
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
@@ -256,6 +288,13 @@ fun RecentScreen(
                                     text = s.smartRelinkDesc,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = slateTheme.muted
+                                )
+                                Text(
+                                    text = if (settings.language == AppLanguage.BANGLA)
+                                        "${missingDocs.size}টি হারানো ফাইল — tap করে খুঁজুন"
+                                    else "${missingDocs.size} missing file(s) — tap to locate",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = slateTheme.accent
                                 )
                             }
                         }
@@ -278,7 +317,12 @@ fun RecentScreen(
         notesTagsDoc = notesTagsDoc,
         onDismissNotesTags = { notesTagsDoc = null },
         reminderDoc = reminderDoc,
-        onDismissReminder = { reminderDoc = null }
+        onDismissReminder = { reminderDoc = null },
+        pendingDeleteDoc = pendingDeleteDoc,
+        onDismissDelete = { pendingDeleteDoc = null },
+        pendingCompressDoc = pendingCompressDoc,
+        onDismissCompress = { pendingCompressDoc = null },
+        isBangla = settings.language == AppLanguage.BANGLA
     )
 
     fileInfoDoc?.let { doc ->
@@ -314,7 +358,10 @@ fun FavoritesScreen(
     val trackedFiles by viewModel.trackedFiles.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
     val mergeProgress by viewModel.mergeProgress.collectAsStateWithLifecycle()
-    val lockedFolderIds = remember(allFolders) { getLockedFolderHierarchyIds(allFolders) }
+    val sessionUnlockedFolderIds by viewModel.sessionUnlockedFolderIds.collectAsStateWithLifecycle()
+    val lockedFolderIds = remember(allFolders, sessionUnlockedFolderIds) {
+        effectiveLockedFolderIds(allFolders, sessionUnlockedFolderIds)
+    }
     val favorites = remember(allFavorites, lockedFolderIds) {
         allFavorites.filter { it.folderId !in lockedFolderIds }
     }
@@ -339,9 +386,10 @@ fun FavoritesScreen(
     val contentColor = contrastContentColorFor(settings.homeBgColorArgb, slateTheme.text)
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(statusBanner) {
-        statusBanner?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.clearStatusBanner()
+        val shown = statusBanner
+        if (shown != null) {
+            snackbarHostState.showSnackbar(shown)
+            if (viewModel.statusBanner.value == shown) viewModel.clearStatusBanner()
         }
     }
 
@@ -353,6 +401,8 @@ fun FavoritesScreen(
     var reminderDoc by remember { mutableStateOf<DocumentEntity?>(null) }
     var fileInfoDoc by remember { mutableStateOf<DocumentEntity?>(null) }
     var relocatingDoc by remember { mutableStateOf<DocumentEntity?>(null) }
+    var pendingDeleteDoc by remember { mutableStateOf<DocumentEntity?>(null) }
+    var pendingCompressDoc by remember { mutableStateOf<DocumentEntity?>(null) }
 
     val openSinglePersistableContract = remember {
         object : ActivityResultContracts.OpenDocument() {
@@ -441,21 +491,30 @@ fun FavoritesScreen(
                             trackedInfo = tracked,
                             folderPathLabel = compactLoc,
                             onClick = { onOpenDocument(doc) },
-                            onLongClick = { notesTagsDoc = doc },
+                            onLongClick = { fileInfoDoc = doc },
                             onFavorite = { viewModel.toggleFavorite(doc) },
                             onRename = { renamingDoc = doc },
                             onDuplicate = { viewModel.duplicateDocument(doc) },
                             onMove = { movingDoc = doc },
-                            onShare = { PdfDocumentEngine.shareFile(context, File(doc.filePath)) },
+                            onShare = {
+                                if (doc.isSecureLocked) {
+                                    viewModel.showBanner(
+                                        if (settings.language == AppLanguage.BANGLA)
+                                            "সিকিউর ফাইল share করা যায় না" else "Secure files cannot be shared"
+                                    )
+                                } else {
+                                    PdfDocumentEngine.shareFile(context, File(doc.filePath))
+                                }
+                            },
                             onSplit = { splitDoc = doc },
-                            onCompress = { viewModel.compressDocument(doc) },
+                            onCompress = { pendingCompressDoc = doc },
                             onProtect = { passwordDialogState = doc to true },
                             onUnlock = { passwordDialogState = doc to false },
                             onTagsNotes = { notesTagsDoc = doc },
                             onReminder = { reminderDoc = doc },
                             onPrint = { PdfDocumentEngine.printPdfFile(context, File(doc.filePath), doc.name) },
                             onSendToDevice = { viewModel.shareDocumentAsSlate(context, doc) },
-                            onDelete = { viewModel.softDeleteDocument(doc) },
+                            onDelete = { pendingDeleteDoc = doc },
                             onFileInfo = { fileInfoDoc = doc },
                             onLocateMissing = {
                                 relocatingDoc = doc
@@ -481,7 +540,12 @@ fun FavoritesScreen(
         notesTagsDoc = notesTagsDoc,
         onDismissNotesTags = { notesTagsDoc = null },
         reminderDoc = reminderDoc,
-        onDismissReminder = { reminderDoc = null }
+        onDismissReminder = { reminderDoc = null },
+        pendingDeleteDoc = pendingDeleteDoc,
+        onDismissDelete = { pendingDeleteDoc = null },
+        pendingCompressDoc = pendingCompressDoc,
+        onDismissCompress = { pendingCompressDoc = null },
+        isBangla = settings.language == AppLanguage.BANGLA
     )
 
     fileInfoDoc?.let { doc ->
@@ -517,11 +581,55 @@ private fun DocListActionDialogs(
     notesTagsDoc: DocumentEntity?,
     onDismissNotesTags: () -> Unit,
     reminderDoc: DocumentEntity?,
-    onDismissReminder: () -> Unit
+    onDismissReminder: () -> Unit,
+    pendingDeleteDoc: DocumentEntity? = null,
+    onDismissDelete: () -> Unit = {},
+    pendingCompressDoc: DocumentEntity? = null,
+    onDismissCompress: () -> Unit = {},
+    isBangla: Boolean = false
 ) {
     val s = LocalAppStrings.current
     val isImmersive = LocalImmersiveFullscreen.current
+    val context = LocalContext.current
     val allFolders by viewModel.allFolders.collectAsStateWithLifecycle()
+
+    pendingDeleteDoc?.let { doc ->
+        SlateAlertDialog(
+            onDismissRequest = onDismissDelete,
+            properties = DialogProperties(decorFitsSystemWindows = !isImmersive),
+            title = { Text(s.delete) },
+            text = {
+                Text(
+                    if (isBangla) "\"${doc.name}\" রিসাইকেল বিনে পাঠানো হবে।"
+                    else "\"${doc.name}\" will be moved to the recycle bin."
+                )
+            },
+            confirmButton = {
+                Button(onClick = { viewModel.softDeleteDocument(doc); onDismissDelete() }) { Text(s.delete) }
+            },
+            dismissButton = { TextButton(onClick = onDismissDelete) { Text(s.cancel) } }
+        )
+    }
+
+    pendingCompressDoc?.let { doc ->
+        SlateAlertDialog(
+            onDismissRequest = onDismissCompress,
+            properties = DialogProperties(decorFitsSystemWindows = !isImmersive),
+            title = { Text(s.compressPdf) },
+            text = {
+                Text(
+                    if (isBangla)
+                        "Compress করলে পেজ ছবিতে পরিণত হবে — লেখা select/search করা যাবে না, link ও annotation হারাতে পারে। আসল ফাইল বদলে যাবে।"
+                    else
+                        "Compressing rasterizes pages: text will no longer be selectable/searchable and links/annotations may be lost. The original file is replaced."
+                )
+            },
+            confirmButton = {
+                Button(onClick = { viewModel.compressDocument(doc); onDismissCompress() }) { Text(s.compressPdf) }
+            },
+            dismissButton = { TextButton(onClick = onDismissCompress) { Text(s.cancel) } }
+        )
+    }
 
     renamingDoc?.let { doc ->
         var name by remember(doc.id) { mutableStateOf(doc.name.replace(Regex("\\.pdf$", RegexOption.IGNORE_CASE), "")) }
@@ -534,7 +642,7 @@ private fun DocListActionDialogs(
             },
             text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true) },
             confirmButton = {
-                Button(onClick = { viewModel.renameDocument(doc, name); onDismissRename() }) { Text(s.save) }
+                Button(onClick = { viewModel.renameDocument(doc, name); onDismissRename() }, enabled = name.isNotBlank()) { Text(s.save) }
             },
             dismissButton = { TextButton(onClick = onDismissRename) { Text(s.cancel) } }
         )
@@ -566,14 +674,14 @@ private fun DocListActionDialogs(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = rangeText,
-                        onValueChange = { rangeText = it },
-                        label = { Text("Page Range (e.g. 1-3, 5)") },
+                        onValueChange = { rangeText = it.filter { c -> c.isDigit() || c == '-' || c == ',' || c == ' ' } },
+                        label = { Text(if (isBangla) "পেজ range (যেমন 1-3, 5)" else "Page Range (e.g. 1-3, 5)") },
                         singleLine = true
                     )
                     OutlinedTextField(
                         value = everyNText,
-                        onValueChange = { everyNText = it },
-                        label = { Text("Or Split Every N Pages") },
+                        onValueChange = { everyNText = it.filter { c -> c.isDigit() }.take(4) },
+                        label = { Text(if (isBangla) "অথবা প্রতি N পেজে ভাগ" else "Or Split Every N Pages") },
                         singleLine = true
                     )
                 }
@@ -598,7 +706,15 @@ private fun DocListActionDialogs(
                 EnforceImmersiveStickyIfFullscreen(isImmersive)
                 Text(if (isProtect) s.protectPdf else s.unlockPdf)
             },
-            text = { OutlinedTextField(value = pwd, onValueChange = { pwd = it }, label = { Text("Password") }, singleLine = true) },
+            text = {
+                OutlinedTextField(
+                    value = pwd, onValueChange = { pwd = it },
+                    label = { Text(if (isBangla) "পাসওয়ার্ড" else "Password") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                )
+            },
             confirmButton = {
                 Button(onClick = {
                     if (isProtect) viewModel.protectDocument(doc, pwd) else viewModel.unlockDocument(doc, pwd)
@@ -622,8 +738,8 @@ private fun DocListActionDialogs(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("File Notes") }, minLines = 2)
-                    OutlinedTextField(value = tagName, onValueChange = { tagName = it }, label = { Text("New Tag") }, singleLine = true)
+                    OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text(if (isBangla) "ফাইলের নোট" else "File Notes") }, minLines = 2)
+                    OutlinedTextField(value = tagName, onValueChange = { tagName = it.take(40) }, label = { Text(if (isBangla) "নতুন ট্যাগ" else "New Tag") }, singleLine = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FolderColorPalette.take(6).forEach { hex ->
                             Box(
@@ -660,11 +776,19 @@ private fun DocListActionDialogs(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(doc.name, style = MaterialTheme.typography.bodyMedium)
-                    OutlinedTextField(value = mins, onValueChange = { mins = it }, label = { Text("Remind after (minutes)") }, singleLine = true)
+                    OutlinedTextField(
+                        value = mins,
+                        onValueChange = { mins = it.filter { c -> c.isDigit() }.take(6) },
+                        label = { Text(if (isBangla) "কত মিনিট পরে মনে করাবে" else "Remind after (minutes)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
                 }
             },
             confirmButton = {
                 Button(onClick = {
+                    com.example.pdf.BackupAndReminderManager
+                        .requestNotificationPermissionIfNeeded(context)
                     viewModel.scheduleReminder(doc, mins.toLongOrNull() ?: 60L)
                     onDismissReminder()
                 }) { Text(s.save) }

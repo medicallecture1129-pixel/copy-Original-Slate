@@ -200,6 +200,12 @@ fun FullscreenObjectEditModal(
     // Stamp & Sticker states
     var stampKind by remember(first.id) { mutableStateOf(first.stampKind) }
 
+    // Image states
+    var imageBrightness by remember(first.id) { mutableFloatStateOf(first.imageBrightness) }
+    var imageContrast by remember(first.id) { mutableFloatStateOf(first.imageContrast) }
+    var imageSaturation by remember(first.id) { mutableFloatStateOf(first.imageSaturation) }
+    var imageCornerRadius by remember(first.id) { mutableFloatStateOf(first.imageCornerRadiusDp) }
+
     // Link states
     val initLinkTab = when {
         !first.targetUrl.isNullOrBlank() -> 2
@@ -208,7 +214,10 @@ fun FullscreenObjectEditModal(
     }
     var linkTab by remember(first.id) { mutableIntStateOf(initLinkTab) }
     var linkPage by remember(first.id) { mutableStateOf(((first.targetPageIndex ?: 0) + 1).toString()) }
-    var linkDoc by remember(first.id) { mutableStateOf(otherDocs.find { it.id == first.targetDocumentId } ?: otherDocs.firstOrNull()) }
+    // No firstOrNull() fallback: if the original target is gone (or not
+    // in the picker list), keep it unset instead of silently retargeting
+    // the link to an unrelated document on save.
+    var linkDoc by remember(first.id) { mutableStateOf(otherDocs.find { it.id == first.targetDocumentId }) }
     var linkUrl by remember(first.id) { mutableStateOf(first.targetUrl ?: "https://") }
 
     var activeColorBoardTag by remember { mutableStateOf<String?>(null) }
@@ -280,7 +289,16 @@ fun FullscreenObjectEditModal(
                 )
                 AnnotationType.STAMP -> ann.copy(
                     stampKind = if (single != null) stampKind else ann.stampKind,
-                    text = if (single != null) (stampKind?.name ?: ann.text) else ann.text,
+                    text = if (single == null) ann.text else when {
+                        // DATE stamps carry the date in text; editing must
+                        // not overwrite it with the literal word "DATE".
+                        stampKind == StampKind.DATE && ann.stampKind == StampKind.DATE &&
+                            ann.text.isNotBlank() && ann.text != StampKind.DATE.name -> ann.text
+                        stampKind == StampKind.DATE ->
+                            java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault())
+                                .format(java.util.Date(ann.createdAt))
+                        else -> stampKind?.name ?: ann.text
+                    },
                     colorArgb = colorArgb,
                     opacity = opacity.coerceIn(0.1f, 1f),
                     rotationDeg = nextRot,
@@ -299,8 +317,21 @@ fun FullscreenObjectEditModal(
                     colorArgb = colorArgb,
                     opacity = opacity.coerceIn(0.1f, 1f)
                 )
+                AnnotationType.IMAGE -> ann.copy(
+                    opacity = opacity.coerceIn(0.1f, 1f),
+                    rotationDeg = nextRot,
+                    flipX = if (doFlipX) !ann.flipX else ann.flipX,
+                    flipY = if (doFlipY) !ann.flipY else ann.flipY,
+                    imageBrightness = imageBrightness.coerceIn(-1f, 1f),
+                    imageContrast = imageContrast.coerceIn(0.2f, 2.5f),
+                    imageSaturation = imageSaturation.coerceIn(0f, 2.5f),
+                    imageCornerRadiusDp = imageCornerRadius.coerceIn(0f, 64f)
+                )
                 AnnotationType.INTERNAL_LINK -> {
-                    val pIdx = ((linkPage.toIntOrNull() ?: 1) - 1).coerceAtLeast(0)
+                    val rawPIdx = ((linkPage.toIntOrNull() ?: 1) - 1).coerceAtLeast(0)
+                    val pIdx = if (linkTab == 0) {
+                        rawPIdx.coerceIn(0, (totalPages - 1).coerceAtLeast(0))
+                    } else rawPIdx
                     when (linkTab) {
                         0 -> ann.copy(
                             text = if (single != null) textContent.ifBlank { "Page ${pIdx + 1}" } else ann.text,
@@ -311,8 +342,8 @@ fun FullscreenObjectEditModal(
                             opacity = opacity.coerceIn(0.1f, 1f)
                         )
                         1 -> ann.copy(
-                            text = if (single != null) textContent.ifBlank { linkDoc?.name ?: "PDF" } else ann.text,
-                            targetDocumentId = linkDoc?.id,
+                            text = if (single != null) textContent.ifBlank { linkDoc?.name ?: ann.text } else ann.text,
+                            targetDocumentId = linkDoc?.id ?: ann.targetDocumentId,
                             targetPageIndex = pIdx,
                             targetUrl = null,
                             colorArgb = colorArgb,
@@ -320,7 +351,7 @@ fun FullscreenObjectEditModal(
                         )
                         else -> {
                             val trimmed = linkUrl.trim()
-                            val normalized = if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) trimmed else "https://$trimmed"
+                            val normalized = if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) trimmed else "https://$trimmed"
                             ann.copy(
                                 text = if (single != null) textContent.ifBlank { normalized } else ann.text,
                                 targetDocumentId = null,
@@ -356,14 +387,16 @@ fun FullscreenObjectEditModal(
         textAlign, textVAlign, textHighlightColor, boxBgColor, boxBgOpacity, boxBorderColor, boxBorderWidth,
         shapeKind, fillColorArgb, fillOpacity, showCenterPoint, centerColorArgb, showCircumcircle,
         circumColorArgb, circumDash, circumWidth, showIncircle, incircleColorArgb, incircleDash, incircleWidth,
-        stampKind, linkTab, linkPage, linkDoc, linkUrl
+        stampKind, linkTab, linkPage, linkDoc, linkUrl,
+        imageBrightness, imageContrast, imageSaturation, imageCornerRadius
     ) { buildUpdatedList() }
 
     val textMeasurer = rememberTextMeasurer()
     val slateTheme = LocalSlateTheme.current
 
     Dialog(
-        onDismissRequest = { commitAndClose() },
+        // Back / outside tap = Cancel. Only the Confirm button saves.
+        onDismissRequest = { onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = !isFullscreen)
     ) {
         EnforceImmersiveStickyIfFullscreen(isFullscreen)
@@ -374,7 +407,7 @@ fun FullscreenObjectEditModal(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
-                ) { commitAndClose() }
+                ) { onDismiss() }
         ) {
             val isLandscape = maxWidth > maxHeight || maxHeight < 520.dp
             val insetsMod = if (isFullscreen) {
@@ -394,10 +427,11 @@ fun FullscreenObjectEditModal(
                     color = paperBg,
                     border = BorderStroke(1.5.dp, slateTheme.dockBorder),
                     shadowElevation = 8.dp,
+                    // Preview tap only consumes the touch; saving is Confirm-only.
                     modifier = cardModifier.clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
-                    ) { commitAndClose() }
+                    ) { }
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (primaryType == AnnotationType.STICKY_NOTE ||
@@ -463,7 +497,7 @@ fun FullscreenObjectEditModal(
                                 .slateBorderEffect(cornerRadiusDp = badgeRadius, borderColor = slateTheme.dockBorder, glowColor = slateTheme.accent)
                         ) {
                             Text(
-                                text = "Live Preview • Tap to save & close",
+                                text = "Live Preview • Confirm to save, tap outside to cancel",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = slateTheme.muted,
                                 maxLines = 1,
@@ -802,7 +836,7 @@ fun FullscreenObjectEditModal(
                                                 TextFontChoice.ARIAL_SANS -> "Sans"
                                                 TextFontChoice.NOTO_SANS_BENGALI -> "Noto BN"
                                                 TextFontChoice.HIND_SILIGURI -> "Hind"
-                                                TextFontChoice.SOLAIMAN_STYLE -> "Serif BN"
+                                                TextFontChoice.SOLAIMAN_STYLE -> "Noto BN 2"
                                                 TextFontChoice.PLUS_JAKARTA_SANS -> "Jakarta"
                                                 TextFontChoice.JETBRAINS_MONO -> "Mono"
                                             }
@@ -1049,7 +1083,7 @@ fun FullscreenObjectEditModal(
                                                     modifier = Modifier.fillMaxWidth()
                                                 )
                                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                    otherDocs.take(8).forEach { doc ->
+                                                    otherDocs.forEach { doc ->
                                                         SlateToggleChip(checked = linkDoc?.id == doc.id, onClick = { linkDoc = doc }, label = doc.name)
                                                     }
                                                 }
@@ -1103,6 +1137,37 @@ fun FullscreenObjectEditModal(
                                         selectedColor = colorArgb,
                                         onSelect = { colorArgb = it },
                                         onOpenBoard = { activeColorBoardTag = "INSERT_ICON" }
+                                    )
+                                }
+
+                                AnnotationType.IMAGE -> {
+                                    SizeSliderRow(
+                                        label = "Brightness",
+                                        value = imageBrightness,
+                                        range = -1f..1f,
+                                        unit = "",
+                                        onChange = { imageBrightness = it }
+                                    )
+                                    SizeSliderRow(
+                                        label = "Contrast",
+                                        value = imageContrast,
+                                        range = 0.2f..2.5f,
+                                        unit = "x",
+                                        onChange = { imageContrast = it }
+                                    )
+                                    SizeSliderRow(
+                                        label = "Saturation",
+                                        value = imageSaturation,
+                                        range = 0f..2.5f,
+                                        unit = "x",
+                                        onChange = { imageSaturation = it }
+                                    )
+                                    SizeSliderRow(
+                                        label = "Corners",
+                                        value = imageCornerRadius,
+                                        range = 0f..64f,
+                                        unit = "dp",
+                                        onChange = { imageCornerRadius = it }
                                     )
                                 }
 

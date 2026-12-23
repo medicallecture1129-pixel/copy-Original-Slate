@@ -144,140 +144,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-@Composable
-fun PenStylesDialog(
-    currentStyle: PenStyle,
-    activeColorArgb: Int = 0xFF2563EB.toInt(),
-    isFullscreen: Boolean = false,
-    onSelectStyle: (PenStyle) -> Unit,
-    onSavePreset: (String) -> Unit = {},
-    onDismiss: () -> Unit
-) {
-    val s = LocalAppStrings.current
-    val previewColor = Color(activeColorArgb)
 
-    SlateAlertDialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(decorFitsSystemWindows = !isFullscreen),
-        title = { Text("Pen Styles / পেন") },
-        text = {
-            EnforceImmersiveStickyIfFullscreen(isFullscreen)
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                PenStyle.entries.chunked(2).forEach { pair ->
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEach { st ->
-                            val isSel = currentStyle == st
-                            val label = when (st) {
-                                PenStyle.HARD_TIPPED -> "Hard-Tip"
-                                else -> st.name.lowercase().replaceFirstChar { it.uppercase() }
-                            }
-                            androidx.compose.material3.Surface(
-                                onClick = { onSelectStyle(st); onDismiss() },
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                                color = if (isSel) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                                else MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = androidx.compose.foundation.BorderStroke(
-                                    if (isSel) 2.dp else 1.dp,
-                                    if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                                ),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(10.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    SlateToolSvgIcon(
-                                        kind = st.toSlateToolIconKind(),
-                                        dynamicColor = previewColor,
-                                        isSelected = isSel,
-                                        modifier = Modifier.size(26.dp)
-                                    )
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                        }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.close) } }
-    )
-}
-
-@Composable
-fun HighlighterModesDialog(
-    currentMode: HighlighterMode,
-    activeColorArgb: Int = 0xFFFDE047.toInt(),
-    isFullscreen: Boolean = false,
-    onSelectMode: (HighlighterMode) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val s = LocalAppStrings.current
-    val previewColor = Color(activeColorArgb)
-
-    SlateAlertDialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(decorFitsSystemWindows = !isFullscreen),
-        title = { Text("Highlighter Modes") },
-        text = {
-            EnforceImmersiveStickyIfFullscreen(isFullscreen)
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                HighlighterMode.entries.chunked(2).forEach { pair ->
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEach { m ->
-                            val isSel = currentMode == m
-                            androidx.compose.material3.Surface(
-                                onClick = { onSelectMode(m); onDismiss() },
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                                color = if (isSel) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                                else MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = androidx.compose.foundation.BorderStroke(
-                                    if (isSel) 2.dp else 1.dp,
-                                    if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                                ),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(10.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    HighlighterModeCanvasPreview(
-                                        mode = m,
-                                        color = previewColor,
-                                        modifier = Modifier.fillMaxWidth().height(26.dp)
-                                    )
-                                    Text(
-                                        text = m.name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.close) } }
-    )
-}
 
 @Composable
 fun GoToPageDialog(
@@ -377,9 +244,28 @@ fun SavedSignaturesPickerDialog(
                                     val sigTint = MaterialTheme.colorScheme.primary
                                     Canvas(modifier = Modifier.weight(1f).height(36.dp)) {
                                         if (pts.size >= 2) {
+                                            // Break at pen-lift jumps so strokes are not joined.
+                                            val segLens = (1 until pts.size).map { i ->
+                                                hypot(
+                                                    (pts[i].x - pts[i - 1].x) * size.width,
+                                                    (pts[i].y - pts[i - 1].y) * size.height
+                                                )
+                                            }.sorted()
+                                            val medianSeg = segLens[segLens.size / 2]
+                                            val jumpThreshold = maxOf(medianSeg * 7f, size.height * 0.35f, 10f)
                                             val p = Path()
                                             p.moveTo(pts[0].x * size.width, pts[0].y * size.height)
-                                            for (i in 1 until pts.size) p.lineTo(pts[i].x * size.width, pts[i].y * size.height)
+                                            for (i in 1 until pts.size) {
+                                                val d = hypot(
+                                                    (pts[i].x - pts[i - 1].x) * size.width,
+                                                    (pts[i].y - pts[i - 1].y) * size.height
+                                                )
+                                                if (d > jumpThreshold) {
+                                                    p.moveTo(pts[i].x * size.width, pts[i].y * size.height)
+                                                } else {
+                                                    p.lineTo(pts[i].x * size.width, pts[i].y * size.height)
+                                                }
+                                            }
                                             drawPath(p, sigTint, style = Stroke(3f, cap = StrokeCap.Round))
                                         }
                                     }
@@ -556,7 +442,9 @@ fun InternalLinkDialog(
     var selectedTab by remember { mutableIntStateOf(initialTab) }
     var label by remember { mutableStateOf(existing?.text ?: "Link") }
     var targetPage by remember { mutableStateOf(((existing?.targetPageIndex ?: 0) + 1).toString()) }
-    var selectedDoc by remember { mutableStateOf<DocumentEntity?>(otherDocs.find { it.id == existing?.targetDocumentId } ?: otherDocs.firstOrNull()) }
+    // No firstOrNull() fallback: an unset/gone target stays unset instead
+    // of silently pointing the link at the first document in the list.
+    var selectedDoc by remember { mutableStateOf<DocumentEntity?>(otherDocs.find { it.id == existing?.targetDocumentId }) }
     var urlInput by remember { mutableStateOf(existing?.targetUrl ?: "https://") }
     var iconColorArgb by remember { mutableIntStateOf(existing?.colorArgb ?: initialColorArgb) }
     var showColorBoard by remember { mutableStateOf(false) }
@@ -604,7 +492,12 @@ fun InternalLinkDialog(
                     Button(
                         onClick = {
                             if (hasUrl) onFollowUrl(existing.targetUrl!!)
-                            else onFollowLink(existing.targetDocumentId, existing.targetPageIndex ?: 0)
+                            else onFollowLink(
+                                existing.targetDocumentId,
+                                if (existing.targetDocumentId == null) {
+                                    (existing.targetPageIndex ?: 0).coerceIn(0, (totalPages - 1).coerceAtLeast(0))
+                                } else (existing.targetPageIndex ?: 0).coerceAtLeast(0)
+                            )
                             onDismiss()
                         },
                         modifier = Modifier.fillMaxWidth()
@@ -643,7 +536,7 @@ fun InternalLinkDialog(
                             modifier = Modifier.fillMaxWidth()
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            otherDocs.take(8).forEach { doc ->
+                            otherDocs.forEach { doc ->
                                 SlateToggleChip(
                                     checked = selectedDoc?.id == doc.id,
                                     onClick = { selectedDoc = doc },
@@ -702,19 +595,23 @@ fun InternalLinkDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val pIdx = ((targetPage.toIntOrNull() ?: 1) - 1).coerceAtLeast(0)
+                    val rawPIdx = ((targetPage.toIntOrNull() ?: 1) - 1).coerceAtLeast(0)
+                    // Same-document target must stay inside this PDF.
+                    val pIdx = if (selectedTab == 0) {
+                        rawPIdx.coerceIn(0, (totalPages - 1).coerceAtLeast(0))
+                    } else rawPIdx
                     when (selectedTab) {
                         0 -> onCreateLink(label.ifBlank { "Page ${pIdx + 1}" }, null, pIdx, null, iconColorArgb)
                         1 -> onCreateLink(label.ifBlank { selectedDoc?.name ?: "PDF" }, selectedDoc?.id, pIdx, null, iconColorArgb)
                         2 -> {
                             val trimmed = urlInput.trim()
-                            val normalized = if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) trimmed else "https://$trimmed"
+                            val normalized = if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) trimmed else "https://$trimmed"
                             onCreateLink(label.ifBlank { normalized }, null, 0, normalized, iconColorArgb)
                         }
                     }
                     onDismiss()
                 },
-                enabled = selectedTab != 2 || urlInput.trim().length > 3
+                enabled = (selectedTab != 2 || urlInput.trim().length > 3) && (selectedTab != 1 || selectedDoc != null)
             ) { Text("Save Link") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
@@ -928,18 +825,32 @@ fun ImageCropDialog(
                 while (bounds.outWidth / sample > 1400 || bounds.outHeight / sample > 1400) sample *= 2
                 val raw = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
                 if (raw == null) return@let null
-                val exifRot = runCatching {
-                    val exif = android.media.ExifInterface(path)
-                    when (exif.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL)) {
-                        android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-                        android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-                        android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-                        else -> 0f
+                // Full EXIF orientation incl. mirrored flip/transpose
+                // values, not rotation only.
+                val exifMatrix = runCatching {
+                    val orientation = android.media.ExifInterface(path).getAttributeInt(
+                        android.media.ExifInterface.TAG_ORIENTATION,
+                        android.media.ExifInterface.ORIENTATION_NORMAL
+                    )
+                    val m = android.graphics.Matrix()
+                    when (orientation) {
+                        android.media.ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
+                        android.media.ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
+                        android.media.ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
+                        android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.preScale(-1f, 1f)
+                        android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.preScale(1f, -1f)
+                        android.media.ExifInterface.ORIENTATION_TRANSPOSE -> {
+                            m.postRotate(90f); m.preScale(-1f, 1f)
+                        }
+                        android.media.ExifInterface.ORIENTATION_TRANSVERSE -> {
+                            m.postRotate(270f); m.preScale(-1f, 1f)
+                        }
+                        else -> return@runCatching null
                     }
-                }.getOrDefault(0f)
-                if (exifRot != 0f) {
-                    val m = android.graphics.Matrix().apply { postRotate(exifRot) }
-                    val rotated = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true)
+                    m
+                }.getOrNull()
+                if (exifMatrix != null) {
+                    val rotated = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, exifMatrix, true)
                     if (rotated !== raw) raw.recycle()
                     rotated
                 } else raw
@@ -1036,7 +947,8 @@ fun ImageCropDialog(
     }
 
     Dialog(
-        onDismissRequest = { applyAndDismiss() },
+        // Back / outside tap cancels; only the Apply button applies.
+        onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = !isFullscreen)
     ) {
         EnforceImmersiveStickyIfFullscreen(isFullscreen)
@@ -1051,7 +963,7 @@ fun ImageCropDialog(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
-                ) { applyAndDismiss() },
+                ) { onDismiss() },
             contentAlignment = Alignment.Center
         ) {
         val slateTheme = LocalSlateTheme.current
@@ -2019,6 +1931,19 @@ fun VoiceNoteRecorderDialog(
     var showColorBoard by remember { mutableStateOf(false) }
     var waveLevels by remember { mutableStateOf(List(18) { 0.15f }) }
     var recorder by remember { mutableStateOf<NoiseCancelledVoiceRecorder?>(null) }
+    // File recorded in this dialog session but not yet saved onto an
+    // annotation. Discarding the dialog must delete it, not orphan it;
+    // the existing note's file is never touched here (undo needs it).
+    var unsavedRecordingPath by remember { mutableStateOf<String?>(null) }
+    var recordingSaved by remember { mutableStateOf(false) }
+
+    fun discardUnsavedRecording() {
+        val p = unsavedRecordingPath
+        if (!recordingSaved && p != null && p != existing?.mediaPath) {
+            runCatching { File(p).delete() }
+        }
+        unsavedRecordingPath = null
+    }
 
     fun stopRecordingInternal() {
         runCatching { recorder?.stop() }
@@ -2029,24 +1954,31 @@ fun VoiceNoteRecorderDialog(
 
     fun startNewRecording() {
         errorMsg = null
+        val targetFile = File(mediaDir, "voice_${UUID.randomUUID()}.m4a")
         runCatching {
             if (!mediaDir.exists()) mediaDir.mkdirs()
-            val targetFile = File(mediaDir, "voice_${UUID.randomUUID()}.m4a")
             val nr = NoiseCancelledVoiceRecorder(context)
             val started = nr.start(targetFile)
             if (started) {
+                // Re-record replaces the previous unsaved take: delete it
+                // instead of leaving it orphaned in the media dir.
+                discardUnsavedRecording()
                 recorder = nr
                 audioPath = targetFile.absolutePath
+                unsavedRecordingPath = targetFile.absolutePath
+                recordingSaved = false
                 durationMs = 0L
                 isRecording = true
                 isPaused = false
             } else {
+                runCatching { targetFile.delete() }
                 errorMsg = "Microphone unavailable"
                 recorder = null
                 isRecording = false
                 isPaused = false
             }
         }.onFailure { err ->
+            runCatching { targetFile.delete() }
             errorMsg = err.localizedMessage ?: "Microphone unavailable"
             recorder = null
             isRecording = false
@@ -2074,6 +2006,9 @@ fun VoiceNoteRecorderDialog(
             if (recorder != null) {
                 stopRecordingInternal()
             }
+            // Dialog left without Save (cancel/back/navigation): the
+            // unsaved take has no annotation pointing at it.
+            discardUnsavedRecording()
         }
     }
 
@@ -2089,6 +2024,7 @@ fun VoiceNoteRecorderDialog(
     SlateAlertDialog(
         onDismissRequest = {
             if (isRecording) stopRecordingInternal()
+            discardUnsavedRecording()
             onDismiss()
         },
         properties = DialogProperties(decorFitsSystemWindows = !isFullscreen),
@@ -2226,6 +2162,7 @@ fun VoiceNoteRecorderDialog(
                 if (onDelete != null) {
                     TextButton(onClick = {
                         if (isRecording) stopRecordingInternal()
+                        discardUnsavedRecording()
                         onDelete()
                         onDismiss()
                     }) {
@@ -2235,6 +2172,7 @@ fun VoiceNoteRecorderDialog(
                 Button(
                     onClick = {
                         if (isRecording) stopRecordingInternal()
+                        recordingSaved = true
                         onSave(audioPath, durationMs, title.ifBlank { "Voice Note" }, iconColorArgb)
                         onDismiss()
                     },
@@ -2245,6 +2183,7 @@ fun VoiceNoteRecorderDialog(
         dismissButton = {
             TextButton(onClick = {
                 if (isRecording) stopRecordingInternal()
+                discardUnsavedRecording()
                 onDismiss()
             }) { Text(s.cancel) }
         }
@@ -2280,27 +2219,41 @@ fun VoiceNoteAudioPlayerBar(
     var totalMs by remember(ann.id) { mutableLongStateOf(ann.audioDurationMs.coerceAtLeast(1000L)) }
     var speed by remember(ann.id) { mutableFloatStateOf(1.0f) }
     var mediaPlayer by remember(ann.id) { mutableStateOf<MediaPlayer?>(null) }
+    var isPrepared by remember(ann.id) { mutableStateOf(false) }
 
     DisposableEffect(ann.id, ann.mediaPath) {
         val path = ann.mediaPath
+        var disposed = false
         val mp = if (!path.isNullOrBlank() && File(path).exists()) {
             runCatching {
                 MediaPlayer().apply {
                     setDataSource(path)
-                    prepare()
-                    totalMs = duration.toLong().coerceAtLeast(1000L)
                     setOnCompletionListener {
                         isPlaying = false
                         currentMs = 0L
                         runCatching { seekTo(0) }
                     }
-                    start()
-                    isPlaying = true
+                    setOnErrorListener { _, _, _ ->
+                        isPlaying = false
+                        true
+                    }
+                    // prepare() blocks the main thread on file I/O.
+                    setOnPreparedListener {
+                        if (!disposed) {
+                            isPrepared = true
+                            totalMs = duration.toLong().coerceAtLeast(1000L)
+                            runCatching { start() }
+                            isPlaying = true
+                        }
+                    }
+                    prepareAsync()
                 }
             }.getOrNull()
         } else null
         mediaPlayer = mp
         onDispose {
+            disposed = true
+            isPrepared = false
             runCatching { mp?.stop() }
             runCatching { mp?.release() }
             mediaPlayer = null
@@ -2354,14 +2307,14 @@ fun VoiceNoteAudioPlayerBar(
                             if (isPlaying) {
                                 runCatching { mp.pause() }
                                 isPlaying = false
-                            } else {
-                                runCatching {
+                            } else if (isPrepared) {
+                                val started = runCatching {
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                                         mp.playbackParams = mp.playbackParams.setSpeed(speed)
                                     }
                                     mp.start()
-                                }
-                                isPlaying = true
+                                }.isSuccess
+                                if (started) isPlaying = true
                             }
                         },
                         modifier = Modifier.size(36.dp)

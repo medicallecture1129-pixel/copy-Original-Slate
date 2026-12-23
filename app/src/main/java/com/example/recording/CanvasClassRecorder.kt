@@ -598,7 +598,7 @@ class CanvasClassRecorder(
                 }
                 context.contentResolver.update(uri, cv, null, null)
             }
-        } else if (uri != null && uri.scheme == "file") {
+        } else if (uri != null && uri.scheme.equals("file", ignoreCase = true)) {
             runCatching {
                 val oldF = File(uri.path ?: "")
                 val newF = File(oldF.parentFile, finalName)

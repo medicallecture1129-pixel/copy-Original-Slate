@@ -101,7 +101,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -118,6 +117,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -125,6 +127,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.core.i18n.AppLanguage
 import com.example.core.i18n.LocalAppStrings
 import androidx.compose.foundation.layout.FlowRow
 import com.example.data.local.entity.DocumentEntity
@@ -174,7 +177,7 @@ import com.example.viewmodel.SmartFilter
 import com.example.viewmodel.SortField
 import com.example.viewmodel.SortOrder
 import com.example.viewmodel.descendantFolderIds
-import com.example.viewmodel.getLockedFolderHierarchyIds
+import com.example.viewmodel.effectiveLockedFolderIds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -239,9 +242,11 @@ fun HomeScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(statusBanner) {
-        statusBanner?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.clearStatusBanner()
+        val shown = statusBanner
+        if (shown != null) {
+            snackbarHostState.showSnackbar(shown)
+            // Do not clear a newer banner that arrived while this was shown.
+            if (viewModel.statusBanner.value == shown) viewModel.clearStatusBanner()
         }
     }
 
@@ -365,6 +370,10 @@ fun HomeScreen(
     var reminderDoc by remember { mutableStateOf<DocumentEntity?>(null) }
     var mergeDocsList by remember { mutableStateOf<List<DocumentEntity>?>(null) }
     var duplicateGroups by remember { mutableStateOf<List<List<DocumentEntity>>?>(null) }
+    var pendingDeleteDocs by remember { mutableStateOf<List<DocumentEntity>?>(null) }
+    var pendingDeleteFolder by remember { mutableStateOf<FolderEntity?>(null) }
+    var pendingCompressDoc by remember { mutableStateOf<DocumentEntity?>(null) }
+    var simplePinFolder by remember { mutableStateOf<Pair<FolderEntity, () -> Unit>?>(null) }
     var mergePasswordPrompt by remember { mutableStateOf<PendingMergePasswordPrompt?>(null) }
 
     // Multi-select state (cleared when folder or smart filter changes)
@@ -373,28 +382,34 @@ fun HomeScreen(
         multiSelectIds = emptySet()
     }
     val inMultiSelect = multiSelectIds.isNotEmpty()
+    // Back clears multi-select first; without this it navigated up a folder
+    // (or exited the app at root) while items were selected.
+    BackHandler(enabled = inMultiSelect) {
+        multiSelectIds = emptySet()
+    }
 
-    val lockedFolderIds = remember(allFolders) { getLockedFolderHierarchyIds(allFolders) }
     // Folders the user has unlocked with PIN/recovery/biometric in this session.
     // Unlocking does not clear FolderEntity.isLocked, so without this set the
     // guard below kicked the user straight back to root after a correct PIN
-    // (locked folders could never be opened). rememberSaveable so returning
-    // from the editor does not re-lock; process death + app lock still gates it.
-    var sessionUnlockedFolderIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
-    val effectiveLockedFolderIds = remember(allFolders, lockedFolderIds, sessionUnlockedFolderIds) {
-        if (sessionUnlockedFolderIds.isEmpty()) {
-            lockedFolderIds
-        } else {
-            val unlockedHierarchy = sessionUnlockedFolderIds.flatMap { descendantFolderIds(allFolders, it) }.toSet()
-            lockedFolderIds - unlockedHierarchy
-        }
+    // (locked folders could never be opened). Held in the ViewModel (not
+    // rememberSaveable): saved state survives process death and would restore
+    // the unlock without a PIN; the ViewModel survives editor trips only.
+    val sessionUnlockedFolderIds by viewModel.sessionUnlockedFolderIds.collectAsStateWithLifecycle()
+    // Nested folders with their own lock stay locked even when a parent is
+    // unlocked (see effectiveLockedFolderIds).
+    val effectiveLockedFolderIds = remember(allFolders, sessionUnlockedFolderIds) {
+        effectiveLockedFolderIds(allFolders, sessionUnlockedFolderIds)
     }
     val requestUnlockFolder: (FolderEntity, () -> Unit) -> Unit = { folder, action ->
-        onRequestUnlockFolder(folder) {
-            if (folder.id !in sessionUnlockedFolderIds) {
-                sessionUnlockedFolderIds = ArrayList(sessionUnlockedFolderIds + folder.id)
-            }
+        val done = {
+            viewModel.markFolderUnlocked(folder.id)
             action()
+        }
+        if (!folder.isSecureLocked && !folder.lockSalt.isNullOrBlank()) {
+            // SIMPLE lock with its own PIN: verify that PIN, not the app PIN.
+            simplePinFolder = folder to done
+        } else {
+            onRequestUnlockFolder(folder, done)
         }
     }
     LaunchedEffect(currentFolderId, effectiveLockedFolderIds) {
@@ -406,8 +421,9 @@ fun HomeScreen(
     // Breadcrumb trail calculation
     val breadcrumbs = remember(allFolders, currentFolderId) {
         val list = mutableListOf<FolderEntity>()
+        val seen = HashSet<String>()
         var cur = currentFolderId
-        while (cur != null) {
+        while (cur != null && seen.add(cur)) {
             val found = allFolders.find { it.id == cur } ?: break
             list.add(0, found)
             cur = found.parentId
@@ -415,10 +431,28 @@ fun HomeScreen(
         list
     }
 
-    val visibleFolders = remember(allFolders, currentFolderId, smartFilter) {
+    val folderDocCounts = remember(allFolders, allDocs) {
+        val counts = mutableMapOf<String, Pair<Int, Long>>()
+        for (folder in allFolders) {
+            val subtree = descendantFolderIds(allFolders, folder.id)
+            val docs = allDocs.filter { it.folderId in subtree }
+            counts[folder.id] = docs.size to docs.sumOf { it.sizeBytes }
+        }
+        counts
+    }
+    val visibleFolders = remember(allFolders, currentFolderId, smartFilter, sortField, sortOrder, folderDocCounts) {
         if (smartFilter != SmartFilter.NONE) emptyList()
-        else allFolders.filter { it.parentId == currentFolderId }
-            .sortedWith(compareByDescending<FolderEntity> { it.isPinned }.thenBy { it.name.lowercase() })
+        else {
+            val base = allFolders.filter { it.parentId == currentFolderId }
+            val cmp: Comparator<FolderEntity> = when (sortField) {
+                SortField.NAME -> compareBy { it.name.lowercase() }
+                SortField.DATE -> compareBy { it.updatedAt }
+                SortField.SIZE -> compareBy { folderDocCounts[it.id]?.second ?: 0L }
+            }
+            val sorted = if (sortOrder == SortOrder.ASC) base.sortedWith(cmp) else base.sortedWith(cmp.reversed())
+            // Pinned folders stay first regardless of sort.
+            sorted.sortedByDescending { it.isPinned }
+        }
     }
 
     val visibleDocs = remember(allDocs, currentFolderId, smartFilter, selectedTagFilterId, docTagRefs, sortField, sortOrder, effectiveLockedFolderIds) {
@@ -483,7 +517,7 @@ fun HomeScreen(
                                 allVisibleIds
                             }
                         }) {
-                            Icon(AppIcons.SelectAll, contentDescription = "Select All")
+                            Icon(AppIcons.SelectAll, contentDescription = s.selectAll)
                         }
                         if (selectedDocs.size >= 2) {
                             IconButton(onClick = { mergeDocsList = selectedDocs }) {
@@ -500,14 +534,19 @@ fun HomeScreen(
                             Icon(AppIcons.ContentCopy, contentDescription = s.copy)
                         }
                         IconButton(onClick = {
-                            PdfDocumentEngine.shareFiles(context, selectedDocs.map { File(it.filePath) })
+                            val shareable = selectedDocs.filter { !it.isSecureLocked }
+                            if (shareable.isEmpty()) {
+                                viewModel.showBanner(
+                                    if (settings.language == AppLanguage.BANGLA)
+                                        "সিকিউর ফাইল share করা যায় না" else "Secure files cannot be shared"
+                                )
+                            } else {
+                                PdfDocumentEngine.shareFiles(context, shareable.map { File(it.filePath) })
+                            }
                         }) {
                             Icon(Icons.Default.Share, contentDescription = s.share)
                         }
-                        IconButton(onClick = {
-                            selectedDocs.forEach { viewModel.softDeleteDocument(it) }
-                            multiSelectIds = emptySet()
-                        }) {
+                        IconButton(onClick = { pendingDeleteDocs = selectedDocs }) {
                             Icon(Icons.Default.Delete, contentDescription = s.delete)
                         }
                     }
@@ -543,7 +582,7 @@ fun HomeScreen(
                                 ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
                                 onOpenThemeStore()
                             }, modifier = Modifier.testTag("home_theme_store_btn")) {
-                                ThemedIcon(AppIcons.ColorLens, contentDescription = "Theme Store", accentOverride = slateTheme.accent, slot = SlateIconSlot.THEME_STORE)
+                                ThemedIcon(AppIcons.ColorLens, contentDescription = s.themeStoreTitle, accentOverride = slateTheme.accent, slot = SlateIconSlot.THEME_STORE)
                             }
                             IconButton(onClick = {
                                 ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
@@ -556,7 +595,7 @@ fun HomeScreen(
                                     ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
                                     showSortMenu = true
                                 }, modifier = Modifier.testTag("home_sort_btn")) {
-                                    ThemedIcon(AppIcons.Sort, contentDescription = "Sort")
+                                    ThemedIcon(AppIcons.Sort, contentDescription = s.sortName)
                                 }
                                 SlateDropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
                                     DropdownMenuItem(text = { Text("${s.sortName} (A-Z)") }, onClick = { showSortMenu = false; viewModel.setSort(SortField.NAME, SortOrder.ASC) })
@@ -566,8 +605,13 @@ fun HomeScreen(
                                     DropdownMenuItem(text = { Text("${s.sortSize} (${s.descending})") }, onClick = { showSortMenu = false; viewModel.setSort(SortField.SIZE, SortOrder.DESC) })
                                     DropdownMenuItem(text = { Text(s.duplicateCheck) }, onClick = {
                                         showSortMenu = false
-                                        val unlockedDocs = allDocs.filter { it.folderId !in effectiveLockedFolderIds }
-                                        duplicateGroups = unlockedDocs.groupBy { "${it.sizeBytes}_${it.pageCount}" }.values.filter { it.size > 1 && it.first().sizeBytes > 0 }
+                                        // Content-hash based (size+pages alone
+                                        // flagged different files as duplicates).
+                                        viewModel.findDuplicates { groups ->
+                                            duplicateGroups = groups.map { grp ->
+                                                grp.filter { it.folderId !in effectiveLockedFolderIds }
+                                            }.filter { it.size > 1 }
+                                        }
                                     })
                                 }
                             }
@@ -650,7 +694,7 @@ fun HomeScreen(
                         .testTag("home_add_fab")
                 ) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Add, contentDescription = "Add", modifier = Modifier.size((24f / safeScale).dp))
+                        Icon(Icons.Default.Add, contentDescription = s.addPdfMerge, modifier = Modifier.size((24f / safeScale).dp))
                     }
                 }
             }
@@ -878,7 +922,7 @@ fun HomeScreen(
                             borderColor = slateTheme.border,
                             selectedBorderColor = slateTheme.accent
                         ),
-                        label = { Text("#${tag.name}") }
+                        label = { Text("#${tag.name}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     )
                 }
             }
@@ -946,11 +990,14 @@ fun HomeScreen(
                 ) {
                     if (visibleFolders.isNotEmpty()) {
                         item(key = "hdr_folders_grid", span = { GridItemSpan(maxLineSpan) }) {
-                            HomeSectionHeader(title = "Folders (${visibleFolders.size})")
+                            HomeSectionHeader(title = "${s.folders} (${visibleFolders.size})")
                         }
                         items(visibleFolders, key = { "f_${it.id}" }) { folder ->
                             FolderGridCard(
                                 folder = folder,
+                                docCount = folderDocCounts[folder.id]?.first ?: 0,
+                                totalSizeBytes = folderDocCounts[folder.id]?.second ?: 0L,
+                                isBangla = settings.language == AppLanguage.BANGLA,
                                 onClick = {
                                     if (folder.isLocked && folder.id !in sessionUnlockedFolderIds) {
                                         requestUnlockFolder(folder) { viewModel.navigateToFolder(folder.id) }
@@ -984,14 +1031,12 @@ fun HomeScreen(
                                     when {
                                         folder.isLocked && folder.id !in sessionUnlockedFolderIds ->
                                             requestUnlockFolder(folder) {
-                                                sessionUnlockedFolderIds =
-                                                    ArrayList(sessionUnlockedFolderIds - folder.id)
+                                                viewModel.markFolderRelocked(folder.id)
                                                 viewModel.toggleLockFolder(folder)
                                             }
                                         folder.isLocked -> {
                                             // Already authenticated this session: remove lock directly.
-                                            sessionUnlockedFolderIds =
-                                                ArrayList(sessionUnlockedFolderIds - folder.id)
+                                            viewModel.markFolderRelocked(folder.id)
                                             viewModel.toggleLockFolder(folder)
                                         }
                                         else -> pendingSetPinFolder = folder
@@ -999,9 +1044,9 @@ fun HomeScreen(
                                 },
                                 onDelete = {
                                     if (folder.isLocked && folder.id !in sessionUnlockedFolderIds) {
-                                        requestUnlockFolder(folder) { viewModel.deleteFolder(folder) }
+                                        requestUnlockFolder(folder) { pendingDeleteFolder = folder }
                                     } else {
-                                        viewModel.deleteFolder(folder)
+                                        pendingDeleteFolder = folder
                                     }
                                 }
                             )
@@ -1010,7 +1055,7 @@ fun HomeScreen(
                     if (visibleDocs.isNotEmpty()) {
                         item(key = "hdr_docs_grid", span = { GridItemSpan(maxLineSpan) }) {
                             HomeSectionHeader(
-                                title = "Documents (${visibleDocs.size})",
+                                title = "${if (settings.language == AppLanguage.BANGLA) "ডকুমেন্ট" else "Documents"} (${visibleDocs.size})",
                                 modifier = Modifier.padding(top = if (visibleFolders.isNotEmpty()) 6.dp else 0.dp)
                             )
                         }
@@ -1049,16 +1094,34 @@ fun HomeScreen(
                                 onRename = { renamingDoc = doc },
                                 onDuplicate = { viewModel.duplicateDocument(doc) },
                                 onMove = { movingDocs = listOf(doc) },
-                                onShare = { PdfDocumentEngine.shareFile(context, File(doc.filePath)) },
+                                onShare = {
+                                    if (doc.isSecureLocked) {
+                                        viewModel.showBanner(
+                                            if (settings.language == AppLanguage.BANGLA)
+                                                "সিকিউর ফাইল share করা যায় না" else "Secure files cannot be shared"
+                                        )
+                                    } else {
+                                        PdfDocumentEngine.shareFile(context, File(doc.filePath))
+                                    }
+                                },
                                 onSplit = { splitTargetDoc = doc },
-                                onCompress = { viewModel.compressDocument(doc) },
+                                onCompress = { pendingCompressDoc = doc },
                                 onProtect = { passwordDialogState = doc to true },
                                 onUnlock = { passwordDialogState = doc to false },
                                 onTagsNotes = { notesTagsDoc = doc },
                                 onReminder = { reminderDoc = doc },
-                                onPrint = { PdfDocumentEngine.printPdfFile(context, File(doc.filePath), doc.name) },
+                                onPrint = {
+                                    if (doc.isSecureLocked) {
+                                        viewModel.showBanner(
+                                            if (settings.language == AppLanguage.BANGLA)
+                                                "সিকিউর ফাইল print করা যায় না" else "Secure files cannot be printed"
+                                        )
+                                    } else {
+                                        PdfDocumentEngine.printPdfFile(context, File(doc.filePath), doc.name)
+                                    }
+                                },
                                 onSendToDevice = { viewModel.shareDocumentAsSlate(context, doc) },
-                                onDelete = { viewModel.softDeleteDocument(doc) },
+                                onDelete = { pendingDeleteDocs = listOf(doc) },
                                 onFileInfo = { fileInfoDoc = doc },
                                 onLocateMissing = {
                                     relocatingDoc = doc
@@ -1076,11 +1139,14 @@ fun HomeScreen(
                 ) {
                     if (visibleFolders.isNotEmpty()) {
                         item(key = "hdr_folders_list") {
-                            HomeSectionHeader(title = "Folders (${visibleFolders.size})")
+                            HomeSectionHeader(title = "${s.folders} (${visibleFolders.size})")
                         }
                         items(visibleFolders, key = { "fl_${it.id}" }) { folder ->
                             FolderGridCard(
                                 folder = folder,
+                                docCount = folderDocCounts[folder.id]?.first ?: 0,
+                                totalSizeBytes = folderDocCounts[folder.id]?.second ?: 0L,
+                                isBangla = settings.language == AppLanguage.BANGLA,
                                 onClick = {
                                     if (folder.isLocked && folder.id !in sessionUnlockedFolderIds) {
                                         requestUnlockFolder(folder) { viewModel.navigateToFolder(folder.id) }
@@ -1114,14 +1180,12 @@ fun HomeScreen(
                                     when {
                                         folder.isLocked && folder.id !in sessionUnlockedFolderIds ->
                                             requestUnlockFolder(folder) {
-                                                sessionUnlockedFolderIds =
-                                                    ArrayList(sessionUnlockedFolderIds - folder.id)
+                                                viewModel.markFolderRelocked(folder.id)
                                                 viewModel.toggleLockFolder(folder)
                                             }
                                         folder.isLocked -> {
                                             // Already authenticated this session: remove lock directly.
-                                            sessionUnlockedFolderIds =
-                                                ArrayList(sessionUnlockedFolderIds - folder.id)
+                                            viewModel.markFolderRelocked(folder.id)
                                             viewModel.toggleLockFolder(folder)
                                         }
                                         else -> pendingSetPinFolder = folder
@@ -1129,9 +1193,9 @@ fun HomeScreen(
                                 },
                                 onDelete = {
                                     if (folder.isLocked && folder.id !in sessionUnlockedFolderIds) {
-                                        requestUnlockFolder(folder) { viewModel.deleteFolder(folder) }
+                                        requestUnlockFolder(folder) { pendingDeleteFolder = folder }
                                     } else {
-                                        viewModel.deleteFolder(folder)
+                                        pendingDeleteFolder = folder
                                     }
                                 }
                             )
@@ -1140,7 +1204,7 @@ fun HomeScreen(
                     if (visibleDocs.isNotEmpty()) {
                         item(key = "hdr_docs_list") {
                             HomeSectionHeader(
-                                title = "Documents (${visibleDocs.size})",
+                                title = "${if (settings.language == AppLanguage.BANGLA) "ডকুমেন্ট" else "Documents"} (${visibleDocs.size})",
                                 modifier = Modifier.padding(top = if (visibleFolders.isNotEmpty()) 6.dp else 0.dp)
                             )
                         }
@@ -1179,16 +1243,34 @@ fun HomeScreen(
                                 onRename = { renamingDoc = doc },
                                 onDuplicate = { viewModel.duplicateDocument(doc) },
                                 onMove = { movingDocs = listOf(doc) },
-                                onShare = { PdfDocumentEngine.shareFile(context, File(doc.filePath)) },
+                                onShare = {
+                                    if (doc.isSecureLocked) {
+                                        viewModel.showBanner(
+                                            if (settings.language == AppLanguage.BANGLA)
+                                                "সিকিউর ফাইল share করা যায় না" else "Secure files cannot be shared"
+                                        )
+                                    } else {
+                                        PdfDocumentEngine.shareFile(context, File(doc.filePath))
+                                    }
+                                },
                                 onSplit = { splitTargetDoc = doc },
-                                onCompress = { viewModel.compressDocument(doc) },
+                                onCompress = { pendingCompressDoc = doc },
                                 onProtect = { passwordDialogState = doc to true },
                                 onUnlock = { passwordDialogState = doc to false },
                                 onTagsNotes = { notesTagsDoc = doc },
                                 onReminder = { reminderDoc = doc },
-                                onPrint = { PdfDocumentEngine.printPdfFile(context, File(doc.filePath), doc.name) },
+                                onPrint = {
+                                    if (doc.isSecureLocked) {
+                                        viewModel.showBanner(
+                                            if (settings.language == AppLanguage.BANGLA)
+                                                "সিকিউর ফাইল print করা যায় না" else "Secure files cannot be printed"
+                                        )
+                                    } else {
+                                        PdfDocumentEngine.printPdfFile(context, File(doc.filePath), doc.name)
+                                    }
+                                },
                                 onSendToDevice = { viewModel.shareDocumentAsSlate(context, doc) },
-                                onDelete = { viewModel.softDeleteDocument(doc) },
+                                onDelete = { pendingDeleteDocs = listOf(doc) },
                                 onFileInfo = { fileInfoDoc = doc },
                                 onLocateMissing = {
                                     relocatingDoc = doc
@@ -1235,7 +1317,7 @@ fun HomeScreen(
             initialColor = folder.colorHex,
             initialIcon = folder.iconName,
             initialIconColor = folder.iconColorHex,
-            title = "Edit Folder",
+            title = if (settings.language == AppLanguage.BANGLA) "ফোল্ডার সম্পাদনা" else "Edit Folder",
             onDismiss = { editingFolder = null },
             onConfirm = { name, hex, icon, iconColor ->
                 viewModel.updateFolderDetails(folder, name, hex, icon, iconColor)
@@ -1293,7 +1375,10 @@ fun HomeScreen(
             },
             text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true) },
             confirmButton = {
-                Button(onClick = { viewModel.renameDocument(doc, name); renamingDoc = null }) { Text(s.save) }
+                Button(
+                    onClick = { viewModel.renameDocument(doc, name); renamingDoc = null },
+                    enabled = name.isNotBlank()
+                ) { Text(s.save) }
             },
             dismissButton = { TextButton(onClick = { renamingDoc = null }) { Text(s.cancel) } }
         )
@@ -1339,15 +1424,17 @@ fun HomeScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = rangeText,
-                        onValueChange = { rangeText = it },
-                        label = { Text("Page Range (e.g. 1-3, 5)") },
-                        singleLine = true
+                        onValueChange = { rangeText = it.filter { c -> c.isDigit() || c == '-' || c == ',' || c == ' ' } },
+                        label = { Text(if (settings.language == AppLanguage.BANGLA) "পেজ range (যেমন 1-3, 5)" else "Page Range (e.g. 1-3, 5)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                     OutlinedTextField(
                         value = everyNText,
-                        onValueChange = { everyNText = it },
-                        label = { Text("Or Split Every N Pages") },
-                        singleLine = true
+                        onValueChange = { everyNText = it.filter { c -> c.isDigit() }.take(4) },
+                        label = { Text(if (settings.language == AppLanguage.BANGLA) "অথবা প্রতি N পেজে ভাগ" else "Or Split Every N Pages") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                 }
             },
@@ -1371,7 +1458,15 @@ fun HomeScreen(
                 EnforceImmersiveStickyIfFullscreen(isImmersive)
                 Text(if (isProtect) s.protectPdf else s.unlockPdf)
             },
-            text = { OutlinedTextField(value = pwd, onValueChange = { pwd = it }, label = { Text("Password") }, singleLine = true) },
+            text = {
+                OutlinedTextField(
+                    value = pwd, onValueChange = { pwd = it },
+                    label = { Text(if (settings.language == AppLanguage.BANGLA) "পাসওয়ার্ড" else "Password") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                )
+            },
             confirmButton = {
                 Button(onClick = {
                     if (isProtect) viewModel.protectDocument(doc, pwd) else viewModel.unlockDocument(doc, pwd)
@@ -1395,8 +1490,8 @@ fun HomeScreen(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("File Notes") }, minLines = 2)
-                    OutlinedTextField(value = tagName, onValueChange = { tagName = it }, label = { Text("New Tag") }, singleLine = true)
+                    OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text(if (settings.language == AppLanguage.BANGLA) "ফাইলের নোট" else "File Notes") }, minLines = 2)
+                    OutlinedTextField(value = tagName, onValueChange = { tagName = it.take(40) }, label = { Text(if (settings.language == AppLanguage.BANGLA) "নতুন ট্যাগ" else "New Tag") }, singleLine = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FolderColorPalette.take(6).forEach { hex ->
                             Box(
@@ -1404,7 +1499,7 @@ fun HomeScreen(
                                     .size(24.dp)
                                     .clip(CircleShape)
                                     .background(Color(AndroidColor.parseColor(hex)))
-                                    .border(if (tagColor == hex) 2.dp else 0.dp, Color.White, CircleShape)
+                                    .border(if (tagColor == hex) 2.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
                                     .clickable { tagColor = hex }
                             )
                         }
@@ -1433,11 +1528,19 @@ fun HomeScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(doc.name, style = MaterialTheme.typography.bodyMedium)
-                    OutlinedTextField(value = mins, onValueChange = { mins = it }, label = { Text("Remind after (minutes)") }, singleLine = true)
+                    OutlinedTextField(
+                        value = mins,
+                        onValueChange = { mins = it.filter { c -> c.isDigit() }.take(6) },
+                        label = { Text(if (settings.language == AppLanguage.BANGLA) "কত মিনিট পরে মনে করাবে" else "Remind after (minutes)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
                 }
             },
             confirmButton = {
                 Button(onClick = {
+                    com.example.pdf.BackupAndReminderManager
+                        .requestNotificationPermissionIfNeeded(context)
                     viewModel.scheduleReminder(doc, mins.toLongOrNull() ?: 60L)
                     reminderDoc = null
                 }) { Text(s.save) }
@@ -1459,10 +1562,10 @@ fun HomeScreen(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = outName, onValueChange = { outName = it }, label = { Text("New File Name") }, singleLine = true)
+                    OutlinedTextField(value = outName, onValueChange = { outName = it }, label = { Text(if (settings.language == AppLanguage.BANGLA) "নতুন ফাইলের নাম" else "New File Name") }, singleLine = true)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = fitSame, onCheckedChange = { fitSame = it })
-                        Text("Fit all pages to same size", style = MaterialTheme.typography.bodySmall)
+                        Text(if (settings.language == AppLanguage.BANGLA) "সব পেজ একই সাইজে মেলাও" else "Fit all pages to same size", style = MaterialTheme.typography.bodySmall)
                     }
                     ordered.forEachIndexed { idx, d ->
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -1474,7 +1577,7 @@ fun HomeScreen(
                                     },
                                     modifier = Modifier.size(32.dp)
                                 ) {
-                                    Icon(AppIcons.ArrowUpward, contentDescription = "Move Up", modifier = Modifier.size(18.dp))
+                                    Icon(AppIcons.ArrowUpward, contentDescription = s.move, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -1511,7 +1614,15 @@ fun HomeScreen(
                 EnforceImmersiveStickyIfFullscreen(isImmersive)
                 Text("Password Required: ${prompt.label}")
             },
-            text = { OutlinedTextField(value = pwd, onValueChange = { pwd = it }, label = { Text("PDF Password") }, singleLine = true) },
+            text = {
+                OutlinedTextField(
+                    value = pwd, onValueChange = { pwd = it },
+                    label = { Text("PDF Password") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                )
+            },
             confirmButton = {
                 Button(onClick = {
                     val updated = prompt.sources.mapIndexed { i, src ->
@@ -1614,7 +1725,7 @@ fun HomeScreen(
             },
             text = {
                 if (groups.isEmpty()) {
-                    Text("No duplicate PDFs found.")
+                    Text(if (settings.language == AppLanguage.BANGLA) "কোনো ডুপ্লিকেট পাওয়া যায়নি।" else "No duplicate PDFs found.")
                 } else {
                     Column(
                         modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
@@ -1640,10 +1751,10 @@ fun HomeScreen(
                                     TextButton(onClick = {
                                         duplicateGroups = null
                                         onOpenDocument(d)
-                                    }) { Text("Open") }
+                                    }) { Text(s.openButtonLabel) }
                                     IconButton(
                                         onClick = {
-                                            viewModel.softDeleteDocument(d)
+                                            pendingDeleteDocs = listOf(d)
                                             duplicateGroups = groups.map { it.filterNot { x -> x.id == d.id } }
                                                 .filter { it.size > 1 }
                                         },
@@ -1666,6 +1777,112 @@ fun HomeScreen(
         )
     }
 
+    // Destructive-action confirmations
+    pendingDeleteDocs?.let { docs ->
+        SlateAlertDialog(
+            onDismissRequest = { pendingDeleteDocs = null },
+            properties = DialogProperties(decorFitsSystemWindows = !isImmersive),
+            title = { Text(s.delete) },
+            text = {
+                Text(
+                    if (docs.size == 1) {
+                        if (settings.language == AppLanguage.BANGLA) "\"${docs.first().name}\" রিসাইকেল বিনে পাঠানো হবে।"
+                        else "\"${docs.first().name}\" will be moved to the recycle bin."
+                    } else {
+                        if (settings.language == AppLanguage.BANGLA) "${docs.size}টি ফাইল রিসাইকেল বিনে পাঠানো হবে।"
+                        else "${docs.size} files will be moved to the recycle bin."
+                    }
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    docs.forEach { viewModel.softDeleteDocument(it) }
+                    pendingDeleteDocs = null
+                    multiSelectIds = emptySet()
+                }) { Text(s.delete) }
+            },
+            dismissButton = { TextButton(onClick = { pendingDeleteDocs = null }) { Text(s.cancel) } }
+        )
+    }
+    pendingDeleteFolder?.let { folder ->
+        SlateAlertDialog(
+            onDismissRequest = { pendingDeleteFolder = null },
+            properties = DialogProperties(decorFitsSystemWindows = !isImmersive),
+            title = { Text(s.delete) },
+            text = {
+                Text(
+                    if (settings.language == AppLanguage.BANGLA)
+                        "\"${folder.name}\" ফোল্ডার ও ভেতরের সব ফাইল রিসাইকেল বিনে পাঠানো হবে।"
+                    else
+                        "Folder \"${folder.name}\" and everything inside will be moved to the recycle bin."
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.deleteFolder(folder)
+                    pendingDeleteFolder = null
+                }) { Text(s.delete) }
+            },
+            dismissButton = { TextButton(onClick = { pendingDeleteFolder = null }) { Text(s.cancel) } }
+        )
+    }
+    pendingCompressDoc?.let { doc ->
+        SlateAlertDialog(
+            onDismissRequest = { pendingCompressDoc = null },
+            properties = DialogProperties(decorFitsSystemWindows = !isImmersive),
+            title = { Text(s.compressPdf) },
+            text = {
+                Text(
+                    if (settings.language == AppLanguage.BANGLA)
+                        "Compress করলে পেজ ছবিতে পরিণত হবে — লেখা select/search করা যাবে না, link ও annotation হারাতে পারে। আসল ফাইল বদলে যাবে।"
+                    else
+                        "Compressing rasterizes pages: text will no longer be selectable/searchable and links/annotations may be lost. The original file is replaced."
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.compressDocument(doc)
+                    pendingCompressDoc = null
+                }) { Text(s.compressPdf) }
+            },
+            dismissButton = { TextButton(onClick = { pendingCompressDoc = null }) { Text(s.cancel) } }
+        )
+    }
+    simplePinFolder?.let { (folder, action) ->
+        var pin by remember(folder.id) { mutableStateOf("") }
+        SlateAlertDialog(
+            onDismissRequest = { simplePinFolder = null },
+            properties = DialogProperties(decorFitsSystemWindows = !isImmersive),
+            title = { Text("${s.lockFolder}: ${folder.name}") },
+            text = {
+                OutlinedTextField(
+                    value = pin,
+                    onValueChange = { pin = it.filter { c -> c.isDigit() }.take(8) },
+                    label = { Text("PIN") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.verifySimpleFolderPin(folder, pin) { ok ->
+                            if (ok) {
+                                simplePinFolder = null
+                                action()
+                            } else {
+                                pin = ""
+                            }
+                        }
+                    },
+                    enabled = pin.length >= 4
+                ) { Text(s.confirm) }
+            },
+            dismissButton = { TextButton(onClick = { simplePinFolder = null }) { Text(s.cancel) } }
+        )
+    }
+
     pendingSetPinFolder?.let { folder ->
         SetFolderLockPinDialog(
             folderName = folder.name,
@@ -1674,7 +1891,7 @@ fun HomeScreen(
                 pendingSetPinFolder = null
                 // A freshly locked folder must ask for its PIN on next entry,
                 // even if it was session-unlocked before the lock was removed.
-                sessionUnlockedFolderIds = ArrayList(sessionUnlockedFolderIds - folder.id)
+                viewModel.markFolderRelocked(folder.id)
                 viewModel.lockFolderWithMode(folder, pin, secureAes) { recKey ->
                     if (!recKey.isNullOrBlank()) {
                         revealedRecoveryKey = folder.name to recKey
@@ -1786,6 +2003,9 @@ private fun HomeSectionHeader(
 @Composable
 private fun FolderGridCard(
     folder: FolderEntity,
+    docCount: Int = 0,
+    totalSizeBytes: Long = 0L,
+    isBangla: Boolean = false,
     onClick: () -> Unit,
     onRename: () -> Unit,
     onMove: () -> Unit,
@@ -1815,7 +2035,11 @@ private fun FolderGridCard(
         else -> slateTheme.border
     }
 
-    Column(modifier = Modifier.fillMaxWidth().testTag("folder_card_${folder.id}")) {
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .combinedClickable(onClick = onClick, onLongClick = { menu = true })
+            .testTag("folder_card_${folder.id}")
+    ) {
         if (folderStyle == SlateFolderStyle.CLASSIC_TAB) {
             Box(
                 modifier = Modifier
@@ -1888,16 +2112,25 @@ private fun FolderGridCard(
                                 }
                             }
                         }
+                        Text(
+                            text = if (isBangla)
+                                "${com.example.core.i18n.toBanglaDigits(docCount)}টি ফাইল • ${formatFileSizeCompact(totalSizeBytes)}"
+                            else "$docCount files • ${formatFileSizeCompact(totalSizeBytes)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = slateTheme.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     Box {
                         IconButton(onClick = {
                             ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
                             menu = true
                         }, modifier = Modifier.size(30.dp)) {
-                            ThemedIcon(Icons.Default.MoreVert, contentDescription = "Folder Menu")
+                            ThemedIcon(Icons.Default.MoreVert, contentDescription = s.moreOptions)
                         }
                         SlateDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text("Edit Folder") }, onClick = { menu = false; onRename() })
+                            DropdownMenuItem(text = { Text(if (isBangla) "ফোল্ডার সম্পাদনা" else "Edit Folder") }, onClick = { menu = false; onRename() })
                             DropdownMenuItem(text = { Text(if (folder.isPinned) s.unpinFolder else s.pinFolder) }, onClick = { menu = false; onPin() })
                             DropdownMenuItem(text = { Text(if (folder.isLocked) s.unlockFolder else s.lockFolder) }, onClick = { menu = false; onLock() })
                             DropdownMenuItem(text = { Text(s.move) }, onClick = { menu = false; onMove() })
@@ -2019,10 +2252,10 @@ fun DocumentCardItem(
             )
     }
     val isExternal = doc.originType == DocumentOrigin.OPEN_WITH.name
-    val missingRed = Color(0xFFEF4444)
-    val syncedEmerald = Color(0xFF10B981)
-    val externalAmber = Color(0xFFF59E0B)
-    val vectorCyan = Color(0xFF0EA5E9)
+    val missingRed = MaterialTheme.colorScheme.error
+    val syncedEmerald = LocalSlateTheme.current.accent
+    val externalAmber = LocalSlateTheme.current.secondary
+    val vectorCyan = MaterialTheme.colorScheme.tertiary
 
     val designSpec = LocalDesignTheme.current
     val slateTheme = LocalSlateTheme.current
@@ -2079,7 +2312,7 @@ fun DocumentCardItem(
                         ) {
                             Icon(
                                 AppIcons.CheckCircle,
-                                contentDescription = "Selected",
+                                contentDescription = s.selectedCount(1),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(3.dp).size(18.dp)
                             )
@@ -2118,7 +2351,7 @@ fun DocumentCardItem(
                             ThemedIcon(
                                 if (doc.isFavorite) Icons.Default.Star else AppIcons.StarBorder,
                                 contentDescription = s.favorite,
-                                tint = if (doc.isFavorite) Color(0xFFD97706) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = if (doc.isFavorite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 selected = doc.isFavorite,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -2225,7 +2458,7 @@ fun DocumentCardItem(
                     ThemedIcon(
                         if (doc.isFavorite) Icons.Default.Star else AppIcons.StarBorder,
                         contentDescription = s.favorite,
-                        tint = if (doc.isFavorite) Color(0xFFD97706) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (doc.isFavorite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                         selected = doc.isFavorite
                     )
                 }
@@ -2258,7 +2491,7 @@ private fun DocumentMenuBox(
     val s = LocalAppStrings.current
     Box {
         IconButton(onClick = { onToggle(true) }, modifier = Modifier.size(32.dp)) {
-            ThemedIcon(Icons.Default.MoreVert, contentDescription = "More")
+            ThemedIcon(Icons.Default.MoreVert, contentDescription = s.moreOptions)
         }
         SlateDropdownMenu(expanded = expanded, onDismissRequest = { onToggle(false) }) {
             if (onFileInfo != null) {

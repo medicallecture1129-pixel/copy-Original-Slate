@@ -307,16 +307,16 @@ class MainActivity : FragmentActivity() {
                     pendingIntentState.value = PendingIntentCommand.ImportOrOpenMultipleUris(streamUris)
                 }
             }
-            "com.aistudio.notepdf.ACTION_NEW_PDF" -> {
+            "com.slate.notepdf.ACTION_NEW_PDF" -> {
                 pendingIntentState.value = PendingIntentCommand.NewBlankPdf
             }
-            "com.aistudio.notepdf.ACTION_SCAN" -> {
+            "com.slate.notepdf.ACTION_SCAN" -> {
                 pendingIntentState.value = PendingIntentCommand.OpenScanner
             }
-            "com.aistudio.notepdf.ACTION_OPEN_LAST" -> {
+            "com.slate.notepdf.ACTION_OPEN_LAST" -> {
                 pendingIntentState.value = PendingIntentCommand.OpenLastFile
             }
-            "com.aistudio.notepdf.ACTION_OPEN_DOC" -> {
+            "com.slate.notepdf.ACTION_OPEN_DOC" -> {
                 val docId = intent.getStringExtra("doc_id")
                 if (!docId.isNullOrBlank()) {
                     pendingIntentState.value = PendingIntentCommand.OpenDocId(docId)

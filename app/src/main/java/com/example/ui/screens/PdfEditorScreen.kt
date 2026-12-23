@@ -118,6 +118,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -193,7 +194,15 @@ import com.example.recording.RecordingConfig
 import com.example.recording.RecordingLaserStroke
 import com.example.recording.RemoteCamMicReceiver
 import com.example.recording.SLATE_REMOTE_AV_PORT
+import com.example.recording.NoiseCancelledVoiceRecorder
+import com.example.ui.components.AiAssistantDialog
 import com.example.ui.components.AnchoredToolOptionsPopup
+import com.example.ui.components.AudioNotesDialog
+import com.example.ui.components.BookmarksAndTocDialog
+import com.example.ui.components.FormFieldsDialog
+import com.example.ui.components.GoToPageDialog
+import com.example.ui.components.PagePropertiesDialog
+import com.example.ui.components.StudySummaryDialog
 import com.example.ui.components.CamScannerFilesEditorDialog
 import com.example.ui.components.CameraScanScreen
 import com.example.ui.components.ClassRecordingSetupDialog
@@ -295,6 +304,26 @@ fun PdfEditorScreen(
     val allDocs by mainViewModel.allActiveDocs.collectAsStateWithLifecycle()
     val allFolders by mainViewModel.allFolders.collectAsStateWithLifecycle()
     val splitDoc by editorViewModel.splitScreenDoc.collectAsStateWithLifecycle()
+    // Editor pickers (split, link target, import, object edit) must never
+    // expose secure docs or docs/folders inside a locked folder subtree.
+    val lockedSubtreeFolderIds = remember(allFolders) {
+        val lockedRoots = allFolders.filter { it.isLocked || it.isSecureLocked }.map { it.id }.toSet()
+        val hidden = lockedRoots.toMutableSet()
+        var grew = true
+        while (grew) {
+            grew = false
+            for (f in allFolders) {
+                if (f.parentId != null && f.parentId in hidden && hidden.add(f.id)) grew = true
+            }
+        }
+        hidden
+    }
+    val pickerDocs = remember(allDocs, lockedSubtreeFolderIds) {
+        allDocs.filter { !it.isSecureLocked && it.folderId !in lockedSubtreeFolderIds }
+    }
+    val pickerFolders = remember(allFolders, lockedSubtreeFolderIds) {
+        allFolders.filter { it.id !in lockedSubtreeFolderIds }
+    }
 
     // Independent secondary ViewModel for interactive Dual-Pane Split Mode (§13.3)
     val secondaryVm = remember(splitDoc?.id) {
@@ -311,7 +340,10 @@ fun PdfEditorScreen(
     }
     DisposableEffect(secondaryVm) {
         onDispose {
-            secondaryVm?.onAppBackgrounded()
+            // Full cleanup, not just backgrounding: this VM is not in a
+            // ViewModelStore, so nothing else would ever cancel its scope,
+            // collectors or decrypted vault cache.
+            secondaryVm?.disposeSplitPane()
         }
     }
     var activeSplitPane by remember(splitDoc?.id) { mutableIntStateOf(0) } // 0 = left primary, 1 = right split
@@ -364,6 +396,10 @@ fun PdfEditorScreen(
     val bookmarks by activeVm.bookmarks.collectAsStateWithLifecycle()
     val bookmarkedPages = remember(bookmarks) { bookmarks.map { it.pageIndex }.toSet() }
     val versions by activeVm.versions.collectAsStateWithLifecycle()
+    val tocEntries by activeVm.tocEntries.collectAsStateWithLifecycle()
+    val audioNotes by activeVm.audioNotes.collectAsStateWithLifecycle()
+    val formFields by activeVm.formFields.collectAsStateWithLifecycle()
+    val aiState by activeVm.aiState.collectAsStateWithLifecycle()
     val savedSignatures by activeVm.savedSignatures.collectAsStateWithLifecycle()
     val pendingCrashDraft by activeVm.pendingCrashDraft.collectAsStateWithLifecycle()
     val saveEvent by activeVm.saveEvent.collectAsStateWithLifecycle()
@@ -390,7 +426,13 @@ fun PdfEditorScreen(
         }
     }
     LaunchedEffect(vaultAutoLockedTick) {
-        if (vaultAutoLockedTick > 0 && doc?.isSecureLocked == true) {
+        // Check both panes: a secure doc in the inactive split pane must
+        // also leave the screen when the vault auto-locks.
+        val anySecureOpen = doc?.isSecureLocked == true ||
+            editorViewModel.document.value?.isSecureLocked == true ||
+            secondaryVm?.document?.value?.isSecureLocked == true ||
+            splitDoc?.isSecureLocked == true
+        if (vaultAutoLockedTick > 0 && anySecureOpen) {
             onBack()
         }
     }
@@ -404,6 +446,7 @@ fun PdfEditorScreen(
     val eraseLink by activeVm.eraseLink.collectAsStateWithLifecycle()
     val eraseStamp by activeVm.eraseStamp.collectAsStateWithLifecycle()
     val eraseSignature by activeVm.eraseSignature.collectAsStateWithLifecycle()
+    val eraseOther by activeVm.eraseOther.collectAsStateWithLifecycle()
     val textColorArgb by activeVm.textColorArgb.collectAsStateWithLifecycle()
     val textHighlightColorArgb by activeVm.textHighlightColorArgb.collectAsStateWithLifecycle()
     val textBoxBgOpacity by activeVm.textBoxBgOpacity.collectAsStateWithLifecycle()
@@ -414,6 +457,7 @@ fun PdfEditorScreen(
     val laserFadeSec by activeVm.laserFadeSec.collectAsStateWithLifecycle()
     val laserPointOnly by activeVm.laserPointOnly.collectAsStateWithLifecycle()
     val laserBlink by activeVm.laserBlink.collectAsStateWithLifecycle()
+    val coverStyle by activeVm.coverStyle.collectAsStateWithLifecycle()
     val shapeFillOpacity by activeVm.shapeFillOpacity.collectAsStateWithLifecycle()
     val penColorArgb by activeVm.penColorArgb.collectAsStateWithLifecycle()
     val highlighterColorArgb by activeVm.highlighterColorArgb.collectAsStateWithLifecycle()
@@ -990,17 +1034,22 @@ fun PdfEditorScreen(
 
     // Image Placement with Aspect-Ratio Preservation (§12.2) + Universal CamScanner Flow 3
     var pendingTapCoords by remember { mutableStateOf(0.5f to 0.5f) }
+    // Page the insert tap actually landed on. Inserts must land there even if
+    // the current page changes while a picker/dialog is open.
+    var pendingTapPageIndex by remember { mutableIntStateOf(0) }
     var pendingInsertAnchor by remember { mutableStateOf(0.5f to 0.5f) }
+    var pendingInsertPageIndex by remember { mutableIntStateOf(0) }
     var pendingInsertScanFiles by remember { mutableStateOf<List<File>?>(null) }
     var showCameraPhotoCapture by remember { mutableStateOf(false) }
     fun insertAspectPreservedImage(
         imageFile: File,
         imgW: Int,
         imgH: Int,
-        centerNorm: Pair<Float, Float> = pendingTapCoords
+        centerNorm: Pair<Float, Float> = pendingTapCoords,
+        targetPageIndex: Int = pendingTapPageIndex
     ) {
         val (nx, ny) = centerNorm
-        val pageAspect = pageAspectRatios.getOrNull(currentPageIndex) ?: 0.707f
+        val pageAspect = pageAspectRatios.getOrNull(targetPageIndex) ?: 0.707f
         val safeW = imgW.coerceAtLeast(1).toFloat()
         val safeH = imgH.coerceAtLeast(1).toFloat()
         val normW = 0.28f
@@ -1012,7 +1061,7 @@ fun PdfEditorScreen(
         activeVm.addAndSelectAnnotation(
             PageAnnotation(
                 id = UUID.randomUUID().toString(),
-                pageIndex = currentPageIndex,
+                pageIndex = targetPageIndex,
                 type = AnnotationType.IMAGE,
                 colorArgb = activeColor,
                 left = left,
@@ -1027,6 +1076,7 @@ fun PdfEditorScreen(
     val photoPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
         if (uris.isNotEmpty()) {
             val anchorSnap = pendingTapCoords
+            val anchorPageSnap = pendingTapPageIndex
             scope.launch {
                 val tempFiles = withContext(Dispatchers.IO) {
                     uris.mapNotNull { uri ->
@@ -1044,6 +1094,7 @@ fun PdfEditorScreen(
                 }
                 if (tempFiles.isNotEmpty()) {
                     pendingInsertAnchor = anchorSnap
+                    pendingInsertPageIndex = anchorPageSnap
                     pendingInsertScanFiles = tempFiles
                 }
             }
@@ -1433,12 +1484,77 @@ fun PdfEditorScreen(
     var editingStickyNote by remember { mutableStateOf<Triple<Float, Float, PageAnnotation?>?>(null) }
     var editingLink by remember { mutableStateOf<Triple<Float, Float, PageAnnotation?>?>(null) }
     var editingVoiceNote by remember { mutableStateOf<Triple<Float, Float, PageAnnotation?>?>(null) }
+    var editingTextBoxPage by remember { mutableIntStateOf(0) }
+    var editingStickyNotePage by remember { mutableIntStateOf(0) }
+    var editingLinkPage by remember { mutableIntStateOf(0) }
+    var editingVoiceNotePage by remember { mutableIntStateOf(0) }
     var activePlayingVoiceAnn by remember { mutableStateOf<PageAnnotation?>(null) }
     var croppingImageAnn by remember { mutableStateOf<PageAnnotation?>(null) }
     var showMergeDialogAt by remember { mutableStateOf<Int?>(null) }
     var showPageLayoutDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
     var showVersionsDialog by remember { mutableStateOf(false) }
+    var showBookmarksTocDialog by remember { mutableStateOf(false) }
+    var showGoToPageDialog by remember { mutableStateOf(false) }
+    var showAudioNotesDialog by remember { mutableStateOf(false) }
+    var showStudySummaryDialog by remember { mutableStateOf(false) }
+    var showPagePropertiesDialog by remember { mutableStateOf(false) }
+    var showFormFieldsDialog by remember { mutableStateOf(false) }
+    var showStudyHelperDialog by remember { mutableStateOf(false) }
+    var studyHelperConsent by remember { mutableStateOf(false) }
+    var audioNoteRecorder by remember { mutableStateOf<NoiseCancelledVoiceRecorder?>(null) }
+    var audioNoteFile by remember { mutableStateOf<File?>(null) }
+    var audioNoteStartMs by remember { mutableLongStateOf(0L) }
+    var isRecordingAudioNote by remember { mutableStateOf(false) }
+    var playingAudioNoteId by remember { mutableStateOf<String?>(null) }
+    var audioNotePlayer by remember { mutableStateOf<android.media.MediaPlayer?>(null) }
+
+    fun stopAudioNotePlayback() {
+        runCatching { audioNotePlayer?.stop() }
+        runCatching { audioNotePlayer?.release() }
+        audioNotePlayer = null
+        playingAudioNoteId = null
+    }
+    fun startAudioNoteRecording() {
+        val dir = mainViewModel.repository.audioDir
+        val target = File(dir, "audionote_${UUID.randomUUID()}.m4a")
+        runCatching {
+            if (!dir.exists()) dir.mkdirs()
+            val recorder = NoiseCancelledVoiceRecorder(context)
+            if (recorder.start(target)) {
+                audioNoteRecorder = recorder
+                audioNoteFile = target
+                audioNoteStartMs = System.currentTimeMillis()
+                isRecordingAudioNote = true
+            } else {
+                runCatching { target.delete() }
+                scope.launch { snackbarHostState.showSnackbar("Microphone unavailable") }
+            }
+        }.onFailure {
+            runCatching { target.delete() }
+            scope.launch { snackbarHostState.showSnackbar("Microphone unavailable") }
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            // Leaving the editor mid-record/playback must not leak the
+            // recorder (mic stays hot) or the player.
+            runCatching { audioNoteRecorder?.stop() }
+            audioNoteRecorder = null
+            if (isRecordingAudioNote) {
+                isRecordingAudioNote = false
+                audioNoteFile?.delete()
+                audioNoteFile = null
+            }
+            stopAudioNotePlayback()
+        }
+    }
+    val audioNotePermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) startAudioNoteRecording()
+        else scope.launch { snackbarHostState.showSnackbar("Microphone permission required") }
+    }
     var showSplitPickerDialog by remember { mutableStateOf(false) }
     var showClearMenuConfirm by remember { mutableStateOf<Boolean?>(null) }
     var styleInspectorSelectionKey by remember { mutableStateOf<Set<String>?>(null) }
@@ -1502,6 +1618,7 @@ fun PdfEditorScreen(
             },
             onConfirm = { processedBmps ->
                 val anchorSnap = pendingInsertAnchor
+                val anchorPageSnap = pendingInsertPageIndex
                 scanFiles.forEach { it.delete() }
                 pendingInsertScanFiles = null
                 scope.launch {
@@ -1516,7 +1633,7 @@ fun PdfEditorScreen(
                         val step = (idx % 5) * 0.03f
                         val cx = (anchorSnap.first + step).coerceIn(0.15f, 0.85f)
                         val cy = (anchorSnap.second + step).coerceIn(0.15f, 0.85f)
-                        insertAspectPreservedImage(out, w, h, cx to cy)
+                        insertAspectPreservedImage(out, w, h, cx to cy, anchorPageSnap)
                     }
                 }
             }
@@ -1531,13 +1648,14 @@ fun PdfEditorScreen(
                 showCameraPhotoCapture = false
                 bmps.firstOrNull()?.let { bmp ->
                     val tapSnap = pendingTapCoords
+                    val tapPageSnap = pendingTapPageIndex
                     scope.launch {
                         val saved = withContext(Dispatchers.IO) {
                             val out = File(mainViewModel.repository.mediaDir, "cam_${UUID.randomUUID()}.jpg")
                             FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
                             Triple(out, bmp.width, bmp.height)
                         }
-                        insertAspectPreservedImage(saved.first, saved.second, saved.third, tapSnap)
+                        insertAspectPreservedImage(saved.first, saved.second, saved.third, tapSnap, tapPageSnap)
                     }
                 }
             },
@@ -2115,6 +2233,69 @@ fun PdfEditorScreen(
                                             }
                                         )
                                         DropdownMenuItem(
+                                            text = { Text(s.bookmarksAndToc) },
+                                            leadingIcon = { ThemedIcon(AppIcons.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                            onClick = {
+                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
+                                                showMoreMenu = false
+                                                showBookmarksTocDialog = true
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(s.goToPage) },
+                                            leadingIcon = { ThemedIcon(AppIcons.Description, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                            onClick = {
+                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
+                                                showMoreMenu = false
+                                                showGoToPageDialog = true
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(s.audioNotes) },
+                                            leadingIcon = { ThemedIcon(AppIcons.Mic, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                            onClick = {
+                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
+                                                showMoreMenu = false
+                                                showAudioNotesDialog = true
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(s.studySummary) },
+                                            leadingIcon = { ThemedIcon(AppIcons.Description, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                            onClick = {
+                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
+                                                showMoreMenu = false
+                                                showStudySummaryDialog = true
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Offline Study Helper (not AI)") },
+                                            leadingIcon = { ThemedIcon(AppIcons.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                            onClick = {
+                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
+                                                showMoreMenu = false
+                                                showStudyHelperDialog = true
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(s.pageProperties) },
+                                            leadingIcon = { ThemedIcon(AppIcons.Tune, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                            onClick = {
+                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
+                                                showMoreMenu = false
+                                                showPagePropertiesDialog = true
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Fill PDF Form") },
+                                            leadingIcon = { ThemedIcon(AppIcons.Description, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                            onClick = {
+                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
+                                                showMoreMenu = false
+                                                showFormFieldsDialog = true
+                                            }
+                                        )
+                                        DropdownMenuItem(
                                             text = { Text(s.clearDocument, color = MaterialTheme.colorScheme.error) },
                                             leadingIcon = {
                                                 ThemedIcon(
@@ -2271,7 +2452,8 @@ fun PdfEditorScreen(
             Box(modifier = Modifier.fillMaxSize().padding(padding)) {
                 Row(modifier = Modifier.fillMaxSize()) {
                     if (isWideScreen && !isFullscreen && showThumbnailSidebar && !presentationMode && !readOnly && !(isClassRecording && cleanRecordModeActive) && !sidebarOnRight) {
-                        PowerPointThumbnailSidebar(
+                        key(currentDoc.id) {
+                            PowerPointThumbnailSidebar(
                             pdfFile = renderSourceFile,
                             pageCount = pageCount,
                             currentPageIndex = currentPageIndex,
@@ -2279,7 +2461,7 @@ fun PdfEditorScreen(
                             renderCache = activeVm.renderCache,
                             pdfPageRevision = pdfPageRevision,
                             nightMode = nightMode,
-                            isBangla = false,
+                            isBangla = settings.language == com.example.core.i18n.AppLanguage.BANGLA,
                             hasClipboard = hasPageClipboard,
                             pageAspectRatios = pageAspectRatios,
                             pageBackgrounds = pageBackgrounds,
@@ -2300,13 +2482,14 @@ fun PdfEditorScreen(
                             onCutPages = { activeVm.copyOrCutPages(it, true) },
                             onPastePageAfter = { activeVm.pasteCopiedPageAfter(it) },
                             onExtractPages = { list -> activeVm.extractPagesAsNewDocument(list, "AppNote_${currentDoc.name}") },
-                            onSendPagesToFile = { list -> activeVm.extractPagesAsNewDocument(list, "AppNote_${currentDoc.name}") },
+                            onSendPagesToFile = { list -> activeVm.exportPagesWithFormat(list, "PDF", shareAfter = false) },
                             onSharePages = { activeVm.sharePages(it) },
                             onExportPagesWithFormat = { pages, fmt, shareAfter -> activeVm.exportPagesWithFormat(pages, fmt, shareAfter) },
                             onCloseDrawer = { showThumbnailSidebar = false },
                             isFullscreen = isFullscreen,
                             modifier = Modifier.width(sidebarWidthDp.dp)
                         )
+                        }
                         Box(
                             modifier = Modifier
                                 .width(6.dp)
@@ -2361,48 +2544,51 @@ fun PdfEditorScreen(
                                         currentSelectionBounds = normRect
                                     }
                                 },
-                                onTapPlaceTextBox = { x, y, ex -> openPopup = EditorPopupType.NONE; editingTextBox = Triple(x, y, ex) },
-                                onTapPlaceStickyNote = { x, y, ex ->
+                                onTapPlaceTextBox = { pg, x, y, ex -> openPopup = EditorPopupType.NONE; editingTextBoxPage = ex?.pageIndex ?: pg; editingTextBox = Triple(x, y, ex) },
+                                onTapPlaceStickyNote = { pg, x, y, ex ->
                                     openPopup = EditorPopupType.NONE
                                     val tNow = editorViewModel.activeTool.value
                                     if (ex != null && tNow != EditorTool.STICKY_NOTE) {
                                         readingStickyNote = ex
                                     } else {
+                                        editingStickyNotePage = ex?.pageIndex ?: pg
                                         editingStickyNote = Triple(x, y, ex)
                                     }
                                 },
-                                onTapPlaceImage = { x, y -> openPopup = EditorPopupType.NONE; pendingTapCoords = x to y; showImageSourceDialog = true },
-                                onTapPlaceSignature = { x, y -> openPopup = EditorPopupType.NONE; pendingTapCoords = x to y; showSignaturePicker = true },
-                                onTapPlaceStamp = { x, y -> openPopup = EditorPopupType.NONE; pendingTapCoords = x to y; stampStickerMode = true },
-                                onTapPlaceSticker = { x, y -> openPopup = EditorPopupType.NONE; pendingTapCoords = x to y; stampStickerMode = false },
-                                onTapInternalLink = { x, y, ex ->
+                                onTapPlaceImage = { pg, x, y -> openPopup = EditorPopupType.NONE; pendingTapCoords = x to y; pendingTapPageIndex = pg; showImageSourceDialog = true },
+                                onTapPlaceSignature = { pg, x, y -> openPopup = EditorPopupType.NONE; pendingTapCoords = x to y; pendingTapPageIndex = pg; showSignaturePicker = true },
+                                onTapPlaceStamp = { pg, x, y -> openPopup = EditorPopupType.NONE; pendingTapCoords = x to y; pendingTapPageIndex = pg; stampStickerMode = true },
+                                onTapPlaceSticker = { pg, x, y -> openPopup = EditorPopupType.NONE; pendingTapCoords = x to y; pendingTapPageIndex = pg; stampStickerMode = false },
+                                onTapInternalLink = { pg, x, y, ex ->
                                     openPopup = EditorPopupType.NONE
                                     val tNow = editorViewModel.activeTool.value
                                     if (ex != null && tNow != EditorTool.INTERNAL_LINK) {
                                         previewingLink = ex
                                     } else {
+                                        editingLinkPage = ex?.pageIndex ?: pg
                                         editingLink = Triple(x, y, ex)
                                     }
                                 },
-                                onTapVoiceNote = { x, y, ex ->
+                                onTapVoiceNote = { pg, x, y, ex ->
                                     openPopup = EditorPopupType.NONE
                                     val tNow = editorViewModel.activeTool.value
                                     if (ex != null && tNow != EditorTool.VOICE_NOTE) {
                                         activePlayingVoiceAnn = if (activePlayingVoiceAnn?.id == ex.id) null else ex
                                     } else {
+                                        editingVoiceNotePage = ex?.pageIndex ?: pg
                                         editingVoiceNote = Triple(x, y, ex)
                                     }
                                 },
                                 onFollowUrl = { rawUrl ->
                                     runCatching {
-                                        val normalized = if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://")) rawUrl else "https://$rawUrl"
+                                        val normalized = if (rawUrl.startsWith("http://", ignoreCase = true) || rawUrl.startsWith("https://", ignoreCase = true)) rawUrl else "https://$rawUrl"
                                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(normalized)))
                                     }.onFailure {
                                         scope.launch { snackbarHostState.showSnackbar("Unable to open link") }
                                     }
                                 },
                                 onFollowPageLink = { tDoc, tPage ->
-                                    if (tDoc == null || tDoc == docId) editorViewModel.onPageSelected(tPage)
+                                    if (tDoc == null || tDoc == docId) editorViewModel.onPageSelected(tPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0)))
                                     else onNavigateToDoc(tDoc, tPage)
                                 },
                                 onLiveStrokeChanged = { pIdx, ann ->
@@ -2477,49 +2663,52 @@ fun PdfEditorScreen(
                                             currentSelectionBounds = normRect
                                         }
                                     },
-                                    onTapPlaceTextBox = { x, y, ex -> activeSplitPane = 1; openPopup = EditorPopupType.NONE; editingTextBox = Triple(x, y, ex) },
-                                    onTapPlaceStickyNote = { x, y, ex ->
+                                    onTapPlaceTextBox = { pg, x, y, ex -> activeSplitPane = 1; openPopup = EditorPopupType.NONE; editingTextBoxPage = ex?.pageIndex ?: pg; editingTextBox = Triple(x, y, ex) },
+                                    onTapPlaceStickyNote = { pg, x, y, ex ->
                                         activeSplitPane = 1
                                         openPopup = EditorPopupType.NONE
                                         val tNow = secondaryVm.activeTool.value
                                         if (ex != null && tNow != EditorTool.STICKY_NOTE) {
                                             readingStickyNote = ex
                                         } else {
+                                            editingStickyNotePage = ex?.pageIndex ?: pg
                                             editingStickyNote = Triple(x, y, ex)
                                         }
                                     },
-                                    onTapPlaceImage = { x, y -> activeSplitPane = 1; openPopup = EditorPopupType.NONE; pendingTapCoords = x to y; showImageSourceDialog = true },
-                                    onTapPlaceSignature = { x, y -> activeSplitPane = 1; openPopup = EditorPopupType.NONE; pendingTapCoords = x to y; showSignaturePicker = true },
-                                    onTapPlaceStamp = { x, y -> activeSplitPane = 1; openPopup = EditorPopupType.NONE; pendingTapCoords = x to y; stampStickerMode = true },
-                                    onTapPlaceSticker = { x, y -> activeSplitPane = 1; openPopup = EditorPopupType.NONE; pendingTapCoords = x to y; stampStickerMode = false },
-                                    onTapInternalLink = { x, y, ex ->
+                                    onTapPlaceImage = { pg, x, y -> activeSplitPane = 1; openPopup = EditorPopupType.NONE; pendingTapCoords = x to y; pendingTapPageIndex = pg; showImageSourceDialog = true },
+                                    onTapPlaceSignature = { pg, x, y -> activeSplitPane = 1; openPopup = EditorPopupType.NONE; pendingTapCoords = x to y; pendingTapPageIndex = pg; showSignaturePicker = true },
+                                    onTapPlaceStamp = { pg, x, y -> activeSplitPane = 1; openPopup = EditorPopupType.NONE; pendingTapCoords = x to y; pendingTapPageIndex = pg; stampStickerMode = true },
+                                    onTapPlaceSticker = { pg, x, y -> activeSplitPane = 1; openPopup = EditorPopupType.NONE; pendingTapCoords = x to y; pendingTapPageIndex = pg; stampStickerMode = false },
+                                    onTapInternalLink = { pg, x, y, ex ->
                                         activeSplitPane = 1
                                         openPopup = EditorPopupType.NONE
                                         val tNow = secondaryVm.activeTool.value
                                         if (ex != null && tNow != EditorTool.INTERNAL_LINK) {
                                             previewingLink = ex
                                         } else {
+                                            editingLinkPage = ex?.pageIndex ?: pg
                                             editingLink = Triple(x, y, ex)
                                         }
                                     },
-                                    onTapVoiceNote = { x, y, ex ->
+                                    onTapVoiceNote = { pg, x, y, ex ->
                                         activeSplitPane = 1
                                         openPopup = EditorPopupType.NONE
                                         val tNow = secondaryVm.activeTool.value
                                         if (ex != null && tNow != EditorTool.VOICE_NOTE) {
                                             activePlayingVoiceAnn = if (activePlayingVoiceAnn?.id == ex.id) null else ex
                                         } else {
+                                            editingVoiceNotePage = ex?.pageIndex ?: pg
                                             editingVoiceNote = Triple(x, y, ex)
                                         }
                                     },
                                     onFollowUrl = { rawUrl ->
                                         runCatching {
-                                            val normalized = if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://")) rawUrl else "https://$rawUrl"
+                                            val normalized = if (rawUrl.startsWith("http://", ignoreCase = true) || rawUrl.startsWith("https://", ignoreCase = true)) rawUrl else "https://$rawUrl"
                                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(normalized)))
                                         }
                                     },
                                     onFollowPageLink = { tDoc, tPage ->
-                                        if (tDoc == null || tDoc == rightDocId) secondaryVm.onPageSelected(tPage)
+                                        if (tDoc == null || tDoc == rightDocId) secondaryVm.onPageSelected(tPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0)))
                                         else onNavigateToDoc(tDoc, tPage)
                                     },
                                     onLiveStrokeChanged = { pIdx, ann ->
@@ -2817,7 +3006,15 @@ fun PdfEditorScreen(
                                     },
                                     onStampKindChange = { sk ->
                                         activeVm.modifySelectedAnnotations { ann ->
-                                            if (ann.type == AnnotationType.STAMP) ann.copy(stampKind = sk, text = sk.name) else ann
+                                            if (ann.type != AnnotationType.STAMP) ann else ann.copy(
+                                                stampKind = sk,
+                                                text = when {
+                                                    sk == StampKind.DATE && ann.stampKind == StampKind.DATE &&
+                                                        ann.text.isNotBlank() && ann.text != StampKind.DATE.name -> ann.text
+                                                    sk == StampKind.DATE -> SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(ann.createdAt))
+                                                    else -> sk.name
+                                                }
+                                            )
                                         }
                                     },
                                     onRotate90 = {
@@ -3419,7 +3616,8 @@ fun PdfEditorScreen(
                                     }
                                 }
                         )
-                        PowerPointThumbnailSidebar(
+                        key(currentDoc.id) {
+                            PowerPointThumbnailSidebar(
                             pdfFile = renderSourceFile,
                             pageCount = pageCount,
                             currentPageIndex = currentPageIndex,
@@ -3427,7 +3625,7 @@ fun PdfEditorScreen(
                             renderCache = activeVm.renderCache,
                             pdfPageRevision = pdfPageRevision,
                             nightMode = nightMode,
-                            isBangla = false,
+                            isBangla = settings.language == com.example.core.i18n.AppLanguage.BANGLA,
                             hasClipboard = hasPageClipboard,
                             pageAspectRatios = pageAspectRatios,
                             pageBackgrounds = pageBackgrounds,
@@ -3448,13 +3646,14 @@ fun PdfEditorScreen(
                             onCutPages = { activeVm.copyOrCutPages(it, true) },
                             onPastePageAfter = { activeVm.pasteCopiedPageAfter(it) },
                             onExtractPages = { list -> activeVm.extractPagesAsNewDocument(list, "AppNote_${currentDoc.name}") },
-                            onSendPagesToFile = { list -> activeVm.extractPagesAsNewDocument(list, "AppNote_${currentDoc.name}") },
+                            onSendPagesToFile = { list -> activeVm.exportPagesWithFormat(list, "PDF", shareAfter = false) },
                             onSharePages = { activeVm.sharePages(it) },
                             onExportPagesWithFormat = { pages, fmt, shareAfter -> activeVm.exportPagesWithFormat(pages, fmt, shareAfter) },
                             onCloseDrawer = { showThumbnailSidebar = false },
                             isFullscreen = isFullscreen,
                             modifier = Modifier.width(sidebarWidthDp.dp)
                         )
+                        }
                     }
                 }
 
@@ -3474,7 +3673,8 @@ fun PdfEditorScreen(
                                 .align(if (sidebarOnRight) Alignment.CenterEnd else Alignment.CenterStart)
                                 .clickable(enabled = false) {}
                         ) {
-                            PowerPointThumbnailSidebar(
+                            key(currentDoc.id) {
+                                PowerPointThumbnailSidebar(
                                 pdfFile = renderSourceFile,
                                 pageCount = pageCount,
                                 currentPageIndex = currentPageIndex,
@@ -3482,7 +3682,7 @@ fun PdfEditorScreen(
                                 renderCache = activeVm.renderCache,
                                 pdfPageRevision = pdfPageRevision,
                                 nightMode = nightMode,
-                                isBangla = false,
+                                isBangla = settings.language == com.example.core.i18n.AppLanguage.BANGLA,
                                 hasClipboard = hasPageClipboard,
                                 pageAspectRatios = pageAspectRatios,
                                 pageBackgrounds = pageBackgrounds,
@@ -3503,13 +3703,14 @@ fun PdfEditorScreen(
                                 onCutPages = { activeVm.copyOrCutPages(it, true) },
                                 onPastePageAfter = { activeVm.pasteCopiedPageAfter(it) },
                                 onExtractPages = { list -> activeVm.extractPagesAsNewDocument(list, "AppNote_${currentDoc.name}") },
-                                onSendPagesToFile = { list -> activeVm.extractPagesAsNewDocument(list, "AppNote_${currentDoc.name}") },
+                                onSendPagesToFile = { list -> activeVm.exportPagesWithFormat(list, "PDF", shareAfter = false) },
                                 onSharePages = { activeVm.sharePages(it) },
                                 onExportPagesWithFormat = { pages, fmt, shareAfter -> activeVm.exportPagesWithFormat(pages, fmt, shareAfter) },
                                 onCloseDrawer = { showThumbnailSidebar = false },
                                 isFullscreen = isFullscreen,
                                 modifier = Modifier.width(overlaySidebarWidth)
                             )
+                            }
                         }
                     }
                 }
@@ -3624,6 +3825,7 @@ fun PdfEditorScreen(
                         eraseLink = eraseLink,
                         eraseStamp = eraseStamp,
                         eraseSignature = eraseSignature,
+                        eraseOther = eraseOther,
                         laserColorArgb = laserColorArgb,
                         laserWidth = laserWidth,
                         laserFadeSec = laserFadeSec,
@@ -3686,6 +3888,7 @@ fun PdfEditorScreen(
                                 "LINK" -> activeVm.setEraserFilters(link = !eraseLink)
                                 "STAMP" -> activeVm.setEraserFilters(stamp = !eraseStamp)
                                 "SIGNATURE" -> activeVm.setEraserFilters(signature = !eraseSignature)
+                                "OTHER" -> activeVm.setEraserFilters(other = !eraseOther)
                             }
                         },
                         onClearCurrentPage = { showClearMenuConfirm = false },
@@ -3722,8 +3925,12 @@ fun PdfEditorScreen(
                         onSetSelectionMode = { activeVm.setSelectionMode(it) },
                         onSelectAllOnPage = { activeVm.selectAllOnCurrentPage() },
                         onActivateInsertTool = { tool ->
-                            if (tool == EditorTool.IMAGE) {
+                            if (tool == EditorTool.FORM_FILL) {
+                                openPopup = EditorPopupType.NONE
+                                showFormFieldsDialog = true
+                            } else if (tool == EditorTool.IMAGE) {
                                 pendingTapCoords = 0.5f to 0.5f
+                                pendingTapPageIndex = currentPageIndex
                                 activeVm.setTool(EditorTool.IMAGE)
                                 showImageSourceDialog = true
                             } else {
@@ -3792,7 +3999,7 @@ fun PdfEditorScreen(
                         onStopVoice = { stopContinuousVoice() },
                         onConfirmTextBox = { txt, font, sizeSp, bold, italic, underline, align, textCol, highlightCol, bg, bgOp, border, borderW, vAlign ->
                             stopContinuousVoice()
-                            val pAsp = pageAspectRatios.getOrNull(currentPageIndex)?.coerceIn(0.45f, 2.2f) ?: 0.707f
+                            val pAsp = pageAspectRatios.getOrNull(editingTextBoxPage)?.coerceIn(0.45f, 2.2f) ?: 0.707f
                             val existingWidthNorm = existing?.let { kotlin.math.abs(it.right - it.left).coerceAtLeast(0.06f) }
                             val existingHeightNorm = existing?.let { kotlin.math.abs(it.bottom - it.top).coerceAtLeast(0.03f) }
                             val (fitL, fitT, fitR, fitB) = computeFittedTextBoxBounds(
@@ -3833,7 +4040,7 @@ fun PdfEditorScreen(
                                 activeVm.addAndSelectAnnotation(
                                     PageAnnotation(
                                         id = UUID.randomUUID().toString(),
-                                        pageIndex = currentPageIndex,
+                                        pageIndex = editingTextBoxPage,
                                         type = AnnotationType.TEXT_BOX,
                                         colorArgb = textCol,
                                         left = fitL,
@@ -4188,7 +4395,7 @@ fun PdfEditorScreen(
                 val (nx, ny) = pendingTapCoords
                 activeVm.addAndSelectAnnotation(
                     PageAnnotation(
-                        id = UUID.randomUUID().toString(), pageIndex = currentPageIndex, type = AnnotationType.SIGNATURE,
+                        id = UUID.randomUUID().toString(), pageIndex = pendingTapPageIndex, type = AnnotationType.SIGNATURE,
                         colorArgb = 0xFF2563EB.toInt(), left = (nx - 0.14f).coerceIn(0f, 0.72f), top = (ny - 0.06f).coerceIn(0f, 0.85f),
                         right = (nx + 0.14f).coerceIn(0.2f, 1f), bottom = (ny + 0.06f).coerceIn(0.1f, 1f), points = pts
                     )
@@ -4206,7 +4413,7 @@ fun PdfEditorScreen(
                 val (nx, ny) = pendingTapCoords
                 activeVm.addAndSelectAnnotation(
                     PageAnnotation(
-                        id = UUID.randomUUID().toString(), pageIndex = currentPageIndex, type = AnnotationType.SIGNATURE,
+                        id = UUID.randomUUID().toString(), pageIndex = pendingTapPageIndex, type = AnnotationType.SIGNATURE,
                         colorArgb = 0xFF2563EB.toInt(), left = (nx - 0.14f).coerceIn(0f, 0.72f), top = (ny - 0.06f).coerceIn(0f, 0.85f),
                         right = (nx + 0.14f).coerceIn(0.2f, 1f), bottom = (ny + 0.06f).coerceIn(0.1f, 1f), points = pts
                     )
@@ -4223,11 +4430,16 @@ fun PdfEditorScreen(
                 val (nx, ny) = pendingTapCoords
                 activeVm.addAndSelectAnnotation(
                     PageAnnotation(
-                        id = UUID.randomUUID().toString(), pageIndex = currentPageIndex, type = AnnotationType.STAMP,
+                        id = UUID.randomUUID().toString(), pageIndex = pendingTapPageIndex, type = AnnotationType.STAMP,
                         colorArgb = if (st == StampKind.APPROVED) 0xFF16A34A.toInt() else 0xFFDC2626.toInt(),
                         left = (nx - 0.12f).coerceIn(0f, 0.75f), top = (ny - 0.04f).coerceIn(0f, 0.9f),
                         right = (nx + 0.12f).coerceIn(0.2f, 1f), bottom = (ny + 0.04f).coerceIn(0.1f, 1f),
-                        stampKind = st, text = st.name
+                        stampKind = st,
+                        // DATE stamp text is frozen at insert time; it must not change tomorrow.
+                        text = if (st == StampKind.DATE) {
+                            java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault())
+                                .format(java.util.Date())
+                        } else st.name
                     )
                 )
             },
@@ -4237,13 +4449,14 @@ fun PdfEditorScreen(
                 activeVm.addAndSelectAnnotation(
                     PageAnnotation(
                         id = UUID.randomUUID().toString(),
-                        pageIndex = currentPageIndex,
+                        pageIndex = pendingTapPageIndex,
                         type = AnnotationType.STICKER,
                         colorArgb = if (isEmojiSticker) 0 else activeColor,
-                        left = nx,
-                        top = ny,
-                        right = (nx + 0.08f).coerceAtMost(1f),
-                        bottom = (ny + 0.08f).coerceAtMost(1f),
+                        // Centred on the tap, same anchor rule as stamp/signature.
+                        left = (nx - 0.04f).coerceIn(0f, 0.92f),
+                        top = (ny - 0.04f).coerceIn(0f, 0.92f),
+                        right = (nx + 0.04f).coerceIn(0.08f, 1f),
+                        bottom = (ny + 0.04f).coerceIn(0.08f, 1f),
                         text = sym,
                         stickerIconName = sym
                     )
@@ -4343,7 +4556,7 @@ fun PdfEditorScreen(
                     activeVm.addAnnotation(
                         PageAnnotation(
                             id = UUID.randomUUID().toString(),
-                            pageIndex = currentPageIndex,
+                            pageIndex = editingStickyNotePage,
                             type = AnnotationType.STICKY_NOTE,
                             colorArgb = col,
                             left = nx.coerceIn(0f, 0.94f),
@@ -4355,7 +4568,7 @@ fun PdfEditorScreen(
                     )
                 }
             },
-            onDelete = existing?.let { { activeVm.eraseAnnotationsByIds(currentPageIndex, setOf(it.id)) } },
+            onDelete = existing?.let { { activeVm.eraseAnnotationsByIds(it.pageIndex, setOf(it.id), respectEraserFilter = false) } },
             onDismiss = {
                 stopContinuousVoice()
                 editingStickyNote = null
@@ -4366,7 +4579,7 @@ fun PdfEditorScreen(
         InternalLinkDialog(
             existing = existing,
             totalPages = pageCount,
-            otherDocs = allDocs.filter { it.id != currentDoc.id },
+            otherDocs = pickerDocs.filter { it.id != currentDoc.id },
             customIconColors = insertIconCustomColors,
             isFullscreen = isFullscreen,
             onAddCustomColor = { col -> activeVm.addToolCustomColor(PaletteTarget.INSERT_ICON, col) },
@@ -4379,7 +4592,7 @@ fun PdfEditorScreen(
                     activeVm.addAnnotation(
                         PageAnnotation(
                             id = UUID.randomUUID().toString(),
-                            pageIndex = currentPageIndex,
+                            pageIndex = editingLinkPage,
                             type = AnnotationType.INTERNAL_LINK,
                             colorArgb = col,
                             left = nx.coerceIn(0f, 0.94f),
@@ -4395,12 +4608,12 @@ fun PdfEditorScreen(
                 }
             },
             onFollowLink = { tDoc, tPage ->
-                if (tDoc == null || tDoc == currentDoc.id) activeVm.onPageSelected(tPage)
+                if (tDoc == null || tDoc == currentDoc.id) activeVm.onPageSelected(tPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0)))
                 else onNavigateToDoc(tDoc, tPage)
             },
             onFollowUrl = { rawUrl ->
                 runCatching {
-                    val normalized = if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://")) rawUrl else "https://$rawUrl"
+                    val normalized = if (rawUrl.startsWith("http://", ignoreCase = true) || rawUrl.startsWith("https://", ignoreCase = true)) rawUrl else "https://$rawUrl"
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(normalized)))
                 }.onFailure {
                     scope.launch { snackbarHostState.showSnackbar("Unable to open link") }
@@ -4425,7 +4638,7 @@ fun PdfEditorScreen(
                     activeVm.addAnnotation(
                         PageAnnotation(
                             id = UUID.randomUUID().toString(),
-                            pageIndex = currentPageIndex,
+                            pageIndex = editingVoiceNotePage,
                             type = AnnotationType.VOICE_NOTE,
                             colorArgb = col,
                             left = nx.coerceIn(0f, 0.94f),
@@ -4439,7 +4652,7 @@ fun PdfEditorScreen(
                     )
                 }
             },
-            onDelete = existing?.let { { activeVm.eraseAnnotationsByIds(currentPageIndex, setOf(it.id)) } },
+            onDelete = existing?.let { { activeVm.eraseAnnotationsByIds(it.pageIndex, setOf(it.id), respectEraserFilter = false) } },
             onDismiss = { editingVoiceNote = null }
         )
     }
@@ -4451,7 +4664,7 @@ fun PdfEditorScreen(
             pageBackground = pageBackgrounds[editPageIdx],
             nightMode = nightMode,
             totalPages = pageCount,
-            otherDocs = allDocs.filter { it.id != currentDoc.id },
+            otherDocs = pickerDocs.filter { it.id != currentDoc.id },
             penCustomColors = penCustomColors,
             highlighterCustomColors = hlCustomColors,
             shapeStrokeCustomColors = shapeStrokeCustomColors,
@@ -4486,26 +4699,36 @@ fun PdfEditorScreen(
             onVoiceInputRequest = { requestBanglaVoice(it) },
             onAddCustomColor = { target, col -> activeVm.addToolCustomColor(target, col) },
             onFollowLink = { tDoc, tPage ->
-                if (tDoc == null || tDoc == currentDoc.id) activeVm.onPageSelected(tPage)
+                if (tDoc == null || tDoc == currentDoc.id) activeVm.onPageSelected(tPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0)))
                 else onNavigateToDoc(tDoc, tPage)
             },
             onFollowUrl = { rawUrl ->
                 runCatching {
-                    val normalized = if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://")) rawUrl else "https://$rawUrl"
+                    val normalized = if (rawUrl.startsWith("http://", ignoreCase = true) || rawUrl.startsWith("https://", ignoreCase = true)) rawUrl else "https://$rawUrl"
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(normalized)))
                 }.onFailure {
                     scope.launch { snackbarHostState.showSnackbar("Unable to open link") }
                 }
             },
-            onReRecordVoiceNote = { vn -> editingVoiceNote = Triple(vn.left, vn.top, vn) },
+            onReRecordVoiceNote = { vn -> editingVoiceNotePage = vn.pageIndex; editingVoiceNote = Triple(vn.left, vn.top, vn) },
             onDelete = editSel.singleOrNull()?.let { singleItem ->
-                { activeVm.eraseAnnotationsByIds(singleItem.pageIndex, setOf(singleItem.id)) }
+                { activeVm.eraseAnnotationsByIds(singleItem.pageIndex, setOf(singleItem.id), respectEraserFilter = false) }
             },
             onSave = { updatedList ->
                 stopContinuousVoice()
                 val map = updatedList.associateBy { it.id }
-                activeVm.beginSelectionGestureUndo(editPageIdx)
-                activeVm.updateMultipleAnnotationsLive(map)
+                // Only record undo when something actually changed (locked
+                // items are excluded — the VM keeps their current state);
+                // an unchanged save must not wipe the redo stack.
+                val currentById = activeVm.annotations.value.associateBy { it.id }
+                val hasRealChange = map.any { (id, ann) ->
+                    val cur = currentById[id]
+                    cur != null && !cur.isLocked && cur != ann
+                }
+                if (hasRealChange) {
+                    activeVm.beginSelectionGestureUndo(editPageIdx)
+                    activeVm.updateMultipleAnnotationsLive(map)
+                }
                 activeVm.setSelectedAnnotations(map.keys)
             },
             onDismiss = {
@@ -4521,7 +4744,7 @@ fun PdfEditorScreen(
             isFullscreen = isFullscreen,
             onCopySuccess = { scope.launch { snackbarHostState.showSnackbar("Copied note") } },
             onEdit = if (!readOnly) {
-                { editingStickyNote = Triple(sn.left, sn.top, sn) }
+                { editingStickyNotePage = sn.pageIndex; editingStickyNote = Triple(sn.left, sn.top, sn) }
             } else null,
             onDismiss = { readingStickyNote = null }
         )
@@ -4530,23 +4753,23 @@ fun PdfEditorScreen(
     previewingLink?.let { ln ->
         LinkPreviewPopoverCard(
             ann = ln,
-            otherDocs = allDocs.filter { it.id != currentDoc.id },
+            otherDocs = pickerDocs.filter { it.id != currentDoc.id },
             isFullscreen = isFullscreen,
             onOpenUrl = { rawUrl ->
                 runCatching {
-                    val normalized = if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://")) rawUrl else "https://$rawUrl"
+                    val normalized = if (rawUrl.startsWith("http://", ignoreCase = true) || rawUrl.startsWith("https://", ignoreCase = true)) rawUrl else "https://$rawUrl"
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(normalized)))
                 }.onFailure {
                     scope.launch { snackbarHostState.showSnackbar("Unable to open link") }
                 }
             },
             onOpenPageLink = { tDoc, tPage ->
-                if (tDoc == null || tDoc == currentDoc.id) activeVm.onPageSelected(tPage)
+                if (tDoc == null || tDoc == currentDoc.id) activeVm.onPageSelected(tPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0)))
                 else onNavigateToDoc(tDoc, tPage)
             },
             onCopyUrl = { scope.launch { snackbarHostState.showSnackbar("Copied link") } },
             onEdit = if (!readOnly) {
-                { editingLink = Triple(ln.left, ln.top, ln) }
+                { editingLinkPage = ln.pageIndex; editingLink = Triple(ln.left, ln.top, ln) }
             } else null,
             onDismiss = { previewingLink = null }
         )
@@ -4554,7 +4777,7 @@ fun PdfEditorScreen(
 
     showMergeDialogAt?.let { defaultPos ->
         ImportDocumentInEditorDialog(
-            availableDocs = allDocs.filter { it.id != currentDoc.id },
+            availableDocs = pickerDocs.filter { it.id != currentDoc.id },
             currentPageIndex = currentPageIndex,
             totalPages = pageCount,
             defaultInsertAt = defaultPos,
@@ -4582,7 +4805,7 @@ fun PdfEditorScreen(
         PageLayoutDialog(
             currentLayout = docPageLayout,
             isInAppDocument = isInApp,
-            currentCoverStyle = NotebookCoverStyle.CLASSIC_BLUE,
+            currentCoverStyle = coverStyle,
             customPageColors = pageCustomColors,
             onAddCustomPageColor = { col -> activeVm.addToolCustomColor(PaletteTarget.PAGE_COLOR, col) },
             onRemoveCustomPageColor = { col -> activeVm.removeToolCustomColor(PaletteTarget.PAGE_COLOR, col) },
@@ -4625,18 +4848,174 @@ fun PdfEditorScreen(
             onDismiss = { showVersionsDialog = false }
         )
     }
+    if (showBookmarksTocDialog) {
+        BookmarksAndTocDialog(
+            toc = tocEntries,
+            bookmarks = bookmarks,
+            currentPage = currentPageIndex,
+            isFullscreen = isFullscreen,
+            onJumpToPage = { activeVm.onPageSelected(it.coerceIn(0, (pageCount - 1).coerceAtLeast(0))) },
+            onAddBookmark = { activeVm.addBookmarkOnCurrentPage(it) },
+            onDeleteBookmark = { activeVm.deleteBookmark(it) },
+            onDismiss = { showBookmarksTocDialog = false }
+        )
+    }
+    if (showGoToPageDialog) {
+        GoToPageDialog(
+            currentPage = currentPageIndex,
+            pageCount = pageCount,
+            isFullscreen = isFullscreen,
+            onGoToPage = { activeVm.onPageSelected(it.coerceIn(0, (pageCount - 1).coerceAtLeast(0))) },
+            onDismiss = { showGoToPageDialog = false }
+        )
+    }
+    if (showAudioNotesDialog) {
+        AudioNotesDialog(
+            audioNotes = audioNotes,
+            isRecording = isRecordingAudioNote,
+            playingId = playingAudioNoteId,
+            isFullscreen = isFullscreen,
+            onToggleRecord = {
+                if (isRecordingAudioNote) {
+                    runCatching { audioNoteRecorder?.stop() }
+                    audioNoteRecorder = null
+                    isRecordingAudioNote = false
+                    val file = audioNoteFile
+                    val duration = (System.currentTimeMillis() - audioNoteStartMs).coerceAtLeast(0L)
+                    if (file != null && file.exists() && file.length() > 0L) {
+                        activeVm.saveAudioNote(
+                            file.absolutePath,
+                            "Audio note • Page ${currentPageIndex + 1}",
+                            duration
+                        )
+                    } else if (file != null) {
+                        // Empty/failed take is never saved: don't orphan it.
+                        runCatching { file.delete() }
+                    }
+                    audioNoteFile = null
+                } else {
+                    val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.RECORD_AUDIO
+                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    if (granted) startAudioNoteRecording()
+                    else audioNotePermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            },
+            onPlayOrStop = { note ->
+                if (playingAudioNoteId == note.id) {
+                    stopAudioNotePlayback()
+                } else {
+                    stopAudioNotePlayback()
+                    val player = android.media.MediaPlayer()
+                    runCatching {
+                        player.setDataSource(note.filePath)
+                        player.setOnCompletionListener { stopAudioNotePlayback() }
+                        player.setOnErrorListener { _, _, _ ->
+                            if (audioNotePlayer === player) stopAudioNotePlayback()
+                            scope.launch { snackbarHostState.showSnackbar("Could not play audio note") }
+                            true
+                        }
+                        // prepare() blocks the main thread on file I/O.
+                        player.setOnPreparedListener {
+                            // Stopped/replaced while preparing: don't start.
+                            if (audioNotePlayer === player) {
+                                runCatching { player.start() }
+                            }
+                        }
+                        audioNotePlayer = player
+                        playingAudioNoteId = note.id
+                        player.prepareAsync()
+                    }.onFailure {
+                        if (audioNotePlayer === player) {
+                            audioNotePlayer = null
+                            playingAudioNoteId = null
+                        }
+                        runCatching { player.release() }
+                        scope.launch { snackbarHostState.showSnackbar("Could not play audio note") }
+                    }
+                }
+            },
+            onDelete = { note ->
+                if (playingAudioNoteId == note.id) stopAudioNotePlayback()
+                activeVm.deleteAudioNote(note)
+            },
+            onDismiss = {
+                if (isRecordingAudioNote) {
+                    runCatching { audioNoteRecorder?.stop() }
+                    audioNoteRecorder = null
+                    isRecordingAudioNote = false
+                    audioNoteFile?.delete()
+                    audioNoteFile = null
+                }
+                stopAudioNotePlayback()
+                showAudioNotesDialog = false
+            }
+        )
+    }
+    if (showStudySummaryDialog) {
+        StudySummaryDialog(
+            annotations = annotations,
+            isFullscreen = isFullscreen,
+            onJumpToPage = { activeVm.onPageSelected(it.coerceIn(0, (pageCount - 1).coerceAtLeast(0))) },
+            onCreateFlashcard = { q, a -> activeVm.addFlashcardFromHighlight(q, a) },
+            onExportSummaryText = { summary ->
+                runCatching {
+                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "Study Summary")
+                        putExtra(Intent.EXTRA_TEXT, summary)
+                    }
+                    context.startActivity(Intent.createChooser(sendIntent, "Share study summary"))
+                }
+            },
+            onDismiss = { showStudySummaryDialog = false }
+        )
+    }
+    if (showStudyHelperDialog) {
+        AiAssistantDialog(
+            aiState = aiState,
+            hasConsent = studyHelperConsent,
+            isOnline = false,
+            isFullscreen = isFullscreen,
+            onGrantConsent = { studyHelperConsent = true },
+            onRunTask = { activeVm.runAiStudyTask(it) },
+            onInsertAsNote = { activeVm.insertCapturedText(it) },
+            onDismiss = {
+                activeVm.resetAiState()
+                showStudyHelperDialog = false
+            }
+        )
+    }
+    if (showPagePropertiesDialog) {
+        PagePropertiesDialog(
+            isFullscreen = isFullscreen,
+            onApplyCrop = { activeVm.cropCurrentPage(it) },
+            onApplyDecorations = { addNums, header, footer, watermark, bg ->
+                activeVm.applyPageDecorations(addNums, header, footer, watermark, bg)
+            },
+            onDismiss = { showPagePropertiesDialog = false }
+        )
+    }
+    if (showFormFieldsDialog) {
+        FormFieldsDialog(
+            fields = formFields,
+            isFullscreen = isFullscreen,
+            onSaveFields = { activeVm.updateFormFields(it) },
+            onDismiss = { showFormFieldsDialog = false }
+        )
+    }
     if (showSplitPickerDialog) {
         var splitFolderId by remember { mutableStateOf<String?>(null) }
         var splitSearchQuery by remember { mutableStateOf("") }
-        val activeSplitFolder = remember(allFolders, splitFolderId) {
-            splitFolderId?.let { fid -> allFolders.find { it.id == fid } }
+        val activeSplitFolder = remember(pickerFolders, splitFolderId) {
+            splitFolderId?.let { fid -> pickerFolders.find { it.id == fid } }
         }
-        val childFolders = remember(allFolders, splitFolderId, splitSearchQuery) {
+        val childFolders = remember(pickerFolders, splitFolderId, splitSearchQuery) {
             if (splitSearchQuery.isNotBlank()) emptyList()
-            else allFolders.filter { it.parentId == splitFolderId }.sortedBy { it.name.lowercase() }
+            else pickerFolders.filter { it.parentId == splitFolderId }.sortedBy { it.name.lowercase() }
         }
-        val matchingDocs = remember(allDocs, docId, splitFolderId, splitSearchQuery) {
-            val pool = allDocs.filter { it.id != docId }
+        val matchingDocs = remember(pickerDocs, docId, splitFolderId, splitSearchQuery) {
+            val pool = pickerDocs.filter { it.id != docId }
             if (splitSearchQuery.isNotBlank()) {
                 val q = splitSearchQuery.trim().lowercase()
                 pool.filter { it.name.lowercase().contains(q) }
@@ -4900,14 +5279,14 @@ private fun EditorDocumentPane(
     onClearPopups: () -> Unit,
     onCurrentPageCoords: (LayoutCoordinates) -> Unit,
     onSelectionBoundsChanged: (Int, Rect?) -> Unit,
-    onTapPlaceTextBox: (Float, Float, PageAnnotation?) -> Unit,
-    onTapPlaceStickyNote: (Float, Float, PageAnnotation?) -> Unit,
-    onTapPlaceImage: (Float, Float) -> Unit,
-    onTapPlaceSignature: (Float, Float) -> Unit,
-    onTapPlaceStamp: (Float, Float) -> Unit,
-    onTapPlaceSticker: (Float, Float) -> Unit,
-    onTapInternalLink: (Float, Float, PageAnnotation?) -> Unit,
-    onTapVoiceNote: (Float, Float, PageAnnotation?) -> Unit,
+    onTapPlaceTextBox: (Int, Float, Float, PageAnnotation?) -> Unit,
+    onTapPlaceStickyNote: (Int, Float, Float, PageAnnotation?) -> Unit,
+    onTapPlaceImage: (Int, Float, Float) -> Unit,
+    onTapPlaceSignature: (Int, Float, Float) -> Unit,
+    onTapPlaceStamp: (Int, Float, Float) -> Unit,
+    onTapPlaceSticker: (Int, Float, Float) -> Unit,
+    onTapInternalLink: (Int, Float, Float, PageAnnotation?) -> Unit,
+    onTapVoiceNote: (Int, Float, Float, PageAnnotation?) -> Unit,
     onFollowUrl: (String) -> Unit,
     onFollowPageLink: (String?, Int) -> Unit,
     onLiveStrokeChanged: (Int, PageAnnotation?) -> Unit = { _, _ -> },
@@ -4993,8 +5372,12 @@ private fun EditorDocumentPane(
 
     fun clampPan(raw: Offset, scale: Float): Offset {
         if (scale <= 1.0005f) return Offset.Zero
-        val maxX = (viewportSize.width * (scale - 1f) * 0.55f).coerceAtLeast(0f)
-        val maxY = (viewportSize.height * (scale - 1f) * 0.55f).coerceAtLeast(0f)
+        // Content scaled about the centre overflows by viewport*(scale-1)/2 per
+        // side; allow that plus a quarter-viewport overscroll so page edges are
+        // actually reachable (the old 0.55 factor trapped pan in vertical scroll,
+        // where the content is far taller than the viewport).
+        val maxX = (viewportSize.width * ((scale - 1f) * 0.5f + 0.25f)).coerceAtLeast(0f)
+        val maxY = (viewportSize.height * ((scale - 1f) * 0.5f + 0.25f)).coerceAtLeast(0f)
         return Offset(raw.x.coerceIn(-maxX, maxX), raw.y.coerceIn(-maxY, maxY))
     }
 
@@ -5223,13 +5606,14 @@ private fun EditorDocumentPane(
                     searchHits = searchHits,
                     activeSearchHitIndex = activeSearchHitIndex,
                     hasAnnotationClipboard = hasAnnotationClipboard,
-                    onPasteAtPosition = { nx, ny -> onActivatePane(); vm.pasteAnnotationsOnCurrentPageAt(nx, ny) },
+                    onPasteAtPosition = { pg, nx, ny -> onActivatePane(); vm.pasteAnnotationsAt(pg, nx, ny) },
                     onAddAnnotation = { ann ->
                         onActivatePane()
                         onClearPopups()
                         val finalAnn = if (ann.type == AnnotationType.SHAPE) ann.copy(fillOpacity = shapeFillOpacity) else ann
                         vm.addAnnotation(finalAnn)
                     },
+                    onAddAnnotations = { anns -> onActivatePane(); onClearPopups(); vm.addAnnotations(anns) },
                     onUpdateAnnotation = { ann, rec -> onActivatePane(); vm.updateSingleAnnotation(ann, rec) },
                     onBeginSelectionUndo = { onActivatePane(); vm.beginSelectionGestureUndo(pIdx) },
                     onUpdateAnnotationsLive = { map -> vm.updateMultipleAnnotationsLive(map) },
@@ -5253,20 +5637,29 @@ private fun EditorDocumentPane(
                         onClearPopups()
                         vm.beginPixelEraseSession(pIdx)
                     },
+                    onBeginStrokeErase = {
+                        onActivatePane()
+                        onClearPopups()
+                        vm.beginStrokeEraseSession(pIdx)
+                    },
+                    onEndEraseSession = { vm.endEraseSession() },
+                    onLockedSelectionTap = {
+                        vm.showEditorMessage("Locked — unlock it first to move or resize")
+                    },
                     onPixelEraseAt = { x, y, r, asp -> vm.pixelEraseAt(pIdx, x, y, r, asp) },
                     onPickColor = { col ->
                         onActivatePane()
                         vm.setColor(col)
                         vm.setTool(EditorTool.PEN)
                     },
-                    onTapPlaceTextBox = { x, y, ex -> onActivatePane(); onTapPlaceTextBox(x, y, ex) },
-                    onTapPlaceStickyNote = { x, y, ex -> onActivatePane(); onTapPlaceStickyNote(x, y, ex) },
-                    onTapPlaceImage = { x, y -> onActivatePane(); onTapPlaceImage(x, y) },
-                    onTapPlaceSignature = { x, y -> onActivatePane(); onTapPlaceSignature(x, y) },
-                    onTapPlaceStamp = { x, y -> onActivatePane(); onTapPlaceStamp(x, y) },
-                    onTapPlaceSticker = { x, y -> onActivatePane(); onTapPlaceSticker(x, y) },
-                    onTapInternalLink = { x, y, ex -> onActivatePane(); onTapInternalLink(x, y, ex) },
-                    onTapVoiceNote = { x, y, ex -> onActivatePane(); onTapVoiceNote(x, y, ex) },
+                    onTapPlaceTextBox = { pg, x, y, ex -> onActivatePane(); onTapPlaceTextBox(pg, x, y, ex) },
+                    onTapPlaceStickyNote = { pg, x, y, ex -> onActivatePane(); onTapPlaceStickyNote(pg, x, y, ex) },
+                    onTapPlaceImage = { pg, x, y -> onActivatePane(); onTapPlaceImage(pg, x, y) },
+                    onTapPlaceSignature = { pg, x, y -> onActivatePane(); onTapPlaceSignature(pg, x, y) },
+                    onTapPlaceStamp = { pg, x, y -> onActivatePane(); onTapPlaceStamp(pg, x, y) },
+                    onTapPlaceSticker = { pg, x, y -> onActivatePane(); onTapPlaceSticker(pg, x, y) },
+                    onTapInternalLink = { pg, x, y, ex -> onActivatePane(); onTapInternalLink(pg, x, y, ex) },
+                    onTapVoiceNote = { pg, x, y, ex -> onActivatePane(); onTapVoiceNote(pg, x, y, ex) },
                     onFollowUrl = onFollowUrl,
                     onFollowPageLink = onFollowPageLink,
                     onTriggerStylusAction = { act ->

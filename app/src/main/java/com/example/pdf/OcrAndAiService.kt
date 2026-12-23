@@ -39,18 +39,26 @@ object OcrAndAiService {
 
     /**
      * Offline ML Kit OCR on a rendered PDF page bitmap.
+     * Latin-script only: the bundled ML Kit model cannot read Bengali.
+     * UI surfaces that show OCR results must say so.
      */
     suspend fun recognizeTextFromBitmap(bitmap: Bitmap): String = withContext(Dispatchers.Default) {
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-        val image = InputImage.fromBitmap(bitmap, 0)
-        suspendCancellableCoroutine { cont ->
-            recognizer.process(image)
-                .addOnSuccessListener { result ->
-                    if (cont.isActive) cont.resume(result.text)
-                }
-                .addOnFailureListener { e ->
-                    if (cont.isActive) cont.resumeWithException(e)
-                }
+        try {
+            val image = InputImage.fromBitmap(bitmap, 0)
+            suspendCancellableCoroutine { cont ->
+                recognizer.process(image)
+                    .addOnSuccessListener { result ->
+                        if (cont.isActive) cont.resume(result.text)
+                    }
+                    .addOnFailureListener { e ->
+                        if (cont.isActive) cont.resumeWithException(e)
+                    }
+            }
+        } finally {
+            // Each getClient() allocates a native pipeline; without close()
+            // every OCR call leaked it for the life of the process.
+            runCatching { recognizer.close() }
         }
     }
 

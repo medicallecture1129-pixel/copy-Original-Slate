@@ -41,13 +41,10 @@ val JetBrainsMonoFamily = FontFamily(
 val NotePdfDisplayFamily = NotoSansBengaliFamily
 val NotePdfBodyFamily = NotoSansBengaliFamily
 
-fun SlateUiFont.toFontFamily(): FontFamily = when (this) {
-    SlateUiFont.SYSTEM_BENGALI -> NotoSansBengaliFamily
-    SlateUiFont.HIND_SILIGURI -> HindSiliguriFamily
-    SlateUiFont.PLUS_JAKARTA -> PlusJakartaSansFamily
-    SlateUiFont.JETBRAINS_MONO -> JetBrainsMonoFamily
-    SlateUiFont.EDITORIAL_SERIF -> FontFamily.Serif
-}
+// একটাই UI font: Noto Sans Bengali — বাংলা glyph সবসময় আছে।
+// Plus Jakarta / JetBrains Mono / Serif-এ বাংলা glyph নেই, তাই ওই
+// পুরনো পছন্দ এলেও Noto-ই ব্যবহৃত হয় (tofu/ফাঁকা অক্ষর নয়)।
+fun SlateUiFont.toFontFamily(): FontFamily = NotoSansBengaliFamily
 
 fun buildNotePdfTypography(
     fontScale: Float = 1.0f,
@@ -56,7 +53,7 @@ fun buildNotePdfTypography(
 ): Typography {
     fun s(base: Float) = (base * fontScale).sp
     val bodyFamily = uiFont.toFontFamily()
-    val displayFamily = if (headingMono || uiFont == SlateUiFont.JETBRAINS_MONO) JetBrainsMonoFamily else bodyFamily
+    val displayFamily = bodyFamily
     return Typography(
         headlineLarge = TextStyle(
             fontFamily = displayFamily,

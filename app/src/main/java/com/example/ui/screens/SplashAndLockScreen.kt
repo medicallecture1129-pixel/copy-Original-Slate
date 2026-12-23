@@ -183,10 +183,26 @@ fun LockScreen(
         prompt.authenticate(infoBuilder.build())
     }
 
-    LaunchedEffect(biometricEnabled, hasPin, canBiometric) {
-        if (biometricEnabled && canBiometric) {
+    val canDeviceCredential = remember(context, onVerifySecret) {
+        if (onVerifySecret != null) false else {
+            BiometricManager.from(context).canAuthenticate(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                    BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                    BiometricManager.Authenticators.DEVICE_CREDENTIAL
+            ) == BiometricManager.BIOMETRIC_SUCCESS
+        }
+    }
+    LaunchedEffect(biometricEnabled, hasPin, canBiometric, canDeviceCredential) {
+        if (!hasPin && biometricEnabled && !canBiometric && !canDeviceCredential) {
+            // Fingerprint + device lock were both removed in Android
+            // Settings after enabling biometric-only unlock: there is
+            // nothing left to authenticate against, so do not lock out.
+            onUnlocked()
+        } else if (biometricEnabled && (canBiometric || !hasPin)) {
+            // PIN না থাকলে device credential-ও চলবে (launchBiometric-এ সেট করা),
+            // তাই biometric না থাকলেও lockout নয়; আবার PIN ছাড়া auto-unlock-ও নয়।
             launchBiometric()
-        } else if (!hasPin && !(biometricEnabled && canBiometric)) {
+        } else if (!hasPin && !biometricEnabled) {
             onUnlocked()
         }
     }
@@ -396,7 +412,7 @@ fun LockScreen(
                     ) {
                         Text(s.unlockFolder)
                     }
-                } else if (biometricEnabled && canBiometric) {
+                } else if (biometricEnabled && (canBiometric || !hasPin)) {
                     Spacer(Modifier.height(20.dp))
                     Button(onClick = { launchBiometric() }) {
                         Icon(AppIcons.Fingerprint, contentDescription = null, modifier = Modifier.size(18.dp))

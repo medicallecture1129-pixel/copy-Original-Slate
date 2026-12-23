@@ -176,23 +176,28 @@ fun AiAssistantDialog(
             EnforceImmersiveStickyIfFullscreen(isFullscreen)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(AppIcons.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(s.aiAssistant)
+                // Honest label: this is a simple offline text helper, not an AI model.
+                Text("Offline Study Helper (not AI)")
             }
         },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (!hasConsent) {
-                    Text(s.aiConsentTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Works fully offline on this device. No AI model is used and nothing is sent anywhere. " +
+                            "Summaries are extracted sentences, translation is not performed, and practice questions use a fixed template.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                     Button(onClick = onGrantConsent, modifier = Modifier.fillMaxWidth()) {
-                        Text(s.aiAllowAndSend)
+                        Text("I understand — continue offline")
                     }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         val outline = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
-                        OutlinedButton(onClick = { onRunTask(AiStudyTask.SUMMARIZE) }, border = outline, modifier = Modifier.fillMaxWidth()) { Text(s.aiSummarize) }
-                        OutlinedButton(onClick = { onRunTask(AiStudyTask.TRANSLATE_BN_EN) }, border = outline, modifier = Modifier.fillMaxWidth()) { Text(s.aiTranslateBnEn) }
-                        OutlinedButton(onClick = { onRunTask(AiStudyTask.EXPLAIN_SIMPLE) }, border = outline, modifier = Modifier.fillMaxWidth()) { Text(s.aiExplainSimple) }
-                        OutlinedButton(onClick = { onRunTask(AiStudyTask.GENERATE_MCQ) }, border = outline, modifier = Modifier.fillMaxWidth()) { Text(s.aiGenerateMcq) }
+                        OutlinedButton(onClick = { onRunTask(AiStudyTask.SUMMARIZE) }, border = outline, modifier = Modifier.fillMaxWidth()) { Text("Extract key sentences") }
+                        OutlinedButton(onClick = { onRunTask(AiStudyTask.TRANSLATE_BN_EN) }, border = outline, modifier = Modifier.fillMaxWidth()) { Text("Show page text (no translation)") }
+                        OutlinedButton(onClick = { onRunTask(AiStudyTask.EXPLAIN_SIMPLE) }, border = outline, modifier = Modifier.fillMaxWidth()) { Text("Simplify text (basic)") }
+                        OutlinedButton(onClick = { onRunTask(AiStudyTask.GENERATE_MCQ) }, border = outline, modifier = Modifier.fillMaxWidth()) { Text("Practice questions (template)") }
                     }
                     when (aiState) {
                         AiUiState.Idle -> Unit

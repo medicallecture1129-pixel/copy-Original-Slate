@@ -105,7 +105,10 @@ object RealPathResolver {
                         } else {
                             arrayOf(dispName!!)
                         }
-                        queryMediaStoreFilePath(context, filesUri, sel, args)
+                        // Name+size can match several different files; only
+                        // trust it when exactly one candidate exists, else
+                        // dedup/write-back could target the wrong document.
+                        queryUniqueMediaStoreFilePath(context, filesUri, sel, args)
                             ?.takeIf { File(it).exists() }
                             ?.let { return@runCatching it }
                     }
@@ -288,7 +291,7 @@ object RealPathResolver {
         }
         if (authority == "com.android.providers.downloads.documents") {
             if (docId.startsWith("raw:")) {
-                return docId.removePrefix("raw:")
+                return docId.removePrefix("raw:").takeIf { File(it).exists() }
             }
             val numericId = docId.removePrefix("msf:").removePrefix("msd:").toLongOrNull()
             if (numericId != null) {
@@ -335,6 +338,7 @@ object RealPathResolver {
         val parts = docId.split(":", limit = 2)
         val type = parts.getOrNull(0).orEmpty()
         val rel = Uri.decode(parts.getOrNull(1).orEmpty()).trimStart('/')
+            .split('/').filter { it.isNotBlank() && it != "." && it != ".." }.joinToString("/")
         if (type.equals("primary", ignoreCase = true)) {
             val base = Environment.getExternalStorageDirectory().absolutePath.trimEnd('/')
             return if (rel.isEmpty()) base else "$base/$rel"
@@ -366,6 +370,29 @@ object RealPathResolver {
                 }
             }
         }.getOrNull()
+    }
+
+    private fun queryUniqueMediaStoreFilePath(
+        context: Context,
+        queryUri: Uri,
+        selection: String?,
+        selectionArgs: Array<String>?
+    ): String? {
+        val paths = runCatching {
+            context.contentResolver.query(
+                queryUri,
+                arrayOf(MediaStore.MediaColumns.DATA),
+                selection, selectionArgs, null
+            )?.use { c ->
+                val idx = c.getColumnIndex(MediaStore.MediaColumns.DATA)
+                val out = mutableListOf<String>()
+                while (c.moveToNext() && out.size <= 2) {
+                    if (idx >= 0) c.getString(idx)?.takeIf { it.isNotBlank() }?.let { out.add(it) }
+                }
+                out
+            } ?: emptyList()
+        }.getOrDefault(emptyList())
+        return paths.singleOrNull()
     }
 
     private fun queryMediaStoreFilePath(

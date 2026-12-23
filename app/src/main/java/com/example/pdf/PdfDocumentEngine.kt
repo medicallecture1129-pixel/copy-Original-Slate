@@ -175,7 +175,7 @@ data class MergeInputSource(
 )
 
 sealed interface MergeOutcome {
-    data class Success(val outputFile: File, val totalPages: Int, val skippedFiles: List<String>) : MergeOutcome
+    data class Success(val outputFile: File, val totalPages: Int, val skippedFiles: List<String>, val skippedIndices: List<Int> = emptyList()) : MergeOutcome
     data class PasswordRequired(val sourceIndex: Int, val label: String) : MergeOutcome
     data class Error(val message: String) : MergeOutcome
 }
@@ -194,6 +194,7 @@ enum class DetectedImportFormat {
 object PdfDocumentEngine {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private const val META_KEY = "NotePDF_Annotations_V1"
+    private const val COVER_META_KEY = "NotePDF_CoverStyle_V1"
 
     private fun loadPdfDocument(file: File, password: String? = null): PDDocument {
         val mem = MemoryUsageSetting.setupTempFileOnly()
@@ -515,14 +516,15 @@ object PdfDocumentEngine {
                         bgMap[startOffset + idx] = initialBackground
                     }
                 }
+                val info = doc.documentInformation
                 if (bgMap.isNotEmpty() || pageLayout != null) {
-                    val info = doc.documentInformation
                     info.setCustomMetadataValue(
                         META_KEY,
                         json.encodeToString(EmbeddedMetadataPayload(2, emptyList(), bgMap, pageLayout))
                     )
-                    doc.documentInformation = info
                 }
+                info.setCustomMetadataValue(COVER_META_KEY, coverStyle.name)
+                doc.documentInformation = info
                 doc.save(outputFile)
             }
             true
@@ -758,6 +760,30 @@ object PdfDocumentEngine {
         return fixedWidthPt to pageH
     }
 
+    /** Full EXIF orientation transform, including the mirrored
+     *  (flip/transpose/transverse) orientations that a rotation-only
+     *  handling silently dropped, leaving front-camera photos mirrored. */
+    private fun exifOrientationMatrix(orientation: Int): android.graphics.Matrix? {
+        val m = android.graphics.Matrix()
+        when (orientation) {
+            android.media.ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
+            android.media.ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
+            android.media.ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
+            android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.preScale(-1f, 1f)
+            android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.preScale(1f, -1f)
+            android.media.ExifInterface.ORIENTATION_TRANSPOSE -> {
+                m.postRotate(90f)
+                m.preScale(-1f, 1f)
+            }
+            android.media.ExifInterface.ORIENTATION_TRANSVERSE -> {
+                m.postRotate(270f)
+                m.preScale(-1f, 1f)
+            }
+            else -> return null
+        }
+        return m
+    }
+
     private fun decodeBitmapWithExif(context: Context, uri: Uri, maxDimPx: Int = 2400): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         runCatching {
@@ -803,14 +829,7 @@ object PdfDocumentEngine {
                 android.media.ExifInterface.ORIENTATION_NORMAL
             }
         }.getOrDefault(android.media.ExifInterface.ORIENTATION_NORMAL)
-        val degrees = when (orientation) {
-            android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-            android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-            android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-            else -> 0f
-        }
-        if (degrees == 0f) return decoded
-        val matrix = android.graphics.Matrix().apply { postRotate(degrees) }
+        val matrix = exifOrientationMatrix(orientation) ?: return decoded
         return runCatching {
             val rotated = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
             if (rotated !== decoded) decoded.recycle()
@@ -1156,7 +1175,12 @@ object PdfDocumentEngine {
             loadPdfDocument(file).use { doc ->
                 val form = doc.documentCatalog?.acroForm ?: return@runCatching emptyList()
                 val out = mutableListOf<PdfFormField>()
+                val seenFieldNames = mutableSetOf<String>()
                 for (field in form.fields) {
+                    // One entry per field, not per widget: a field repeated
+                    // on several pages (or a radio group) otherwise shows
+                    // as duplicate editable rows fighting over one value.
+                    if (!seenFieldNames.add(field.fullyQualifiedName)) continue
                     for (widget in field.widgets) {
                         val page = widget.page ?: continue
                         val pageIdx = doc.pages.indexOf(page).takeIf { it >= 0 } ?: continue
@@ -1191,7 +1215,9 @@ object PdfDocumentEngine {
             loadPdfDocument(file).use { doc ->
                 val form = doc.documentCatalog?.acroForm
                 if (form != null) {
-                    updates.forEach { u ->
+                    // Same field can appear once per widget; apply each
+                    // field once (last value wins) instead of per-widget.
+                    updates.associateBy { it.fieldName }.values.forEach { u ->
                         val f = form.getField(u.fieldName)
                         when (f) {
                             is PDTextField -> f.value = u.value
@@ -1202,9 +1228,7 @@ object PdfDocumentEngine {
                 }
                 doc.save(temp)
             }
-            temp.copyTo(file, overwrite = true)
-            temp.delete()
-            true
+            replaceFileAtomically(temp, file)
         }.getOrDefault(false)
     }
 
@@ -1215,10 +1239,7 @@ object PdfDocumentEngine {
         if (!srcFile.exists() || srcFile.length() <= 0L) return false
         if (uri.scheme.equals("file", ignoreCase = true)) {
             val target = uri.path?.let { File(it) } ?: return false
-            return runCatching {
-                srcFile.copyTo(target, overwrite = true)
-                target.exists() && target.length() == srcFile.length()
-            }.getOrDefault(false)
+            return copyFileAtomically(srcFile, target)
         }
         val wtSuccess = runCatching {
             context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
@@ -1463,9 +1484,7 @@ object PdfDocumentEngine {
                 }
                 doc.save(temp)
             }
-            temp.copyTo(destFile, overwrite = true)
-            temp.delete()
-            destFile.exists() && destFile.length() > 0L
+            replaceFileAtomically(temp, destFile) && destFile.exists() && destFile.length() > 0L
         } catch (_: Throwable) {
             false
         }
@@ -1474,8 +1493,72 @@ object PdfDocumentEngine {
     /**
      * Collision resolution: Hello.pdf -> Hello (1).pdf, Hello (2).pdf, etc.
      */
+    /** Strip path separators / illegal chars so a name can never traverse. */
+    fun sanitizeFileName(raw: String, fallback: String = "Document.pdf"): String {
+        val cleaned = raw.trim()
+            .replace(Regex("[/\\\\:*?\"<>|\u0000-\u001F]"), "_")
+            .replace(Regex("\\s+"), " ")
+            .trim('.', ' ')
+        // Truncating blindly could cut the extension off a long name.
+        val ext = cleaned.substringAfterLast('.', "")
+            .takeIf { it.length in 1..8 && cleaned.contains('.') }
+        val clean = if (ext != null && cleaned.length > 120) {
+            cleaned.dropLast(ext.length + 1).take(120 - ext.length - 1).trim('.', ' ') + "." + ext
+        } else {
+            cleaned.take(120).trim('.', ' ')
+        }
+        return clean.ifBlank { fallback }
+    }
+
+    /**
+     * Replace [target] with [temp] by rename where possible. copyTo(overwrite)
+     * truncates the target first, so a crash/full-disk mid-copy destroyed the
+     * original; rename within the same directory is atomic.
+     */
+    fun replaceFileAtomically(temp: File, target: File): Boolean {
+        if (!temp.exists() || temp.length() == 0L) return false
+        if (temp.absolutePath == target.absolutePath) return true
+        if (temp.renameTo(target)) return true
+        // Different filesystem: copy to a sibling staging file, then rename.
+        val staging = File(target.parentFile, ".replace_${target.name}_${UUID.randomUUID()}.tmp")
+        return runCatching {
+            temp.copyTo(staging, overwrite = true)
+            check(staging.length() == temp.length()) { "copy truncated" }
+            if (staging.renameTo(target)) {
+                temp.delete()
+                true
+            } else {
+                val expected = staging.length()
+                staging.copyTo(target, overwrite = true)
+                staging.delete()
+                temp.delete()
+                target.exists() && target.length() == expected
+            }
+        }.getOrDefault(false).also { runCatching { staging.delete() } }
+    }
+
+    /** Atomically overwrite [target] with [source]'s content, keeping
+     *  [source] intact: copy to a sibling staging file, verify, rename.
+     *  Falls back to a direct copy only when staging is impossible
+     *  (e.g. target directory not writable for new files). */
+    fun copyFileAtomically(source: File, target: File): Boolean {
+        if (!source.exists() || source.length() == 0L) return false
+        if (source.absolutePath == target.absolutePath) return true
+        val staging = File(target.parentFile, ".replace_${target.name}_${UUID.randomUUID()}.tmp")
+        val staged = runCatching {
+            source.copyTo(staging, overwrite = true)
+            staging.length() == source.length() && staging.renameTo(target)
+        }.getOrDefault(false)
+        runCatching { staging.delete() }
+        if (staged) return true
+        return runCatching {
+            source.copyTo(target, overwrite = true)
+            target.exists() && target.length() == source.length()
+        }.getOrDefault(false)
+    }
+
     fun resolveNonCollidingName(desiredName: String, existingNames: Set<String>): String {
-        val clean = desiredName.trim().ifBlank { "Document.pdf" }
+        val clean = sanitizeFileName(desiredName)
         val normalizedExisting = existingNames.map { it.lowercase(Locale.US) }.toSet()
         if (clean.lowercase(Locale.US) !in normalizedExisting) return clean
         val dot = clean.lastIndexOf('.')
@@ -1748,10 +1831,7 @@ object PdfDocumentEngine {
                 if (!effectivePathHint.isNullOrBlank()) {
                     val directFile = File(effectivePathHint)
                     if (directFile.exists() && (hasAllFilesAccess || directFile.canWrite())) {
-                        streamSuccess = runCatching {
-                            tempFile.copyTo(directFile, overwrite = true)
-                            directFile.length() == tempFile.length()
-                        }.getOrDefault(false)
+                        streamSuccess = copyFileAtomically(tempFile, directFile)
                     }
                 }
 
@@ -1778,7 +1858,7 @@ object PdfDocumentEngine {
                 if (!streamSuccess) {
                     // Original file was NOT modified (permission denied or virtual/cloud read-only stream).
                     // Update internal working copy so work isn't lost, and return NeedsSaveAsFallback for user grant / Save as copy.
-                    tempFile.copyTo(sourceFile, overwrite = true)
+                    copyFileAtomically(tempFile, sourceFile)
                     tempFile.delete()
                     return@withContext SaveResult.NeedsSaveAsFallback(
                         originUri = originUriString,
@@ -1792,7 +1872,7 @@ object PdfDocumentEngine {
                 }
 
                 // Commit internal working copy & verify hashes
-                tempFile.copyTo(sourceFile, overwrite = true)
+                copyFileAtomically(tempFile, sourceFile)
                 val writtenHash = sha256Hex(sourceFile)
                 val textOk = verifyTextLayerPreserved(beforeText, sourceFile)
                 val newDiskMod = queryDiskLastModified(
@@ -1815,10 +1895,10 @@ object PdfDocumentEngine {
             }
 
             // Step 5: Internal workspace file (and/or linked SAF Workspace Tree file)
-            tempFile.copyTo(sourceFile, overwrite = true)
+            copyFileAtomically(tempFile, sourceFile)
             val writtenHash = sha256Hex(sourceFile)
             if (writtenHash != tempHash || sourceFile.length() != tempFile.length()) {
-                createdBackup?.takeIf { it.exists() }?.copyTo(sourceFile, overwrite = true)
+                createdBackup?.takeIf { it.exists() }?.let { copyFileAtomically(it, sourceFile) }
                 tempFile.delete()
                 return@withContext SaveResult.Error("SHA-256 verification failed; original restored from backup.")
             }
@@ -1847,7 +1927,7 @@ object PdfDocumentEngine {
             )
         } catch (e: Exception) {
             runCatching {
-                createdBackup?.takeIf { it.exists() }?.copyTo(sourceFile, overwrite = true)
+                createdBackup?.takeIf { it.exists() }?.let { copyFileAtomically(it, sourceFile) }
             }
             tempFile.delete()
             SaveResult.Error(e.localizedMessage ?: "Unknown save error")
@@ -1934,7 +2014,8 @@ object PdfDocumentEngine {
         pdfSourceFile: File
     ): Pair<String?, String?>? = withContext(Dispatchers.IO) {
         if (!pdfSourceFile.exists()) return@withContext null
-        val cleanName = if (targetPdfName.endsWith(".pdf", true)) targetPdfName else "$targetPdfName.pdf"
+        val rawName = sanitizeFileName(targetPdfName)
+        val cleanName = if (rawName.endsWith(".pdf", true)) rawName else "$rawName.pdf"
         val effectivePath = resolvedPathHint?.takeIf { it.isNotBlank() }
             ?: originUriString?.takeIf { it.isNotBlank() }?.let { runCatching { resolveRealPath(context, Uri.parse(it)) }.getOrNull() }
         if (!effectivePath.isNullOrBlank()) {
@@ -1942,9 +2023,11 @@ object PdfDocumentEngine {
             if (parentDir != null && (parentDir.exists() || parentDir.mkdirs()) &&
                 (parentDir.canWrite() || hasManageAllFilesPermission())
             ) {
-                val outFile = File(parentDir, cleanName)
+                // Never silently overwrite an existing sibling PDF.
+                val existing = parentDir.list()?.toSet() ?: emptySet()
+                val outFile = File(parentDir, resolveNonCollidingName(cleanName, existing))
                 val ok = runCatching {
-                    pdfSourceFile.copyTo(outFile, overwrite = true)
+                    pdfSourceFile.copyTo(outFile, overwrite = false)
                     outFile.exists() && outFile.length() == pdfSourceFile.length()
                 }.getOrDefault(false)
                 if (ok) return@withContext outFile.absolutePath to null
@@ -1954,8 +2037,9 @@ object PdfDocumentEngine {
         val allPerms = context.contentResolver.persistedUriPermissions.filter { it.isWritePermission }
         for (perm in allPerms) {
             val dir = runCatching { DocumentFile.fromTreeUri(context, perm.uri) }.getOrNull() ?: continue
-            val existing = dir.findFile(cleanName)
-            val targetDoc = existing ?: dir.createFile("application/pdf", cleanName.removeSuffix(".pdf")) ?: continue
+            val existingNames = runCatching { dir.listFiles().mapNotNull { it.name }.toSet() }.getOrDefault(emptySet())
+            val safeName = resolveNonCollidingName(cleanName, existingNames)
+            val targetDoc = dir.createFile("application/pdf", safeName.removeSuffix(".pdf")) ?: continue
             val ok = writeFileToContentUri(context, targetDoc.uri, pdfSourceFile)
             if (ok) return@withContext null to targetDoc.uri.toString()
         }
@@ -2042,10 +2126,7 @@ object PdfDocumentEngine {
             if (!streamSuccess && !effectiveImgPath.isNullOrBlank()) {
                 val directImg = File(effectiveImgPath)
                 if (directImg.exists() && (directImg.canWrite() || hasAllFiles)) {
-                    streamSuccess = runCatching {
-                        tempImg.copyTo(directImg, overwrite = true)
-                        directImg.length() == tempImg.length()
-                    }.getOrDefault(false)
+                    streamSuccess = copyFileAtomically(tempImg, directImg)
                 }
             }
             if (!streamSuccess) {
@@ -2585,17 +2666,13 @@ object PdfDocumentEngine {
             }
             val opts = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
             val decoded = BitmapFactory.decodeFile(path, opts) ?: return null
-            val exifDeg = runCatching {
-                val exif = android.media.ExifInterface(path)
-                when (exif.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL)) {
-                    android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-                    android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-                    android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-                    else -> 0f
-                }
-            }.getOrDefault(0f)
-            if (exifDeg == 0f) return decoded
-            val matrix = android.graphics.Matrix().apply { postRotate(exifDeg) }
+            val exifOrientation = runCatching {
+                android.media.ExifInterface(path).getAttributeInt(
+                    android.media.ExifInterface.TAG_ORIENTATION,
+                    android.media.ExifInterface.ORIENTATION_NORMAL
+                )
+            }.getOrDefault(android.media.ExifInterface.ORIENTATION_NORMAL)
+            val matrix = exifOrientationMatrix(exifOrientation) ?: return decoded
             val rotated = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
             if (rotated !== decoded) decoded.recycle()
             rotated
@@ -3670,7 +3747,11 @@ object PdfDocumentEngine {
             StampKind.DRAFT -> "DRAFT"
             StampKind.CONFIDENTIAL -> "CONFIDENTIAL"
             StampKind.IMPORTANT -> "IMPORTANT"
-            StampKind.DATE -> SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date())
+            // Frozen at insert time (ann.text); legacy stamps fall back to
+            // their creation date — never today's date at export time.
+            StampKind.DATE -> ann.text.ifBlank {
+                SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(ann.createdAt))
+            }
             null -> ann.text.ifBlank { "STAMP" }
         }
         val bmp = Bitmap.createBitmap(420, 130, Bitmap.Config.ARGB_8888)
@@ -3786,26 +3867,33 @@ object PdfDocumentEngine {
         newOrderIndices: List<Int>,
         rotationsAdded: Map<Int, Int> = emptyMap()
     ): Boolean = withContext(Dispatchers.IO) {
+        // An empty order would save a zero-page PDF over the original.
+        if (newOrderIndices.isEmpty()) return@withContext false
         runCatching {
             val temp = File.createTempFile("reorder_", ".pdf", file.parentFile)
-            loadPdfDocument(file).use { srcDoc ->
-                PDDocument(MemoryUsageSetting.setupTempFileOnly()).use { dstDoc ->
-                    dstDoc.documentInformation = srcDoc.documentInformation
-                    newOrderIndices.forEachIndexed { newIdx, oldIdx ->
-                        if (oldIdx in 0 until srcDoc.numberOfPages) {
-                            val imported = dstDoc.importPage(srcDoc.getPage(oldIdx))
-                            val addRot = rotationsAdded[newIdx] ?: 0
-                            if (addRot != 0) {
-                                imported.rotation = (imported.rotation + addRot) % 360
+            try {
+                var importedCount = 0
+                loadPdfDocument(file).use { srcDoc ->
+                    PDDocument(MemoryUsageSetting.setupTempFileOnly()).use { dstDoc ->
+                        dstDoc.documentInformation = srcDoc.documentInformation
+                        newOrderIndices.forEachIndexed { newIdx, oldIdx ->
+                            if (oldIdx in 0 until srcDoc.numberOfPages) {
+                                val imported = dstDoc.importPage(srcDoc.getPage(oldIdx))
+                                importedCount++
+                                val addRot = rotationsAdded[newIdx] ?: 0
+                                if (addRot != 0) {
+                                    imported.rotation = (imported.rotation + addRot) % 360
+                                }
                             }
                         }
+                        // All indices invalid: same zero-page data loss.
+                        if (importedCount > 0) dstDoc.save(temp)
                     }
-                    dstDoc.save(temp)
                 }
+                if (importedCount == 0) false else replaceFileAtomically(temp, file)
+            } finally {
+                runCatching { temp.delete() }
             }
-            temp.copyTo(file, overwrite = true)
-            temp.delete()
-            true
         }.getOrDefault(false)
     }
 
@@ -3848,9 +3936,7 @@ object PdfDocumentEngine {
                     dstDoc.save(temp)
                 }
             }
-            temp.copyTo(file, overwrite = true)
-            temp.delete()
-            true
+            replaceFileAtomically(temp, file)
         }.getOrDefault(false)
     }
 
@@ -3866,9 +3952,7 @@ object PdfDocumentEngine {
                 doc.documentInformation = info
                 doc.save(temp)
             }
-            temp.copyTo(file, overwrite = true)
-            temp.delete()
-            true
+            replaceFileAtomically(temp, file)
         }.getOrDefault(false)
     }
 
@@ -3881,38 +3965,70 @@ object PdfDocumentEngine {
                 doc.documentInformation = info
                 doc.save(temp)
             }
-            temp.copyTo(file, overwrite = true)
-            temp.delete()
-            true
+            replaceFileAtomically(temp, file)
         }.getOrDefault(false)
     }
 
+    /** Current cover style recorded in the PDF metadata (NONE when the
+     *  document has no cover or predates cover-state recording). */
+    suspend fun readCoverStyle(file: File): NotebookCoverStyle = withContext(Dispatchers.IO) {
+        runCatching {
+            if (!fileContainsAsciiToken(file, COVER_META_KEY)) return@runCatching NotebookCoverStyle.NONE
+            loadPdfDocument(file).use { doc ->
+                val raw = doc.documentInformation?.getCustomMetadataValue(COVER_META_KEY)
+                NotebookCoverStyle.entries.firstOrNull { it.name == raw } ?: NotebookCoverStyle.NONE
+            }
+        }.getOrDefault(NotebookCoverStyle.NONE)
+    }
+
+    /**
+     * Add, restyle or remove (NONE) the notebook cover page.
+     * Returns the page-count delta (+1 added, 0 restyled/no-op,
+     * -1 removed), or null on failure. An existing cover is replaced
+     * in place instead of stacking another cover page each time.
+     */
     suspend fun updateDocumentCoverStyle(
         context: Context,
         file: File,
         title: String,
         coverStyle: NotebookCoverStyle
-    ): Boolean = withContext(Dispatchers.IO) {
+    ): Int? = withContext(Dispatchers.IO) {
         runCatching {
-            if (coverStyle == NotebookCoverStyle.NONE) return@withContext true
+            val existing = readCoverStyle(file)
+            if (existing == coverStyle) return@runCatching 0
+            val hasCoverPage = existing != NotebookCoverStyle.NONE
             val temp = File.createTempFile("cover_", ".pdf", file.parentFile)
-            loadPdfDocument(file).use { srcDoc ->
-                val rect = if (srcDoc.numberOfPages > 0) srcDoc.getPage(0).mediaBox else PDRectangle.A4
-                PDDocument(MemoryUsageSetting.setupTempFileOnly()).use { dstDoc ->
-                    dstDoc.documentInformation = srcDoc.documentInformation
-                    val coverPage = PDPage(rect)
-                    dstDoc.addPage(coverPage)
-                    drawNotebookCover(context, dstDoc, coverPage, title, coverStyle)
-                    for (i in 0 until srcDoc.numberOfPages) {
-                        dstDoc.importPage(srcDoc.getPage(i))
+            try {
+                loadPdfDocument(file).use { srcDoc ->
+                    val rect = if (srcDoc.numberOfPages > 0) srcDoc.getPage(0).mediaBox else PDRectangle.A4
+                    PDDocument(MemoryUsageSetting.setupTempFileOnly()).use { dstDoc ->
+                        dstDoc.documentInformation = srcDoc.documentInformation
+                        if (coverStyle != NotebookCoverStyle.NONE) {
+                            val coverPage = PDPage(rect)
+                            dstDoc.addPage(coverPage)
+                            drawNotebookCover(context, dstDoc, coverPage, title, coverStyle)
+                        }
+                        // Skip the old cover page when one is recorded.
+                        val firstContentPage = if (hasCoverPage) 1 else 0
+                        for (i in firstContentPage until srcDoc.numberOfPages) {
+                            dstDoc.importPage(srcDoc.getPage(i))
+                        }
+                        val info = dstDoc.documentInformation
+                        info.setCustomMetadataValue(COVER_META_KEY, coverStyle.name)
+                        dstDoc.documentInformation = info
+                        dstDoc.save(temp)
                     }
-                    dstDoc.save(temp)
                 }
+                if (!replaceFileAtomically(temp, file)) return@runCatching null
+            } finally {
+                runCatching { temp.delete() }
             }
-            temp.copyTo(file, overwrite = true)
-            temp.delete()
-            true
-        }.getOrDefault(false)
+            when {
+                coverStyle == NotebookCoverStyle.NONE -> -1
+                hasCoverPage -> 0
+                else -> 1
+            }
+        }.getOrNull()
     }
 
     suspend fun exportPdfCopy(
@@ -4076,10 +4192,13 @@ object PdfDocumentEngine {
     ): Int = withContext(Dispatchers.IO) {
         val dir = runCatching { DocumentFile.fromTreeUri(context, treeUri) }.getOrNull() ?: return@withContext 0
         var count = 0
+        val existingNames = runCatching { dir.listFiles().mapNotNull { it.name }.toMutableSet() }
+            .getOrDefault(mutableSetOf())
         files.forEach { src ->
             runCatching {
-                dir.findFile(src.name)?.delete()
-                val created = dir.createFile(mimeType, src.name.substringBeforeLast('.'))
+                val safeName = resolveNonCollidingName(sanitizeFileName(src.name), existingNames)
+                existingNames.add(safeName)
+                val created = dir.createFile(mimeType, safeName.substringBeforeLast('.'))
                 if (created != null) {
                     context.contentResolver.openOutputStream(created.uri)?.use { out ->
                         FileInputStream(src).use { input -> input.copyTo(out) }
@@ -4105,9 +4224,7 @@ object PdfDocumentEngine {
                 }
                 doc.save(temp)
             }
-            temp.copyTo(file, overwrite = true)
-            temp.delete()
-            true
+            replaceFileAtomically(temp, file)
         }.getOrDefault(false)
     }
 
@@ -4169,9 +4286,7 @@ object PdfDocumentEngine {
                 }
                 doc.save(temp)
             }
-            temp.copyTo(file, overwrite = true)
-            temp.delete()
-            true
+            replaceFileAtomically(temp, file)
         }.getOrDefault(false)
     }
 
@@ -4195,34 +4310,58 @@ object PdfDocumentEngine {
     suspend fun splitPdfByEveryN(sourceFile: File, everyN: Int, outputDir: File, baseName: String): List<File> =
         withContext(Dispatchers.IO) {
             val outFiles = mutableListOf<File>()
-            runCatching {
+            val safeBase = sanitizeFileName(baseName, "Document").removeSuffix(".pdf")
+            val ok = runCatching {
+                outputDir.mkdirs()
                 loadPdfDocument(sourceFile).use { doc ->
                     val splitter = Splitter().apply { setSplitAtPage(everyN.coerceAtLeast(1)) }
                     val parts = splitter.split(doc)
+                    val expectedParts = parts.size
                     parts.forEachIndexed { index, partDoc ->
-                        val out = File(outputDir, "${baseName}_part${index + 1}.pdf")
+                        // Unique temp name: baseName comes from the document
+                        // title and must never traverse or clobber a sibling.
+                        val out = File(outputDir, "${safeBase}_part${index + 1}_${UUID.randomUUID()}.pdf")
                         partDoc.use { it.save(out) }
+                        check(out.exists() && out.length() > 0L && getPageCount(out) > 0) { "split part failed" }
                         outFiles.add(out)
                     }
+                    check(outFiles.size == expectedParts) { "split incomplete" }
                 }
+                true
+            }.getOrDefault(false)
+            if (!ok) {
+                // Partial success must not masquerade as a finished split.
+                outFiles.forEach { runCatching { it.delete() } }
+                return@withContext emptyList()
             }
             outFiles
         }
 
     suspend fun splitPdfByRange(sourceFile: File, rangeText: String, outputFile: File): Boolean =
         withContext(Dispatchers.IO) {
-            runCatching {
+            val ok = runCatching {
+                var expected = 0
                 loadPdfDocument(sourceFile).use { src ->
                     val indices = parsePageRanges(rangeText, src.numberOfPages)
                     if (indices.isEmpty()) return@withContext false
+                    expected = indices.size
                     PDDocument(MemoryUsageSetting.setupTempFileOnly()).use { dst ->
                         indices.forEach { dst.importPage(src.getPage(it)) }
                         dst.save(outputFile)
                     }
                 }
-                true
+                outputFile.exists() && getPageCount(outputFile) == expected
             }.getOrDefault(false)
+            if (!ok) runCatching { outputFile.delete() }
+            ok
         }
+
+    private fun embeddedPayloadOf(doc: PDDocument): EmbeddedMetadataPayload =
+        runCatching {
+            val raw = doc.documentInformation?.getCustomMetadataValue(META_KEY)
+            if (!raw.isNullOrBlank()) json.decodeFromString<EmbeddedMetadataPayload>(raw)
+            else EmbeddedMetadataPayload()
+        }.getOrDefault(EmbeddedMetadataPayload())
 
     suspend fun mergePdfs(
         context: Context,
@@ -4233,21 +4372,29 @@ object PdfDocumentEngine {
         onProgress: (Float) -> Unit = {}
     ): MergeOutcome = withContext(Dispatchers.IO) {
         val skipped = mutableListOf<String>()
+        val skippedIndices = mutableListOf<Int>()
         val temp = File.createTempFile("merge_", ".pdf", outputFile.parentFile)
         val openDocs = mutableListOf<PDDocument>()
         try {
             PDDocument(MemoryUsageSetting.setupTempFileOnly()).use { dstDoc ->
                 var targetBox: PDRectangle? = null
+                // Carry Slate annotations/backgrounds across the merge with
+                // remapped page indices (previously they were silently lost).
+                val mergedAnns = mutableListOf<PageAnnotation>()
+                val mergedBgs = mutableMapOf<Int, PageBackgroundSpec>()
                 sources.forEachIndexed { idx, src ->
                     onProgress(idx.toFloat() / sources.size.coerceAtLeast(1))
-                    val stream = when {
-                        src.file != null -> FileInputStream(src.file)
-                        src.uri != null -> context.contentResolver.openInputStream(src.uri)
-                        else -> null
-                    }
+                    val stream = runCatching {
+                        when {
+                            src.file != null -> FileInputStream(src.file)
+                            src.uri != null -> context.contentResolver.openInputStream(src.uri)
+                            else -> null
+                        }
+                    }.getOrNull()
                     if (stream == null) {
                         if (skipCorrupt) {
                             skipped.add(src.label)
+                            skippedIndices.add(idx)
                             return@forEachIndexed
                         } else {
                             return@withContext MergeOutcome.Error("Cannot open ${src.label}")
@@ -4261,6 +4408,7 @@ object PdfDocumentEngine {
                     } catch (e: Throwable) {
                         if (skipCorrupt) {
                             skipped.add(src.label)
+                            skippedIndices.add(idx)
                             return@forEachIndexed
                         } else {
                             return@withContext MergeOutcome.Error("Corrupt PDF: ${src.label}")
@@ -4274,24 +4422,39 @@ object PdfDocumentEngine {
                         parsePageRanges(src.pageRangeText, loadedDoc.numberOfPages)
                     }
 
-                    for (pIdx in indices) {
+                    val payload = embeddedPayloadOf(loadedDoc)
+                    indices.forEachIndexed { newOffset, pIdx ->
                         val imported = dstDoc.importPage(loadedDoc.getPage(pIdx))
                         if (targetBox == null) targetBox = imported.mediaBox
                         if (fitSameSize && targetBox != null) {
                             imported.mediaBox = targetBox
                         }
+                        val newPageIndex = dstDoc.numberOfPages - 1
+                        payload.annotations.filter { it.pageIndex == pIdx }.forEach { ann ->
+                            mergedAnns.add(ann.copy(id = UUID.randomUUID().toString(), pageIndex = newPageIndex))
+                        }
+                        payload.pageBackgrounds[pIdx]?.let { mergedBgs[newPageIndex] = it }
                     }
                 }
                 if (dstDoc.numberOfPages == 0) {
                     return@withContext MergeOutcome.Error("No valid pages to merge.")
                 }
+                if (mergedAnns.isNotEmpty() || mergedBgs.isNotEmpty()) {
+                    val info = dstDoc.documentInformation
+                    info.setCustomMetadataValue(
+                        META_KEY,
+                        json.encodeToString(EmbeddedMetadataPayload(2, mergedAnns, mergedBgs, null))
+                    )
+                    dstDoc.documentInformation = info
+                }
                 dstDoc.save(temp)
                 onProgress(1f)
             }
-            temp.copyTo(outputFile, overwrite = true)
-            temp.delete()
+            if (!replaceFileAtomically(temp, outputFile)) {
+                return@withContext MergeOutcome.Error("Could not write merged file")
+            }
             val count = getPageCount(outputFile)
-            MergeOutcome.Success(outputFile, count, skipped)
+            MergeOutcome.Success(outputFile, count, skipped, skippedIndices)
         } catch (e: Throwable) {
             temp.delete()
             MergeOutcome.Error(e.localizedMessage ?: "Merge failed")
@@ -4322,6 +4485,22 @@ object PdfDocumentEngine {
                 loadPdfDocument(mergedInsertFile).use { addDoc ->
                     PDDocument(MemoryUsageSetting.setupTempFileOnly()).use { finalDoc ->
                         val pos = insertPosition.coerceIn(0, baseDoc.numberOfPages)
+                        // Remap embedded annotations: base pages at/after the
+                        // insert point shift by the inserted page count.
+                        val basePayload = embeddedPayloadOf(baseDoc)
+                        val addPayload = embeddedPayloadOf(addDoc)
+                        val shift = addDoc.numberOfPages
+                        val remappedAnns =
+                            basePayload.annotations.map { ann ->
+                                ann.copy(pageIndex = if (ann.pageIndex >= pos) ann.pageIndex + shift else ann.pageIndex)
+                            } + addPayload.annotations.map { ann ->
+                                ann.copy(id = UUID.randomUUID().toString(), pageIndex = ann.pageIndex + pos)
+                            }
+                        val remappedBgs = mutableMapOf<Int, PageBackgroundSpec>()
+                        basePayload.pageBackgrounds.forEach { (k, v) ->
+                            remappedBgs[if (k >= pos) k + shift else k] = v
+                        }
+                        addPayload.pageBackgrounds.forEach { (k, v) -> remappedBgs[k + pos] = v }
                         val totalOut = (baseDoc.numberOfPages + addDoc.numberOfPages).coerceAtLeast(1)
                         var idxOut = 0
                         for (i in 0 until pos) {
@@ -4339,15 +4518,27 @@ object PdfDocumentEngine {
                             idxOut++
                             onProgress?.invoke(55 + (idxOut * 35) / totalOut)
                         }
+                        if (remappedAnns.isNotEmpty() || remappedBgs.isNotEmpty()) {
+                            val info = finalDoc.documentInformation
+                            info.setCustomMetadataValue(
+                                META_KEY,
+                                json.encodeToString(
+                                    EmbeddedMetadataPayload(2, remappedAnns, remappedBgs, basePayload.pageLayout)
+                                )
+                            )
+                            finalDoc.documentInformation = info
+                        }
                         finalDoc.save(tempOut)
                     }
                 }
             }
-            tempOut.copyTo(targetFile, overwrite = true)
-            tempOut.delete()
+            if (!replaceFileAtomically(tempOut, targetFile)) {
+                mergedInsertFile.delete()
+                return@withContext MergeOutcome.Error("Could not write inserted file")
+            }
             mergedInsertFile.delete()
             onProgress?.invoke(96)
-            MergeOutcome.Success(targetFile, getPageCount(targetFile), mergeRes.skippedFiles)
+            MergeOutcome.Success(targetFile, getPageCount(targetFile), mergeRes.skippedFiles, mergeRes.skippedIndices)
         } catch (e: Throwable) {
             tempOut.delete()
             mergedInsertFile.delete()
@@ -4356,33 +4547,64 @@ object PdfDocumentEngine {
     }
 
     suspend fun protectPdfWithPassword(file: File, password: String): Boolean = withContext(Dispatchers.IO) {
-        runCatching {
-            val temp = File.createTempFile("prot_", ".pdf", file.parentFile)
+        if (password.isBlank() || !file.exists()) return@withContext false
+        val temp = File.createTempFile("prot_", ".pdf", file.parentFile)
+        try {
+            val pages = getPageCount(file)
+            if (pages <= 0) return@withContext false
             loadPdfDocument(file).use { doc ->
-                val ap = AccessPermission()
-                val spp = StandardProtectionPolicy(password, password, ap).apply {
+                if (doc.isEncrypted) return@withContext false
+                val ap = AccessPermission().apply {
+                    setCanModify(false)
+                    setCanExtractContent(false)
+                    setCanModifyAnnotations(false)
+                    setCanFillInForm(false)
+                    setCanAssembleDocument(false)
+                }
+                // Owner password differs from the user password, so opening
+                // with the user password does not grant full permissions.
+                val spp = StandardProtectionPolicy(UUID.randomUUID().toString(), password, ap).apply {
                     encryptionKeyLength = 128
                 }
                 doc.protect(spp)
                 doc.save(temp)
             }
-            temp.copyTo(file, overwrite = true)
-            temp.delete()
-            true
-        }.getOrDefault(false)
+            // Verify the protected copy actually opens with the password and
+            // has every page before replacing the original in place.
+            val verified = runCatching {
+                loadPdfDocument(temp, password).use { it.numberOfPages == pages && it.isEncrypted }
+            }.getOrDefault(false)
+            if (!verified) return@withContext false
+            replaceFileAtomically(temp, file)
+        
+        } catch (_: Throwable) {
+            false
+        } finally {
+            runCatching { temp.delete() }
+        }
     }
 
     suspend fun unlockPdfWithPassword(file: File, password: String): Boolean = withContext(Dispatchers.IO) {
-        runCatching {
-            val temp = File.createTempFile("unlk_", ".pdf", file.parentFile)
+        if (password.isBlank() || !file.exists()) return@withContext false
+        val temp = File.createTempFile("unlk_", ".pdf", file.parentFile)
+        try {
+            var pages = 0
             loadPdfDocument(file, password).use { doc ->
+                pages = doc.numberOfPages
                 doc.isAllSecurityToBeRemoved = true
                 doc.save(temp)
             }
-            temp.copyTo(file, overwrite = true)
-            temp.delete()
-            true
-        }.getOrDefault(false)
+            val verified = runCatching {
+                loadPdfDocument(temp).use { it.numberOfPages == pages && !it.isEncrypted }
+            }.getOrDefault(false)
+            if (!verified) return@withContext false
+            replaceFileAtomically(temp, file)
+        
+        } catch (_: Throwable) {
+            false
+        } finally {
+            runCatching { temp.delete() }
+        }
     }
 
     suspend fun compressPdf(
@@ -4412,13 +4634,20 @@ object PdfDocumentEngine {
                     }
                     onProgress?.invoke((i + 1f) / count.coerceAtLeast(1))
                 }
-                if (added == 0) return@withContext false
+                // Rasterizing drops text/links/annotations, so only replace
+                // the original when every page rendered AND the result is
+                // actually smaller; otherwise report failure honestly
+                // instead of claiming success with the file untouched.
+                if (added != count) return@withContext false
                 dstDoc.save(temp)
             }
-            if (temp.exists() && temp.length() > 0L && temp.length() < file.length()) {
-                temp.copyTo(file, overwrite = true)
+            if (!temp.exists() || temp.length() == 0L || temp.length() >= file.length() ||
+                getPageCount(temp) != count
+            ) {
+                return@withContext false
             }
-            true
+            replaceFileAtomically(temp, file)
+        
         } catch (_: Throwable) {
             System.gc()
             false
@@ -4453,7 +4682,10 @@ object PdfDocumentEngine {
             if (includeAnnotations) {
                 drawAnnotationsOnAndroidCanvas(context, canvas, outBmp.width.toFloat(), outBmp.height.toFloat(), annotations.filter { it.pageIndex == idx })
             }
-            val outFile = File(outDir, "${baseName}_p${idx + 1}.$ext")
+            val safeBase = sanitizeFileName(baseName, "page").substringBeforeLast('.')
+            outDir.mkdirs()
+            val existing = outDir.list()?.toSet() ?: emptySet()
+            val outFile = File(outDir, resolveNonCollidingName("${safeBase}_p${idx + 1}.$ext", existing))
             FileOutputStream(outFile).use { outBmp.compress(format, 92, it) }
             outBmp.recycle()
             exported.add(outFile)
@@ -5642,21 +5874,27 @@ $ctSlides
     }
 
     fun shareFile(context: Context, file: File, mimeType: String = "application/pdf") {
-        val uri = androidx.core.content.FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            file
-        )
+        // Never share vault ciphertext or a missing file (FileProvider would
+        // throw / leak an unreadable .enc as if it were a PDF).
+        if (!file.exists() || file.length() == 0L || file.name.endsWith(".enc", true)) return
+        val uri = runCatching {
+            androidx.core.content.FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file
+            )
+        }.getOrNull() ?: return
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = mimeType
             putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = android.content.ClipData.newUri(context.contentResolver, file.name, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, file.name))
+        runCatching { context.startActivity(Intent.createChooser(intent, file.name)) }
     }
 
     fun shareFiles(context: Context, files: List<File>, mimeType: String = "application/pdf") {
-        val existing = files.filter { it.exists() }
+        val existing = files.filter { it.exists() && it.length() > 0L && !it.name.endsWith(".enc", true) }
         if (existing.isEmpty()) return
         if (existing.size == 1) {
             shareFile(context, existing.first(), mimeType)
@@ -5664,23 +5902,28 @@ $ctSlides
         }
         val uris = ArrayList<Uri>(existing.size)
         for (file in existing) {
-            uris.add(
+            runCatching {
                 androidx.core.content.FileProvider.getUriForFile(
                     context,
                     "${context.packageName}.fileprovider",
                     file
                 )
-            )
+            }.getOrNull()?.let { uris.add(it) }
         }
+        if (uris.isEmpty()) return
         val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
             type = mimeType
             putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            clipData = android.content.ClipData.newUri(context.contentResolver, "files", uris.first()).apply {
+                uris.drop(1).forEach { addItem(android.content.ClipData.Item(it)) }
+            }
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, "${existing.size} files"))
+        runCatching { context.startActivity(Intent.createChooser(intent, "${uris.size} files")) }
     }
 
     fun parsePageRanges(rangeText: String, totalPages: Int): List<Int> {
+        if (totalPages <= 0) return emptyList()
         val result = linkedSetOf<Int>()
         rangeText.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach { part ->
             if (part.contains("-")) {
@@ -6276,7 +6519,7 @@ $ctSlides
             val prefix = readFilePrefix(tempInput, 16)
             if (isPdfMagicBytes(prefix)) {
                 outputFile.parentFile?.mkdirs()
-                tempInput.copyTo(outputFile, overwrite = true)
+                copyFileAtomically(tempInput, outputFile)
                 onProgress?.invoke(1f)
                 return@withContext outputFile.exists() && outputFile.length() > 0L
             }
@@ -7134,7 +7377,7 @@ $ctSlides
             val prefix = readFilePrefix(tempInput, 16)
             if (isPdfMagicBytes(prefix)) {
                 outputFile.parentFile?.mkdirs()
-                tempInput.copyTo(outputFile, overwrite = true)
+                copyFileAtomically(tempInput, outputFile)
                 onProgress?.invoke(1f)
                 return@withContext outputFile.exists() && outputFile.length() > 0L
             }

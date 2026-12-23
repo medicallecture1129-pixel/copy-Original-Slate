@@ -33,15 +33,27 @@ sealed interface DriveSyncOutcome {
 }
 
 /**
- * §8 Tier 3: Optional Google Drive Backup using user's personal Google Drive via Drive REST v3.
- * - Strictly OFF by default. Only runs when user explicitly enables / taps Backup.
- * - Uses SHA-256 hash comparison before overwrite and device-conflict naming if modified elsewhere.
+ * §8 Tier 3: Google Drive upload code — NOT a working feature yet.
+ * There is no OAuth client configured for this app (no google-services /
+ * Drive API console registration), the code only uploads (no download /
+ * restore path), and no Settings UI exposes it. Until OAuth is configured
+ * and a restore path exists, [authorizeDriveAccess] refuses with an honest
+ * error instead of pretending backup can be enabled.
  */
 object GoogleDriveSyncManager {
     private const val DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file"
-    private const val FOLDER_NAME = "NotePDF Backups"
+    private const val FOLDER_NAME = "Slate Backups"
+
+    /** Flip only after a real OAuth client is registered for the app's
+     *  applicationId + signing certificate and download/restore is built. */
+    private val DRIVE_OAUTH_CONFIGURED = false
 
     suspend fun authorizeDriveAccess(activity: Activity): DriveAuthOutcome = withContext(Dispatchers.Main) {
+        if (!DRIVE_OAUTH_CONFIGURED) {
+            return@withContext DriveAuthOutcome.Error(
+                "Google Drive backup is not set up in this build yet (no OAuth configuration, upload-only). Use ZIP backup export instead."
+            )
+        }
         runCatching {
             val req = AuthorizationRequest.builder()
                 .setRequestedScopes(listOf(Scope(DRIVE_FILE_SCOPE)))

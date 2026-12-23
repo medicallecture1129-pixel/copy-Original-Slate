@@ -16,6 +16,28 @@ import kotlinx.coroutines.launch
 
 class NotePdfWidgetProvider : AppWidgetProvider() {
 
+    companion object {
+        /**
+         * Ask the launcher to redraw all Slate widgets now. Without this the
+         * widget only refreshed on the 30-minute updatePeriodMillis, so it
+         * showed deleted/renamed documents long after they changed.
+         */
+        fun requestUpdate(context: Context) {
+            runCatching {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(
+                    android.content.ComponentName(context, NotePdfWidgetProvider::class.java)
+                )
+                if (ids.isEmpty()) return
+                val intent = Intent(context, NotePdfWidgetProvider::class.java).apply {
+                    action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+                }
+                context.sendBroadcast(intent)
+            }
+        }
+    }
+
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
@@ -34,7 +56,7 @@ class NotePdfWidgetProvider : AppWidgetProvider() {
                     views.setOnClickPendingIntent(R.id.widget_title, homePi)
 
                     val newNoteIntent = Intent(context, MainActivity::class.java).apply {
-                        action = "com.aistudio.notepdf.ACTION_NEW_PDF"
+                        action = "com.slate.notepdf.ACTION_NEW_PDF"
                     }
                     val newPi = PendingIntent.getActivity(
                         context, 11, newNoteIntent,
@@ -46,7 +68,7 @@ class NotePdfWidgetProvider : AppWidgetProvider() {
                         val d1 = recents[0]
                         views.setTextViewText(R.id.widget_recent_1, d1.name)
                         val i1 = Intent(context, MainActivity::class.java).apply {
-                            action = "com.aistudio.notepdf.ACTION_OPEN_DOC"
+                            action = "com.slate.notepdf.ACTION_OPEN_DOC"
                             putExtra("doc_id", d1.id)
                         }
                         views.setOnClickPendingIntent(
@@ -62,7 +84,7 @@ class NotePdfWidgetProvider : AppWidgetProvider() {
                         val d2 = recents[1]
                         views.setTextViewText(R.id.widget_recent_2, d2.name)
                         val i2 = Intent(context, MainActivity::class.java).apply {
-                            action = "com.aistudio.notepdf.ACTION_OPEN_DOC"
+                            action = "com.slate.notepdf.ACTION_OPEN_DOC"
                             putExtra("doc_id", d2.id)
                         }
                         views.setOnClickPendingIntent(

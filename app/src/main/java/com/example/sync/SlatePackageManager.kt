@@ -60,6 +60,14 @@ data class ImportedSlateResult(
 object SlatePackageManager {
 
     const val MIME_TYPE = "application/vnd.slate.notebook"
+
+    // Import size caps (zip-bomb / disk-fill guard). A real .slate package is
+    // one PDF + its media, so these are generous for legitimate files.
+    private const val MAX_PACKAGE_BYTES = 2L * 1024 * 1024 * 1024
+    private const val MAX_ENTRY_BYTES = 2L * 1024 * 1024 * 1024
+    private const val MAX_TOTAL_EXTRACTED_BYTES = 4L * 1024 * 1024 * 1024
+    private const val MAX_JSON_ENTRY_BYTES = 64L * 1024 * 1024
+    private const val MAX_ENTRY_COUNT = 5_000
     val SLATE_MAGIC: ByteArray = byteArrayOf(
         'S'.code.toByte(),
         'L'.code.toByte(),
@@ -231,8 +239,9 @@ object SlatePackageManager {
         val tempSlate = File(context.cacheDir, "import_slate_${UUID.randomUUID()}.slate")
         try {
             val copied = context.contentResolver.openInputStream(slateUri)?.use { input ->
-                FileOutputStream(tempSlate).use { output -> input.copyTo(output) }
-                true
+                FileOutputStream(tempSlate).use { output ->
+                    copyBounded(input, output, MAX_PACKAGE_BYTES)
+                }
             } ?: false
             if (!copied || !tempSlate.exists()) return@withContext null
             importSlatePackageFromFile(tempSlate, destPdfFile, mediaDir, audioDir, displayNameFallback)
@@ -265,11 +274,16 @@ object SlatePackageManager {
                 if (read != SLATE_MAGIC.size || !magicBuf.contentEquals(SLATE_MAGIC)) {
                     return@withContext null
                 }
+                var entryCount = 0
+                var totalExtracted = 0L
                 ZipInputStream(bis).use { zis ->
                     var entry = zis.nextEntry
                     while (entry != null) {
                         val name = entry.name
                         if (!entry.isDirectory) {
+                            if (++entryCount > MAX_ENTRY_COUNT) {
+                                throw java.io.IOException("Too many entries in .slate package")
+                            }
                             when {
                                 name == "manifest.json" -> {
                                     val text = readEntryBytes(zis).toString(Charsets.UTF_8)
@@ -281,7 +295,13 @@ object SlatePackageManager {
                                         .getOrDefault(EmbeddedMetadataPayload())
                                 }
                                 name == "document.pdf" -> {
-                                    FileOutputStream(destPdfFile).use { fos -> zis.copyTo(fos) }
+                                    val written = FileOutputStream(destPdfFile).use { fos ->
+                                        copyBounded(zis, fos, MAX_ENTRY_BYTES)
+                                    }
+                                    totalExtracted += destPdfFile.length()
+                                    if (!written || totalExtracted > MAX_TOTAL_EXTRACTED_BYTES) {
+                                        throw java.io.IOException(".slate package too large")
+                                    }
                                     pdfWritten = destPdfFile.exists() && destPdfFile.length() > 0L
                                 }
                                 name.startsWith("media/") -> {
@@ -293,7 +313,14 @@ object SlatePackageManager {
                                             fileName.startsWith("voice_", true)
                                         val targetDir = if (isAudio) audioDir else mediaDir
                                         val destMedia = File(targetDir, "${UUID.randomUUID().toString().take(8)}_$fileName")
-                                        FileOutputStream(destMedia).use { fos -> zis.copyTo(fos) }
+                                        val written = FileOutputStream(destMedia).use { fos ->
+                                            copyBounded(zis, fos, MAX_ENTRY_BYTES)
+                                        }
+                                        totalExtracted += destMedia.length()
+                                        if (!written || totalExtracted > MAX_TOTAL_EXTRACTED_BYTES) {
+                                            runCatching { destMedia.delete() }
+                                            throw java.io.IOException(".slate package too large")
+                                        }
                                         extractedMediaMap[name] = destMedia.absolutePath
                                     }
                                 }
@@ -321,6 +348,10 @@ object SlatePackageManager {
                 pageLayout = payload.pageLayout
             )
         } catch (_: Exception) {
+            // Aborted/oversized/corrupt package: leave no partial PDF or
+            // orphaned media behind.
+            runCatching { destPdfFile.delete() }
+            extractedMediaMap.values.forEach { runCatching { File(it).delete() } }
             null
         }
     }
@@ -348,11 +379,34 @@ object SlatePackageManager {
     private fun readEntryBytes(zis: ZipInputStream): ByteArray {
         val baos = ByteArrayOutputStream()
         val buf = ByteArray(8192)
+        var total = 0L
         while (true) {
             val n = zis.read(buf)
             if (n <= 0) break
+            total += n
+            if (total > MAX_JSON_ENTRY_BYTES) {
+                throw java.io.IOException("JSON entry too large in .slate package")
+            }
             baos.write(buf, 0, n)
         }
         return baos.toByteArray()
+    }
+
+    /** Copies at most [maxBytes]; returns false (stopping early) if exceeded. */
+    private fun copyBounded(
+        input: java.io.InputStream,
+        output: java.io.OutputStream,
+        maxBytes: Long
+    ): Boolean {
+        val buf = ByteArray(64 * 1024)
+        var total = 0L
+        while (true) {
+            val n = input.read(buf)
+            if (n <= 0) break
+            total += n
+            if (total > maxBytes) return false
+            output.write(buf, 0, n)
+        }
+        return true
     }
 }

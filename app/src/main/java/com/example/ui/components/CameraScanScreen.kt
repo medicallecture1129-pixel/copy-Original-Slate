@@ -509,6 +509,7 @@ internal fun decodeRotatedScanBitmap(file: File): Bitmap? {
         inJustDecodeBounds = true
     }
     BitmapFactory.decodeFile(file.absolutePath, opts)
+    if (opts.outWidth <= 0 || opts.outHeight <= 0) return null
     var sample = 1
     while (opts.outWidth / sample > 2600 || opts.outHeight / sample > 2600) {
         sample *= 2

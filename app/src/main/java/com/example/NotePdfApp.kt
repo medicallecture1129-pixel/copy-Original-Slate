@@ -7,7 +7,13 @@ import android.os.Build
 import com.example.data.local.AppDatabase
 import com.example.data.local.NotePdfRepository
 import com.example.data.preferences.SettingsRepository
+import com.example.widget.NotePdfWidgetProvider
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -36,6 +42,17 @@ class NotePdfApp : Application() {
         settingsRepository = SettingsRepository(applicationContext)
         repository = NotePdfRepository(applicationContext, database)
         createNotificationChannels()
+        // Keep the home-screen widget's recent list fresh: redraw it whenever
+        // the top-2 recents actually change (open/rename/delete), instead of
+        // waiting for the widget's 30-minute periodic update.
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching {
+                repository.recentDocuments
+                    .map { docs -> docs.take(2).joinToString("|") { it.id + ":" + it.name } }
+                    .distinctUntilChanged()
+                    .collect { NotePdfWidgetProvider.requestUpdate(applicationContext) }
+            }
+        }
     }
 
     private fun installCrashLogger() {

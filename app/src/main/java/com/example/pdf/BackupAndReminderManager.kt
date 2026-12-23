@@ -1,6 +1,13 @@
 package com.example.pdf
 
+import android.Manifest
+import android.app.Activity
 import android.app.NotificationManager
+import android.content.ContextWrapper
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -94,8 +101,12 @@ object BackupAndReminderManager {
             if (!snapDb.exists() || snapDb.length() == 0L) return@withContext false
             if (!sanitizeBackupDbCopy(snapDb)) return@withContext false
 
-            context.contentResolver.openOutputStream(targetUri)?.use { rawOut ->
-                ZipOutputStream(BufferedOutputStream(rawOut)).use { zos ->
+            // Build the ZIP in cache first: opening the target stream
+            // truncates the previous backup immediately, so a mid-export
+            // failure used to destroy the last good backup too.
+            val tmpZip = File(context.cacheDir, "backup_export_$stamp.zip")
+            try {
+                ZipOutputStream(BufferedOutputStream(FileOutputStream(tmpZip))).use { zos ->
                     addFileToZip(zos, snapDb, "db/notepdf_database.db")
                     // NOTE: datastore/notepdf_settings.preferences_pb (PIN hash)
                     // and vault_prefs/slate_vault_index_key.xml (vault key) are
@@ -121,7 +132,16 @@ object BackupAndReminderManager {
                         }
                     }
                 }
-            } ?: return@withContext false
+                if (!tmpZip.exists() || tmpZip.length() == 0L) return@withContext false
+                val copied = runCatching {
+                    context.contentResolver.openOutputStream(targetUri)?.use { rawOut ->
+                        FileInputStream(tmpZip).use { it.copyTo(rawOut) }
+                    } != null
+                }.getOrDefault(false)
+                if (!copied) return@withContext false
+            } finally {
+                runCatching { tmpZip.delete() }
+            }
             true
         } catch (_: Throwable) {
             false
@@ -147,7 +167,29 @@ object BackupAndReminderManager {
                     }
                 }
                 if ("recoveryKeyHash" in folderCols) {
-                    db.execSQL("UPDATE folders SET recoveryKeyHash = NULL WHERE recoveryKeyHash IS NOT NULL")
+                    // Null only SECURE recovery hashes; a SIMPLE folder's
+                    // salted PIN hash must survive or the restored folder
+                    // could never be unlocked with its own PIN.
+                    db.execSQL(
+                        "UPDATE folders SET recoveryKeyHash = NULL " +
+                            "WHERE recoveryKeyHash IS NOT NULL AND isSecureLocked = 1"
+                    )
+                }
+                // Trash files are not exported, so exporting their rows would
+                // resurrect ghost documents with missing files on restore.
+                runCatching { db.execSQL("DELETE FROM trash_entries") }
+                runCatching { db.execSQL("DELETE FROM documents WHERE deletedAt IS NOT NULL") }
+                // Child rows of those deleted documents would dangle.
+                listOf(
+                    "annotations", "bookmarks", "audio_notes", "flashcards",
+                    "version_snapshots", "study_sessions", "page_ocr_text",
+                    "tracked_files", "document_tags"
+                ).forEach { table ->
+                    runCatching {
+                        db.execSQL(
+                            "DELETE FROM $table WHERE documentId NOT IN (SELECT id FROM documents)"
+                        )
+                    }
                 }
                 runCatching {
                     db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { c -> c.moveToFirst() }
@@ -183,7 +225,6 @@ object BackupAndReminderManager {
             // category prefix -> (staging subdir, live destination root)
             val categories: List<Triple<String, File, File?>> = listOf(
                 Triple("db/", File(stagingDir, "db"), null),
-                Triple("datastore/", File(stagingDir, "datastore"), File(context.filesDir, "datastore")),
                 Triple("documents/", File(stagingDir, "documents"), app.repository.documentsDir),
                 Triple("media/", File(stagingDir, "media"), app.repository.mediaDir),
                 Triple("audio/", File(stagingDir, "audio"), app.repository.audioDir),
@@ -198,6 +239,7 @@ object BackupAndReminderManager {
             val stagedFiles = mutableListOf<Pair<File, File>>() // staged file -> live target
             var stagedDb: File? = null
             var totalExtracted = 0L
+            var entryCount = 0
             val maxEntryBytes = 2L * 1024 * 1024 * 1024
             val maxTotalBytes = 8L * 1024 * 1024 * 1024
 
@@ -209,8 +251,17 @@ object BackupAndReminderManager {
                     while (entry != null) {
                         val rawName = entry.name.replace('\\', '/')
                         if (!entry.isDirectory) {
+                            if (++entryCount > 20_000) return@withContext false
+                            // Never restore into synced vault/trash folders.
+                            if (rawName.startsWith("sync_workspace/.Vault/") ||
+                                rawName.startsWith("sync_workspace/.AppTrash/")
+                            ) {
+                                zis.closeEntry()
+                                entry = zis.nextEntry
+                                continue
+                            }
                             // Never restore the vault index key from a backup file.
-                            if (rawName.startsWith("vault_prefs/")) {
+                            if (rawName.startsWith("vault_prefs/") || rawName.startsWith("datastore/")) {
                                 zis.closeEntry()
                                 entry = zis.nextEntry
                                 continue
@@ -239,6 +290,11 @@ object BackupAndReminderManager {
                                         }
                                     }
                                     when {
+                                        // Preserve an existing vault index: overwriting
+                                        // it would orphan every secure doc already on
+                                        // this device that is not in the backup.
+                                        cat.first == "vault/" && rel == "locked_index.enc" &&
+                                            File(vaultRoot, "locked_index.enc").exists() -> Unit
                                         cat.first == "db/" && rel == "notepdf_database.db" -> stagedDb = staged
                                         cat.first == "db/" -> Unit // wal/shm stay beside the staged DB
                                         else -> {
@@ -285,13 +341,12 @@ object BackupAndReminderManager {
                             target.copyTo(copy, overwrite = true)
                         }
                     } else null
-                    val tmp = File(target.parentFile, ".restore_tmp_${target.name}_$stamp")
-                    staged.copyTo(tmp, overwrite = true)
-                    if (!tmp.renameTo(target)) {
-                        tmp.copyTo(target, overwrite = true)
-                        tmp.delete()
-                    }
+                    // Register for rollback BEFORE touching the target: a
+                    // failure mid-overwrite must still restore this file.
                     applied.add(target to rollbackCopy)
+                    if (!PdfDocumentEngine.copyFileAtomically(staged, target)) {
+                        throw java.io.IOException("restore write failed: ${target.name}")
+                    }
                 }
                 if (dbToImport != null) {
                     importDatabaseIntoLiveRoom(app, dbToImport)
@@ -301,7 +356,7 @@ object BackupAndReminderManager {
                 for ((target, rollbackCopy) in applied.asReversed()) {
                     runCatching {
                         if (rollbackCopy != null && rollbackCopy.exists()) {
-                            rollbackCopy.copyTo(target, overwrite = true)
+                            PdfDocumentEngine.copyFileAtomically(rollbackCopy, target)
                         } else {
                             target.delete()
                         }
@@ -726,26 +781,79 @@ object BackupAndReminderManager {
                 }
             }
 
+            // v7 ForeignKeys: dangling references in an old/partial backup
+            // (or a child row read before its parent) must not fail the
+            // whole restore. Null folder links that resolve nowhere, drop
+            // child rows whose document/tag exists neither in the backup
+            // nor live, and insert folders parentless first.
+            val liveFolderIds = app.repository.getAllFoldersSnapshot().map { it.id }.toSet()
+            val liveDocIds = app.repository.getAllActiveDocsSnapshot().map { it.id }.toSet()
+            // Blank ids (missing column read as "") would upsert-collapse
+            // distinct rows into one; duplicates keep the last copy.
+            val cleanFolders = folders.filter { it.id.isNotBlank() }.distinctBy { it.id }
+            val cleanDocuments = documents.filter { it.id.isNotBlank() }.distinctBy { it.id }
+            val cleanTags = tags.filter { it.id.isNotBlank() }.distinctBy { it.id }
+            val knownFolderIds = liveFolderIds + cleanFolders.map { it.id }
+            val knownDocIds = liveDocIds + cleanDocuments.map { it.id }
+            // Live tags too: a cross-ref to a tag that exists only live
+            // (not in this backup) was silently dropped.
+            val liveTagIds = runCatching {
+                app.database.tagDao().observeAllTags().first().map { it.id }.toSet()
+            }.getOrDefault(emptySet())
+            val knownTagIds = liveTagIds + cleanTags.map { it.id }
+            // Break parent cycles in the backup (A->B->A passed the FK
+            // check and then recursed forever in copy/breadcrumb walks).
+            val parentOf = cleanFolders.associate { it.id to it.parentId }.toMutableMap()
+            for (f in cleanFolders) {
+                var cur = f.parentId
+                val seen = HashSet<String>()
+                while (cur != null && seen.add(cur)) {
+                    if (cur == f.id) { parentOf[f.id] = null; break }
+                    cur = parentOf[cur]
+                }
+            }
+            val safeFolders = cleanFolders.map { f ->
+                f.copy(parentId = parentOf[f.id]?.takeIf { it in knownFolderIds && it != f.id })
+            }
+            val safeDocuments = cleanDocuments.map { d ->
+                d.copy(folderId = d.folderId?.takeIf { it in knownFolderIds })
+            }
             val liveDb = app.database
             liveDb.withTransaction {
-                folders.forEach { liveDb.folderDao().insert(it) }
-                documents.forEach { liveDb.documentDao().insert(it) }
-                if (annotations.isNotEmpty()) liveDb.annotationDao().insertAll(annotations)
-                bookmarks.forEach { liveDb.bookmarkDao().insert(it) }
-                tags.forEach { liveDb.tagDao().insertTag(it) }
-                docTagRefs.forEach { liveDb.tagDao().addTagToDocument(it) }
-                folderTagRefs.forEach { liveDb.tagDao().addTagToFolder(it) }
+                safeFolders.forEach { liveDb.folderDao().insert(it.copy(parentId = null)) }
+                safeFolders.forEach { liveDb.folderDao().update(it) }
+                safeDocuments.forEach { liveDb.documentDao().insert(it) }
+                val safeAnnotations = annotations.filter { it.documentId in knownDocIds }
+                if (safeAnnotations.isNotEmpty()) liveDb.annotationDao().insertAll(safeAnnotations)
+                bookmarks.filter { it.documentId in knownDocIds }
+                    .forEach { liveDb.bookmarkDao().insert(it) }
+                cleanTags.forEach { liveDb.tagDao().insertTag(it) }
+                docTagRefs.filter { it.documentId in knownDocIds && it.tagId in knownTagIds }
+                    .forEach { liveDb.tagDao().addTagToDocument(it) }
+                folderTagRefs.filter { it.folderId in knownFolderIds && it.tagId in knownTagIds }
+                    .forEach { liveDb.tagDao().addTagToFolder(it) }
                 if (penPresets.isNotEmpty()) liveDb.penPresetDao().insertAll(penPresets)
                 signatures.forEach { liveDb.extrasDao().insertSignature(it) }
-                audioNotes.forEach { liveDb.extrasDao().insertAudioNote(it) }
-                flashcards.forEach { liveDb.extrasDao().insertFlashcard(it) }
-                snapshots.forEach { liveDb.extrasDao().insertVersion(it) }
-                studySessions.forEach { liveDb.extrasDao().insertStudySession(it) }
-                pageOcrs.forEach { liveDb.extrasDao().upsertOcrText(it) }
-                if (trackedFiles.isNotEmpty()) {
-                    liveDb.trackedFileDao().upsertAll(trackedFiles)
+                audioNotes.filter { it.documentId in knownDocIds }
+                    .forEach { liveDb.extrasDao().insertAudioNote(it) }
+                flashcards.filter { it.documentId in knownDocIds }
+                    .forEach { liveDb.extrasDao().insertFlashcard(it) }
+                snapshots.filter { it.documentId in knownDocIds }
+                    .forEach { liveDb.extrasDao().insertVersion(it) }
+                studySessions.filter { it.documentId in knownDocIds }
+                    .forEach { liveDb.extrasDao().insertStudySession(it) }
+                pageOcrs.filter { it.documentId in knownDocIds }
+                    .forEach { liveDb.extrasDao().upsertOcrText(it) }
+                val safeTracked = trackedFiles.filter { it.documentId in knownDocIds }
+                if (safeTracked.isNotEmpty()) {
+                    liveDb.trackedFileDao().upsertAll(safeTracked)
                 }
-                trashEntries.forEach { liveDb.trashDao().insert(it) }
+                trashEntries.map { e ->
+                    e.copy(
+                        documentId = e.documentId?.takeIf { it in knownDocIds },
+                        folderId = e.folderId?.takeIf { it in knownFolderIds }
+                    )
+                }.forEach { liveDb.trashDao().insert(it) }
             }
             runCatching { app.repository.refreshAllTrackedFiles(null) }
         } finally {
@@ -802,6 +910,28 @@ object BackupAndReminderManager {
         zos.closeEntry()
     }
 
+    /**
+     * Android 13+ needs POST_NOTIFICATIONS at runtime; without it the
+     * reminder worker's notification is silently dropped. Call this from
+     * the reminder UI right before scheduling. No-op below API 33 or when
+     * already granted.
+     */
+    fun requestNotificationPermissionIfNeeded(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (ContextCompat.checkSelfPermission(
+                context, Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        ) return
+        var ctx: Context? = context
+        while (ctx is ContextWrapper && ctx !is Activity) ctx = ctx.baseContext
+        val activity = ctx as? Activity ?: return
+        ActivityCompat.requestPermissions(
+            activity,
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            7105
+        )
+    }
+
     fun scheduleDocumentReminder(context: Context, docId: String, docName: String, delayMinutes: Long) {
         val data = Data.Builder()
             .putString("docId", docId)
@@ -811,7 +941,11 @@ object BackupAndReminderManager {
             .setInitialDelay(delayMinutes.coerceAtLeast(1), TimeUnit.MINUTES)
             .setInputData(data)
             .build()
-        WorkManager.getInstance(context).enqueue(req)
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "doc_reminder_$docId",
+            androidx.work.ExistingWorkPolicy.REPLACE,
+            req
+        )
     }
 
     fun setPeriodicAutoBackup(context: Context, enabled: Boolean) {
@@ -833,7 +967,7 @@ class DocumentReminderWorker(
         val docId = inputData.getString("docId") ?: return Result.success()
         val docName = inputData.getString("docName") ?: "PDF Note"
         val intent = Intent(context, MainActivity::class.java).apply {
-            action = "com.aistudio.notepdf.ACTION_OPEN_DOC"
+            action = "com.slate.notepdf.ACTION_OPEN_DOC"
             putExtra("doc_id", docId)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -864,7 +998,7 @@ class AutoBackupWorker(
         val app = context.applicationContext as NotePdfApp
         val autoFile = File(app.repository.backupsDir, "auto_backup_latest.zip")
         val uri = Uri.fromFile(autoFile)
-        BackupAndReminderManager.exportFullBackupZip(context, uri)
-        return Result.success()
+        val ok = BackupAndReminderManager.exportFullBackupZip(context, uri)
+        return if (ok) Result.success() else Result.retry()
     }
 }

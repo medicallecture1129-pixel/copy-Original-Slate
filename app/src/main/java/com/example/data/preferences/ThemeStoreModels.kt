@@ -1,69 +1,9 @@
 package com.example.data.preferences
 
-import androidx.core.graphics.ColorUtils
-import com.example.core.i18n.AppLanguage
 import com.example.core.i18n.AppStrings
 import com.example.core.i18n.BanglaStrings
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-
-object SlateThemeHarmony {
-    fun adaptAccentForMode(colorArgb: Int, isDark: Boolean): Int {
-        val hsl = FloatArray(3)
-        ColorUtils.colorToHSL(colorArgb, hsl)
-        hsl[2] = if (isDark) {
-            hsl[2].coerceIn(0.56f, 0.76f)
-        } else {
-            hsl[2].coerceIn(0.32f, 0.50f)
-        }
-        return ColorUtils.HSLToColor(hsl)
-    }
-
-    fun adaptBorderForMode(borderArgb: Int, isDark: Boolean): Int {
-        val hsl = FloatArray(3)
-        ColorUtils.colorToHSL(borderArgb, hsl)
-        hsl[2] = if (isDark) {
-            hsl[2].coerceIn(0.45f, 0.68f)
-        } else {
-            hsl[2].coerceIn(0.36f, 0.62f)
-        }
-        return ColorUtils.HSLToColor(hsl)
-    }
-
-    fun deriveDarkBgFromLight(lightBgArgb: Int, accentArgb: Int): Int {
-        val hsl = FloatArray(3)
-        ColorUtils.colorToHSL(lightBgArgb, hsl)
-        val accentHsl = FloatArray(3)
-        ColorUtils.colorToHSL(accentArgb, accentHsl)
-        val hue = if (hsl[1] > 0.08f) hsl[0] else accentHsl[0]
-        val sat = (hsl[1].coerceAtLeast(accentHsl[1] * 0.45f)).coerceIn(0.10f, 0.34f)
-        return ColorUtils.HSLToColor(floatArrayOf(hue, sat, 0.075f))
-    }
-
-    fun deriveDarkSurfaceFromLight(lightSurfArgb: Int, darkBgArgb: Int, accentArgb: Int): Int {
-        val hsl = FloatArray(3)
-        ColorUtils.colorToHSL(darkBgArgb, hsl)
-        val accentHsl = FloatArray(3)
-        ColorUtils.colorToHSL(accentArgb, accentHsl)
-        val hue = if (hsl[1] > 0.05f) hsl[0] else accentHsl[0]
-        val sat = (hsl[1] * 0.9f).coerceIn(0.08f, 0.30f)
-        return ColorUtils.HSLToColor(floatArrayOf(hue, sat, 0.135f))
-    }
-
-    fun deriveLightBgFromDark(darkBgArgb: Int, accentArgb: Int): Int {
-        val hsl = FloatArray(3)
-        ColorUtils.colorToHSL(darkBgArgb, hsl)
-        val accentHsl = FloatArray(3)
-        ColorUtils.colorToHSL(accentArgb, accentHsl)
-        val hue = if (hsl[1] > 0.08f) hsl[0] else accentHsl[0]
-        val sat = (hsl[1] * 0.65f).coerceIn(0.10f, 0.35f)
-        return ColorUtils.HSLToColor(floatArrayOf(hue, sat, 0.955f))
-    }
-
-    fun deriveLightSurfaceFromDark(darkSurfArgb: Int, lightBgArgb: Int): Int {
-        return ColorUtils.blendARGB(lightBgArgb, 0xFFFFFFFF.toInt(), 0.78f)
-    }
-}
 
 @Serializable
 enum class SlateIconPack(val label: String, val subtitle: String) {
@@ -87,17 +27,17 @@ enum class SlateToolIconStyle(val label: String, val subtitle: String) {
 enum class SlateUiFont(val label: String, val subtitle: String, val sample: String) {
     SYSTEM_BENGALI("Noto Sans", "Clean Bangla & English UI", "SLATE নোট • Abc 123"),
     HIND_SILIGURI("Hind Siliguri", "Friendly modern Bangla", "স্ল্যাট স্টুডিও • Abc 123"),
-    PLUS_JAKARTA("Plus Jakarta", "Crisp geometric studio UI", "Modern Studio • বাংলা"),
-    JETBRAINS_MONO("JetBrains Mono", "Technical developer font", "SLATE_v2 // নোট 2026"),
-    EDITORIAL_SERIF("Editorial Serif", "Classic academic book feel", "Academic Notes • বাংলা")
+    PLUS_JAKARTA("Noto Sans (Bangla-safe)", "Bangla glyphs always from Noto Sans", "Modern Studio • বাংলা"),
+    JETBRAINS_MONO("Noto Sans (Bangla-safe)", "Bangla glyphs always from Noto Sans", "SLATE_v2 // নোট 2026"),
+    EDITORIAL_SERIF("Noto Sans (Bangla-safe)", "Bangla glyphs always from Noto Sans", "Academic Notes • বাংলা")
 }
 
 @Serializable
 enum class SlateSurfaceStyle(val label: String, val subtitle: String) {
-    FROSTED_GLASS("Frosted Glass", "Translucent layered glass"),
+    FROSTED_GLASS("Solid Surface", "Opaque solid cards (no glass blur)"),
     SOLID_CRISP("Solid Crisp", "High-clarity opaque cards"),
-    AMOLED_PURE("Pure AMOLED", "True #000000 battery-saving dark"),
-    NEON_BORDER("Neon Rim", "Luminous accent edge glow")
+    AMOLED_PURE("Solid Dark", "Solid dark surface (not true-black AMOLED)"),
+    NEON_BORDER("Accent Rim", "Hairline accent edge")
 }
 
 @Serializable
@@ -146,44 +86,44 @@ enum class SlateBgPattern(
     FLOATING_BOKEH(
         label = "Floating Bokeh Orbs",
         labelBn = "ভাসমান বোকেহ অর্বস",
-        subtitle = "Soft translucent drifting light orbs",
+        subtitle = "Static soft light orbs (no animation)",
         subtitleBn = "নরম ট্রান্সলুসেন্ট আলোক গোলক",
-        isDynamic = true
+        isDynamic = false
     ),
     SILK_WAVES(
         label = "Drifting Silk Waves",
         labelBn = "সিল্ক আলোর ঢেউ",
-        subtitle = "Smooth undulating silk light ribbons",
+        subtitle = "Static silk light ribbons (no animation)",
         subtitleBn = "মসৃণ ঢেউয়ের মতো চলমান আলো",
-        isDynamic = true
+        isDynamic = false
     ),
     STARLIGHT_PARALLAX(
         label = "Starlight Parallax",
         labelBn = "নক্ষত্র প্যারালাক্স",
-        subtitle = "Gentle twinkling night & dusk particles",
+        subtitle = "Static night particles (no animation)",
         subtitleBn = "মৃদু মিটমিটে নক্ষত্র কণা",
-        isDynamic = true
+        isDynamic = false
     ),
     ZEN_RIPPLES(
         label = "Zen Ink Ripples",
         labelBn = "জেন ইঙ্ক রিপলস",
-        subtitle = "Calm expanding concentric ink rings",
+        subtitle = "Static concentric ink rings (no animation)",
         subtitleBn = "ধীরে ছড়িয়ে পড়া প্রশান্ত রিং",
-        isDynamic = true
+        isDynamic = false
     ),
     PRISM_SWEEP(
         label = "Prism Light Sweep",
         labelBn = "প্রিজম আলোর রশ্মি",
-        subtitle = "Diagonal architectural light beam",
+        subtitle = "Static diagonal light beam (no animation)",
         subtitleBn = "আড়াআড়ি আর্কিটেকচারাল আলোর রশ্মি",
-        isDynamic = true
+        isDynamic = false
     )
 }
 
 @Serializable
 enum class SlateDockStyle(val label: String, val subtitle: String) {
     FLOATING_PILL("Floating Pill", "Rounded floating studio bar"),
-    SLIM_RAIL("Slim Edge", "Compact sleek rail look"),
+    SLIM_RAIL("Slim Edge", "Compact bottom bar on phone, slim rail on large screens"),
     CLASSIC_BAR("Classic Pro", "Structured studio toolbar")
 }
 
@@ -208,14 +148,14 @@ enum class SlateLauncherIconStyle(
 
 @Serializable
 enum class SlateButtonStyle(val label: String, val subtitle: String) {
-    FROSTED_GLASS("Frosted Glass", "Translucent blur & crisp glass edge"),
+    FROSTED_GLASS("Solid Crisp", "Opaque solid surface (no blur)"),
     SOFT_CLAY("Soft 3D Clay", "Plush elevated pillow 3D shadow"),
     CRISP_SOLID("Solid Crisp", "High-clarity opaque studio card"),
     TINTED_PILL("Tinted Pill", "Borderless soft accent-tinted fill"),
     BLUR_ACRYLIC("Double Ring", "Dual inner/outer ring frame"),
     SOFT_GRADIENT("Luminous Rim", "Glowing accent edge sheen"),
     NEON_CORE("Accent Spine", "Colored left accent highlight strip"),
-    OUTLINE_GHOST("Dashed Sketch", "Hand-drawn notebook dash outline")
+    OUTLINE_GHOST("Solid Outline", "Solid outline, readable text")
 }
 
 @Serializable
@@ -238,7 +178,7 @@ enum class SlateBorderStyle(val label: String, val subtitle: String) {
     HAIRLINE("Hairline", "Crisp subtle studio outline"),
     BOLD_FRAME("Bold Frame", "Strong structured frame border"),
     NEON_GLOW_RIM("Luminous Rim", "Glowing outer accent halo rim"),
-    DASHED_SKETCH("Dashed Sketch", "Hand-drawn notebook dash stroke"),
+    DASHED_SKETCH("Solid Sketch", "Solid hairline stroke"),
     DOUBLE_FRAME("Double Ring", "Editorial dual-border frame"),
     LEFT_ACCENT_BAR("Accent Spine", "Signature colored left highlight bar"),
     BORDERLESS_SHADOW("Borderless Float", "Clean borderless soft float")
@@ -256,9 +196,9 @@ enum class SlateIconFrameShape(val label: String, val subtitle: String) {
 @Serializable
 enum class SlateFolderStyle(val label: String, val subtitle: String) {
     CLASSIC_TAB("Classic Tab", "Signature raised folder tab look"),
-    GLASS_SLEEVE("Glass Binder", "Translucent glass sleeve & accent bar"),
+    GLASS_SLEEVE("Solid Binder", "Solid sleeve & accent bar"),
     MINIMAL_CARD("Minimal Tile", "Clean modern card with soft badge"),
-    NEON_HUD("Cyber HUD", "Glowing tech bracket folder frame")
+    NEON_HUD("Bracket Frame", "Tech bracket folder frame")
 }
 
 @Serializable
@@ -667,7 +607,7 @@ object MedAtlasThemes {
             darkCard = 0xFF1E2D27.toInt(), darkMuted = 0xFF9DB8AC.toInt(),
             lightBgTop = 0xFFEEF3EE.toInt(), lightBg = 0xFFE3EDE4.toInt(),
             lightCard = 0xFFF2F7F3.toInt(), lightText = 0xFF17352A.toInt(),
-            lightMuted = 0xFF5D7A6C.toInt()
+            lightMuted = 0xFF43584E.toInt()
         ),
         preset(
             id = "indigo", name = "Royal Blue", badge = "নীল • MedAtlas",
@@ -677,7 +617,7 @@ object MedAtlasThemes {
             darkCard = 0xFF1B3045.toInt(), darkMuted = 0xFF9DB4C8.toInt(),
             lightBgTop = 0xFFEDF2F8.toInt(), lightBg = 0xFFE1EAF3.toInt(),
             lightCard = 0xFFF1F6FA.toInt(), lightText = 0xFF16324F.toInt(),
-            lightMuted = 0xFF5C748C.toInt()
+            lightMuted = 0xFF425465.toInt()
         ),
         preset(
             id = "lavender", name = "Violet", badge = "বেগুনি • MedAtlas",
@@ -687,7 +627,7 @@ object MedAtlasThemes {
             darkCard = 0xFF2A1F47.toInt(), darkMuted = 0xFFB3A6D4.toInt(),
             lightBgTop = 0xFFF1EEF9.toInt(), lightBg = 0xFFE6E0F3.toInt(),
             lightCard = 0xFFF5F2FB.toInt(), lightText = 0xFF2C1D52.toInt(),
-            lightMuted = 0xFF6E5F94.toInt()
+            lightMuted = 0xFF4F446B.toInt()
         ),
         preset(
             id = "ochre", name = "Amber Gold", badge = "সোনালি • MedAtlas",
@@ -697,7 +637,7 @@ object MedAtlasThemes {
             darkCard = 0xFF3B2D18.toInt(), darkMuted = 0xFFCBB28A.toInt(),
             lightBgTop = 0xFFF8F1E2.toInt(), lightBg = 0xFFF1E6CF.toInt(),
             lightCard = 0xFFFBF6EA.toInt(), lightText = 0xFF45300D.toInt(),
-            lightMuted = 0xFF85704B.toInt()
+            lightMuted = 0xFF605136.toInt()
         ),
         preset(
             id = "rose", name = "Rose", badge = "গোলাপি • MedAtlas",
@@ -707,7 +647,7 @@ object MedAtlasThemes {
             darkCard = 0xFF40202F.toInt(), darkMuted = 0xFFD4A9BC.toInt(),
             lightBgTop = 0xFFF9EDF2.toInt(), lightBg = 0xFFF3DFE8.toInt(),
             lightCard = 0xFFFCF3F7.toInt(), lightText = 0xFF4A1830.toInt(),
-            lightMuted = 0xFF8C5C70.toInt()
+            lightMuted = 0xFF654251.toInt()
         ),
         preset(
             id = "sky", name = "Teal", badge = "টিল • MedAtlas",
@@ -717,7 +657,7 @@ object MedAtlasThemes {
             darkCard = 0xFF183C42.toInt(), darkMuted = 0xFF9FC6CB.toInt(),
             lightBgTop = 0xFFEAF3F4.toInt(), lightBg = 0xFFDDEBEC.toInt(),
             lightCard = 0xFFF0F7F7.toInt(), lightText = 0xFF123A40.toInt(),
-            lightMuted = 0xFF55767B.toInt()
+            lightMuted = 0xFF3D5559.toInt()
         )
     )
 

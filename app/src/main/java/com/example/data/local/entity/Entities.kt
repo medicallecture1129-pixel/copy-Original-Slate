@@ -1,6 +1,7 @@
 package com.example.data.local.entity
 
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
@@ -17,6 +18,8 @@ enum class TrackedOrigin {
 
 @Entity(
     tableName = "tracked_files",
+    foreignKeys = [ForeignKey(entity = DocumentEntity::class, parentColumns = ["id"], childColumns = ["documentId"], onDelete = ForeignKey.CASCADE)],
+
     indices = [
         Index("documentId"),
         Index("originKind"),
@@ -45,6 +48,8 @@ data class TrackedFileEntity(
 
 @Entity(
     tableName = "folders",
+    foreignKeys = [ForeignKey(entity = FolderEntity::class, parentColumns = ["id"], childColumns = ["parentId"], onDelete = ForeignKey.SET_NULL)],
+
     indices = [Index("safTreeUri")]
 )
 data class FolderEntity(
@@ -68,6 +73,8 @@ data class FolderEntity(
 
 @Entity(
     tableName = "documents",
+    foreignKeys = [ForeignKey(entity = FolderEntity::class, parentColumns = ["id"], childColumns = ["folderId"], onDelete = ForeignKey.SET_NULL)],
+
     indices = [Index("folderId"), Index("deletedAt"), Index("updatedAt"), Index("sourceKey"), Index("safDocumentUri")]
 )
 data class DocumentEntity(
@@ -110,6 +117,10 @@ data class DocumentEntity(
 
 @Entity(
     tableName = "trash_entries",
+    foreignKeys = [
+        ForeignKey(entity = DocumentEntity::class, parentColumns = ["id"], childColumns = ["documentId"], onDelete = ForeignKey.SET_NULL),
+        ForeignKey(entity = FolderEntity::class, parentColumns = ["id"], childColumns = ["folderId"], onDelete = ForeignKey.SET_NULL)
+    ],
     indices = [Index("documentId"), Index("folderId"), Index("expiresAt"), Index("deletedAt")]
 )
 data class TrashEntryEntity(
@@ -132,6 +143,8 @@ data class TrashEntryEntity(
 
 @Entity(
     tableName = "annotations",
+    foreignKeys = [ForeignKey(entity = DocumentEntity::class, parentColumns = ["id"], childColumns = ["documentId"], onDelete = ForeignKey.CASCADE)],
+
     indices = [Index("documentId"), Index("pageIndex")]
 )
 data class AnnotationEntity(
@@ -148,6 +161,8 @@ data class AnnotationEntity(
 
 @Entity(
     tableName = "bookmarks",
+    foreignKeys = [ForeignKey(entity = DocumentEntity::class, parentColumns = ["id"], childColumns = ["documentId"], onDelete = ForeignKey.CASCADE)],
+
     indices = [Index("documentId")]
 )
 data class BookmarkEntity(
@@ -167,6 +182,10 @@ data class TagEntity(
 
 @Entity(
     tableName = "document_tags",
+    foreignKeys = [
+        ForeignKey(entity = DocumentEntity::class, parentColumns = ["id"], childColumns = ["documentId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = TagEntity::class, parentColumns = ["id"], childColumns = ["tagId"], onDelete = ForeignKey.CASCADE)
+    ],
     primaryKeys = ["documentId", "tagId"],
     indices = [Index("tagId")]
 )
@@ -177,6 +196,10 @@ data class DocumentTagCrossRef(
 
 @Entity(
     tableName = "folder_tags",
+    foreignKeys = [
+        ForeignKey(entity = FolderEntity::class, parentColumns = ["id"], childColumns = ["folderId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = TagEntity::class, parentColumns = ["id"], childColumns = ["tagId"], onDelete = ForeignKey.CASCADE)
+    ],
     primaryKeys = ["folderId", "tagId"],
     indices = [Index("tagId")]
 )
@@ -207,6 +230,8 @@ data class SavedSignatureEntity(
 
 @Entity(
     tableName = "audio_notes",
+    foreignKeys = [ForeignKey(entity = DocumentEntity::class, parentColumns = ["id"], childColumns = ["documentId"], onDelete = ForeignKey.CASCADE)],
+
     indices = [Index("documentId"), Index("pageIndex")]
 )
 data class AudioNoteEntity(
@@ -221,6 +246,8 @@ data class AudioNoteEntity(
 
 @Entity(
     tableName = "flashcards",
+    foreignKeys = [ForeignKey(entity = DocumentEntity::class, parentColumns = ["id"], childColumns = ["documentId"], onDelete = ForeignKey.CASCADE)],
+
     indices = [Index("documentId")]
 )
 data class FlashcardEntity(
@@ -236,6 +263,8 @@ data class FlashcardEntity(
 
 @Entity(
     tableName = "version_snapshots",
+    foreignKeys = [ForeignKey(entity = DocumentEntity::class, parentColumns = ["id"], childColumns = ["documentId"], onDelete = ForeignKey.CASCADE)],
+
     indices = [Index("documentId")]
 )
 data class VersionSnapshotEntity(
@@ -249,7 +278,10 @@ data class VersionSnapshotEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "study_sessions")
+@Entity(
+    tableName = "study_sessions",
+    foreignKeys = [ForeignKey(entity = DocumentEntity::class, parentColumns = ["id"], childColumns = ["documentId"], onDelete = ForeignKey.CASCADE)]
+)
 data class StudySessionEntity(
     @PrimaryKey val id: String,
     val documentId: String,
@@ -261,6 +293,8 @@ data class StudySessionEntity(
 
 @Entity(
     tableName = "page_ocr_text",
+    foreignKeys = [ForeignKey(entity = DocumentEntity::class, parentColumns = ["id"], childColumns = ["documentId"], onDelete = ForeignKey.CASCADE)],
+
     primaryKeys = ["documentId", "pageIndex"]
 )
 data class PageOcrEntity(

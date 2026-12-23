@@ -58,6 +58,8 @@ import com.example.pdf.PdfRenderCache
 import com.example.pdf.SaveResult
 import com.example.sync.SlatePackageManager
 import com.example.security.VaultCryptoManager
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -68,6 +70,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -77,6 +80,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.hypot
 import kotlin.math.sqrt
@@ -173,6 +177,46 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     private val globalUndoStack = ArrayDeque<GlobalUndoEntry>()
     private val globalRedoStack = ArrayDeque<GlobalUndoEntry>()
     private var isUndoRedoBusy = false
+
+    // Snapshot of the last saved annotation state, so undo/redo landing exactly
+    // back on it can clear the unsaved flag instead of staying dirty forever.
+    private var savedAnnotationsSnapshot: List<PageAnnotation>? = null
+    private var savedBackgroundsSnapshot: Map<Int, PageBackgroundSpec>? = null
+
+    // One eraser drag = one undo entry. The session is armed on pointer-down and
+    // the undo snapshot is pushed lazily on the first actual erase, so touching
+    // empty canvas with the eraser never wipes the redo stack.
+    private var eraseSessionActive = false
+    private var eraseSessionUndoPushed = false
+    private var eraseSessionPageIndex = 0
+
+    // Serializes structural page operations; a second one is refused with a
+    // message instead of racing the first on the same PDF file.
+    private val pageOpMutex = Mutex()
+    @Volatile private var pageOpBusy = false
+
+    private fun launchPageOp(block: suspend () -> Unit) {
+        if (_readOnlyMode.value) {
+            _editorMessage.value = "Read-only mode — page changes are disabled"
+            return
+        }
+        if (pageOpBusy || isUndoRedoBusy) {
+            _editorMessage.value = "Another page operation is still running — please wait"
+            return
+        }
+        pageOpBusy = true
+        viewModelScope.launch {
+            try {
+                pageOpMutex.withLock { block() }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                _editorMessage.value = "Page operation failed: ${e.message ?: e.javaClass.simpleName}"
+            } finally {
+                pageOpBusy = false
+            }
+        }
+    }
 
     private val _canUndo = MutableStateFlow(false)
     val canUndo: StateFlow<Boolean> = _canUndo.asStateFlow()
@@ -495,10 +539,15 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
      */
     private val editGeneration = AtomicLong(0L)
 
+    /** Guards disposeSplitPane() so a second dispose is a no-op. */
+    private val splitPaneDisposed = AtomicBoolean(false)
+
     /** Clears unsaved state only if nothing was edited since [generationAtSaveStart]. Returns true if cleared. */
     private fun clearUnsavedIfUnchanged(generationAtSaveStart: Long): Boolean {
         val unchanged = editGeneration.get() == generationAtSaveStart
         if (unchanged) {
+            savedAnnotationsSnapshot = _annotations.value
+            savedBackgroundsSnapshot = _pageBackgrounds.value
             _hasUnsavedChanges.value = false
             _saveState.value = EditorSaveState.SAVED
         } else {
@@ -529,6 +578,11 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     private var autoSaveBannerJob: Job? = null
     private var draftDebounceJob: Job? = null
     private var searchJob: Job? = null
+    private var loadJob: Job? = null
+    private var metadataJob: Job? = null
+    private val docCollectorJobs = mutableListOf<Job>()
+    private val _coverStyle = MutableStateFlow(NotebookCoverStyle.NONE)
+    val coverStyle: StateFlow<NotebookCoverStyle> = _coverStyle.asStateFlow()
     private val saveMutex = Mutex()
     private var studyStartTimeMs = System.currentTimeMillis()
     private val visitedPages = mutableSetOf<Int>()
@@ -538,6 +592,14 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
             _workingPdfPath.value?.takeIf { it.isNotBlank() }?.let { return File(it) }
         }
         return File(doc.filePath)
+    }
+
+    /** Secure-vault plaintext must never leave the vault: no extract, share,
+     *  export or transfer of a secure doc, in any format. */
+    private fun blockIfSecure(doc: DocumentEntity): Boolean {
+        if (!doc.isSecureLocked) return false
+        _editorMessage.value = "Secure-folder files cannot be shared or exported"
+        return true
     }
 
     private suspend fun resolveOwningSecureFolderId(folderId: String?): String? {
@@ -573,12 +635,56 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun loadDocument(docId: String, initialPage: Int? = null) {
-        viewModelScope.launch {
+        // Cancel the previous load and its collectors first: a slow load of
+        // doc A must never land after doc B and overwrite B's state, and
+        // A's bookmark/audio/version collectors must not keep writing.
+        loadJob?.cancel()
+        metadataJob?.cancel()
+        docCollectorJobs.forEach { it.cancel() }
+        docCollectorJobs.clear()
+        searchJob?.cancel()
+        loadJob = viewModelScope.launch {
             clearUndoRedoStacks(deleteFiles = false)
             incrementalDebounceJob?.cancel()
+            draftDebounceJob?.cancel()
+            // Clipboards hold page/annotation content of the previous doc;
+            // carrying them across docs would paste one doc's (possibly
+            // secure) pages into another.
+            pageClipboard = null
+            _hasPageClipboard.value = false
+            annotationClipboard = emptyList()
+            _hasAnnotationClipboard.value = false
+            // Clear every per-document state so the previous doc's content
+            // is never shown/saved against the new doc while it loads.
+            _document.value = null
+            _annotations.value = emptyList()
+            _pageBackgrounds.value = emptyMap()
+            _selectedAnnotationIds.value = emptySet()
+            _bookmarks.value = emptyList()
+            _audioNotes.value = emptyList()
+            _versions.value = emptyList()
+            _tocEntries.value = emptyList()
+            _formFields.value = emptyList()
+            _pageTextMap.value = emptyMap()
+            _pageTextSpans.value = emptyMap()
+            _pageAspectRatios.value = emptyList()
+            _searchHits.value = emptyList()
+            _inPdfSearchMatches.value = emptyList()
+            _activeSearchHitIndex.value = -1
+            lastSearchQuery = ""
+            _pendingCrashDraft.value = null
             _pendingConflict.value = null
             _pendingFormatSave.value = null
+            _limitedModeReason.value = null
+            _cleanRenderFile.value = null
+            _workingPdfPath.value = null
+            _coverStyle.value = NotebookCoverStyle.NONE
+            _hasUnsavedChanges.value = false
+            _saveState.value = EditorSaveState.SAVED
+            savedAnnotationsSnapshot = emptyList()
+            savedBackgroundsSnapshot = emptyMap()
             val doc = repository.getDocumentById(docId) ?: return@launch
+            if (!isActive) return@launch
 
             val secureOwnerId = if (doc.isSecureLocked) resolveOwningSecureFolderId(doc.folderId) else null
             activeOwningSecureFolderId = secureOwnerId
@@ -595,6 +701,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
             } else {
                 File(doc.filePath)
             }
+            if (!isActive) return@launch
             _workingPdfPath.value = file.absolutePath
 
             val pages = PdfDocumentEngine.getPageCount(file)
@@ -636,6 +743,8 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 _limitedModeReason.value = null
             }
 
+            if (!isActive) return@launch
+            _coverStyle.value = PdfDocumentEngine.readCoverStyle(file)
             _pageCount.value = pages
             _currentPageIndex.value = startPage
             if (startPage > 0) _explicitJumpTick.value++
@@ -643,6 +752,8 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
             _readOnlyMode.value = doc.isReadOnly
             _annotations.value = initialAnns
             _pageBackgrounds.value = embedded.pageBackgrounds
+            savedAnnotationsSnapshot = initialAnns
+            savedBackgroundsSnapshot = embedded.pageBackgrounds
             _docPageLayout.value = embedded.pageLayout ?: defaultLayoutFromSettings
             _hasUnsavedChanges.value = false
             _saveState.value = EditorSaveState.SAVED
@@ -740,18 +851,29 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 _cleanRenderFile.value = file
             }
 
-            // Observe bookmarks, audio, versions
-            launch { repository.observeBookmarks(docId).collect { _bookmarks.value = it } }
-            launch { repository.observeAudioNotes(docId).collect { _audioNotes.value = it } }
-            launch { repository.observeVersions(docId).collect { _versions.value = it } }
+            // Observe bookmarks, audio, versions (tracked so the next
+            // loadDocument / cleanup cancels them)
+            docCollectorJobs += launch {
+                repository.observeBookmarks(docId).collect { if (_document.value?.id == docId) _bookmarks.value = it }
+            }
+            docCollectorJobs += launch {
+                repository.observeAudioNotes(docId).collect { if (_document.value?.id == docId) _audioNotes.value = it }
+            }
+            docCollectorJobs += launch {
+                repository.observeVersions(docId).collect { if (_document.value?.id == docId) _versions.value = it }
+            }
 
             // Background TOC, aspect ratios, forms, single-pass text + span extraction
-            launch(Dispatchers.IO) {
-                _pageAspectRatios.value = PdfDocumentEngine.getPageAspectRatios(file)
-                _tocEntries.value = runCatching { PdfDocumentEngine.extractToc(file) }.getOrDefault(emptyList())
-                _formFields.value = runCatching { PdfDocumentEngine.readFormFields(file) }.getOrDefault(emptyList())
+            metadataJob = launch(Dispatchers.IO) {
+                val ratios = PdfDocumentEngine.getPageAspectRatios(file)
+                val toc = runCatching { PdfDocumentEngine.extractToc(file) }.getOrDefault(emptyList())
+                val forms = runCatching { PdfDocumentEngine.readFormFields(file) }.getOrDefault(emptyList())
                 val (texts, spans) = runCatching { PdfDocumentEngine.extractTextAndSpans(file) }
                     .getOrDefault(emptyMap<Int, String>() to emptyMap())
+                if (!isActive || _document.value?.id != docId) return@launch
+                _pageAspectRatios.value = ratios
+                _tocEntries.value = toc
+                _formFields.value = forms
                 _pageTextSpans.value = spans
                 _pageTextMap.value = texts
                 texts.forEach { (idx, txt) ->
@@ -775,17 +897,21 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 val cleanDest = File(app.cacheDir, "clean_render_$docId.pdf")
                 if (PdfDocumentEngine.createCleanRenderFile(file, cleanDest)) {
                     renderCache.invalidateFile(cleanDest.absolutePath)
-                    _cleanRenderFile.value = cleanDest
+                    if (_document.value?.id == docId) _cleanRenderFile.value = cleanDest
                 } else {
                     if (cleanDest.exists()) cleanDest.delete()
                     renderCache.invalidateFile(file.absolutePath)
-                    _cleanRenderFile.value = file
+                    if (_document.value?.id == docId) _cleanRenderFile.value = file
                 }
-                _pdfPageRevision.value++
+                if (_document.value?.id == docId) _pdfPageRevision.value++
             }
-            _pageAspectRatios.value = PdfDocumentEngine.getPageAspectRatios(file)
+            val ratios = PdfDocumentEngine.getPageAspectRatios(file)
             val (texts, spans) = runCatching { PdfDocumentEngine.extractTextAndSpans(file) }
                 .getOrDefault(emptyMap<Int, String>() to emptyMap())
+            // Doc may have changed while extracting; never land stale
+            // metadata on the newly loaded document.
+            if (!isActive || _document.value?.id != docId) return@launch
+            _pageAspectRatios.value = ratios
             _pageTextSpans.value = spans
             _pageTextMap.value = texts
             if (lastSearchQuery.isNotBlank()) {
@@ -1027,7 +1153,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         } else {
             _penStyle.value = runCatching { PenStyle.valueOf(preset.tool) }.getOrDefault(PenStyle.BALLPOINT)
             penColorCache = preset.colorArgb
-            penWidthCache = preset.width
+            penWidthCache = if (preset.width.isFinite()) preset.width.coerceIn(0.25f, 28f) else 3.5f
             penOpacityCache = preset.opacity
             _penColorArgb.value = penColorCache
             applyToolValuesFor(EditorTool.PEN)
@@ -1365,30 +1491,39 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun setStrokeWidth(w: Float) {
-        _strokeWidth.value = w
+        // Clamp to each tool's slider range (pen 0.25..28); a corrupt or
+        // NaN width must never reach annotations or persisted settings.
+        val clamped = when (_activeTool.value) {
+            EditorTool.PEN -> if (w.isFinite()) w.coerceIn(0.25f, 28f) else penWidthCache
+            EditorTool.HIGHLIGHTER -> if (w.isFinite()) w.coerceIn(6f, 48f) else hlWidthCache
+            EditorTool.SHAPE -> if (w.isFinite()) w.coerceIn(0.25f, 24f) else shapeWidthCache
+            EditorTool.ERASER -> if (w.isFinite()) w.coerceIn(3f, 60f) else _eraserSize.value
+            else -> if (w.isFinite()) w.coerceIn(0.25f, 48f) else _strokeWidth.value
+        }
+        _strokeWidth.value = clamped
         if (_selectedAnnotationIds.value.isNotEmpty()) {
-            modifySelectedAnnotations { it.copy(strokeWidth = w) }
+            modifySelectedAnnotations { it.copy(strokeWidth = clamped) }
         }
         when (_activeTool.value) {
             EditorTool.PEN -> {
-                penWidthCache = w
+                penWidthCache = clamped
                 viewModelScope.launch {
                     settingsRepository.setDefaultPen(_penStyle.value.name, penColorCache, penWidthCache, penOpacityCache)
                 }
             }
             EditorTool.HIGHLIGHTER -> {
-                hlWidthCache = w
+                hlWidthCache = clamped
                 viewModelScope.launch {
                     settingsRepository.setHighlighterConfig(_highlighterMode.value.name, hlColorCache, hlWidthCache, hlOpacityCache, _hlWaveAmplitude.value)
                 }
             }
             EditorTool.SHAPE -> {
-                shapeWidthCache = w
+                shapeWidthCache = clamped
                 viewModelScope.launch {
                     settingsRepository.setShapeConfig(_shapeKind.value.name, shapeColorCache, shapeFillCache, shapeWidthCache, _dashStyle.value.name, _shapeFillOpacity.value)
                 }
             }
-            EditorTool.ERASER -> setEraserSize(w)
+            EditorTool.ERASER -> setEraserSize(clamped)
             else -> Unit
         }
     }
@@ -1733,6 +1868,9 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun trimUndoStackIfNeeded() {
+        if (globalUndoStack.size > 80) {
+            _editorMessage.value = "Undo history full (80 steps) — oldest step dropped"
+        }
         while (globalUndoStack.size > 80) {
             val oldest = globalUndoStack.removeFirst()
             if (oldest is GlobalUndoEntry.PageOpChange) {
@@ -1767,6 +1905,15 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         updateAnnotationsState(updated)
     }
 
+    /** Adds several annotations as ONE undo step (e.g. multi-line text highlight). */
+    fun addAnnotations(anns: List<PageAnnotation>) {
+        if (_readOnlyMode.value || anns.isEmpty()) return
+        pushGlobalAnnotationUndo(anns.first().pageIndex)
+        var maxLayer = _annotations.value.maxOfOrNull { it.layerOrder } ?: 0
+        val withLayers = anns.map { ann -> ann.copy(layerOrder = ++maxLayer) }
+        updateAnnotationsState(_annotations.value + withLayers)
+    }
+
     fun addAndSelectAnnotation(ann: PageAnnotation) {
         if (_readOnlyMode.value) return
         addAnnotation(ann)
@@ -1780,6 +1927,14 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun updateSingleAnnotation(updatedAnn: PageAnnotation, recordUndo: Boolean = true) {
         if (_readOnlyMode.value) return
+        val existing = _annotations.value.firstOrNull { it.id == updatedAnn.id } ?: return
+        if (existing == updatedAnn) return
+        // Locked items must not be editable through dialogs either; only a
+        // pure lock-flag change may pass.
+        if (existing.isLocked && updatedAnn.copy(isLocked = existing.isLocked) != existing) {
+            _editorMessage.value = "Locked — unlock it first to edit"
+            return
+        }
         if (recordUndo) pushGlobalAnnotationUndo(updatedAnn.pageIndex)
         val updated = _annotations.value.map { if (it.id == updatedAnn.id) updatedAnn else it }
         updateAnnotationsState(updated)
@@ -1787,20 +1942,77 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun updateMultipleAnnotationsLive(updatedMap: Map<String, PageAnnotation>) {
         if (_readOnlyMode.value || updatedMap.isEmpty()) return
-        val updated = _annotations.value.map { updatedMap[it.id] ?: it }
+        // Locked items keep their current state even if a dialog/gesture
+        // map carries a modified copy of them.
+        val updated = _annotations.value.map { ann ->
+            if (ann.isLocked) ann else updatedMap[ann.id] ?: ann
+        }
+        if (updated == _annotations.value) return
         updateAnnotationsState(updated)
     }
 
-    fun eraseAnnotationsByIds(pageIndex: Int, idsToRemove: Set<String>) {
-        if (_readOnlyMode.value || idsToRemove.isEmpty()) return
-        val actualRemove = _annotations.value
-            .filter { it.id in idsToRemove && canEraseAnnotation(it) }
+    fun beginStrokeEraseSession(pageIndex: Int) {
+        if (_readOnlyMode.value) return
+        eraseSessionActive = true
+        eraseSessionUndoPushed = false
+        eraseSessionPageIndex = pageIndex
+    }
+
+    fun endEraseSession() {
+        eraseSessionActive = false
+        eraseSessionUndoPushed = false
+    }
+
+    /** Pushes the undo snapshot for an erase, grouping one drag into one step. */
+    private fun pushEraseUndoIfNeeded(fallbackPageIndex: Int) {
+        if (eraseSessionActive) {
+            if (!eraseSessionUndoPushed) {
+                pushGlobalAnnotationUndo(eraseSessionPageIndex)
+                eraseSessionUndoPushed = true
+            }
+        } else {
+            pushGlobalAnnotationUndo(fallbackPageIndex)
+        }
+    }
+
+    /**
+     * @param respectEraserFilter true for eraser-tool erasing (category filters
+     * apply); false for explicit Selection Delete/Cut and dialog Delete, which
+     * must not be silently blocked by eraser category filters. Locked
+     * annotations are protected in both cases.
+     */
+    fun eraseAnnotationsByIds(
+        pageIndex: Int,
+        idsToRemove: Set<String>,
+        respectEraserFilter: Boolean = true
+    ) {
+        if (idsToRemove.isEmpty()) return
+        if (_readOnlyMode.value) {
+            _editorMessage.value = "Read-only mode — nothing was deleted"
+            return
+        }
+        val targets = _annotations.value.filter { it.id in idsToRemove }
+        val actualRemove = targets
+            .filter { ann -> !ann.isLocked && (!respectEraserFilter || canEraseAnnotation(ann)) }
             .map { it.id }
             .toSet()
-        if (actualRemove.isEmpty()) return
-        pushGlobalAnnotationUndo(pageIndex)
+        if (actualRemove.isEmpty()) {
+            if (targets.isNotEmpty()) {
+                _editorMessage.value = when {
+                    targets.all { it.isLocked } -> "Locked — unlock it first to delete"
+                    respectEraserFilter -> "Eraser filter is off for this type — enable it in Eraser options"
+                    else -> "Nothing was deleted"
+                }
+            }
+            return
+        }
+        pushEraseUndoIfNeeded(pageIndex)
         val updated = _annotations.value.filterNot { it.id in actualRemove }
         updateAnnotationsState(updated)
+        val skippedLocked = targets.count { it.isLocked }
+        if (skippedLocked > 0) {
+            _editorMessage.value = "$skippedLocked locked item(s) kept — unlock to delete"
+        }
     }
 
     /**
@@ -1954,28 +2166,66 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
         if (changed) {
+            pushEraseUndoIfNeeded(pageIndex)
             updateAnnotationsState(newList)
         }
     }
 
-    fun beginPixelEraseSession(pageIndex: Int) {
-        if (!_readOnlyMode.value) pushGlobalAnnotationUndo(pageIndex)
-    }
+    fun beginPixelEraseSession(pageIndex: Int) = beginStrokeEraseSession(pageIndex)
 
     fun clearCurrentPageAnnotations() {
-        if (_readOnlyMode.value) return
+        if (_readOnlyMode.value) {
+            _editorMessage.value = "Read-only mode — nothing was cleared"
+            return
+        }
         val p = _currentPageIndex.value
+        val lockedKept = _annotations.value.count { it.pageIndex == p && it.isLocked }
+        if (_annotations.value.none { it.pageIndex == p && !it.isLocked }) {
+            if (lockedKept > 0) {
+                _editorMessage.value = "$lockedKept locked item(s) kept — unlock to clear"
+            }
+            return
+        }
         pushGlobalAnnotationUndo(p)
-        updateAnnotationsState(_annotations.value.filterNot { it.pageIndex == p })
+        updateAnnotationsState(_annotations.value.filterNot { it.pageIndex == p && !it.isLocked })
+        if (lockedKept > 0) {
+            _editorMessage.value = "$lockedKept locked item(s) kept — unlock to clear"
+        }
     }
 
     fun clearAllDocumentAnnotations() {
-        if (_readOnlyMode.value) return
+        if (_readOnlyMode.value) {
+            _editorMessage.value = "Read-only mode — nothing was cleared"
+            return
+        }
+        val lockedKept = _annotations.value.count { it.isLocked }
+        if (_annotations.value.none { !it.isLocked }) {
+            if (lockedKept > 0) {
+                _editorMessage.value = "$lockedKept locked item(s) kept — unlock to clear"
+            }
+            return
+        }
         pushGlobalAnnotationUndo(_currentPageIndex.value)
-        updateAnnotationsState(emptyList())
+        updateAnnotationsState(_annotations.value.filter { it.isLocked })
+        if (lockedKept > 0) {
+            _editorMessage.value = "$lockedKept locked item(s) kept — unlock to clear"
+        }
+    }
+
+    private fun clearUnsavedIfBackAtSavedState() {
+        val savedAnns = savedAnnotationsSnapshot ?: return
+        val savedBgs = savedBackgroundsSnapshot ?: return
+        if (_annotations.value == savedAnns && _pageBackgrounds.value == savedBgs) {
+            _hasUnsavedChanges.value = false
+            _saveState.value = EditorSaveState.SAVED
+        }
     }
 
     fun undo() {
+        if (pageOpBusy) {
+            _editorMessage.value = "Page operation running — undo unavailable for a moment"
+            return
+        }
         if (isUndoRedoBusy || globalUndoStack.isEmpty()) return
         when (val entry = globalUndoStack.removeLast()) {
             is GlobalUndoEntry.AnnotationChange -> {
@@ -1989,6 +2239,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 _selectedAnnotationIds.value = emptySet()
                 _pageBackgrounds.value = entry.pageBackgrounds
                 updateAnnotationsState(entry.annotations)
+                clearUnsavedIfBackAtSavedState()
                 val targetPage = entry.actionPageIndex.coerceIn(0, (_pageCount.value - 1).coerceAtLeast(0))
                 if (_currentPageIndex.value != targetPage) {
                     _currentPageIndex.value = targetPage
@@ -2007,20 +2258,23 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 isUndoRedoBusy = true
                 viewModelScope.launch {
+                    var redoSnap: File? = null
+                    var redoEntry: GlobalUndoEntry.PageOpChange? = null
                     try {
                         val file = workingPdfFileFor(doc)
-                        val redoSnap = File(repository.undoDirFor(doc.id), "pageredo_${UUID.randomUUID()}.pdf")
-                        withContext(Dispatchers.IO) { file.copyTo(redoSnap, overwrite = true) }
-                        globalRedoStack.addLast(
-                            GlobalUndoEntry.PageOpChange(
-                                backupPdfFile = redoSnap,
-                                annotations = _annotations.value,
-                                pageBackgrounds = _pageBackgrounds.value,
-                                pageCount = _pageCount.value,
-                                actionPageIndex = entry.actionPageIndex
-                            )
+                        val snap = File(repository.undoDirFor(doc.id), "pageredo_${UUID.randomUUID()}.pdf")
+                        redoSnap = snap
+                        withContext(Dispatchers.IO) { file.copyTo(snap, overwrite = true) }
+                        val added = GlobalUndoEntry.PageOpChange(
+                            backupPdfFile = snap,
+                            annotations = _annotations.value,
+                            pageBackgrounds = _pageBackgrounds.value,
+                            pageCount = _pageCount.value,
+                            actionPageIndex = entry.actionPageIndex
                         )
-                        withContext(Dispatchers.IO) { entry.backupPdfFile.copyTo(file, overwrite = true) }
+                        redoEntry = added
+                        globalRedoStack.addLast(added)
+                        withContext(Dispatchers.IO) { PdfDocumentEngine.copyFileAtomically(entry.backupPdfFile, file) }
                         entry.backupPdfFile.delete()
                         syncCleanRenderBeforeRevision(doc.id, file)
                         _selectedAnnotationIds.value = emptySet()
@@ -2033,6 +2287,19 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                         updateAnnotationsState(entry.annotations)
                         refreshUndoRedoFlags()
                         refreshPageMetadataAsync(file)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        // Failure must not lose the undo step or leave a phantom
+                        // redo entry: drop the redo snapshot and put the entry
+                        // back so the user can retry.
+                        redoEntry?.let { globalRedoStack.remove(it) }
+                        redoSnap?.delete()
+                        if (entry.backupPdfFile.exists()) {
+                            globalUndoStack.addLast(entry)
+                        }
+                        _editorMessage.value = "Page undo/redo failed: ${e.message ?: e.javaClass.simpleName}"
+                        refreshUndoRedoFlags()
                     } finally {
                         isUndoRedoBusy = false
                     }
@@ -2042,6 +2309,10 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun redo() {
+        if (pageOpBusy) {
+            _editorMessage.value = "Page operation running — redo unavailable for a moment"
+            return
+        }
         if (isUndoRedoBusy || globalRedoStack.isEmpty()) return
         when (val entry = globalRedoStack.removeLast()) {
             is GlobalUndoEntry.AnnotationChange -> {
@@ -2055,6 +2326,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 _selectedAnnotationIds.value = emptySet()
                 _pageBackgrounds.value = entry.pageBackgrounds
                 updateAnnotationsState(entry.annotations)
+                clearUnsavedIfBackAtSavedState()
                 val targetPage = entry.actionPageIndex.coerceIn(0, (_pageCount.value - 1).coerceAtLeast(0))
                 if (_currentPageIndex.value != targetPage) {
                     _currentPageIndex.value = targetPage
@@ -2073,20 +2345,23 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 isUndoRedoBusy = true
                 viewModelScope.launch {
+                    var undoSnap: File? = null
+                    var undoEntry: GlobalUndoEntry.PageOpChange? = null
                     try {
                         val file = workingPdfFileFor(doc)
-                        val undoSnap = File(repository.undoDirFor(doc.id), "pageundo_${UUID.randomUUID()}.pdf")
-                        withContext(Dispatchers.IO) { file.copyTo(undoSnap, overwrite = true) }
-                        globalUndoStack.addLast(
-                            GlobalUndoEntry.PageOpChange(
-                                backupPdfFile = undoSnap,
-                                annotations = _annotations.value,
-                                pageBackgrounds = _pageBackgrounds.value,
-                                pageCount = _pageCount.value,
-                                actionPageIndex = entry.actionPageIndex
-                            )
+                        val snap = File(repository.undoDirFor(doc.id), "pageundo_${UUID.randomUUID()}.pdf")
+                        undoSnap = snap
+                        withContext(Dispatchers.IO) { file.copyTo(snap, overwrite = true) }
+                        val added = GlobalUndoEntry.PageOpChange(
+                            backupPdfFile = snap,
+                            annotations = _annotations.value,
+                            pageBackgrounds = _pageBackgrounds.value,
+                            pageCount = _pageCount.value,
+                            actionPageIndex = entry.actionPageIndex
                         )
-                        withContext(Dispatchers.IO) { entry.backupPdfFile.copyTo(file, overwrite = true) }
+                        undoEntry = added
+                        globalUndoStack.addLast(added)
+                        withContext(Dispatchers.IO) { PdfDocumentEngine.copyFileAtomically(entry.backupPdfFile, file) }
                         entry.backupPdfFile.delete()
                         syncCleanRenderBeforeRevision(doc.id, file)
                         _selectedAnnotationIds.value = emptySet()
@@ -2099,6 +2374,16 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                         updateAnnotationsState(entry.annotations)
                         refreshUndoRedoFlags()
                         refreshPageMetadataAsync(file)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        undoEntry?.let { globalUndoStack.remove(it) }
+                        undoSnap?.delete()
+                        if (entry.backupPdfFile.exists()) {
+                            globalRedoStack.addLast(entry)
+                        }
+                        _editorMessage.value = "Page undo/redo failed: ${e.message ?: e.javaClass.simpleName}"
+                        refreshUndoRedoFlags()
                     } finally {
                         isUndoRedoBusy = false
                     }
@@ -2113,8 +2398,12 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     fun modifySelectedAnnotations(transform: (PageAnnotation) -> PageAnnotation) {
         val sel = _selectedAnnotationIds.value
         if (sel.isEmpty() || _readOnlyMode.value) return
+        val updated = _annotations.value.map { if (it.id in sel && !it.isLocked) transform(it) else it }
+        // No-op (all locked, stale ids, or transform changed nothing):
+        // pushing undo here would wipe redo and mark the doc dirty.
+        if (updated == _annotations.value) return
         pushGlobalAnnotationUndo(_currentPageIndex.value)
-        updateAnnotationsState(_annotations.value.map { if (it.id in sel && !it.isLocked) transform(it) else it })
+        updateAnnotationsState(updated)
     }
 
     fun bringSelectedToFront() {
@@ -2254,6 +2543,11 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     fun toggleLockSelected() {
         val sel = _selectedAnnotationIds.value
         if (sel.isEmpty()) return
+        if (_readOnlyMode.value) {
+            _editorMessage.value = "Read-only mode — lock state unchanged"
+            return
+        }
+        if (_annotations.value.none { it.id in sel }) return
         pushGlobalAnnotationUndo(_currentPageIndex.value)
         val allLocked = _annotations.value.filter { it.id in sel }.all { it.isLocked }
         updateAnnotationsState(_annotations.value.map { if (it.id in sel) it.copy(isLocked = !allLocked) else it })
@@ -2261,11 +2555,15 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun groupOrUngroupSelected() {
         val sel = _selectedAnnotationIds.value
-        if (sel.size < 2) return
-        val selected = _annotations.value.filter { it.id in sel }
+        if (sel.size < 2 || _readOnlyMode.value) return
+        // Locked items keep their grouping; stale ids don't count.
+        val selected = _annotations.value.filter { it.id in sel && !it.isLocked }
+        if (selected.size < 2) return
+        val selectedIds = selected.mapTo(HashSet()) { it.id }
         val sameGroup = selected.mapNotNull { it.groupId }.distinct().size == 1 && selected.all { it.groupId != null }
         val newGroupId = if (sameGroup) null else UUID.randomUUID().toString()
-        modifySelectedAnnotations { it.copy(groupId = newGroupId) }
+        pushGlobalAnnotationUndo(_currentPageIndex.value)
+        updateAnnotationsState(_annotations.value.map { if (it.id in selectedIds) it.copy(groupId = newGroupId) else it })
     }
 
     fun copySelectedAnnotations() {
@@ -2275,7 +2573,19 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun cutSelectedAnnotations() {
-        copySelectedAnnotations()
+        val sel = _selectedAnnotationIds.value
+        if (sel.isEmpty()) return
+        if (_readOnlyMode.value) {
+            _editorMessage.value = "Read-only mode — nothing was cut"
+            return
+        }
+        val deletable = _annotations.value.filter { it.id in sel && !it.isLocked }
+        if (deletable.isEmpty()) {
+            _editorMessage.value = "Locked — unlock it first to cut"
+            return
+        }
+        annotationClipboard = deletable
+        _hasAnnotationClipboard.value = true
         deleteSelectedAnnotations()
     }
 
@@ -2287,10 +2597,13 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         if (toDup.isEmpty()) return
         pushGlobalAnnotationUndo(p)
         var maxLayer = _annotations.value.filter { it.pageIndex == p }.maxOfOrNull { it.layerOrder } ?: 0
+        val groupRemap = mutableMapOf<String, String>()
         val duped = toDup.map { ann ->
             maxLayer++
             ann.copy(
                 id = UUID.randomUUID().toString(),
+                isLocked = false,
+                groupId = ann.groupId?.let { gid -> groupRemap.getOrPut(gid) { UUID.randomUUID().toString() } },
                 layerOrder = maxLayer,
                 left = (ann.left + 0.025f).coerceAtMost(0.95f),
                 top = (ann.top + 0.025f).coerceAtMost(0.95f),
@@ -2368,13 +2681,21 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         _activeTool.value = EditorTool.SELECT
     }
 
-    fun pasteAnnotationsOnCurrentPage() {
+    fun pasteAnnotationsOnCurrentPage(targetPageIndex: Int = _currentPageIndex.value) {
         if (annotationClipboard.isEmpty() || _readOnlyMode.value) return
-        val p = _currentPageIndex.value
+        val p = targetPageIndex.coerceIn(0, (_pageCount.value - 1).coerceAtLeast(0))
         pushGlobalAnnotationUndo(p)
+        var maxLayer = _annotations.value.filter { it.pageIndex == p }.maxOfOrNull { it.layerOrder } ?: 0
+        val groupRemap = mutableMapOf<String, String>()
         val pasted = annotationClipboard.map { ann ->
+            maxLayer++
             ann.copy(
                 id = UUID.randomUUID().toString(),
+                // Copies start unlocked (like paste-at-position selection
+                // expects) and on top of the target page's existing items.
+                isLocked = false,
+                layerOrder = maxLayer,
+                groupId = ann.groupId?.let { gid -> groupRemap.getOrPut(gid) { UUID.randomUUID().toString() } },
                 pageIndex = p,
                 left = (ann.left + 0.03f).coerceAtMost(0.95f),
                 top = (ann.top + 0.03f).coerceAtMost(0.95f),
@@ -2387,9 +2708,13 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         _selectedAnnotationIds.value = pasted.map { it.id }.toSet()
     }
 
-    fun pasteAnnotationsOnCurrentPageAt(normX: Float, normY: Float) {
+    fun pasteAnnotationsOnCurrentPageAt(normX: Float, normY: Float) =
+        pasteAnnotationsAt(_currentPageIndex.value, normX, normY)
+
+    /** Pastes onto [targetPageIndex] — the page actually long-pressed, not whichever page is current. */
+    fun pasteAnnotationsAt(targetPageIndex: Int, normX: Float, normY: Float) {
         if (annotationClipboard.isEmpty() || _readOnlyMode.value) return
-        val p = _currentPageIndex.value
+        val p = targetPageIndex.coerceIn(0, (_pageCount.value - 1).coerceAtLeast(0))
         var minL = Float.MAX_VALUE
         var minT = Float.MAX_VALUE
         var maxR = -Float.MAX_VALUE
@@ -2410,7 +2735,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
         if (minL > maxR || minT > maxB) {
-            pasteAnnotationsOnCurrentPage()
+            pasteAnnotationsOnCurrentPage(p)
             return
         }
         val cx = (minL + maxR) * 0.5f
@@ -2422,10 +2747,13 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
         pushGlobalAnnotationUndo(p)
         var maxLayer = _annotations.value.filter { it.pageIndex == p }.maxOfOrNull { it.layerOrder } ?: 0
+        val groupRemap = mutableMapOf<String, String>()
         val pasted = annotationClipboard.map { ann ->
             maxLayer++
             ann.copy(
                 id = UUID.randomUUID().toString(),
+                isLocked = false,
+                groupId = ann.groupId?.let { gid -> groupRemap.getOrPut(gid) { UUID.randomUUID().toString() } },
                 pageIndex = p,
                 layerOrder = maxLayer,
                 left = (ann.left + dx).coerceIn(0f, 1f),
@@ -2443,8 +2771,11 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     fun deleteSelectedAnnotations() {
         val sel = _selectedAnnotationIds.value
         if (sel.isEmpty()) return
-        eraseAnnotationsByIds(_currentPageIndex.value, sel)
-        _selectedAnnotationIds.value = emptySet()
+        // Explicit Delete must not be blocked by eraser category filters.
+        eraseAnnotationsByIds(_currentPageIndex.value, sel, respectEraserFilter = false)
+        // Keep any locked survivors selected so the user sees what remains.
+        val remainingIds = _annotations.value.mapTo(HashSet()) { it.id }
+        _selectedAnnotationIds.value = sel.filterTo(HashSet()) { it in remainingIds }
     }
 
     private fun updateAnnotationsState(newList: List<PageAnnotation>) {
@@ -2507,7 +2838,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
             _editorMessage.value = "Cannot delete last page"
             return
         }
-        viewModelScope.launch {
+        launchPageOp {
             val snap = createPageOpSnapshot(_currentPageIndex.value)
             val file = workingPdfFileFor(doc)
             if (PdfDocumentEngine.applyPageOrderAndEdits(file, remaining)) {
@@ -2534,7 +2865,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun duplicatePages(indicesToDup: Set<Int>) {
         val doc = _document.value ?: return
-        viewModelScope.launch {
+        launchPageOp {
             val snap = createPageOpSnapshot(_currentPageIndex.value)
             val total = _pageCount.value
             val newOrder = mutableListOf<Int>()
@@ -2622,7 +2953,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     fun rotatePages(indices: Set<Int>, degrees: Int) {
         val doc = _document.value ?: return
         if (indices.isEmpty()) return
-        viewModelScope.launch {
+        launchPageOp {
             val snap = createPageOpSnapshot(_currentPageIndex.value)
             val total = _pageCount.value
             val order = (0 until total).toList()
@@ -2678,7 +3009,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     fun reorderPages(newOrder: List<Int>, focusPageIndex: Int? = null) {
         val doc = _document.value ?: return
         if (newOrder.size != _pageCount.value) return
-        viewModelScope.launch {
+        launchPageOp {
             val prevPage = _currentPageIndex.value
             val snap = createPageOpSnapshot(prevPage)
             val file = workingPdfFileFor(doc)
@@ -2716,7 +3047,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     fun updateCurrentDocumentPageLayout(layout: PageLayoutConfig) {
         _docPageLayout.value = layout
         val doc = _document.value ?: return
-        viewModelScope.launch {
+        launchPageOp {
             PdfDocumentEngine.updateEmbeddedPageLayout(workingPdfFileFor(doc), layout)
             settingsRepository.setDefaultPageLayout(
                 size = layout.pageSize.name,
@@ -2731,22 +3062,34 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun updateCurrentDocumentCover(coverStyle: NotebookCoverStyle) {
         val doc = _document.value ?: return
-        if (doc.originType != DocumentOrigin.WORKSPACE.name || coverStyle == NotebookCoverStyle.NONE) return
-        viewModelScope.launch {
+        if (doc.originType != DocumentOrigin.WORKSPACE.name) return
+        if (coverStyle == _coverStyle.value) return
+        launchPageOp {
             val snap = createPageOpSnapshot(_currentPageIndex.value)
             val file = workingPdfFileFor(doc)
-            if (PdfDocumentEngine.updateDocumentCoverStyle(app, file, doc.name.removeSuffix(".pdf"), coverStyle)) {
-                val shiftedAnns = _annotations.value.map { it.copy(pageIndex = it.pageIndex + 1) }
-                _pageBackgrounds.value = _pageBackgrounds.value.mapKeys { (p, _) -> p + 1 }
+            // Delta: +1 cover page added, 0 existing cover restyled,
+            // -1 cover page removed (NONE), null = failed.
+            val delta = PdfDocumentEngine.updateDocumentCoverStyle(app, file, doc.name.removeSuffix(".pdf"), coverStyle)
+            if (delta != null) {
+                if (delta != 0) {
+                    val shiftedAnns = _annotations.value.mapNotNull { ann ->
+                        val np = ann.pageIndex + delta
+                        if (np < 0) null else ann.copy(pageIndex = np)
+                    }
+                    _pageBackgrounds.value = _pageBackgrounds.value
+                        .mapKeys { (p, _) -> p + delta }
+                        .filterKeys { it >= 0 }
+                    updateAnnotationsState(shiftedAnns)
+                }
+                _coverStyle.value = coverStyle
                 syncCleanRenderBeforeRevision(doc.id, file)
                 _pageCount.value = PdfDocumentEngine.getPageCount(file)
                 _currentPageIndex.value = 0
                 _explicitJumpTick.value++
                 _pdfPageRevision.value++
-                updateAnnotationsState(shiftedAnns)
                 commitPageOpSnapshot(snap)
                 refreshPageMetadataAsync(file)
-                _editorMessage.value = "Cover photo added"
+                _editorMessage.value = if (coverStyle == NotebookCoverStyle.NONE) "Cover removed" else "Cover photo added"
             } else {
                 snap?.backupPdfFile?.delete()
             }
@@ -2757,7 +3100,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         val doc = _document.value ?: return
         val layout = _docPageLayout.value
         val effectiveTemplate = template ?: layout.template
-        viewModelScope.launch {
+        launchPageOp {
             val snap = createPageOpSnapshot(_currentPageIndex.value)
             val file = workingPdfFileFor(doc)
             if (
@@ -2798,6 +3141,10 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun copyOrCutPages(pageIndices: List<Int>, isCut: Boolean) {
+        if (isCut && _readOnlyMode.value) {
+            _editorMessage.value = "Read-only mode — pages cannot be cut"
+            return
+        }
         val doc = _document.value ?: return
         val clean = pageIndices.filter { it in 0 until _pageCount.value }.distinct().sorted()
         if (clean.isEmpty()) return
@@ -2819,7 +3166,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
         val doc = _document.value ?: return
-        viewModelScope.launch {
+        launchPageOp {
             val snap = createPageOpSnapshot(_currentPageIndex.value)
             val file = workingPdfFileFor(doc)
             val tempExtract = File.createTempFile("clip_pages_", ".pdf", app.cacheDir)
@@ -2852,6 +3199,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                     var finalFocusPage = insertPos
 
                     if (clip.isCut && clip.sourceFile == file && res.totalPages > insertedCount) {
+                        var cutRemoved = false
                         val cutSet = clip.sourcePageIndices.map { orig ->
                             if (orig >= insertPos) orig + insertedCount else orig
                         }.toSet()
@@ -2866,7 +3214,18 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                             }.toMap()
                             nextTotal = remaining.size
                             finalFocusPage = indexMap[insertPos] ?: (insertPos - 1).coerceAtLeast(0)
+                            cutRemoved = true
                         }
+                        // Only clear the clipboard when the cut actually
+                        // removed the originals; on failure it silently
+                        // became a copy and the clipboard was lost.
+                        if (cutRemoved) {
+                            pageClipboard = null
+                            _hasPageClipboard.value = false
+                        }
+                    } else if (clip.isCut && clip.sourceFile == file) {
+                        // Cut every page and pasted them back: nothing to
+                        // remove, clipboard is spent.
                         pageClipboard = null
                         _hasPageClipboard.value = false
                     }
@@ -2898,7 +3257,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         onPasswordNeeded: (Int, String) -> Unit
     ) {
         val doc = _document.value ?: return
-        viewModelScope.launch {
+        launchPageOp {
             _importProgressMessage.value = "Importing pages..."
             _importProgressPercent.value = 5
             var snap: GlobalUndoEntry.PageOpChange? = null
@@ -2952,7 +3311,12 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         onPasswordNeeded: (Int, String) -> Unit = { _, _ -> }
     ) {
         val doc = _document.value ?: return
-        viewModelScope.launch {
+        // A secure library doc must never be merged into another document.
+        if (libraryDoc?.isSecureLocked == true) {
+            _editorMessage.value = "Secure-folder files cannot be imported into another document"
+            return
+        }
+        launchPageOp {
             _importProgressMessage.value = "Converting & importing..."
             _importProgressPercent.value = 5
             val tempPdfs = mutableListOf<File>()
@@ -3010,7 +3374,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
                 if (sources.isEmpty()) {
                     _editorMessage.value = "Unsupported or unreadable file"
-                    return@launch
+                    return@launchPageOp
                 }
 
                 snap = createPageOpSnapshot(_currentPageIndex.value)
@@ -3056,6 +3420,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun extractPagesAsNewDocument(pageIndices: List<Int>, title: String) {
         val doc = _document.value ?: return
+        if (blockIfSecure(doc)) return
         val sorted = pageIndices.filter { it in 0 until _pageCount.value }.distinct().sorted()
         if (sorted.isEmpty()) return
         viewModelScope.launch {
@@ -3115,6 +3480,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun sharePages(pageIndices: List<Int>) {
         val doc = _document.value ?: return
+        if (blockIfSecure(doc)) return
         val sorted = pageIndices.filter { it in 0 until _pageCount.value }.distinct().sorted()
         if (sorted.isEmpty()) return
         if (sorted.size == 1) {
@@ -3153,7 +3519,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun cropCurrentPage(marginPercent: Float) {
         val doc = _document.value ?: return
-        viewModelScope.launch {
+        launchPageOp {
             val p = _currentPageIndex.value
             val snap = createPageOpSnapshot(p)
             val file = workingPdfFileFor(doc)
@@ -3177,7 +3543,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         bgColorArgb: Int?
     ) {
         val doc = _document.value ?: return
-        viewModelScope.launch {
+        launchPageOp {
             val snap = createPageOpSnapshot(_currentPageIndex.value)
             val file = workingPdfFileFor(doc)
             if (PdfDocumentEngine.applyPageDecoration(app, file, addPageNumbers, header, footer, watermark, bgColorArgb)) {
@@ -3192,7 +3558,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    // --- Bookmarks, OCR, Audio, Flashcards, Forms, Study AI ---
+    // --- Bookmarks, OCR, Audio, Flashcards, Forms, Offline Study Helper (not AI) ---
     fun addBookmarkOnCurrentPage(title: String) {
         val doc = _document.value ?: return
         viewModelScope.launch {
@@ -3400,7 +3766,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun updateFormFields(updates: List<PdfFormField>) {
         val doc = _document.value ?: return
-        viewModelScope.launch {
+        launchPageOp {
             val file = workingPdfFileFor(doc)
             if (PdfDocumentEngine.saveFormFields(file, updates)) {
                 _formFields.value = updates
@@ -3434,6 +3800,10 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     // --- F13/F27 Background, F24/F25 Resources, F28/F29 Capture, F20/F21 Export, F25 TTS ---
     fun setPageBackground(spec: PageBackgroundSpec, applyToAll: Boolean) {
+        if (_readOnlyMode.value) {
+            _editorMessage.value = "Read-only mode — background unchanged"
+            return
+        }
         pushGlobalAnnotationUndo(_currentPageIndex.value)
         val updated = _pageBackgrounds.value.toMutableMap()
         if (applyToAll) {
@@ -3537,7 +3907,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun importUriPdfIntoCurrent(uri: Uri) {
         val doc = _document.value ?: return
-        viewModelScope.launch {
+        launchPageOp {
             _importProgressMessage.value = "Loading external PDF..."
             _importProgressPercent.value = 5
             val tempFile = File.createTempFile("ext_import_", ".pdf", app.cacheDir)
@@ -3700,7 +4070,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
             val copied = withContext(Dispatchers.IO) {
                 val direct = doc.resolvedPath?.takeIf { it.isNotBlank() }?.let { File(it) }?.takeIf { it.exists() && it.canRead() }
                 if (direct != null) {
-                    runCatching { direct.copyTo(file, overwrite = true); true }.getOrDefault(false)
+                    PdfDocumentEngine.copyFileAtomically(direct, file)
                 } else {
                     val uri = (doc.safDocumentUri ?: doc.originUri)?.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }
                     if (uri != null) {
@@ -3910,12 +4280,19 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                     repository.savePageAnnotations(doc.id, annotationsSnapshot)
                     renderCache.invalidateFile(file.absolutePath)
                 }
-                val thumbSrcFile = _cleanRenderFile.value?.takeIf { it.exists() } ?: file
-                val newThumb = PdfDocumentEngine.generateAnnotatedThumbnail(
-                    app, thumbSrcFile, renderCache, annotationsSnapshot,
-                    File(repository.thumbsDir, "${doc.id}.png"), _nightMode.value,
-                    pageBackgroundsSnapshot[0]
-                ) ?: doc.thumbPath
+                // A plaintext thumbnail would leak a secure doc's first page
+                // outside the vault; secure docs keep no thumbnail at all.
+                val newThumb = if (doc.isSecureLocked) {
+                    runCatching { File(repository.thumbsDir, "${doc.id}.png").delete() }
+                    null
+                } else {
+                    val thumbSrcFile = _cleanRenderFile.value?.takeIf { it.exists() } ?: file
+                    PdfDocumentEngine.generateAnnotatedThumbnail(
+                        app, thumbSrcFile, renderCache, annotationsSnapshot,
+                        File(repository.thumbsDir, "${doc.id}.png"), _nightMode.value,
+                        pageBackgroundsSnapshot[0]
+                    ) ?: doc.thumbPath
+                }
                 var updatedDoc = doc.copy(
                     pageCount = _pageCount.value,
                     sizeBytes = if (file.exists()) file.length() else res.fileSize,
@@ -4025,6 +4402,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
      */
     fun exportFlattenedPdfCopy(targetUri: Uri) {
         val doc = _document.value ?: return
+        if (blockIfSecure(doc)) return
         viewModelScope.launch {
             _importProgressMessage.value = "Exporting flattened PDF..."
             val sourceFile = workingPdfFileFor(doc)
@@ -4056,6 +4434,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
      */
     fun rebindOriginUriAndOverwrite(grantedUri: Uri) {
         val doc = _document.value ?: return
+        if (blockIfSecure(doc)) return
         viewModelScope.launch {
             val rwFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             runCatching { app.contentResolver.takePersistableUriPermission(grantedUri, rwFlags) }
@@ -4089,6 +4468,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
      */
     fun linkFolderTreeAndOverwrite(treeUri: Uri) {
         val doc = _document.value ?: return
+        if (blockIfSecure(doc)) return
         viewModelScope.launch {
             val rwFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             runCatching { app.contentResolver.takePersistableUriPermission(treeUri, rwFlags) }
@@ -4121,6 +4501,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
      */
     fun saveCopyToUri(targetUri: Uri, newDisplayName: String? = null) {
         val doc = _document.value ?: return
+        if (blockIfSecure(doc)) return
         viewModelScope.launch {
             val generationAtSaveStart = editGeneration.get()
             val annotationsSnapshot = _annotations.value
@@ -4202,7 +4583,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                         PdfDocumentEngine.queryDiskLastModified(app, resolvedPath, targetUri.toString(), targetUri.toString())
                     }
                     withContext(Dispatchers.IO) {
-                        tempOut.copyTo(file, overwrite = true)
+                        PdfDocumentEngine.copyFileAtomically(tempOut, file)
                     }
                     renderCache.invalidateFile(file.absolutePath)
                     if (editGeneration.get() == generationAtSaveStart) repository.clearCrashDraft(doc.id)
@@ -4262,6 +4643,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun prepareCurrentSlateForTransfer(onReady: (DocumentEntity, File) -> Unit) {
         val doc = _document.value ?: return
+        if (blockIfSecure(doc)) return
         viewModelScope.launch {
             val file = workingPdfFileFor(doc)
             val slateFile = File(app.cacheDir, "shared/${SlatePackageManager.toSlateFileName(doc.name)}")
@@ -4286,6 +4668,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun prepareCurrentPdfForTransfer(onReady: (DocumentEntity, File) -> Unit) {
         val doc = _document.value ?: return
+        if (blockIfSecure(doc)) return
         viewModelScope.launch {
             val s = settingsRepository.settingsFlow.first()
             val file = workingPdfFileFor(doc)
@@ -4326,7 +4709,11 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun restoreVersion(snapshot: VersionSnapshotEntity) {
         val doc = _document.value ?: return
-        viewModelScope.launch {
+        if (doc.isSecureLocked) {
+            _editorMessage.value = "Secure-folder files cannot restore version snapshots"
+            return
+        }
+        launchPageOp {
             val restored = repository.restoreVersionSnapshot(doc, snapshot)
             val file = workingPdfFileFor(doc)
             renderCache.invalidateFile(file.absolutePath)
@@ -4341,6 +4728,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun exportAsImages(includeAnnotations: Boolean, asPng: Boolean, singlePageOnly: Int? = null) {
         val doc = _document.value ?: return
+        if (blockIfSecure(doc)) return
         viewModelScope.launch {
             val indices = if (singlePageOnly != null) listOf(singlePageOnly) else (0 until _pageCount.value).toList()
             val files = PdfDocumentEngine.exportPagesAsImages(
@@ -4363,6 +4751,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun exportPagesWithFormat(pageIndices: List<Int>, format: String, shareAfter: Boolean, uniformPageWidth: Boolean = true) {
         val doc = _document.value ?: return
+        if (blockIfSecure(doc)) return
         val sorted = pageIndices.filter { it in 0 until _pageCount.value }.distinct().sorted()
         if (sorted.isEmpty()) return
         val cleanDocName = doc.name.removeSuffix(".pdf").ifBlank { "SLATE_Page" }
@@ -4468,7 +4857,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 @Suppress("DEPRECATION")
                 val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "SLATE").apply { mkdirs() }
                 val dest = File(dir, displayName)
-                source.copyTo(dest, overwrite = true)
+                PdfDocumentEngine.copyFileAtomically(source, dest)
                 true
             }
         }.getOrDefault(false)
@@ -4483,6 +4872,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun exportAsWordDocx(includeAnnotations: Boolean = true) {
         val doc = _document.value ?: return
+        if (blockIfSecure(doc)) return
         viewModelScope.launch {
             val outFile = File(app.cacheDir, "${doc.name.removeSuffix(".pdf")}.docx")
             val ok = PdfDocumentEngine.exportDocumentAsWordDocx(
@@ -4509,6 +4899,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun exportAsPowerPointPptx(includeAnnotations: Boolean = true) {
         val doc = _document.value ?: return
+        if (blockIfSecure(doc)) return
         viewModelScope.launch {
             val outFile = File(app.cacheDir, "${doc.name.removeSuffix(".pdf")}.pptx")
             val ok = PdfDocumentEngine.exportDocumentAsPowerPointPptx(
@@ -4540,6 +4931,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         uniformPageWidth: Boolean = true
     ) {
         val doc = _document.value ?: return
+        if (blockIfSecure(doc)) return
         viewModelScope.launch {
             _importProgressMessage.value = "Exporting $format..."
             val sourceFile = workingPdfFileFor(doc)
@@ -4614,6 +5006,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         includeAnnotations: Boolean
     ) {
         val doc = _document.value ?: return
+        if (blockIfSecure(doc)) return
         viewModelScope.launch {
             _importProgressMessage.value = "Exporting PNG pages..."
             val cleanBase = baseName.trim().removeSuffix(".png").removeSuffix(".pdf").ifBlank { "SLATE_Export" }
@@ -4662,6 +5055,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun clearSaveEvent() { _saveEvent.value = null }
     fun clearEditorMessage() { _editorMessage.value = null }
+    fun showEditorMessage(message: String) { _editorMessage.value = message }
 
     fun recordStudySessionOnExit() {
         val doc = _document.value ?: return
@@ -4671,8 +5065,69 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    /** Cleanup for a manually-created split-pane VM, which is not in a
+     *  ViewModelStore so onCleared() would never run: without this its
+     *  viewModelScope (auto-save, collectors, decrypted vault cache)
+     *  leaks for the life of the process. */
+    fun disposeSplitPane() {
+        // Idempotent: DisposableEffect can fire more than once for the
+        // same VM; a second pass must not re-run onCleared()/save.
+        if (!splitPaneDisposed.compareAndSet(false, true)) return
+        loadJob?.cancel()
+        metadataJob?.cancel()
+        docCollectorJobs.forEach { it.cancel() }
+        docCollectorJobs.clear()
+        searchJob?.cancel()
+        pageClipboard = null
+        _hasPageClipboard.value = false
+        annotationClipboard = emptyList()
+        _hasAnnotationClipboard.value = false
+        val doc = _document.value
+        if (doc != null && _hasUnsavedChanges.value) {
+            // Save first (in an independent scope, since this VM's scope is
+            // about to die), then run the rest of the cleanup — wiping the
+            // decrypted vault cache before the save would lose the edits.
+            CoroutineScope(Dispatchers.Main).launch {
+                try {
+                    withContext(NonCancellable) {
+                        val s = settingsRepository.settingsFlow.first()
+                        if (s.autoSaveEnabled && !doc.isReadOnly) {
+                            saveDocumentInternal(
+                                isAutoSave = true,
+                                overrideSaveMode = SaveMode.EDITABLE,
+                                showProgressDialog = false,
+                                preferIncremental = s.incrementalAutoSaveEnabled
+                            )
+                        } else {
+                            saveDraftSnapshotNow()
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    // A failed final save must not crash the process from
+                    // this orphan scope, nor skip the cleanup below.
+                } finally {
+                    runCatching { onCleared() }
+                    viewModelScope.cancel()
+                }
+            }
+        } else {
+            try {
+                onCleared()
+            } finally {
+                viewModelScope.cancel()
+            }
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
+        loadJob?.cancel()
+        metadataJob?.cancel()
+        docCollectorJobs.forEach { it.cancel() }
+        docCollectorJobs.clear()
+        searchJob?.cancel()
         autoSaveJob?.cancel()
         incrementalDebounceJob?.cancel()
         autoSaveBannerJob?.cancel()

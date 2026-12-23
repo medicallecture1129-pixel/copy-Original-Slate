@@ -83,7 +83,9 @@ data class TrashedDocRecord(
     val notes: String = "",
     val originType: String = DocumentOrigin.WORKSPACE.name,
     val mimeType: String = "application/pdf",
-    val sourceFormat: String = "PDF"
+    val sourceFormat: String = "PDF",
+    val isSecureLocked: Boolean = false,
+    val vaultItemId: String? = null
 )
 
 @Serializable
@@ -94,7 +96,13 @@ data class TrashedFolderRecord(
     val colorHex: String = "#3B5BDB",
     val iconName: String = "folder",
     val iconColorHex: String = "#FFFFFF",
-    val isPinned: Boolean = false
+    val isPinned: Boolean = false,
+    val isLocked: Boolean = false,
+    val lockMode: String = "SIMPLE",
+    val isSecureLocked: Boolean = false,
+    val lockSalt: String? = null,
+    val recoveryKeyHash: String? = null,
+    val vaultBiometricAllowed: Boolean = true
 )
 
 @Serializable
@@ -175,6 +183,7 @@ class NotePdfRepository(
     }
 
     suspend fun savePageAnnotations(docId: String, annotations: List<PageAnnotation>) = withContext(Dispatchers.IO) {
+        if (!docExists(docId)) return@withContext
         // Serialize BEFORE touching the DB, then delete+insert in ONE transaction:
         // a crash/failure in between can no longer wipe the saved annotations.
         val entities = annotations.map { ann ->
@@ -214,6 +223,43 @@ class NotePdfRepository(
     suspend fun insertPenPreset(preset: PenPresetEntity) = db.penPresetDao().insert(preset)
     suspend fun deletePenPreset(id: String) = db.penPresetDao().deleteById(id)
 
+    // v7 ForeignKeys: a stale folder/document id (deleted while a screen or
+    // sync pass still held it) must degrade to root / no-op, never throw an
+    // FK constraint crash on save.
+    private suspend fun validFolderId(folderId: String?): String? =
+        folderId?.takeIf { db.folderDao().getById(it) != null }
+
+    private suspend fun docExists(docId: String): Boolean =
+        db.documentDao().getById(docId) != null
+
+    /** Rename [tmp] over [target]; never copyTo(overwrite) the live file
+     *  (that truncates it first). Falls back via a sibling staging file. */
+    private fun commitTmpFile(tmp: File, target: File): Boolean = runCatching {
+        if (!tmp.exists() || tmp.length() == 0L) return@runCatching false
+        if (tmp.renameTo(target)) return@runCatching true
+        val staging = File(target.parentFile, ".commit_${target.name}_${UUID.randomUUID()}.tmp")
+        try {
+            tmp.copyTo(staging, overwrite = true)
+            if (staging.length() != tmp.length()) return@runCatching false
+            if (!staging.renameTo(target)) return@runCatching false
+            tmp.delete()
+            true
+        } finally {
+            runCatching { staging.delete() }
+        }
+    }.getOrDefault(false)
+
+    /** True if making [parentId] the parent of [folderId] would create a cycle. */
+    private suspend fun wouldCycle(folderId: String, parentId: String?): Boolean {
+        var cur = parentId
+        val seen = HashSet<String>()
+        while (cur != null && seen.add(cur)) {
+            if (cur == folderId) return true
+            cur = db.folderDao().getById(cur)?.parentId
+        }
+        return false
+    }
+
     suspend fun createFolder(
         name: String,
         parentId: String?,
@@ -223,8 +269,8 @@ class NotePdfRepository(
     ): FolderEntity {
         val folder = FolderEntity(
             id = UUID.randomUUID().toString(),
-            name = name.trim(),
-            parentId = parentId,
+            name = name.trim().replace(Regex("[/\\\\:*?\"<>|]"), "_").take(80).ifBlank { "Folder" },
+            parentId = validFolderId(parentId),
             colorHex = colorHex,
             iconName = iconName,
             iconColorHex = iconColorHex
@@ -234,15 +280,52 @@ class NotePdfRepository(
     }
 
     suspend fun updateFolder(folder: FolderEntity) {
-        db.folderDao().update(folder.copy(updatedAt = System.currentTimeMillis()))
+        // Stale-entity guard: a caller holding an old copy must not silently
+        // undo a lock change made since. Lock fields always come from the DB
+        // unless the caller is at least as fresh as the stored row.
+        val existing = db.folderDao().getById(folder.id)
+        val merged = if (existing != null && folder.updatedAt < existing.updatedAt) {
+            folder.copy(
+                isLocked = existing.isLocked,
+                lockMode = existing.lockMode,
+                isSecureLocked = existing.isSecureLocked,
+                lockSalt = existing.lockSalt,
+                recoveryKeyHash = existing.recoveryKeyHash,
+                vaultBiometricAllowed = existing.vaultBiometricAllowed,
+                safTreeUri = existing.safTreeUri
+            )
+        } else folder
+        val safeParent = if (merged.parentId == merged.id || wouldCycle(merged.id, merged.parentId)) {
+            existing?.parentId
+        } else validFolderId(merged.parentId)
+        db.folderDao().update(merged.copy(parentId = safeParent, updatedAt = System.currentTimeMillis()))
     }
 
     suspend fun insertOrUpdateFolder(folder: FolderEntity) {
+        // Sync may discover a child before its parent row exists.
         val existing = db.folderDao().getById(folder.id)
+        // Same stale-entity guard as updateFolder: sync holding an old copy
+        // must not undo a lock change (this path bypassed it).
+        val guarded = if (existing != null && folder.updatedAt < existing.updatedAt) {
+            folder.copy(
+                isLocked = existing.isLocked,
+                lockMode = existing.lockMode,
+                isSecureLocked = existing.isSecureLocked,
+                lockSalt = existing.lockSalt,
+                recoveryKeyHash = existing.recoveryKeyHash,
+                vaultBiometricAllowed = existing.vaultBiometricAllowed,
+                safTreeUri = existing.safTreeUri
+            )
+        } else folder
+        val safe = guarded.copy(
+            parentId = if (guarded.parentId == guarded.id || wouldCycle(guarded.id, guarded.parentId)) {
+                existing?.parentId
+            } else validFolderId(guarded.parentId)
+        )
         if (existing == null) {
-            db.folderDao().insert(folder)
+            db.folderDao().insert(safe)
         } else {
-            db.folderDao().update(folder.copy(updatedAt = System.currentTimeMillis()))
+            db.folderDao().update(safe.copy(updatedAt = System.currentTimeMillis()))
         }
     }
 
@@ -277,7 +360,10 @@ class NotePdfRepository(
         val copiedDocs = mutableListOf<DocumentEntity>()
         val now = System.currentTimeMillis()
 
+        val cloneVisited = HashSet<String>()
         suspend fun cloneSubtree(srcFolder: FolderEntity, newParentId: String?, isRoot: Boolean) {
+            // A parent cycle in stored data must not recurse forever.
+            if (!cloneVisited.add(srcFolder.id)) return
             val copiedName = if (isRoot) {
                 resolveFolderCopyName(srcFolder.name, existingTargetSiblingNames)
             } else {
@@ -289,6 +375,13 @@ class NotePdfRepository(
                 name = copiedName,
                 parentId = newParentId,
                 isPinned = if (isRoot) false else srcFolder.isPinned,
+                // A copy must not clone the lock identity (salt/hash/vault key
+                // record belong to the original folder only).
+                isLocked = false,
+                lockMode = "SIMPLE",
+                isSecureLocked = false,
+                lockSalt = null,
+                recoveryKeyHash = null,
                 safTreeUri = null,
                 createdAt = now,
                 updatedAt = now
@@ -307,7 +400,7 @@ class NotePdfRepository(
             }
         }
 
-        cloneSubtree(folder, targetParentId, isRoot = true)
+        cloneSubtree(folder, validFolderId(targetParentId), isRoot = true)
         copiedFolders to copiedDocs
     }
 
@@ -385,19 +478,37 @@ class NotePdfRepository(
         if (!resolvedPath.isNullOrBlank()) {
             db.documentDao().getByResolvedPath(resolvedPath)?.let { return it }
         }
-        if (allowMetaMatch && sizeBytes > 0L) {
+        if (allowMetaMatch && sizeBytes > 0L && pageCount > 0) {
             db.documentDao().getByMeta(name, sizeBytes, pageCount)?.let { return it }
         }
         return null
     }
     suspend fun insertDocument(doc: DocumentEntity) {
-        db.documentDao().insert(doc)
-        syncTrackedFileForDocument(doc)
+        // Ghost-duplicate guard: an active doc with the same sourceKey already
+        // exists (e.g. concurrent open-with imports) -> refresh it instead of
+        // inserting a second row pointing at a different internal copy.
+        val key = doc.sourceKey
+        if (!key.isNullOrBlank()) {
+            val existing = db.documentDao().getBySourceKey(key)
+            if (existing != null && existing.id != doc.id && File(existing.filePath).exists()) {
+                val merged = existing.copy(
+                    lastOpenedAt = System.currentTimeMillis(),
+                    updatedAt = System.currentTimeMillis()
+                )
+                db.documentDao().update(merged)
+                syncTrackedFileForDocument(merged)
+                return
+            }
+        }
+        val safeDoc = doc.copy(folderId = validFolderId(doc.folderId))
+        db.documentDao().insert(safeDoc)
+        syncTrackedFileForDocument(safeDoc)
     }
 
     suspend fun updateDocument(doc: DocumentEntity) {
-        db.documentDao().update(doc)
-        syncTrackedFileForDocument(doc)
+        val safeDoc = doc.copy(folderId = validFolderId(doc.folderId))
+        db.documentDao().update(safeDoc)
+        syncTrackedFileForDocument(safeDoc)
     }
 
     suspend fun syncTrackedFileForDocument(
@@ -405,7 +516,7 @@ class NotePdfRepository(
         syncEngineHint: String? = null,
         isMissingOverride: Boolean? = null
     ) = withContext(Dispatchers.IO) {
-        if (doc.deletedAt != null) {
+        if (doc.deletedAt != null || !docExists(doc.id)) {
             db.trackedFileDao().deleteById(doc.id)
             return@withContext
         }
@@ -561,9 +672,10 @@ class NotePdfRepository(
             thumbPath = newThumbPath ?: doc.thumbPath,
             updatedAt = now
         )
-        db.documentDao().update(updated)
-        syncTrackedFileForDocument(updated, isMissingOverride = false)
-        updated
+        val safeUpdated = updated.copy(folderId = validFolderId(updated.folderId))
+        db.documentDao().update(safeUpdated)
+        syncTrackedFileForDocument(safeUpdated, isMissingOverride = false)
+        safeUpdated
     }
 
     suspend fun duplicateDocument(
@@ -571,15 +683,18 @@ class NotePdfRepository(
         targetFolderId: String? = doc.folderId,
         preserveName: Boolean = false
     ): DocumentEntity = withContext(Dispatchers.IO) {
-        val newId = UUID.randomUUID().toString()
         val srcFile = File(doc.filePath)
+        // No source file: do not mint an empty broken copy row.
+        if (!srcFile.exists() || srcFile.length() == 0L) return@withContext doc
+        val newId = UUID.randomUUID().toString()
         val dstFile = File(documentsDir, "$newId.pdf")
-        if (srcFile.exists()) srcFile.copyTo(dstFile, overwrite = true)
+        if (srcFile.exists()) com.example.pdf.PdfDocumentEngine.copyFileAtomically(srcFile, dstFile)
         val newThumbFile = File(thumbsDir, "$newId.png")
         val copiedThumb = doc.thumbPath?.let { File(it) }?.takeIf { it.exists() }?.let { srcThumb ->
             runCatching { srcThumb.copyTo(newThumbFile, overwrite = true); newThumbFile.absolutePath }.getOrNull()
         }
-        val siblingNames = db.documentDao().getActiveDocumentsInFolderSnapshot(targetFolderId)
+        val safeTargetFolderId = validFolderId(targetFolderId)
+        val siblingNames = db.documentDao().getActiveDocumentsInFolderSnapshot(safeTargetFolderId)
             .map { it.name }.toSet()
         val baseDesiredName = if (preserveName) {
             doc.name
@@ -591,7 +706,7 @@ class NotePdfRepository(
         val newDoc = doc.copy(
             id = newId,
             name = finalName,
-            folderId = targetFolderId,
+            folderId = safeTargetFolderId,
             filePath = dstFile.absolutePath,
             originUri = null,
             sourceKey = null,
@@ -603,6 +718,11 @@ class NotePdfRepository(
             originType = com.example.data.local.entity.DocumentOrigin.WORKSPACE.name,
             canWriteBack = true,
             isReadOnly = false,
+            // Never clone vault identity: a copy of a secure doc stays marked
+            // secure (ciphertext, hidden) but owns no vault entry.
+            vaultItemId = null,
+            deletedAt = null,
+            reminderAt = null,
             thumbPath = copiedThumb,
             sizeBytes = dstFile.length(),
             lastSavedHash = doc.lastSavedHash,
@@ -617,25 +737,65 @@ class NotePdfRepository(
     }
 
     private fun resolveAppTrashRoot(workspaceTreeUri: String? = null): File {
-        val syncReal = RealPathResolver.resolveTreeRealPath(context, workspaceTreeUri)
-        if (!syncReal.isNullOrBlank()) {
-            val candidate = File(syncReal, ".AppTrash")
-            if ((candidate.exists() || candidate.mkdirs()) && candidate.canWrite()) {
-                return candidate
-            }
-        }
+        // Trash always stays in app-private storage: putting it in the synced
+        // workspace folder exposed deleted (incl. formerly locked) files in
+        // plaintext to every synced device / file manager.
         return fallbackTrashRoot.apply { mkdirs() }
     }
 
     fun resolveVaultRoot(workspaceTreeUri: String? = null): File {
-        val syncReal = RealPathResolver.resolveTreeRealPath(context, workspaceTreeUri)
-        if (!syncReal.isNullOrBlank()) {
-            val candidate = File(syncReal, ".Vault")
-            if ((candidate.exists() || candidate.mkdirs()) && candidate.canWrite()) {
-                return candidate
+        // Vault ciphertext + index stay app-private; in the synced folder the
+        // index was copied to other devices and invited offline PIN attacks.
+        val priv = fallbackVaultRoot.apply { mkdirs() }
+        // Legacy vaults lived in the sync folder: copy (not move) the index
+        // into private storage so unlock keeps working; the encrypted files
+        // themselves are migrated + wiped from sync on next successful unlock
+        // (see migrateLegacyVaultFiles), because document rows still point at
+        // the old absolute paths until then.
+        val privIndex = File(priv, "locked_index.enc")
+        if (!privIndex.exists()) {
+            val syncReal = RealPathResolver.resolveTreeRealPath(context, workspaceTreeUri)
+            if (!syncReal.isNullOrBlank()) {
+                val legacyIndex = File(File(syncReal, ".Vault"), "locked_index.enc")
+                if (legacyIndex.exists()) {
+                    runCatching { legacyIndex.copyTo(privIndex, overwrite = false) }
+                }
             }
         }
-        return fallbackVaultRoot.apply { mkdirs() }
+        return priv
+    }
+
+    /** After a successful unlock: move legacy sync-folder ciphertext into
+     *  private storage, repoint document rows, wipe the synced copies. */
+    private suspend fun migrateLegacyVaultFiles(workspaceTreeUri: String?) {
+        val syncReal = RealPathResolver.resolveTreeRealPath(context, workspaceTreeUri) ?: return
+        val legacyRoot = File(syncReal, ".Vault")
+        if (!legacyRoot.isDirectory) return
+        val priv = fallbackVaultRoot.apply { mkdirs() }
+        if (legacyRoot.canonicalPath == priv.canonicalPath) return
+        val docs = db.documentDao().getAllActiveSnapshot().filter { it.isSecureLocked }
+        for (doc in docs) {
+            val src = File(doc.filePath)
+            if (src.parentFile?.canonicalPath == legacyRoot.canonicalPath && src.exists()) {
+                val dst = File(priv, src.name)
+                // Never overwrite a private copy that already exists: it may
+                // be newer than the legacy synced one.
+                val ok = runCatching {
+                    if (!dst.exists()) src.copyTo(dst, overwrite = false)
+                    dst.exists() && dst.length() == src.length()
+                }.getOrDefault(false)
+                if (ok) {
+                    db.documentDao().update(doc.copy(filePath = dst.absolutePath))
+                    VaultCryptoManager.secureWipeFile(src)
+                }
+            }
+        }
+        // Index now lives privately; remove the synced copy — but only if
+        // the private copy really exists, else wiping the legacy index
+        // would destroy the only key for any not-yet-migrated ciphertext.
+        if (File(priv, "locked_index.enc").exists()) {
+            runCatching { VaultCryptoManager.secureWipeFile(File(legacyRoot, "locked_index.enc")) }
+        }
     }
 
     private fun checkAvailableSpaceBytes(dir: File): Long {
@@ -666,6 +826,9 @@ class NotePdfRepository(
         workspaceTreeUri: String? = null
     ): TrashActionOutcome = withContext(Dispatchers.IO) {
         val doc = db.documentDao().getById(docId) ?: return@withContext TrashActionOutcome.Error("Document not found")
+        // Already trashed: a second pass would copy the trash file into a
+        // new entry and delete the first entry's only copy.
+        if (doc.deletedAt != null) return@withContext TrashActionOutcome.Error("Already in recycle bin")
         val srcFile = File(doc.filePath)
         val requiredBytes = (srcFile.takeIf { it.exists() }?.length() ?: doc.sizeBytes) + 1_048_576L
         val trashRoot = resolveAppTrashRoot(workspaceTreeUri)
@@ -678,17 +841,15 @@ class NotePdfRepository(
         val trashDir = File(trashRoot, trashId).apply { mkdirs() }
         val trashedFileName = "${doc.id}.pdf"
         val destFile = File(trashDir, trashedFileName)
-        if (srcFile.exists()) {
-            srcFile.copyTo(destFile, overwrite = true)
-            if (doc.isSecureLocked) {
-                VaultCryptoManager.secureWipeFile(srcFile)
-            } else {
-                srcFile.delete()
-            }
-        }
-        val thumbName = doc.thumbPath?.let { File(it) }?.takeIf { it.exists() }?.let { thumb ->
+        // Copy first; the source is deleted only AFTER the DB transaction
+        // commits, so a failure cannot strand the file in an unknown
+        // trash dir while the row still points at the deleted source.
+        if (srcFile.exists()) com.example.pdf.PdfDocumentEngine.copyFileAtomically(srcFile, destFile)
+        val thumbName = if (doc.isSecureLocked) {
+            null
+        } else doc.thumbPath?.let { File(it) }?.takeIf { it.exists() }?.let { thumb ->
             val dstThumb = File(trashDir, "thumb_${doc.id}.png")
-            runCatching { thumb.copyTo(dstThumb, overwrite = true); thumb.delete(); dstThumb.name }.getOrNull()
+            runCatching { thumb.copyTo(dstThumb, overwrite = true); dstThumb.name }.getOrNull()
         }
 
         val allFolders = db.folderDao().getAllSnapshot()
@@ -714,7 +875,9 @@ class NotePdfRepository(
                     notes = doc.notes,
                     originType = doc.originType,
                     mimeType = doc.mimeType,
-                    sourceFormat = doc.sourceFormat
+                    sourceFormat = doc.sourceFormat,
+                    isSecureLocked = doc.isSecureLocked,
+                    vaultItemId = doc.vaultItemId
                 )
             )
         )
@@ -726,13 +889,15 @@ class NotePdfRepository(
             safLastModified = null,
             updatedAt = now
         )
-        db.documentDao().update(updatedDoc)
-        db.trackedFileDao().deleteById(doc.id)
-        db.trashDao().insert(
+        val safeFolderId = validFolderId(doc.folderId)
+        db.withTransaction {
+            db.documentDao().update(updatedDoc)
+            db.trackedFileDao().deleteById(doc.id)
+            db.trashDao().insert(
             TrashEntryEntity(
                 trashId = trashId,
                 documentId = doc.id,
-                folderId = doc.folderId,
+                folderId = safeFolderId,
                 originalName = doc.name,
                 originalFolderId = doc.folderId,
                 originalRelativePath = relPath,
@@ -746,7 +911,15 @@ class NotePdfRepository(
                 trashDirPath = trashDir.absolutePath,
                 payloadJson = json.encodeToString(payload)
             )
-        )
+            )
+        }
+        if (srcFile.exists() && srcFile.absolutePath != destFile.absolutePath) {
+            if (doc.isSecureLocked) VaultCryptoManager.secureWipeFile(srcFile) else srcFile.delete()
+        }
+        doc.thumbPath?.let { tp ->
+            if (doc.isSecureLocked) runCatching { VaultCryptoManager.secureWipeFile(File(tp)) }
+            else if (thumbName != null) runCatching { File(tp).delete() }
+        }
         TrashActionOutcome.Success(trashId = trashId, movedCount = 1)
     }
 
@@ -788,17 +961,19 @@ class NotePdfRepository(
         val now = System.currentTimeMillis()
         val expiresAt = now + retentionDays.coerceAtLeast(1) * 24L * 60L * 60L * 1000L
 
+        val pendingDocUpdates = mutableListOf<DocumentEntity>()
         for (doc in docsToTrash) {
             val srcFile = File(doc.filePath)
             val trashedFileName = "${doc.id}.pdf"
             val destFile = File(trashDir, trashedFileName)
-            if (srcFile.exists()) {
-                srcFile.copyTo(destFile, overwrite = true)
-                srcFile.delete()
-            }
-            val thumbName = doc.thumbPath?.let { File(it) }?.takeIf { it.exists() }?.let { thumb ->
+            // Copy only; sources deleted after the DB transaction commits.
+            if (srcFile.exists()) com.example.pdf.PdfDocumentEngine.copyFileAtomically(srcFile, destFile)
+            // A plaintext thumbnail of a secure doc must not ride into trash.
+            val thumbName = if (doc.isSecureLocked) {
+                null
+            } else doc.thumbPath?.let { File(it) }?.takeIf { it.exists() }?.let { thumb ->
                 val dstThumb = File(trashDir, "thumb_${doc.id}.png")
-                runCatching { thumb.copyTo(dstThumb, overwrite = true); thumb.delete(); dstThumb.name }.getOrNull()
+                runCatching { thumb.copyTo(dstThumb, overwrite = true); dstThumb.name }.getOrNull()
             }
             trashedDocRecords.add(
                 TrashedDocRecord(
@@ -817,10 +992,12 @@ class NotePdfRepository(
                     notes = doc.notes,
                     originType = doc.originType,
                     mimeType = doc.mimeType,
-                    sourceFormat = doc.sourceFormat
+                    sourceFormat = doc.sourceFormat,
+                    isSecureLocked = doc.isSecureLocked,
+                    vaultItemId = doc.vaultItemId
                 )
             )
-            db.documentDao().update(
+            pendingDocUpdates.add(
                 doc.copy(
                     deletedAt = now,
                     folderId = null,
@@ -831,24 +1008,37 @@ class NotePdfRepository(
                     updatedAt = now
                 )
             )
-            db.trackedFileDao().deleteById(doc.id)
         }
         val trashedFolderRecords = subtreeFolders.map { f ->
-            TrashedFolderRecord(f.id, f.name, f.parentId, f.colorHex, f.iconName, f.iconColorHex, f.isPinned)
+            TrashedFolderRecord(
+                f.id, f.name, f.parentId, f.colorHex, f.iconName, f.iconColorHex, f.isPinned,
+                isLocked = f.isLocked, lockMode = f.lockMode, isSecureLocked = f.isSecureLocked,
+                lockSalt = f.lockSalt, recoveryKeyHash = f.recoveryKeyHash,
+                vaultBiometricAllowed = f.vaultBiometricAllowed
+            )
         }
-        for (f in subtreeFolders.reversed()) {
-            db.documentDao().clearFolderForDeletedDocsIn(f.id)
-            db.tagDao().deleteAllForFolder(f.id)
-            db.folderDao().deleteById(f.id)
-        }
-
         val relPath = buildFolderRelativePath(rootFolder.id, allFolders)
         val payload = TrashPayload(docs = trashedDocRecords, folders = trashedFolderRecords)
-        db.trashDao().insert(
+        // One transaction: doc rows, folder deletes and the trash entry
+        // commit together — a crash cannot delete the folders with no
+        // trash entry to restore from.
+        db.withTransaction {
+            pendingDocUpdates.forEach { upd ->
+                db.documentDao().update(upd)
+                db.trackedFileDao().deleteById(upd.id)
+            }
+            for (f in subtreeFolders.reversed()) {
+                db.documentDao().clearFolderForDeletedDocsIn(f.id)
+                db.tagDao().deleteAllForFolder(f.id)
+                db.folderDao().deleteById(f.id)
+            }
+            db.trashDao().insert(
             TrashEntryEntity(
                 trashId = trashId,
                 documentId = null,
-                folderId = rootFolder.id,
+                // Folder rows are already deleted above; referencing the
+                // root here would violate the v7 FK. Payload holds structure.
+                folderId = null,
                 originalName = rootFolder.name,
                 originalFolderId = rootFolder.parentId,
                 originalRelativePath = relPath.ifBlank { rootFolder.name },
@@ -862,7 +1052,18 @@ class NotePdfRepository(
                 trashDirPath = trashDir.absolutePath,
                 payloadJson = json.encodeToString(payload)
             )
-        )
+            )
+        }
+        for (doc in docsToTrash) {
+            val src = File(doc.filePath)
+            if (src.exists()) {
+                if (doc.isSecureLocked) VaultCryptoManager.secureWipeFile(src) else src.delete()
+            }
+            doc.thumbPath?.let { tp ->
+                if (doc.isSecureLocked) runCatching { VaultCryptoManager.secureWipeFile(File(tp)) }
+                else runCatching { File(tp).delete() }
+            }
+        }
         TrashActionOutcome.Success(trashId = trashId, movedCount = trashedDocRecords.size.coerceAtLeast(1))
     }
 
@@ -881,29 +1082,54 @@ class NotePdfRepository(
         val now = System.currentTimeMillis()
         if (entry.isFolder) {
             val allExistingFolders = db.folderDao().getAllSnapshot().map { it.id }.toSet()
-            payload.folders.forEach { fr ->
-                val safeParent = fr.parentId?.takeIf { p ->
-                    p in allExistingFolders || payload.folders.any { it.id == p }
-                }
+            // Two passes, parentless first: payload order is not guaranteed
+            // (child before parent violated the FK mid-restore), and a
+            // folder that already exists live must not be overwritten
+            // (its current lock identity wins over the trashed copy).
+            val foldersToInsert = payload.folders.filter { it.id !in allExistingFolders }
+            foldersToInsert.forEach { fr ->
                 db.folderDao().insert(
                     FolderEntity(
                         id = fr.id,
                         name = fr.name,
-                        parentId = safeParent,
+                        parentId = null,
                         colorHex = fr.colorHex,
                         iconName = fr.iconName,
                         iconColorHex = fr.iconColorHex,
                         isPinned = fr.isPinned,
+                        // Restore must not silently drop the lock.
+                        isLocked = fr.isLocked,
+                        lockMode = fr.lockMode,
+                        isSecureLocked = fr.isSecureLocked,
+                        lockSalt = fr.lockSalt,
+                        recoveryKeyHash = fr.recoveryKeyHash,
+                        vaultBiometricAllowed = fr.vaultBiometricAllowed,
                         createdAt = now,
                         updatedAt = now
                     )
                 )
             }
+            foldersToInsert.forEach { fr ->
+                val safeParent = fr.parentId?.takeIf { p ->
+                    p != fr.id && (p in allExistingFolders || payload.folders.any { it.id == p })
+                }
+                db.folderDao().getById(fr.id)?.let { inserted ->
+                    db.folderDao().update(inserted.copy(parentId = safeParent))
+                }
+            }
             payload.docs.forEach { dr ->
+                // An active live doc with this id (already restored / id
+                // reused) must not be overwritten by the trashed copy.
+                val liveDoc = db.documentDao().getById(dr.id)
+                if (liveDoc != null && liveDoc.deletedAt == null) return@forEach
                 val trashFile = File(trashDir, dr.trashedFileName)
-                val destFile = File(documentsDir, "${dr.id}.pdf")
+                val destFile = if (dr.isSecureLocked) {
+                    File(fallbackVaultRoot.apply { mkdirs() }, "${dr.vaultItemId ?: dr.id}.enc")
+                } else {
+                    File(documentsDir, "${dr.id}.pdf")
+                }
                 if (trashFile.exists()) {
-                    trashFile.copyTo(destFile, overwrite = true)
+                    com.example.pdf.PdfDocumentEngine.copyFileAtomically(trashFile, destFile)
                     trashFile.delete()
                 }
                 val thumbDest = dr.thumbFileName?.let { fn ->
@@ -919,9 +1145,14 @@ class NotePdfRepository(
                 val safeName = com.example.pdf.PdfDocumentEngine.resolveNonCollidingName(dr.name, siblingNames)
                 val restored = (existingDoc ?: DocumentEntity(id = dr.id, name = safeName, filePath = destFile.absolutePath)).copy(
                     name = safeName,
-                    folderId = dr.folderId,
+                    folderId = dr.folderId?.takeIf { fid ->
+                        payload.folders.any { it.id == fid } ||
+                            db.folderDao().getById(fid) != null
+                    },
                     filePath = destFile.absolutePath,
-                    thumbPath = thumbDest ?: existingDoc?.thumbPath,
+                    thumbPath = if (dr.isSecureLocked) null else thumbDest ?: existingDoc?.thumbPath,
+                    isSecureLocked = dr.isSecureLocked,
+                    vaultItemId = dr.vaultItemId,
                     deletedAt = null,
                     updatedAt = now
                 )
@@ -940,15 +1171,20 @@ class NotePdfRepository(
 
     suspend fun restoreDocument(docId: String): DocumentEntity? = withContext(Dispatchers.IO) {
         val doc = db.documentDao().getById(docId) ?: return@withContext null
+        if (doc.deletedAt == null) return@withContext doc
         val entry = db.trashDao().getByDocumentId(docId)
         val trashDir = entry?.let { File(it.trashDirPath) }
         val srcFile = File(doc.filePath)
-        val restoredWorkFile = File(documentsDir, "${doc.id}.pdf")
+        val restoredWorkFile = if (doc.isSecureLocked) {
+            File(fallbackVaultRoot.apply { mkdirs() }, "${doc.vaultItemId ?: doc.id}.enc")
+        } else {
+            File(documentsDir, "${doc.id}.pdf")
+        }
         if (srcFile.exists() && srcFile.absolutePath != restoredWorkFile.absolutePath) {
-            srcFile.copyTo(restoredWorkFile, overwrite = true)
+            com.example.pdf.PdfDocumentEngine.copyFileAtomically(srcFile, restoredWorkFile)
             srcFile.delete()
         }
-        val restoredThumbPath = doc.thumbPath?.let { tp ->
+        val restoredThumbPath = if (doc.isSecureLocked) null else doc.thumbPath?.let { tp ->
             val srcThumb = File(tp)
             val dstThumb = File(thumbsDir, "${doc.id}.png")
             if (srcThumb.exists() && srcThumb.absolutePath != dstThumb.absolutePath) {
@@ -983,13 +1219,23 @@ class NotePdfRepository(
     suspend fun permanentlyDeleteTrashEntry(trashId: String) = withContext(Dispatchers.IO) {
         val entry = db.trashDao().getById(trashId) ?: return@withContext
         val trashDir = File(entry.trashDirPath)
-        runCatching { trashDir.deleteRecursively() }
+        // Secure-wipe contents (may hold formerly-locked ciphertext/plaintext
+        // thumbnails) instead of a plain recursive delete.
+        runCatching {
+            trashDir.walkBottomUp().forEach { f ->
+                if (f.isFile) VaultCryptoManager.secureWipeFile(f) else f.delete()
+            }
+        }
         val payload = runCatching { json.decodeFromString<TrashPayload>(entry.payloadJson) }.getOrNull()
+        // Only soft-deleted rows: a doc already restored (entry left over
+        // after a partial restore) must not be hard-deleted from here.
         payload?.docs?.forEach { dr ->
-            db.documentDao().getById(dr.id)?.let { hardDeleteDocument(it) }
+            db.documentDao().getById(dr.id)?.takeIf { it.deletedAt != null }
+                ?.let { hardDeleteDocument(it) }
         }
         entry.documentId?.let { did ->
-            db.documentDao().getById(did)?.let { hardDeleteDocument(it) }
+            db.documentDao().getById(did)?.takeIf { it.deletedAt != null }
+                ?.let { hardDeleteDocument(it) }
         }
         db.trashDao().deleteById(trashId)
     }
@@ -1010,8 +1256,13 @@ class NotePdfRepository(
             runCatching { File(entry.trashDirPath).deleteRecursively() }
             db.trashDao().deleteById(entry.trashId)
         }
-        runCatching { File(doc.filePath).delete() }
-        doc.thumbPath?.let { runCatching { File(it).delete() } }
+        if (doc.isSecureLocked) {
+            runCatching { VaultCryptoManager.secureWipeFile(File(doc.filePath)) }
+            doc.thumbPath?.let { runCatching { VaultCryptoManager.secureWipeFile(File(it)) } }
+        } else {
+            runCatching { File(doc.filePath).delete() }
+            doc.thumbPath?.let { runCatching { File(it).delete() } }
+        }
         doc.draftPath?.let { runCatching { File(it).delete() } }
         clearCrashDraft(doc.id)
         db.extrasDao().getVersions(doc.id).forEach { snap ->
@@ -1042,6 +1293,7 @@ class NotePdfRepository(
 
     // --- Secure Lock AES-256-GCM Vault helpers ---
 
+    @Synchronized
     private fun getOrCreateVaultIndexKey(): ByteArray {
         val prefs = context.getSharedPreferences("slate_vault_index_key", Context.MODE_PRIVATE)
         val existing = prefs.getString("idx_k", null)
@@ -1050,7 +1302,10 @@ class NotePdfRepository(
             if (decoded != null && decoded.size == 32) return decoded
         }
         val created = ByteArray(32).also { SecureRandom().nextBytes(it) }
-        prefs.edit().putString("idx_k", android.util.Base64.encodeToString(created, android.util.Base64.NO_WRAP)).apply()
+        // commit(), not apply(): if the process dies before an async write
+        // flushes, the next launch mints a different key and every vault
+        // index encrypted with this one becomes unreadable.
+        prefs.edit().putString("idx_k", android.util.Base64.encodeToString(created, android.util.Base64.NO_WRAP)).commit()
         return created
     }
 
@@ -1066,9 +1321,13 @@ class NotePdfRepository(
         keys.forEach { fid ->
             unlockedVaultKeys.remove(fid)?.let { Arrays.fill(it, 0.toByte()) }
         }
-        context.cacheDir.listFiles()?.forEach { file ->
-            if (file.name.startsWith("vault_open_")) {
-                VaultCryptoManager.secureWipeFile(file)
+        // Wiping every vault_open_ cache when only SOME folders lock would
+        // yank the working file of a still-unlocked folder's open editor.
+        if (folderIds == null) {
+            context.cacheDir.listFiles()?.forEach { file ->
+                if (file.name.startsWith("vault_open_")) {
+                    VaultCryptoManager.secureWipeFile(file)
+                }
             }
         }
     }
@@ -1078,6 +1337,11 @@ class NotePdfRepository(
         pin: String,
         workspaceTreeUri: String? = null
     ): Pair<FolderEntity, String>? = withContext(Dispatchers.IO) {
+        // Re-enabling on an already-secure folder would replace its wrapped
+        // key record with a NEW key: every existing ciphertext (skipped
+        // below as already-secure) would become permanently undecryptable.
+        val liveFolder = db.folderDao().getById(folder.id) ?: return@withContext null
+        if (liveFolder.isSecureLocked) return@withContext null
         val salt = VaultCryptoManager.generateSaltBase64()
         val recoveryKey = VaultCryptoManager.generateRecoveryKey()
         val folderKey = VaultCryptoManager.generateRandomAes256Key()
@@ -1094,7 +1358,6 @@ class NotePdfRepository(
         val idxFile = File(vaultRoot, "locked_index.enc")
         val currentIdx = VaultCryptoManager.loadVaultIndex(idxFile, idxKey)
 
-        // Recursively encrypt all active docs inside folder subtree
         val allFolders = db.folderDao().getAllSnapshot()
         val byParent = allFolders.groupBy { it.parentId }
         val subtreeIds = mutableListOf<String>()
@@ -1107,51 +1370,63 @@ class NotePdfRepository(
             byParent[cur]?.forEach { q.add(it.id) }
         }
 
-        val newEntries = currentIdx.entries.toMutableList()
-        val now = System.currentTimeMillis()
+        // Phase 1: encrypt everything to temp files. Nothing live is touched,
+        // so any failure leaves the folder exactly as it was (previously a
+        // mid-loop failure left earlier docs encrypted with no index entry:
+        // permanent data loss). Already-secure docs (nested secure folder)
+        // are left under their own key.
+        data class Pending(val doc: DocumentEntity, val fid: String, val vaultItemId: String, val tmpEnc: File, val encFile: File)
+        val pending = mutableListOf<Pending>()
+        var phase1Ok = true
         for (fid in subtreeIds) {
-            val docs = db.documentDao().getActiveDocumentsInFolderSnapshot(fid)
-            for (doc in docs) {
+            if (!phase1Ok) break
+            for (doc in db.documentDao().getActiveDocumentsInFolderSnapshot(fid)) {
+                if (doc.isSecureLocked) continue
                 val plainFile = File(doc.filePath)
-                val vaultItemId = doc.vaultItemId ?: UUID.randomUUID().toString()
-                val encFileName = "$vaultItemId.enc"
-                val encFile = File(vaultRoot, encFileName)
-                if (plainFile.exists()) {
-                    val encryptedOk = VaultCryptoManager.encryptFileStreaming(plainFile, encFile, folderKey)
-                    if (!encryptedOk) {
-                        Arrays.fill(folderKey, 0.toByte())
-                        return@withContext null
-                    }
-                    VaultCryptoManager.secureWipeFile(plainFile)
+                if (!plainFile.exists()) { phase1Ok = false; break }
+                val vaultItemId = UUID.randomUUID().toString()
+                val encFile = File(vaultRoot, "$vaultItemId.enc")
+                val tmpEnc = File(vaultRoot, "$vaultItemId.enc.tmp")
+                if (!VaultCryptoManager.encryptFileStreaming(plainFile, tmpEnc, folderKey) ||
+                    !tmpEnc.exists() || tmpEnc.length() == 0L
+                ) {
+                    runCatching { tmpEnc.delete() }
+                    phase1Ok = false
+                    break
                 }
-                val updatedDoc = doc.copy(
-                    filePath = encFile.absolutePath,
-                    isSecureLocked = true,
-                    vaultItemId = vaultItemId,
-                    updatedAt = now
-                )
-                db.documentDao().update(updatedDoc)
-                db.trackedFileDao().deleteById(doc.id)
-                newEntries.removeAll { it.documentId == doc.id }
-                newEntries.add(
-                    VaultIndexEntry(
-                        documentId = doc.id,
-                        folderId = fid,
-                        vaultItemId = vaultItemId,
-                        encryptedFileName = encFileName,
-                        originalName = doc.name,
-                        mimeType = doc.mimeType,
-                        sourceFormat = doc.sourceFormat,
-                        pageCount = doc.pageCount,
-                        sizeBytes = doc.sizeBytes,
-                        originalDiskPath = doc.resolvedPath,
-                        createdAt = doc.createdAt,
-                        updatedAt = now
-                    )
-                )
+                pending.add(Pending(doc, fid, vaultItemId, tmpEnc, encFile))
             }
         }
+        if (!phase1Ok) {
+            pending.forEach { runCatching { it.tmpEnc.delete() } }
+            Arrays.fill(folderKey, 0.toByte())
+            return@withContext null
+        }
 
+        // Phase 2: save the index FIRST (with the wrapped key), only then
+        // commit files + DB rows and wipe plaintext. If the index cannot be
+        // saved, abort with plaintext untouched.
+        val now = System.currentTimeMillis()
+        val newEntries = currentIdx.entries.toMutableList()
+        pending.forEach { pen ->
+            newEntries.removeAll { it.documentId == pen.doc.id }
+            newEntries.add(
+                VaultIndexEntry(
+                    documentId = pen.doc.id,
+                    folderId = pen.fid,
+                    vaultItemId = pen.vaultItemId,
+                    encryptedFileName = pen.encFile.name,
+                    originalName = pen.doc.name,
+                    mimeType = pen.doc.mimeType,
+                    sourceFormat = pen.doc.sourceFormat,
+                    pageCount = pen.doc.pageCount,
+                    sizeBytes = pen.doc.sizeBytes,
+                    originalDiskPath = pen.doc.resolvedPath,
+                    createdAt = pen.doc.createdAt,
+                    updatedAt = now
+                )
+            )
+        }
         val newFolderKeys = currentIdx.folderKeys.filterNot { it.folderId == folder.id } + VaultFolderKeyRecord(
             folderId = folder.id,
             saltBase64 = salt,
@@ -1159,12 +1434,51 @@ class NotePdfRepository(
             wrappedByRecoveryBase64 = wrappedByRecovery,
             recoveryHashHex = recHash
         )
-        VaultCryptoManager.saveVaultIndex(
-            idxFile,
-            currentIdx.copy(entries = newEntries, folderKeys = newFolderKeys),
-            idxKey
-        )
-
+        if (!VaultCryptoManager.saveVaultIndex(
+                idxFile,
+                currentIdx.copy(entries = newEntries, folderKeys = newFolderKeys),
+                idxKey
+            )
+        ) {
+            pending.forEach { runCatching { it.tmpEnc.delete() } }
+            Arrays.fill(folderKey, 0.toByte())
+            return@withContext null
+        }
+        val committedPens = mutableListOf<Pending>()
+        var anyCommitFailed = false
+        for (pen in pending) {
+            val committed = commitTmpFile(pen.tmpEnc, pen.encFile)
+            // Ciphertext not safely in place: leave this doc's plaintext and
+            // DB row exactly as they were instead of wiping the only copy.
+            if (!committed) { anyCommitFailed = true; continue }
+            committedPens.add(pen)
+        }
+        if (anyCommitFailed) {
+            // Roll back: a half-encrypted folder (some plaintext docs left
+            // in a folder about to be marked secure, index entries pointing
+            // at missing ciphertext) is worse than not locking at all.
+            committedPens.forEach { runCatching { VaultCryptoManager.secureWipeFile(it.encFile) } }
+            pending.forEach { runCatching { it.tmpEnc.delete() } }
+            VaultCryptoManager.saveVaultIndex(idxFile, currentIdx, idxKey)
+            Arrays.fill(folderKey, 0.toByte())
+            return@withContext null
+        }
+        for (pen in committedPens) {
+            // Plaintext thumbnail/draft would leak the first page: wipe them.
+            pen.doc.thumbPath?.let { runCatching { VaultCryptoManager.secureWipeFile(File(it)) } }
+            clearCrashDraft(pen.doc.id)
+            db.documentDao().update(
+                pen.doc.copy(
+                    filePath = pen.encFile.absolutePath,
+                    thumbPath = null,
+                    isSecureLocked = true,
+                    vaultItemId = pen.vaultItemId,
+                    updatedAt = now
+                )
+            )
+            db.trackedFileDao().deleteById(pen.doc.id)
+            VaultCryptoManager.secureWipeFile(File(pen.doc.filePath))
+        }
         val updatedFolder = folder.copy(
             isLocked = true,
             lockMode = "SECURE",
@@ -1199,6 +1513,7 @@ class NotePdfRepository(
             Arrays.fill(wrapKey, 0.toByte())
         } ?: return@withContext false
         unlockedVaultKeys[folderId] = unwrapped
+        runCatching { migrateLegacyVaultFiles(workspaceTreeUri) }
         true
     }
 
@@ -1224,8 +1539,15 @@ class NotePdfRepository(
         val vaultRoot = resolveVaultRoot(workspaceTreeUri)
         val vaultId = doc.vaultItemId ?: UUID.randomUUID().toString()
         val encFile = File(vaultRoot, "$vaultId.enc")
-        val ok = VaultCryptoManager.encryptFileStreaming(plainWorkingFile, encFile, key)
-        if (!ok) return@withContext false
+        // Encrypt to a temp file first: writing straight over the live
+        // ciphertext meant a mid-write failure destroyed the only copy.
+        val tmpEnc = File(vaultRoot, "$vaultId.enc.tmp")
+        val ok = VaultCryptoManager.encryptFileStreaming(plainWorkingFile, tmpEnc, key) &&
+            tmpEnc.exists() && tmpEnc.length() > 0L
+        if (!ok) {
+            runCatching { tmpEnc.delete() }
+            return@withContext false
+        }
         val idxKey = getOrCreateVaultIndexKey()
         val idxFile = vaultIndexFile(workspaceTreeUri)
         val idx = VaultCryptoManager.loadVaultIndex(idxFile, idxKey)
@@ -1244,10 +1566,19 @@ class NotePdfRepository(
             createdAt = doc.createdAt,
             updatedAt = now
         )
-        VaultCryptoManager.saveVaultIndex(idxFile, idx.copy(entries = updatedEntries), idxKey)
+        if (!VaultCryptoManager.saveVaultIndex(idxFile, idx.copy(entries = updatedEntries), idxKey)) {
+            runCatching { tmpEnc.delete() }
+            return@withContext false
+        }
+        if (!commitTmpFile(tmpEnc, encFile)) return@withContext false
+        // A plaintext thumbnail/draft of a now-secure doc must not survive.
+        doc.thumbPath?.let { runCatching { VaultCryptoManager.secureWipeFile(File(it)) } }
+        clearCrashDraft(doc.id)
         db.documentDao().update(
             doc.copy(
                 filePath = encFile.absolutePath,
+                thumbPath = null,
+                folderId = validFolderId(doc.folderId),
                 isSecureLocked = true,
                 vaultItemId = vaultId,
                 sizeBytes = plainWorkingFile.length(),
@@ -1277,31 +1608,76 @@ class NotePdfRepository(
             subtreeIds.add(cur)
             byParent[cur]?.forEach { q.add(it.id) }
         }
-        val decryptedDocIds = HashSet<String>()
+        // Phase 1: decrypt everything to temp files and verify. Previously a
+        // failed decrypt still wiped the ciphertext: permanent loss.
+        data class Pending(val doc: DocumentEntity, val tmpPlain: File, val plainOut: File)
+        val pending = mutableListOf<Pending>()
+        val subtreeDocIds = HashSet<String>()
+        var phase1Ok = true
         for (fid in subtreeIds) {
-            val docs = db.documentDao().getActiveDocumentsInFolderSnapshot(fid)
-            for (doc in docs) {
-                if (doc.isSecureLocked) {
-                    val encFile = File(doc.filePath)
-                    val plainOut = File(documentsDir, "${doc.id}.pdf")
-                    if (encFile.exists()) {
-                        VaultCryptoManager.decryptFileStreaming(encFile, plainOut, key)
-                        VaultCryptoManager.secureWipeFile(encFile)
-                    }
-                    val restored = doc.copy(
-                        filePath = plainOut.absolutePath,
-                        isSecureLocked = false,
-                        vaultItemId = null,
-                        sizeBytes = plainOut.takeIf { it.exists() }?.length() ?: doc.sizeBytes,
-                        updatedAt = System.currentTimeMillis()
-                    )
-                    db.documentDao().update(restored)
-                    syncTrackedFileForDocument(restored)
+            if (!phase1Ok) break
+            for (doc in db.documentDao().getActiveDocumentsInFolderSnapshot(fid)) {
+                subtreeDocIds.add(doc.id)
+                if (!doc.isSecureLocked) continue
+                // Only docs owned by THIS folder's key: nested secure folders
+                // keep their own encryption.
+                val entry = idx.entries.find { it.documentId == doc.id }
+                val owningFolderId = entry?.folderId
+                val ownedHere = owningFolderId == null || owningFolderId in subtreeIds &&
+                    allFolders.none { it.id == owningFolderId && it.isSecureLocked && it.id != folder.id }
+                if (!ownedHere) continue
+                val encFile = File(doc.filePath)
+                if (!encFile.exists()) { phase1Ok = false; break }
+                val plainOut = File(documentsDir, "${doc.id}.pdf")
+                val tmpPlain = File(documentsDir, "${doc.id}.pdf.dec.tmp")
+                if (!VaultCryptoManager.decryptFileStreaming(encFile, tmpPlain, key) ||
+                    !tmpPlain.exists() || tmpPlain.length() == 0L
+                ) {
+                    runCatching { tmpPlain.delete() }
+                    phase1Ok = false
+                    break
                 }
-                decryptedDocIds.add(doc.id)
+                pending.add(Pending(doc, tmpPlain, plainOut))
             }
         }
-        VaultCryptoManager.saveVaultIndex(
+        if (!phase1Ok) {
+            pending.forEach { runCatching { it.tmpPlain.delete() } }
+            return@withContext false
+        }
+        // Phase 2: commit.
+        val decryptedDocIds = HashSet<String>()
+        var anyCommitFailed = false
+        for (pen in pending) {
+            val committed = commitTmpFile(pen.tmpPlain, pen.plainOut)
+            if (!committed) { anyCommitFailed = true; continue }
+            val restored = pen.doc.copy(
+                filePath = pen.plainOut.absolutePath,
+                isSecureLocked = false,
+                vaultItemId = null,
+                sizeBytes = pen.plainOut.length(),
+                updatedAt = System.currentTimeMillis()
+            )
+            db.documentDao().update(restored)
+            // Only now that the DB points at the plaintext is the
+            // ciphertext safe to wipe.
+            VaultCryptoManager.secureWipeFile(File(pen.doc.filePath))
+            syncTrackedFileForDocument(restored)
+            decryptedDocIds.add(pen.doc.id)
+        }
+        if (anyCommitFailed) {
+            // Some docs are still ciphertext under this folder's key.
+            // Removing the key record / unlocking the folder here would
+            // strand them forever. Keep key + lock; only drop the index
+            // entries of docs that really decrypted, and report failure so
+            // the user can retry (already-plain docs are skipped then).
+            VaultCryptoManager.saveVaultIndex(
+                idxFile,
+                idx.copy(entries = idx.entries.filterNot { it.documentId in decryptedDocIds }),
+                idxKey
+            )
+            return@withContext false
+        }
+        val indexSaved = VaultCryptoManager.saveVaultIndex(
             idxFile,
             idx.copy(
                 entries = idx.entries.filterNot { it.documentId in decryptedDocIds },
@@ -1309,6 +1685,7 @@ class NotePdfRepository(
             ),
             idxKey
         )
+        if (!indexSaved) return@withContext false
         lockSecureFoldersAndWipeCache(setOf(folder.id))
         db.folderDao().update(
             folder.copy(
@@ -1323,7 +1700,74 @@ class NotePdfRepository(
         true
     }
 
+    suspend fun setFavorite(docId: String, favorite: Boolean) {
+        db.documentDao().setFavorite(docId, favorite)
+        db.documentDao().getById(docId)?.let { syncTrackedFileForDocument(it) }
+    }
+
+    /** Shift DB annotations at/after [insertPosition] by [count] pages. */
+    suspend fun shiftAnnotationsForInsert(docId: String, insertPosition: Int, count: Int) =
+        withContext(Dispatchers.IO) {
+            if (count <= 0) return@withContext
+            val anns = getPageAnnotations(docId)
+            if (anns.none { it.pageIndex >= insertPosition }) return@withContext
+            savePageAnnotations(
+                docId,
+                anns.map { if (it.pageIndex >= insertPosition) it.copy(pageIndex = it.pageIndex + count) else it }
+            )
+        }
+
+    /** Decrypt one secure doc back to a plain working file (move-out). */
+    suspend fun decryptSecureDocToPlain(
+        doc: DocumentEntity,
+        owningSecureFolderId: String,
+        workspaceTreeUri: String? = null
+    ): DocumentEntity? = withContext(Dispatchers.IO) {
+        val key = unlockedVaultKeys[owningSecureFolderId] ?: return@withContext null
+        val encFile = File(doc.filePath)
+        if (!encFile.exists()) return@withContext null
+        val plainOut = File(documentsDir, "${doc.id}.pdf")
+        val tmp = File(documentsDir, "${doc.id}.pdf.dec.tmp")
+        if (!VaultCryptoManager.decryptFileStreaming(encFile, tmp, key) ||
+            !tmp.exists() || tmp.length() == 0L
+        ) {
+            runCatching { tmp.delete() }
+            return@withContext null
+        }
+        if (!docExists(doc.id)) {
+            runCatching { tmp.delete() }
+            return@withContext null
+        }
+        if (!commitTmpFile(tmp, plainOut)) return@withContext null
+        val restored = doc.copy(
+            filePath = plainOut.absolutePath,
+            folderId = validFolderId(doc.folderId),
+            isSecureLocked = false,
+            vaultItemId = null,
+            sizeBytes = plainOut.length(),
+            updatedAt = System.currentTimeMillis()
+        )
+        // DB first: removing the index entry before the row pointed at the
+        // plaintext meant a failure in between stranded the doc (row still
+        // secure, ciphertext about to be wiped, index entry gone). A stale
+        // index entry after this point is harmless.
+        db.documentDao().update(restored)
+        val idxKey = getOrCreateVaultIndexKey()
+        val idxFile = vaultIndexFile(workspaceTreeUri)
+        val idx = VaultCryptoManager.loadVaultIndex(idxFile, idxKey)
+        VaultCryptoManager.saveVaultIndex(
+            idxFile,
+            idx.copy(entries = idx.entries.filterNot { it.documentId == doc.id }),
+            idxKey
+        )
+        // Ciphertext wiped only after DB no longer points at it.
+        VaultCryptoManager.secureWipeFile(encFile)
+        syncTrackedFileForDocument(restored)
+        restored
+    }
+
     suspend fun addBookmark(docId: String, pageIndex: Int, title: String) {
+        if (!docExists(docId)) return
         db.bookmarkDao().insert(
             BookmarkEntity(
                 id = UUID.randomUUID().toString(),
@@ -1337,16 +1781,27 @@ class NotePdfRepository(
     suspend fun deleteBookmark(id: String) = db.bookmarkDao().deleteById(id)
 
     suspend fun createOrAttachTag(docId: String, name: String, colorHex: String) {
-        val tagId = UUID.randomUUID().toString()
-        db.tagDao().insertTag(TagEntity(id = tagId, name = name.trim(), colorHex = colorHex))
+        val clean = name.trim().replace(Regex("\\s+"), " ").take(40)
+        if (clean.isBlank() || !docExists(docId)) return
+        // Reuse an existing tag of the same name instead of minting a
+        // duplicate chip every time (tag filter then missed older docs).
+        val existing = db.tagDao().getTagByName(clean)
+        val tagId = existing?.id ?: UUID.randomUUID().toString().also { id ->
+            db.tagDao().insertTag(TagEntity(id = id, name = clean, colorHex = colorHex))
+        }
         db.tagDao().addTagToDocument(DocumentTagCrossRef(docId, tagId))
     }
 
     suspend fun attachExistingTag(docId: String, tagId: String) {
+        // FK guard: a tag deleted while the picker was open must no-op.
+        if (!docExists(docId) || db.tagDao().getTagById(tagId) == null) return
         db.tagDao().addTagToDocument(DocumentTagCrossRef(docId, tagId))
     }
 
-    suspend fun removeTagFromDoc(docId: String, tagId: String) = db.tagDao().removeTagFromDocument(docId, tagId)
+    suspend fun removeTagFromDoc(docId: String, tagId: String) {
+        db.tagDao().removeTagFromDocument(docId, tagId)
+        db.tagDao().deleteOrphanTags()
+    }
 
     suspend fun saveSignature(name: String, pointsJson: String, imagePath: String? = null) {
         db.extrasDao().insertSignature(
@@ -1357,6 +1812,7 @@ class NotePdfRepository(
     suspend fun deleteSignature(id: String) = db.extrasDao().deleteSignature(id)
 
     suspend fun saveAudioNote(docId: String, pageIndex: Int, filePath: String, title: String, durationMs: Long) {
+        if (!docExists(docId)) return
         db.extrasDao().insertAudioNote(
             AudioNoteEntity(UUID.randomUUID().toString(), docId, pageIndex, filePath, title, durationMs)
         )
@@ -1368,12 +1824,15 @@ class NotePdfRepository(
     }
 
     suspend fun saveFlashcard(docId: String, pageIndex: Int, question: String, answer: String) {
+        if (!docExists(docId)) return
         db.extrasDao().insertFlashcard(
             FlashcardEntity(UUID.randomUUID().toString(), docId, pageIndex, question, answer)
         )
     }
 
-    suspend fun updateFlashcard(card: FlashcardEntity) = db.extrasDao().insertFlashcard(card)
+    suspend fun updateFlashcard(card: FlashcardEntity) {
+        if (docExists(card.documentId)) db.extrasDao().insertFlashcard(card)
+    }
     suspend fun deleteFlashcard(id: String) = db.extrasDao().deleteFlashcard(id)
 
     suspend fun recordVersionSnapshot(
@@ -1383,7 +1842,9 @@ class NotePdfRepository(
         maxKeep: Int
     ) = withContext(Dispatchers.IO) {
         val src = File(doc.filePath)
-        if (!src.exists()) return@withContext
+        // Secure doc: filePath is ciphertext; a "snapshot" of it restored
+        // later would overwrite the live ciphertext behind the editor.
+        if (doc.isSecureLocked || !src.exists() || !docExists(doc.id)) return@withContext
         val snapId = UUID.randomUUID().toString()
         val snapFile = File(versionsDir, "${doc.id}_$snapId.pdf")
         src.copyTo(snapFile, overwrite = true)
@@ -1399,8 +1860,9 @@ class NotePdfRepository(
             )
         )
         val all = db.extrasDao().getVersions(doc.id)
-        if (all.size > maxKeep) {
-            all.drop(maxKeep).forEach { old ->
+        val keep = maxKeep.coerceAtLeast(1)
+        if (all.size > keep) {
+            all.drop(keep).forEach { old ->
                 runCatching { File(old.snapshotPath).delete() }
                 db.extrasDao().deleteVersion(old.id)
             }
@@ -1411,8 +1873,22 @@ class NotePdfRepository(
         withContext(Dispatchers.IO) {
             val snapFile = File(snapshot.snapshotPath)
             val target = File(doc.filePath)
-            if (snapFile.exists()) {
-                snapFile.copyTo(target, overwrite = true)
+            // Missing snapshot / wrong doc / secure doc: change NOTHING.
+            // Previously annotations + pageCount were still replaced,
+            // wiping current annotations for a file that never restored.
+            if (doc.isSecureLocked || snapshot.documentId != doc.id ||
+                !snapFile.exists() || snapFile.length() == 0L || !docExists(doc.id)
+            ) {
+                return@withContext getPageAnnotations(doc.id)
+            }
+            val tmpRestore = File(target.parentFile, ".restore_${doc.id}_${UUID.randomUUID()}.tmp")
+            try {
+                snapFile.copyTo(tmpRestore, overwrite = true)
+                if (!com.example.pdf.PdfDocumentEngine.replaceFileAtomically(tmpRestore, target)) {
+                    return@withContext getPageAnnotations(doc.id)
+                }
+            } finally {
+                runCatching { tmpRestore.delete() }
             }
             val restoredAnns = runCatching {
                 json.decodeFromString<List<PageAnnotation>>(snapshot.annotationsJson)
@@ -1429,6 +1905,7 @@ class NotePdfRepository(
         }
 
     suspend fun recordStudySession(docId: String, pagesRead: Int, durationSec: Long) {
+        if (!docExists(docId)) return
         val dateKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         db.extrasDao().insertStudySession(
             StudySessionEntity(UUID.randomUUID().toString(), docId, dateKey, pagesRead, durationSec)
@@ -1436,6 +1913,7 @@ class NotePdfRepository(
     }
 
     suspend fun saveOcrPageText(docId: String, pageIndex: Int, text: String) {
+        if (!docExists(docId)) return
         db.extrasDao().upsertOcrText(PageOcrEntity(docId, pageIndex, text))
     }
 
@@ -1455,8 +1933,14 @@ class NotePdfRepository(
             val target = draftFileFor(docId)
             val tmp = File(draftsDir, "draft_$docId.json.tmp")
             tmp.writeText(json.encodeToString(bundle))
-            if (target.exists()) target.delete()
-            tmp.renameTo(target)
+            // Rename replaces atomically; deleting the target first left a
+            // crash window with no draft at all, and the result was ignored.
+            if (!tmp.renameTo(target)) {
+                val staging = File(draftsDir, "draft_$docId.json.staging")
+                tmp.copyTo(staging, overwrite = true)
+                if (!staging.renameTo(target)) staging.delete()
+                tmp.delete()
+            }
         }
     }
 
@@ -1483,10 +1967,12 @@ class NotePdfRepository(
     suspend fun globalSearch(query: String): List<GlobalSearchHit> = withContext(Dispatchers.IO) {
         val q = query.trim()
         if (q.isEmpty()) return@withContext emptyList()
+        // Escape LIKE wildcards so "%"/"_" in the query match literally.
+        val likeQ = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         val hits = mutableListOf<GlobalSearchHit>()
         val seenKeys = mutableSetOf<String>()
 
-        db.documentDao().searchByNameOrNotes(q).filterNot { it.isSecureLocked }.forEach { doc ->
+        db.documentDao().searchByNameOrNotes(likeQ).filterNot { it.isSecureLocked }.forEach { doc ->
             val src = if (doc.name.contains(q, ignoreCase = true)) "TITLE" else "NOTE"
             val snippet = if (src == "TITLE") doc.name else doc.notes.take(120)
             if (seenKeys.add("${doc.id}_$src")) {
@@ -1494,7 +1980,7 @@ class NotePdfRepository(
             }
         }
 
-        db.tagDao().searchDocumentIdsByTag(q).forEach { docId ->
+        db.tagDao().searchDocumentIdsByTag(likeQ).forEach { docId ->
             db.documentDao().getById(docId)?.takeIf { it.deletedAt == null && !it.isSecureLocked }?.let { doc ->
                 if (seenKeys.add("${doc.id}_TAG")) {
                     hits.add(GlobalSearchHit(doc, null, "#$q", "TAG"))
@@ -1502,7 +1988,7 @@ class NotePdfRepository(
             }
         }
 
-        db.extrasDao().searchOcr(q).forEach { ocr ->
+        db.extrasDao().searchOcr(likeQ).forEach { ocr ->
             db.documentDao().getById(ocr.documentId)?.takeIf { it.deletedAt == null && !it.isSecureLocked }?.let { doc ->
                 val idx = ocr.extractedText.indexOf(q, ignoreCase = true).coerceAtLeast(0)
                 val start = (idx - 30).coerceAtLeast(0)
@@ -1514,7 +2000,7 @@ class NotePdfRepository(
             }
         }
 
-        db.annotationDao().searchAll(q).forEach { annEntity ->
+        db.annotationDao().searchAll(likeQ).forEach { annEntity ->
             val ann = runCatching { json.decodeFromString<PageAnnotation>(annEntity.geometryJson) }.getOrNull()
             if (ann != null && ann.text.contains(q, ignoreCase = true)) {
                 db.documentDao().getById(annEntity.documentId)?.takeIf { it.deletedAt == null && !it.isSecureLocked }?.let { doc ->
@@ -1524,18 +2010,24 @@ class NotePdfRepository(
                 }
             }
         }
-        hits
+        hits.take(200)
     }
 
     suspend fun findPotentialDuplicates(): List<List<DocumentEntity>> = withContext(Dispatchers.IO) {
-        val docs = db.documentDao().searchByNameOrNotes("")
-        docs.groupBy { "${it.sizeBytes}_${it.pageCount}" }
-            .values
-            .filter { it.size > 1 && it.first().sizeBytes > 0 }
+        // Same size+pageCount is NOT a duplicate. Group by content hash
+        // (stored lastSavedHash, computed when missing) so only truly
+        // identical files are reported.
+        val docs = db.documentDao().getAllActiveSnapshot().filter { !it.isSecureLocked && it.sizeBytes > 0 }
+        docs.groupBy { doc ->
+            // Hash the file as it is now: lastSavedHash goes stale when the
+            // file changes outside a save, which flagged different files.
+            runCatching { com.example.pdf.PdfDocumentEngine.sha256Hex(File(doc.filePath)) }.getOrNull()
+                ?: "unhashable_${doc.id}"
+        }.values.filter { it.size > 1 }
     }
 
     fun calculateStorageUsageBytes(): Map<String, Long> {
-        fun dirSize(dir: File): Long = dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        fun dirSize(dir: File): Long = runCatching { dir.walkTopDown().maxDepth(8).filter { it.isFile }.sumOf { it.length() } }.getOrDefault(0L)
         return mapOf(
             "documents" to dirSize(documentsDir),
             "versions" to dirSize(versionsDir),
@@ -1545,7 +2037,22 @@ class NotePdfRepository(
         )
     }
 
-    fun clearRenderAndTempCache() {
-        context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+    fun clearRenderAndTempCache(protectedDocIds: Set<String> = emptySet()) {
+        val now = System.currentTimeMillis()
+        context.cacheDir.listFiles()?.forEach { f ->
+            // Never yank the working files of a document open in the editor.
+            if (protectedDocIds.any { id ->
+                    f.name == "vault_open_$id.pdf" || f.name == "clean_render_$id.pdf"
+                }
+            ) return@forEach
+            // Never yank a file an in-flight save/export just created.
+            if (now - f.lastModified() < 60_000L) return@forEach
+            if (f.name.startsWith("vault_open_") || f.name.startsWith("temp_save")) {
+                // Decrypted secure plaintext: overwrite, don't just unlink.
+                if (f.isFile) VaultCryptoManager.secureWipeFile(f) else f.deleteRecursively()
+            } else {
+                f.deleteRecursively()
+            }
+        }
     }
 }

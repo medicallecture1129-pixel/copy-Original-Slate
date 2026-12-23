@@ -59,9 +59,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val BadgeEmerald = Color(0xFF10B981)
-private val BadgeAmber = Color(0xFFF59E0B)
-private val BadgeRed = Color(0xFFEF4444)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,12 +81,11 @@ fun FileInfoBottomSheet(
         val byId = allFolders.associateBy { it.id }
         val list = mutableListOf<String>()
         var cur = doc.folderId
-        var guard = 0
-        while (cur != null && guard < 16) {
+        val seen = HashSet<String>()
+        while (cur != null && seen.add(cur)) {
             val found = byId[cur] ?: break
             list.add(0, found.name)
             cur = found.parentId
-            guard++
         }
         list
     }
@@ -130,7 +126,7 @@ fun FileInfoBottomSheet(
     val typeLabel = remember(doc.mimeType, doc.name) {
         when {
             doc.mimeType.equals("application/pdf", ignoreCase = true) || doc.name.endsWith(".pdf", true) ->
-                "PDF (Editable Vector Layer)"
+                "PDF"
             doc.mimeType.startsWith("image/", ignoreCase = true) ->
                 "Image (${doc.mimeType.substringAfter('/').uppercase(Locale.US)})"
             else -> doc.mimeType
@@ -168,9 +164,9 @@ fun FileInfoBottomSheet(
         else -> s.badgeSynced
     }
     val statusColor = when {
-        isMissing -> BadgeRed
-        isExternal -> BadgeAmber
-        else -> BadgeEmerald
+        isMissing -> MaterialTheme.colorScheme.error
+        isExternal -> slateTheme.secondary
+        else -> slateTheme.accent
     }
 
     ModalBottomSheet(
@@ -363,7 +359,7 @@ private fun openExternalFolderLocation(
             }.getOrNull()
             if (fileUri != null) {
                 val fallback = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(fileUri, "*/*")
+                    setDataAndType(fileUri, "application/pdf")
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 if (runCatching { context.startActivity(fallback); true }.getOrDefault(false)) {

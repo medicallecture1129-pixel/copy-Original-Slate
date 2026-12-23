@@ -44,10 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,15 +56,10 @@ import com.example.core.i18n.LocalAppStrings
 import com.example.pdf.PdfDocumentEngine
 import com.example.pdf.RealPathResolver
 import com.example.ui.theme.AppIcons
+import com.example.ui.theme.LocalSlateTheme
+import com.example.ui.theme.slateThemeBackground
 import com.example.viewmodel.MainViewModel
 
-private val OnboardingEmerald = Color(0xFF10B981)
-private val OnboardingEmeraldBright = Color(0xFF34D399)
-private val OnboardingAmber = Color(0xFFF59E0B)
-private val OnboardingBgTop = Color(0xFF0A141D)
-private val OnboardingBgBottom = Color(0xFF07191A)
-private val OnboardingCardBg = Color(0xFF0F202D)
-private val OnboardingPathBg = Color(0xFF07111A)
 
 @Composable
 fun OnboardingScreen(
@@ -75,6 +67,7 @@ fun OnboardingScreen(
     onComplete: (limitedMode: Boolean) -> Unit
 ) {
     val s = LocalAppStrings.current
+    val slateTheme = LocalSlateTheme.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -130,11 +123,7 @@ fun OnboardingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(OnboardingBgTop, OnboardingBgBottom)
-                )
-            )
+            .slateThemeBackground()
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -155,18 +144,18 @@ fun OnboardingScreen(
                     text = s.onboardingWelcomeSetup,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = slateTheme.text
                 )
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = OnboardingEmerald.copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, OnboardingEmerald.copy(alpha = 0.45f))
+                    color = slateTheme.dockActiveBg,
+                    border = BorderStroke(1.dp, slateTheme.accent.copy(alpha = 0.45f))
                 ) {
                     Text(
                         text = s.onboardingTwoStepsBadge,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = OnboardingEmeraldBright,
+                        color = slateTheme.accent,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                     )
                 }
@@ -174,11 +163,11 @@ fun OnboardingScreen(
 
             // Step 1 Card: All Files Access (Auto-Save)
             Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = OnboardingCardBg,
+                shape = RoundedCornerShape(16.dp),
+                color = slateTheme.surface,
                 border = BorderStroke(
                     width = 1.25.dp,
-                    color = OnboardingEmerald.copy(alpha = if (hasAllFilesAccess) 0.7f else 0.45f)
+                    color = slateTheme.accent.copy(alpha = if (hasAllFilesAccess) 0.7f else 0.45f)
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -195,19 +184,19 @@ fun OnboardingScreen(
                             text = s.onboardingStep1Title,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
+                            color = slateTheme.text,
                             modifier = Modifier.weight(1f).padding(end = 8.dp)
                         )
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = OnboardingEmerald.copy(alpha = 0.18f),
-                            border = BorderStroke(1.dp, OnboardingEmerald.copy(alpha = 0.5f))
+                            color = slateTheme.dockActiveBg,
+                            border = BorderStroke(1.dp, slateTheme.accent.copy(alpha = 0.5f))
                         ) {
                             Text(
                                 text = if (hasAllFilesAccess) s.onboardingGrantedBadge else s.onboardingRequiredBadge,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = OnboardingEmeraldBright,
+                                color = slateTheme.accent,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                             )
                         }
@@ -216,7 +205,7 @@ fun OnboardingScreen(
                     Text(
                         text = s.onboardingStep1Desc,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFFCBD5E1),
+                        color = slateTheme.muted,
                         lineHeight = 19.sp
                     )
 
@@ -224,9 +213,9 @@ fun OnboardingScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(OnboardingEmerald.copy(alpha = 0.16f))
-                                .border(1.dp, OnboardingEmerald.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(slateTheme.dockActiveBg)
+                                .border(1.dp, slateTheme.accent.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
                                 .padding(horizontal = 14.dp, vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -234,14 +223,14 @@ fun OnboardingScreen(
                             Icon(
                                 AppIcons.CheckCircle,
                                 contentDescription = null,
-                                tint = OnboardingEmeraldBright,
+                                tint = slateTheme.accent,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
                                 text = s.allFilesAccessGranted,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
-                                color = OnboardingEmeraldBright
+                                color = slateTheme.accent
                             )
                         }
                     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -258,10 +247,10 @@ fun OnboardingScreen(
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = OnboardingEmerald,
-                                contentColor = Color(0xFF042218)
+                                containerColor = slateTheme.accentStart,
+                                contentColor = slateTheme.accentFg
                             ),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(16.dp),
                             contentPadding = PaddingValues(vertical = 12.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -276,11 +265,11 @@ fun OnboardingScreen(
 
             // Step 2 Card: Sync Folder Selection
             Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = OnboardingCardBg,
+                shape = RoundedCornerShape(16.dp),
+                color = slateTheme.surface,
                 border = BorderStroke(
                     width = 1.dp,
-                    color = if (syncRootDisplay != null) OnboardingEmerald.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.12f)
+                    color = if (syncRootDisplay != null) slateTheme.accent.copy(alpha = 0.6f) else slateTheme.border
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -297,19 +286,19 @@ fun OnboardingScreen(
                             text = s.onboardingStep2Title,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
+                            color = slateTheme.text,
                             modifier = Modifier.weight(1f).padding(end = 8.dp)
                         )
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = Color.White.copy(alpha = 0.08f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+                            color = slateTheme.surface2,
+                            border = BorderStroke(1.dp, slateTheme.border)
                         ) {
                             Text(
                                 text = s.onboardingTwoWaySyncBadge,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Medium,
-                                color = Color(0xFFE2E8F0),
+                                color = slateTheme.text,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                             )
                         }
@@ -318,16 +307,16 @@ fun OnboardingScreen(
                     Text(
                         text = s.onboardingStep2Desc,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFFCBD5E1),
+                        color = slateTheme.muted,
                         lineHeight = 19.sp
                     )
 
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(OnboardingPathBg)
-                            .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(slateTheme.surface2)
+                            .border(1.dp, slateTheme.border, RoundedCornerShape(16.dp))
                             .padding(horizontal = 12.dp, vertical = 10.dp)
                     ) {
                         Text(
@@ -337,19 +326,18 @@ fun OnboardingScreen(
                                 s.onboardingSyncRootEmpty
                             },
                             style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = FontFamily.Monospace,
                                 fontSize = 12.sp
                             ),
-                            color = if (syncRootDisplay != null) OnboardingEmeraldBright else Color(0xFF94A3B8)
+                            color = if (syncRootDisplay != null) slateTheme.accent else slateTheme.muted
                         )
                     }
 
                     OutlinedButton(
                         onClick = { syncFolderLauncher.launch(null) },
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, slateTheme.border),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = Color.White
+                            contentColor = slateTheme.text
                         ),
                         contentPadding = PaddingValues(vertical = 12.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -366,9 +354,9 @@ fun OnboardingScreen(
 
             // Fallback: Limited Mode Warning Card
             Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = OnboardingAmber.copy(alpha = 0.08f),
-                border = BorderStroke(1.dp, OnboardingAmber.copy(alpha = 0.4f)),
+                shape = RoundedCornerShape(16.dp),
+                color = slateTheme.surface,
+                border = BorderStroke(1.dp, slateTheme.border),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -384,18 +372,18 @@ fun OnboardingScreen(
                             text = s.onboardingFallbackTitle,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color.White
+                            color = slateTheme.text
                         )
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = OnboardingAmber.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, OnboardingAmber.copy(alpha = 0.45f))
+                            color = slateTheme.surface2,
+                            border = BorderStroke(1.dp, slateTheme.border)
                         ) {
                             Text(
                                 text = s.onboardingIfDeniedBadge,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFFFCD34D),
+                                color = slateTheme.accent,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                             )
                         }
@@ -404,7 +392,7 @@ fun OnboardingScreen(
                     Text(
                         text = s.onboardingFallbackDesc,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFFE2E8F0),
+                        color = slateTheme.text,
                         lineHeight = 19.sp
                     )
                 }
@@ -417,12 +405,12 @@ fun OnboardingScreen(
                 onClick = { onComplete(false) },
                 enabled = hasAllFilesAccess || syncRootDisplay != null,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = OnboardingEmerald,
-                    contentColor = Color(0xFF042218),
-                    disabledContainerColor = OnboardingEmerald.copy(alpha = 0.25f),
-                    disabledContentColor = Color.White.copy(alpha = 0.45f)
+                    containerColor = slateTheme.accentStart,
+                    contentColor = slateTheme.accentFg,
+                    disabledContainerColor = slateTheme.surface2,
+                    disabledContentColor = slateTheme.muted
                 ),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
                 contentPadding = PaddingValues(vertical = 14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -435,7 +423,7 @@ fun OnboardingScreen(
 
             TextButton(
                 onClick = { onComplete(true) },
-                colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFCBD5E1)),
+                colors = ButtonDefaults.textButtonColors(contentColor = slateTheme.muted),
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             ) {
                 Text(s.onboardingSkipLimitedBtn)

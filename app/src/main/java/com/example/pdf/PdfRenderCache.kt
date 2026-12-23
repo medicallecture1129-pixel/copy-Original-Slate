@@ -20,7 +20,7 @@ class PdfRenderCache {
     private val cacheSizeKb = (maxMemoryKb / 8).coerceIn(8 * 1024, 64 * 1024)
 
     private val bitmapCache = object : LruCache<String, Bitmap>(cacheSizeKb) {
-        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount / 1024
+        override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
     }
 
     private val renderMutex = Mutex()
@@ -28,8 +28,18 @@ class PdfRenderCache {
     private val thumbRendererLock = Any()
     private var cachedThumbFilePath: String? = null
     private var cachedThumbLastModified: Long = 0L
+    private var cachedThumbLength: Long = -1L
     private var cachedThumbPfd: ParcelFileDescriptor? = null
     private var cachedThumbRenderer: PdfRenderer? = null
+
+    /** Clamp height so a pathological page aspect cannot OOM the cache. */
+    private fun clampedHeight(width: Int, ratio: Float, maxH: Int): Int {
+        val maxPixels = 10_000_000L
+        val h = (width * ratio).toInt().coerceIn(100, maxH)
+        return if (width.toLong() * h > maxPixels) {
+            (maxPixels / width.coerceAtLeast(1)).toInt().coerceAtLeast(100)
+        } else h
+    }
 
     private fun closeThumbRendererLocked() {
         runCatching { cachedThumbRenderer?.close() }
@@ -38,6 +48,7 @@ class PdfRenderCache {
         cachedThumbPfd = null
         cachedThumbFilePath = null
         cachedThumbLastModified = 0L
+        cachedThumbLength = -1L
     }
 
     fun invalidateFile(filePath: String) {
@@ -67,7 +78,7 @@ class PdfRenderCache {
     ): Bitmap? {
         if (!file.exists() || file.length() == 0L) return null
         val safeWidth = targetWidthPx.coerceIn(120, 2800)
-        val key = "${file.absolutePath}|${file.lastModified()}|$pageIndex|$safeWidth|$nightMode"
+        val key = "${file.absolutePath}|${file.lastModified()}|${file.length()}|$pageIndex|$safeWidth|$nightMode"
         return bitmapCache.get(key)?.takeIf { !it.isRecycled }
     }
 
@@ -98,7 +109,7 @@ class PdfRenderCache {
         val safeWidth = targetWidthPx.coerceIn(120, 2800)
         val modTime = file.lastModified()
         val filePath = file.absolutePath
-        val key = "$filePath|$modTime|$pageIndex|$safeWidth|$nightMode"
+        val key = "$filePath|$modTime|${file.length()}|$pageIndex|$safeWidth|$nightMode"
         bitmapCache.get(key)?.takeIf { !it.isRecycled }?.let { return@withContext it }
 
         val isLightweightThumb = safeWidth <= 560 && !nightMode
@@ -107,9 +118,13 @@ class PdfRenderCache {
                 bitmapCache.get(key)?.takeIf { !it.isRecycled }?.let { return@withLock it }
                 try {
                     synchronized(thumbRendererLock) {
+                        // Length too: a same-mtime rewrite (mtime granularity
+                        // or a restored timestamp) must not keep serving
+                        // pages from the stale renderer/fd.
                         val needsReopen = cachedThumbRenderer == null ||
                             cachedThumbFilePath != filePath ||
-                            cachedThumbLastModified != modTime
+                            cachedThumbLastModified != modTime ||
+                            cachedThumbLength != file.length()
                         if (needsReopen) {
                             closeThumbRendererLocked()
                             val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
@@ -118,12 +133,13 @@ class PdfRenderCache {
                             cachedThumbRenderer = renderer
                             cachedThumbFilePath = filePath
                             cachedThumbLastModified = modTime
+                            cachedThumbLength = file.length()
                         }
                         val renderer = cachedThumbRenderer ?: return@synchronized null
                         if (pageIndex !in 0 until renderer.pageCount) return@synchronized null
                         renderer.openPage(pageIndex).use { page ->
                             val ratio = if (page.width > 0) page.height.toFloat() / page.width.toFloat() else 1.414f
-                            val targetHeight = (safeWidth * ratio).toInt().coerceIn(100, 1800)
+                            val targetHeight = clampedHeight(safeWidth, ratio, 1800)
                             val cachedThumb = Bitmap.createBitmap(safeWidth, targetHeight, Bitmap.Config.ARGB_8888)
                             cachedThumb.eraseColor(Color.WHITE)
                             page.render(cachedThumb, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
@@ -149,7 +165,7 @@ class PdfRenderCache {
                         if (pageIndex !in 0 until renderer.pageCount) return@withContext null
                         renderer.openPage(pageIndex).use { page ->
                             val ratio = if (page.width > 0) page.height.toFloat() / page.width.toFloat() else 1.414f
-                            val targetHeight = (safeWidth * ratio).toInt().coerceIn(120, 4000)
+                            val targetHeight = clampedHeight(safeWidth, ratio, 4000)
                             val bmp = try {
                                 Bitmap.createBitmap(safeWidth, targetHeight, Bitmap.Config.ARGB_8888)
                             } catch (_: OutOfMemoryError) {

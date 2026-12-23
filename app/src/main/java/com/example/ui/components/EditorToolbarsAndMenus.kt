@@ -897,9 +897,11 @@ fun EditorCenterToolBar(
     val btnSize = 36.dp
 
     val toolsRow: @Composable (Modifier, Dp?) -> Unit = { rowMod, minWidthDp ->
+        val toolsScrollState = rememberScrollState()
+        Box(modifier = rowMod) {
         Row(
-            modifier = rowMod
-                .horizontalScroll(rememberScrollState())
+            modifier = Modifier
+                .horizontalScroll(toolsScrollState)
                 .let { m -> if (minWidthDp != null) m.defaultMinSize(minWidth = minWidthDp) else m },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (centerAlignedOnWide) {
@@ -948,7 +950,7 @@ fun EditorCenterToolBar(
 
                 val penSel = activeTool == EditorTool.PEN || openPopup == EditorPopupType.PEN
                 TooltipIconButton(
-                    tooltip = "Pen",
+                    tooltip = "Pen / কলম",
                     selected = penSel,
                     indicatorColorArgb = penColorArgb,
                     buttonSize = btnSize,
@@ -966,7 +968,7 @@ fun EditorCenterToolBar(
 
                 val hlSel = activeTool == EditorTool.HIGHLIGHTER || openPopup == EditorPopupType.HIGHLIGHTER
                 TooltipIconButton(
-                    tooltip = "Highlighter",
+                    tooltip = "Highlighter / হাইলাইটার",
                     selected = hlSel,
                     indicatorColorArgb = highlighterColorArgb,
                     buttonSize = btnSize,
@@ -988,7 +990,7 @@ fun EditorCenterToolBar(
                     activeTool == EditorTool.ERASER_PIXEL
                 val eraserSel = isEraserActive || openPopup == EditorPopupType.ERASER
                 TooltipIconButton(
-                    tooltip = "Eraser",
+                    tooltip = "Eraser / মুছুন",
                     selected = eraserSel,
                     buttonSize = btnSize,
                     testTagName = "tool_eraser",
@@ -1042,7 +1044,7 @@ fun EditorCenterToolBar(
 
                 val shapeSel = activeTool == EditorTool.SHAPE || openPopup == EditorPopupType.SHAPE
                 TooltipIconButton(
-                    tooltip = "Shapes",
+                    tooltip = "Shapes / আকৃতি",
                     selected = shapeSel,
                     indicatorColorArgb = shapeColorArgb,
                     buttonSize = btnSize,
@@ -1066,7 +1068,7 @@ fun EditorCenterToolBar(
 
                 val insertSel = openPopup == EditorPopupType.INSERT
                 TooltipIconButton(
-                    tooltip = "Insert",
+                    tooltip = "Insert / যোগ করুন",
                     selected = insertSel,
                     buttonSize = btnSize,
                     testTagName = "tool_insert",
@@ -1076,6 +1078,23 @@ fun EditorCenterToolBar(
                     onClick = onToggleInsertPopup
                 )
             }
+        }
+        if (toolsScrollState.canScrollBackward) {
+            Text(
+                "‹",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.align(Alignment.CenterStart)
+            )
+        }
+        if (toolsScrollState.canScrollForward) {
+            Text(
+                "›",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.align(Alignment.CenterEnd)
+            )
+        }
         }
     }
 
@@ -1156,6 +1175,7 @@ fun AnchoredToolOptionsPopup(
     eraseLink: Boolean = true,
     eraseStamp: Boolean = true,
     eraseSignature: Boolean = true,
+    eraseOther: Boolean = true,
     laserColorArgb: Int = 0xFFEF4444.toInt(),
     laserWidth: Float = 6f,
     laserFadeSec: Float = 1.5f,
@@ -1302,7 +1322,7 @@ fun AnchoredToolOptionsPopup(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Pen", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Text("Pen / কলম", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                         IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
                             Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(16.dp))
                         }
@@ -1533,8 +1553,8 @@ fun AnchoredToolOptionsPopup(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
-                                        Icon(Icons.Default.Refresh, contentDescription = "Reset", modifier = Modifier.size(12.dp))
-                                        Text("Reset", style = MaterialTheme.typography.labelSmall)
+                                        Icon(Icons.Default.Refresh, contentDescription = "Reset / রিসেট", modifier = Modifier.size(12.dp))
+                                        Text("Reset / রিসেট", style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                             }
@@ -1566,7 +1586,7 @@ fun AnchoredToolOptionsPopup(
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Icon(Icons.Default.Add, null, modifier = Modifier.size(14.dp))
-                                    Text("Color Board", style = MaterialTheme.typography.labelSmall)
+                                    Text("Color / রঙ", style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }
@@ -1579,7 +1599,7 @@ fun AnchoredToolOptionsPopup(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Highlighter", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Text("Highlighter / হাইলাইটার", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                         IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
                             Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(16.dp))
                         }
@@ -1709,8 +1729,8 @@ fun AnchoredToolOptionsPopup(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
-                                        Icon(Icons.Default.Refresh, contentDescription = "Reset", modifier = Modifier.size(12.dp))
-                                        Text("Reset", style = MaterialTheme.typography.labelSmall)
+                                        Icon(Icons.Default.Refresh, contentDescription = "Reset / রিসেট", modifier = Modifier.size(12.dp))
+                                        Text("Reset / রিসেট", style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                             }
@@ -1742,7 +1762,7 @@ fun AnchoredToolOptionsPopup(
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Icon(Icons.Default.Add, null, modifier = Modifier.size(14.dp))
-                                    Text("Color Board", style = MaterialTheme.typography.labelSmall)
+                                    Text("Color / রঙ", style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }
@@ -1755,7 +1775,7 @@ fun AnchoredToolOptionsPopup(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Eraser", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Text("Eraser / মুছুন", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                         IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
                             Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(16.dp))
                         }
@@ -1765,7 +1785,7 @@ fun AnchoredToolOptionsPopup(
                         SlateToggleChip(
                             checked = !eraserIsPixel,
                             onClick = { onSetEraserPixel(false) },
-                            label = "Stroke Eraser",
+                            label = "Stroke / স্ট্রোক",
                             leadingContent = {
                                 SlateToolSvgIcon(
                                     kind = SlateToolIconKind.ERASER_STROKE,
@@ -1778,7 +1798,7 @@ fun AnchoredToolOptionsPopup(
                         SlateToggleChip(
                             checked = eraserIsPixel,
                             onClick = { onSetEraserPixel(true) },
-                            label = "Pixel Eraser",
+                            label = "Pixel / পিক্সেল",
                             leadingContent = {
                                 SlateToolSvgIcon(
                                     kind = SlateToolIconKind.ERASER_PIXEL,
@@ -1816,6 +1836,7 @@ fun AnchoredToolOptionsPopup(
                         SlateToggleChip(checked = eraseLink, onClick = { onToggleEraserFilter("LINK") }, label = s.eraserFilterLink)
                         SlateToggleChip(checked = eraseStamp, onClick = { onToggleEraserFilter("STAMP") }, label = s.eraserFilterStamp)
                         SlateToggleChip(checked = eraseSignature, onClick = { onToggleEraserFilter("SIGNATURE") }, label = s.eraserFilterSignature)
+                        SlateToggleChip(checked = eraseOther, onClick = { onToggleEraserFilter("OTHER") }, label = "Other / অন্যান্য")
                     }
 
                     OutlinedButton(
@@ -1894,6 +1915,8 @@ fun AnchoredToolOptionsPopup(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        // Label is "Laser Trail": checked means trail on,
+                        // i.e. NOT point-only. Do not invert.
                         SlateToggleChip(
                             checked = !laserPointOnly,
                             onClick = { onLaserConfigChange(laserColorArgb, laserWidth, laserFadeSec, !laserPointOnly, laserBlink) },
@@ -1919,11 +1942,11 @@ fun AnchoredToolOptionsPopup(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("Shapes", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Text("Shapes / আকৃতি", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                             SlateToggleChip(
                                 checked = shapeAutoMode,
                                 onClick = onToggleShapeAutoMode,
-                                label = "Auto-Shape",
+                                label = "Auto / অটো",
                                 leadingIcon = AppIcons.AutoAwesome
                             )
                         }
@@ -2095,7 +2118,7 @@ fun AnchoredToolOptionsPopup(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Selection Mode", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Text("Selection / সিলেকশন", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                         IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
                             Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(16.dp))
                         }
@@ -2149,7 +2172,7 @@ fun AnchoredToolOptionsPopup(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Insert", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Text("Insert / যোগ করুন", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                         IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
                             Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(16.dp))
                         }
@@ -2166,6 +2189,8 @@ fun AnchoredToolOptionsPopup(
                         InsertActionTile(customIcon = { SlateToolSvgIcon(SlateToolIconKind.INSERT_STICKER, Modifier.fillMaxSize()) }, label = "Sticker") { onActivateInsertTool(EditorTool.STICKER); onDismiss() }
                         InsertActionTile(customIcon = { SlateToolSvgIcon(SlateToolIconKind.INSERT_LINK, Modifier.fillMaxSize()) }, label = "Link") { onActivateInsertTool(EditorTool.INTERNAL_LINK); onDismiss() }
                         InsertActionTile(customIcon = { SlateToolSvgIcon(SlateToolIconKind.INSERT_VOICE_NOTE, Modifier.fillMaxSize()) }, label = s.voiceNoteLabel) { onActivateInsertTool(EditorTool.VOICE_NOTE); onDismiss() }
+                        InsertActionTile(icon = AppIcons.Description, label = "Form Fill") { onActivateInsertTool(EditorTool.FORM_FILL); onDismiss() }
+                        InsertActionTile(icon = AppIcons.ColorLens, label = "Eyedropper") { onActivateInsertTool(EditorTool.EYEDROPPER); onDismiss() }
                     }
                 }
 
@@ -2505,8 +2530,8 @@ fun UnifiedTextStylePopup(
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 listOf(
-                    TextFontChoice.ARIAL_SANS to "Arial",
-                    TextFontChoice.SOLAIMAN_STYLE to "Solaiman",
+                    TextFontChoice.ARIAL_SANS to "Sans",
+                    TextFontChoice.SOLAIMAN_STYLE to "Noto BN 2",
                     TextFontChoice.NOTO_SANS_BENGALI to "Noto BN",
                     TextFontChoice.HIND_SILIGURI to "Hind",
                     TextFontChoice.PLUS_JAKARTA_SANS to "Jakarta",
@@ -2937,7 +2962,7 @@ fun SelectionFloatingActionBar(
                     isFullscreen = isFullscreen
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Bring to Front") },
+                        text = { Text("Bring to Front / সামনে") },
                         leadingIcon = { Icon(AppIcons.FlipToFront, null, modifier = Modifier.size(18.dp)) },
                         onClick = { showLayerMenu = false; onBringFront() }
                     )
@@ -2952,7 +2977,7 @@ fun SelectionFloatingActionBar(
                         onClick = { showLayerMenu = false; onSendBackward() }
                     )
                     DropdownMenuItem(
-                        text = { Text("Send to Back") },
+                        text = { Text("Send to Back / পেছনে") },
                         leadingIcon = { Icon(AppIcons.FlipToBack, null, modifier = Modifier.size(18.dp)) },
                         onClick = { showLayerMenu = false; onSendBack() }
                     )
@@ -3016,7 +3041,7 @@ fun SelectionFloatingActionBar(
                     }
                     if (count >= 2 && selectionCategory != SelectionBarCategory.PIN) {
                         DropdownMenuItem(
-                            text = { Text("Group / Ungroup") },
+                            text = { Text("Group / গ্রুপ") },
                             leadingIcon = { Icon(AppIcons.GroupWork, null, modifier = Modifier.size(18.dp)) },
                             onClick = { showMoreMenu = false; onGroup() }
                         )
@@ -3058,7 +3083,9 @@ fun ImportDocumentInEditorDialog(
 ) {
     val s = LocalAppStrings.current
     val context = LocalContext.current
-    var selectedDoc by remember { mutableStateOf<DocumentEntity?>(availableDocs.firstOrNull()) }
+    // No default selection: confirming must never silently import the
+    // first document in the list.
+    var selectedDoc by remember { mutableStateOf<DocumentEntity?>(null) }
     var externalUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var pageRangeText by remember { mutableStateOf("") }
     var positionChoice by remember { mutableStateOf("CUSTOM") }
@@ -3147,7 +3174,7 @@ fun ImportDocumentInEditorDialog(
                 if (availableDocs.isNotEmpty()) {
                     Text("App Library:", style = MaterialTheme.typography.labelMedium, color = slateTheme.muted)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        availableDocs.take(8).forEach { doc ->
+                        availableDocs.forEach { doc ->
                             SlateToggleChip(
                                 checked = selectedDoc?.id == doc.id && externalUris.isEmpty(),
                                 onClick = { selectedDoc = doc; externalUris = emptyList() },
@@ -3246,7 +3273,7 @@ fun PageLayoutDialog(
             } else null
         )
     }
-    var includeCover by remember(isInAppDocument) { mutableStateOf(false) }
+    var includeCover by remember(currentCoverStyle) { mutableStateOf(currentCoverStyle != NotebookCoverStyle.NONE) }
     var chosenCover by remember(currentCoverStyle) { mutableStateOf(if (currentCoverStyle == NotebookCoverStyle.NONE) NotebookCoverStyle.CLASSIC_BLUE else currentCoverStyle) }
     var showColorBoard by remember { mutableStateOf(false) }
     var editingCustomColors by remember { mutableStateOf(false) }
@@ -3329,7 +3356,7 @@ fun PageLayoutDialog(
                                 contentColor = slateTheme.text,
                                 border = BorderStroke(1.dp, slateTheme.border)
                             ) {
-                                Text("Reset", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                                Text("Reset / রিসেট", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
                             }
                         }
                         Surface(
@@ -3525,8 +3552,9 @@ fun PageLayoutDialog(
                                     customSizeLabel = selectedCustomSize?.let { "${it.name} (${it.subtitleLabel()})" }
                                 )
                             )
-                            if (isInAppDocument && includeCover) {
-                                onApplyCover?.invoke(chosenCover)
+                            if (isInAppDocument) {
+                                // NONE removes an existing cover page.
+                                onApplyCover?.invoke(if (includeCover) chosenCover else NotebookCoverStyle.NONE)
                             }
                             onDismiss()
                         },
@@ -3566,58 +3594,6 @@ fun PageLayoutDialog(
     }
 }
 
-@Composable
-fun SplitScreenReferencePane(
-    doc: DocumentEntity,
-    renderCache: PdfRenderCache,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var pageIdx by remember { mutableIntStateOf(0) }
-    val pageBmp by produceState<android.graphics.Bitmap?>(initialValue = null, doc.id, pageIdx) {
-        value = renderCache.renderPage(File(doc.filePath), pageIdx, 900, false)
-    }
-
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = modifier.border(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.secondaryContainer)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(doc.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { if (pageIdx > 0) pageIdx-- }, modifier = Modifier.size(28.dp)) {
-                        Icon(AppIcons.KeyboardArrowLeft, null)
-                    }
-                    Text("${pageIdx + 1}/${doc.pageCount.coerceAtLeast(1)}", style = MaterialTheme.typography.labelSmall)
-                    IconButton(onClick = { if (pageIdx < doc.pageCount - 1) pageIdx++ }, modifier = Modifier.size(28.dp)) {
-                        Icon(AppIcons.KeyboardArrowRight, null)
-                    }
-                    IconButton(onClick = onClose, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Default.Close, null)
-                    }
-                }
-            }
-            Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(6.dp), contentAlignment = Alignment.Center) {
-                if (pageBmp != null && !pageBmp!!.isRecycled) {
-                    androidx.compose.foundation.Image(
-                        bitmap = pageBmp!!.asImageBitmap(),
-                        contentDescription = "Reference Page",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-        }
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

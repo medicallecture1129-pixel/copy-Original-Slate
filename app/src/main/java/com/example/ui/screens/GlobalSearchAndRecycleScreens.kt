@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +36,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,7 +46,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.core.i18n.AppLanguage
 import com.example.core.i18n.LocalAppStrings
+import com.example.ui.theme.SlateAlertDialog
 import com.example.data.local.entity.DocumentEntity
 import com.example.data.preferences.SlateIconSlot
 import com.example.ui.theme.AppCard
@@ -53,7 +60,7 @@ import com.example.ui.theme.ThemeSoundHapticEngine
 import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.slateThemeBackground
 import com.example.viewmodel.MainViewModel
-import com.example.viewmodel.getLockedFolderHierarchyIds
+import com.example.viewmodel.effectiveLockedFolderIds
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -66,11 +73,22 @@ fun GlobalSearchScreen(
     onBack: () -> Unit
 ) {
     val s = LocalAppStrings.current
-    var query by remember { mutableStateOf("") }
-    var filterSource by remember { mutableStateOf<String?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var filterSource by rememberSaveable { mutableStateOf<String?>(null) }
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val isBangla = settings.language == AppLanguage.BANGLA
+    // Debounce: one search per pause, not per keystroke (VM also cancels).
+    LaunchedEffect(query) {
+        delay(250)
+        viewModel.runGlobalSearch(query)
+    }
     val results by viewModel.searchResults.collectAsStateWithLifecycle()
+    val searchInFlight by viewModel.searchInFlight.collectAsStateWithLifecycle()
     val allFolders by viewModel.allFolders.collectAsStateWithLifecycle()
-    val lockedFolderIds = remember(allFolders) { getLockedFolderHierarchyIds(allFolders) }
+    val sessionUnlockedFolderIds by viewModel.sessionUnlockedFolderIds.collectAsStateWithLifecycle()
+    val lockedFolderIds = remember(allFolders, sessionUnlockedFolderIds) {
+        effectiveLockedFolderIds(allFolders, sessionUnlockedFolderIds)
+    }
 
     val filtered = remember(results, filterSource, lockedFolderIds) {
         results.filter { hit ->
@@ -91,7 +109,7 @@ fun GlobalSearchScreen(
         topBar = {
             Column {
                 TopAppBar(
-                    title = { Text("Global Search") },
+                    title = { Text(if (isBangla) "সার্চ" else "Global Search") },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = slateTheme.surface,
                         scrolledContainerColor = slateTheme.solidSurface,
@@ -104,7 +122,7 @@ fun GlobalSearchScreen(
                             ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
                             onBack()
                         }) {
-                            ThemedIcon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = slateTheme.text)
+                            ThemedIcon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = s.cancel, tint = slateTheme.text)
                         }
                     }
                 )
@@ -119,18 +137,25 @@ fun GlobalSearchScreen(
         Column(modifier = Modifier.fillMaxSize().padding(padding).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(
                 value = query,
-                onValueChange = {
-                    query = it
-                    viewModel.runGlobalSearch(it)
-                },
+                onValueChange = { query = it },
                 placeholder = { Text(s.searchPlaceholder) },
                 leadingIcon = { ThemedIcon(Icons.Default.Search, contentDescription = null, slot = SlateIconSlot.SEARCH, tint = slateTheme.muted) },
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(designSpec.smallRadiusDp),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(null to "All", "TITLE" to "Name", "OCR" to "PDF/OCR", "COMMENT" to "Comments", "TAG" to "Tags", "NOTE" to "Notes").forEach { (src, lbl) ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                listOf(
+                    null to if (isBangla) "সব" else "All",
+                    "TITLE" to if (isBangla) "নাম" else "Name",
+                    "OCR" to "PDF/OCR",
+                    "COMMENT" to if (isBangla) "মন্তব্য" else "Comments",
+                    "TAG" to if (isBangla) "ট্যাগ" else "Tags",
+                    "NOTE" to if (isBangla) "নোট" else "Notes"
+                ).forEach { (src, lbl) ->
                     FilterChip(
                         selected = filterSource == src,
                         onClick = {
@@ -138,9 +163,19 @@ fun GlobalSearchScreen(
                             filterSource = src
                         },
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(designSpec.smallRadiusDp),
-                        label = { Text(lbl) }
+                        label = { Text(lbl, maxLines = 1) }
                     )
                 }
+            }
+            if (query.isNotBlank() && filtered.isEmpty()) {
+                Text(
+                    when {
+                        searchInFlight -> if (isBangla) "খোঁজা হচ্ছে…" else "Searching…"
+                        else -> if (isBangla) "কিছু পাওয়া যায়নি" else "No results"
+                    },
+                    color = slateTheme.muted,
+                    style = MaterialTheme.typography.bodyMedium
+                )
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(filtered) { hit ->
@@ -151,7 +186,7 @@ fun GlobalSearchScreen(
                         Column {
                             Text(hit.document.name, style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "${hit.matchSource}${if (hit.pageIndex != null) " • Page ${hit.pageIndex + 1}" else ""}",
+                                "${hit.matchSource}${if (hit.pageIndex != null) " • ${if (isBangla) "পেজ" else "Page"} ${hit.pageIndex + 1}" else ""}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -175,6 +210,12 @@ fun RecycleBinScreen(
     val deleted by viewModel.deletedDocs.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val fmt = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
+    val isBangla = settings.language == AppLanguage.BANGLA
+    var confirmEmpty by remember { mutableStateOf(false) }
+    var pendingPermanent by remember {
+        mutableStateOf<com.example.data.local.entity.TrashEntryEntity?>(null)
+    }
+    var pendingLegacyPermanent by remember { mutableStateOf<DocumentEntity?>(null) }
 
     val entryDocIds = remember(trashEntries) { trashEntries.mapNotNull { it.documentId }.toSet() }
     val legacyDocs = remember(deleted, entryDocIds) { deleted.filter { it.id !in entryDocIds } }
@@ -204,13 +245,13 @@ fun RecycleBinScreen(
                         IconButton(onClick = {
                             ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
                             onBack()
-                        }) { ThemedIcon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = slateTheme.text) }
+                        }) { ThemedIcon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = s.cancel, tint = slateTheme.text) }
                     },
                     actions = {
                         if (!isEmptyAll) {
                             TextButton(onClick = {
                                 ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                                viewModel.emptyRecycleBin()
+                                confirmEmpty = true
                             }) { Text(s.emptyRecycleBin) }
                         }
                     }
@@ -254,7 +295,7 @@ fun RecycleBinScreen(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 64.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("Recycle Bin is empty", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (isBangla) "রিসাইকেল বিন খালি" else "Recycle Bin is empty", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             } else {
@@ -271,12 +312,12 @@ fun RecycleBinScreen(
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(entry.originalName, style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    "Original: ${entry.originalRelativePath}",
+                                    "${if (isBangla) "আসল জায়গা" else "Original"}: ${entry.originalRelativePath}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = slateTheme.muted
                                 )
                                 Text(
-                                    ".AppTrash/${entry.trashId.take(8)} • $daysLeft ${s.trashExpiresInDays} • ${fmt.format(Date(entry.deletedAt))}",
+                                    "$daysLeft ${s.trashExpiresInDays} • ${fmt.format(Date(entry.deletedAt))}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -290,7 +331,7 @@ fun RecycleBinScreen(
                             Spacer(Modifier.width(4.dp))
                             IconButton(onClick = {
                                 ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                                viewModel.permanentlyDeleteTrashEntry(entry)
+                                pendingPermanent = entry
                             }) {
                                 ThemedIcon(AppIcons.DeleteForever, contentDescription = s.deleteForever, slot = SlateIconSlot.RECYCLE_BIN, tint = MaterialTheme.colorScheme.error)
                             }
@@ -304,7 +345,7 @@ fun RecycleBinScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(doc.name, style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    "Deleted: ${fmt.format(Date(doc.deletedAt ?: doc.updatedAt))}",
+                                    "${if (isBangla) "ডিলিট" else "Deleted"}: ${fmt.format(Date(doc.deletedAt ?: doc.updatedAt))}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -318,7 +359,7 @@ fun RecycleBinScreen(
                             Spacer(Modifier.width(4.dp))
                             IconButton(onClick = {
                                 ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                                viewModel.hardDeleteDocument(doc)
+                                pendingLegacyPermanent = doc
                             }) {
                                 ThemedIcon(AppIcons.DeleteForever, contentDescription = s.deleteForever, slot = SlateIconSlot.RECYCLE_BIN, tint = MaterialTheme.colorScheme.error)
                             }
@@ -327,5 +368,62 @@ fun RecycleBinScreen(
                 }
             }
         }
+    }
+
+    if (confirmEmpty) {
+        SlateAlertDialog(
+            onDismissRequest = { confirmEmpty = false },
+            title = { Text(s.emptyRecycleBin) },
+            text = {
+                Text(
+                    if (isBangla) "সবকিছু স্থায়ীভাবে ডিলিট হবে। ফিরিয়ে আনা যাবে না।"
+                    else "Everything will be permanently deleted. This cannot be undone."
+                )
+            },
+            confirmButton = {
+                Button(onClick = { viewModel.emptyRecycleBin(); confirmEmpty = false }) {
+                    Text(s.emptyRecycleBin)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmEmpty = false }) { Text(s.cancel) } }
+        )
+    }
+    pendingPermanent?.let { entry ->
+        SlateAlertDialog(
+            onDismissRequest = { pendingPermanent = null },
+            title = { Text(s.deleteForever) },
+            text = {
+                Text(
+                    if (isBangla) "\"${entry.originalName}\" স্থায়ীভাবে ডিলিট হবে।"
+                    else "\"${entry.originalName}\" will be permanently deleted."
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.permanentlyDeleteTrashEntry(entry)
+                    pendingPermanent = null
+                }) { Text(s.deleteForever) }
+            },
+            dismissButton = { TextButton(onClick = { pendingPermanent = null }) { Text(s.cancel) } }
+        )
+    }
+    pendingLegacyPermanent?.let { doc ->
+        SlateAlertDialog(
+            onDismissRequest = { pendingLegacyPermanent = null },
+            title = { Text(s.deleteForever) },
+            text = {
+                Text(
+                    if (isBangla) "\"${doc.name}\" স্থায়ীভাবে ডিলিট হবে।"
+                    else "\"${doc.name}\" will be permanently deleted."
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.hardDeleteDocument(doc)
+                    pendingLegacyPermanent = null
+                }) { Text(s.deleteForever) }
+            },
+            dismissButton = { TextButton(onClick = { pendingLegacyPermanent = null }) { Text(s.cancel) } }
+        )
     }
 }

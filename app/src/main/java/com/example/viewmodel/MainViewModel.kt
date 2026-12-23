@@ -73,6 +73,8 @@ import com.example.sync.SlatePackageManager
 import com.example.sync.WorkspaceFileObserverManager
 import com.example.sync.WorkspaceSyncManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -136,6 +138,50 @@ fun getLockedFolderHierarchyIds(allFolders: List<FolderEntity>): Set<String> {
     return locked
 }
 
+/**
+ * Locked-hierarchy ids minus what this session has unlocked. Unlocking a
+ * folder opens its plain subfolders, but a nested folder with its OWN lock
+ * stays locked (and so does everything under it) until it is unlocked too —
+ * subtracting the whole descendant set leaked nested-locked documents into
+ * search / smart filters.
+ */
+fun effectiveLockedFolderIds(
+    allFolders: List<FolderEntity>,
+    sessionUnlockedFolderIds: Set<String>
+): Set<String> {
+    val locked = getLockedFolderHierarchyIds(allFolders)
+    if (sessionUnlockedFolderIds.isEmpty()) return locked
+    val childrenByParent = allFolders.groupBy { it.parentId }
+    val byId = allFolders.associateBy { it.id }
+    val opened = linkedSetOf<String>()
+    val queue = ArrayDeque<String>()
+    // An unlocked folder only opens if every LOCKED ancestor is also
+    // unlocked: after the parent relocks, a stale nested unlock in the
+    // session set must not keep exposing the nested folder's documents.
+    sessionUnlockedFolderIds.forEach { fid ->
+        var cur = byId[fid]?.parentId
+        var blocked = false
+        val seen = HashSet<String>()
+        while (cur != null && seen.add(cur)) {
+            val anc = byId[cur] ?: break
+            if (anc.isLocked && anc.id !in sessionUnlockedFolderIds) { blocked = true; break }
+            cur = anc.parentId
+        }
+        if (!blocked) queue.add(fid)
+    }
+    while (queue.isNotEmpty()) {
+        val cur = queue.removeFirst()
+        if (!opened.add(cur)) continue
+        childrenByParent[cur]?.forEach { child ->
+            // Prune at a nested lock that has not itself been unlocked.
+            if (!child.isLocked || child.id in sessionUnlockedFolderIds) {
+                queue.add(child.id)
+            }
+        }
+    }
+    return locked - opened
+}
+
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as NotePdfApp
     val repository = app.repository
@@ -187,6 +233,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _currentFolderId = MutableStateFlow<String?>(null)
     val currentFolderId: StateFlow<String?> = _currentFolderId.asStateFlow()
 
+    // Folders unlocked in this process only. Deliberately NOT persisted /
+    // rememberSaveable: saved state survives process death, which would
+    // restore the unlock without a PIN. ViewModel scope survives editor
+    // trips and rotation, but not process death.
+    private val _sessionUnlockedFolderIds = MutableStateFlow<Set<String>>(emptySet())
+    val sessionUnlockedFolderIds: StateFlow<Set<String>> = _sessionUnlockedFolderIds.asStateFlow()
+
+    fun markFolderUnlocked(folderId: String) {
+        _sessionUnlockedFolderIds.value = _sessionUnlockedFolderIds.value + folderId
+    }
+
+    fun markFolderRelocked(folderId: String) {
+        _sessionUnlockedFolderIds.value = _sessionUnlockedFolderIds.value - folderId
+    }
+
     private val _smartFilter = MutableStateFlow(SmartFilter.NONE)
     val smartFilter: StateFlow<SmartFilter> = _smartFilter.asStateFlow()
 
@@ -210,6 +271,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _searchResults = MutableStateFlow<List<GlobalSearchHit>>(emptyList())
     val searchResults: StateFlow<List<GlobalSearchHit>> = _searchResults.asStateFlow()
+    private val _searchInFlight = MutableStateFlow(false)
+    val searchInFlight: StateFlow<Boolean> = _searchInFlight.asStateFlow()
 
     private val _storageUsage = MutableStateFlow<Map<String, Long>>(emptyMap())
     val storageUsage: StateFlow<Map<String, Long>> = _storageUsage.asStateFlow()
@@ -234,6 +297,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private var lastAppBackgroundedMs: Long = 0L
 
+    // Process-death-proof home UI state (folder/sort/view/filter survive).
+    private val uiPrefs = app.getSharedPreferences("slate_home_ui", Context.MODE_PRIVATE)
+    private val syncMutex = Mutex()
+    private var searchJob: Job? = null
+    private var searchSeq = 0L
+
+    private fun msg(bn: String, en: String): String =
+        if (settings.value.language == AppLanguage.BANGLA) bn else en
+
+    private fun persistUiState() {
+        uiPrefs.edit()
+            .putString("folder", _currentFolderId.value)
+            .putString("filter", _smartFilter.value.name)
+            .putString("tag", _selectedTagFilterId.value)
+            .putBoolean("grid", _isGridView.value)
+            .putString("sortField", _sortField.value.name)
+            .putString("sortOrder", _sortOrder.value.name)
+            .apply()
+    }
+
+    private fun restoreUiState() {
+        _currentFolderId.value = uiPrefs.getString("folder", null)
+        _smartFilter.value = runCatching {
+            SmartFilter.valueOf(uiPrefs.getString("filter", SmartFilter.NONE.name)!!)
+        }.getOrDefault(SmartFilter.NONE)
+        _selectedTagFilterId.value = uiPrefs.getString("tag", null)
+        _isGridView.value = uiPrefs.getBoolean("grid", true)
+        _sortField.value = runCatching {
+            SortField.valueOf(uiPrefs.getString("sortField", SortField.DATE.name)!!)
+        }.getOrDefault(SortField.DATE)
+        _sortOrder.value = runCatching {
+            SortOrder.valueOf(uiPrefs.getString("sortOrder", SortOrder.DESC.name)!!)
+        }.getOrDefault(SortOrder.DESC)
+    }
+
     private val workspaceObserverManager = WorkspaceFileObserverManager(
         context = app,
         scope = viewModelScope,
@@ -247,17 +345,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     init {
+        restoreUiState()
         viewModelScope.launch {
+            // Each startup step is isolated: one failure (e.g. a corrupt
+            // tracked file) must not crash or hang the whole app launch.
             try {
-                settingsRepository.ensureHtmlThemeStoreMigration()
-                repository.ensureDefaultPenPresets()
-                val s = settingsRepository.settingsFlow.first()
-                repository.purgeExpiredRecycleBin(s.recycleBinDays)
-                refreshStorageStats()
-                settingsRepository.ensureDeviceIdentity("${Build.MANUFACTURER} ${Build.MODEL}")
-                repository.refreshAllTrackedFiles(s.workspaceTreeUri)
-                syncWorkspaceFolderNow(silent = true)
-                startOrUpdateWorkspaceObservers(s.workspaceTreeUri)
+                runCatching { settingsRepository.ensureHtmlThemeStoreMigration() }
+                runCatching { repository.ensureDefaultPenPresets() }
+                val s = runCatching { settingsRepository.settingsFlow.first() }
+                    .getOrDefault(AppSettings())
+                runCatching { repository.purgeExpiredRecycleBin(s.recycleBinDays) }
+                runCatching { refreshStorageStats() }
+                runCatching {
+                    settingsRepository.ensureDeviceIdentity("${Build.MANUFACTURER} ${Build.MODEL}")
+                }
+                runCatching { repository.refreshAllTrackedFiles(s.workspaceTreeUri) }
+                runCatching { syncWorkspaceFolderNow(silent = true) }
+                runCatching { startOrUpdateWorkspaceObservers(s.workspaceTreeUri) }
+                // Ghost-folder guard: restored folder may have been deleted.
+                val restoredFolder = _currentFolderId.value
+                if (restoredFolder != null &&
+                    repository.getAllFoldersSnapshot().none { it.id == restoredFolder }
+                ) {
+                    _currentFolderId.value = null
+                    persistUiState()
+                }
             } finally {
                 _appReady.value = true
             }
@@ -279,26 +391,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun navigateToFolder(folderId: String?) {
         _smartFilter.value = SmartFilter.NONE
-        _currentFolderId.value = folderId
+        _selectedTagFilterId.value = null
+        // Ignore navigation into a folder that no longer exists (ghost).
+        _currentFolderId.value = if (folderId != null && allFolders.value.isNotEmpty() &&
+            allFolders.value.none { it.id == folderId }
+        ) null else folderId
+        persistUiState()
     }
 
     fun navigateUpToParentFolder(): Boolean {
         val curId = _currentFolderId.value ?: return false
         val parentId = allFolders.value.find { it.id == curId }?.parentId
         _smartFilter.value = SmartFilter.NONE
+        _selectedTagFilterId.value = null
         _currentFolderId.value = parentId
+        persistUiState()
         return true
     }
 
     fun setSmartFilter(filter: SmartFilter, tagId: String? = null) {
         _smartFilter.value = filter
         _selectedTagFilterId.value = tagId
+        persistUiState()
     }
 
-    fun toggleGridView() { _isGridView.value = !_isGridView.value }
+    fun toggleGridView() { _isGridView.value = !_isGridView.value; persistUiState() }
     fun setSort(field: SortField, order: SortOrder) {
         _sortField.value = field
         _sortOrder.value = order
+        persistUiState()
     }
 
     fun refreshStorageStats() {
@@ -310,8 +431,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun clearCache() {
         viewModelScope.launch(Dispatchers.IO) {
             renderCache.clearAll()
-            repository.clearRenderAndTempCache()
+            repository.clearRenderAndTempCache(_openEditorTabs.value.map { it.docId }.toSet())
             refreshStorageStats()
+            _statusBanner.value = msg("ক্যাশ পরিষ্কার হয়েছে", "Cache cleared")
         }
     }
 
@@ -324,10 +446,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return doc
     }
 
+    private fun cleanFolderName(raw: String): String =
+        PdfDocumentEngine.sanitizeFileName(raw, "").take(80)
+
+    private suspend fun folderNameTaken(parentId: String?, name: String, excludeId: String? = null): Boolean =
+        repository.getAllFoldersSnapshot().any {
+            it.parentId == parentId && it.id != excludeId &&
+                it.name.equals(name, ignoreCase = true)
+        }
+
     fun createFolder(name: String, colorHex: String, iconName: String, iconColorHex: String = "#FFFFFF") {
-        if (name.isBlank()) return
+        val clean = cleanFolderName(name)
+        if (clean.isBlank()) {
+            _statusBanner.value = msg("ফোল্ডারের নাম দিন", "Enter a folder name")
+            return
+        }
         viewModelScope.launch {
-            val folder = repository.createFolder(name, _currentFolderId.value, colorHex, iconName, iconColorHex)
+            if (folderNameTaken(_currentFolderId.value, clean)) {
+                _statusBanner.value = msg("এই নামে ফোল্ডার আগেই আছে", "A folder with this name already exists")
+                return@launch
+            }
+            val folder = runCatching {
+                repository.createFolder(clean, _currentFolderId.value, colorHex, iconName, iconColorHex)
+            }.getOrNull() ?: run {
+                _statusBanner.value = msg("ফোল্ডার তৈরি হয়নি", "Could not create folder")
+                return@launch
+            }
             val s = settingsRepository.settingsFlow.first()
             if (!s.workspaceTreeUri.isNullOrBlank()) {
                 WorkspaceSyncManager.mirrorFolderToWorkspaceTree(app, s.workspaceTreeUri, folder, repository)
@@ -336,10 +480,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun renameFolder(folder: FolderEntity, newName: String) {
-        val trimmed = newName.trim()
-        if (trimmed.isBlank()) return
+        val trimmed = cleanFolderName(newName)
+        if (trimmed.isBlank()) {
+            _statusBanner.value = msg("ফোল্ডারের নাম দিন", "Enter a folder name")
+            return
+        }
         viewModelScope.launch {
-            val updated = folder.copy(name = trimmed)
+            val fresh = repository.getFolderById(folder.id) ?: folder
+            if (folderNameTaken(fresh.parentId, trimmed, excludeId = fresh.id)) {
+                _statusBanner.value = msg("এই নামে ফোল্ডার আগেই আছে", "A folder with this name already exists")
+                return@launch
+            }
+            val updated = fresh.copy(name = trimmed)
             repository.updateFolder(updated)
             val s = settingsRepository.settingsFlow.first()
             if (!s.workspaceTreeUri.isNullOrBlank()) {
@@ -355,17 +507,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         iconName: String,
         iconColorHex: String
     ) {
-        val trimmed = newName.trim()
-        if (trimmed.isBlank()) return
+        val trimmed = cleanFolderName(newName)
+        if (trimmed.isBlank()) {
+            _statusBanner.value = msg("ফোল্ডারের নাম দিন", "Enter a folder name")
+            return
+        }
         viewModelScope.launch {
-            val updated = folder.copy(
+            val fresh = repository.getFolderById(folder.id) ?: folder
+            if (folderNameTaken(fresh.parentId, trimmed, excludeId = fresh.id)) {
+                _statusBanner.value = msg("এই নামে ফোল্ডার আগেই আছে", "A folder with this name already exists")
+                return@launch
+            }
+            val updated = fresh.copy(
                 name = trimmed,
                 colorHex = colorHex,
                 iconName = iconName,
                 iconColorHex = iconColorHex
             )
             repository.updateFolder(updated)
-            if (trimmed != folder.name) {
+            if (trimmed != fresh.name) {
                 val s = settingsRepository.settingsFlow.first()
                 if (!s.workspaceTreeUri.isNullOrBlank()) {
                     WorkspaceSyncManager.renameSafFolder(app, s.workspaceTreeUri, updated, trimmed, repository)
@@ -375,11 +535,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun changeFolderColor(folder: FolderEntity, hex: String) {
-        viewModelScope.launch { repository.updateFolder(folder.copy(colorHex = hex)) }
+        viewModelScope.launch {
+            val fresh = repository.getFolderById(folder.id) ?: return@launch
+            repository.updateFolder(fresh.copy(colorHex = hex))
+        }
     }
 
     fun togglePinFolder(folder: FolderEntity) {
-        viewModelScope.launch { repository.updateFolder(folder.copy(isPinned = !folder.isPinned)) }
+        viewModelScope.launch {
+            val fresh = repository.getFolderById(folder.id) ?: return@launch
+            repository.updateFolder(fresh.copy(isPinned = !fresh.isPinned))
+        }
     }
 
     fun openOrFocusTab(doc: DocumentEntity) {
@@ -430,6 +596,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return null
     }
 
+    /** True if the folder subtree contains a secure-locked folder. */
+    private suspend fun subtreeHasSecureFolder(folderId: String): Boolean {
+        val all = repository.getAllFoldersSnapshot()
+        val ids = descendantFolderIds(all, folderId)
+        return all.any { it.id in ids && it.isSecureLocked }
+    }
+
     suspend fun findOwningLockedFolder(folderId: String?): FolderEntity? {
         if (folderId.isNullOrBlank()) return null
         val allById = repository.getAllFoldersSnapshot().associateBy { it.id }
@@ -455,14 +628,109 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return repository.getDocumentById(doc.id) ?: doc
     }
 
+    /**
+     * Route a brand-new document correctly: inside a secure folder it is
+     * encrypted and NEVER mirrored in plaintext to the workspace; elsewhere
+     * it is mirrored as before. Returns null when it cannot be secured
+     * (secure folder currently locked) — the plaintext copy is removed.
+     */
+    private suspend fun finalizeNewDoc(doc: DocumentEntity): DocumentEntity? {
+        val secureOwner = findOwningSecureFolder(doc.folderId)
+        if (secureOwner == null) return mirrorDocIfWorkspaceLinked(doc)
+        if (!repository.isSecureFolderUnlocked(secureOwner.id)) {
+            repository.hardDeleteDocument(doc)
+            _statusBanner.value = msg(
+                "সিকিউর ফোল্ডার লক থাকায় ফাইল রাখা যায়নি",
+                "Secure folder is locked; file was not kept"
+            )
+            return null
+        }
+        val encrypted = encryptNewDocIfInsideSecureFolder(doc)
+        if (!encrypted.isSecureLocked) {
+            repository.hardDeleteDocument(doc)
+            _statusBanner.value = msg("এনক্রিপশন ব্যর্থ হয়েছে", "Encryption failed")
+            return null
+        }
+        return encrypted
+    }
+
     fun toggleLockFolder(folder: FolderEntity) {
         viewModelScope.launch {
-            if (folder.isLocked && folder.isSecureLocked) {
+            val fresh = repository.getFolderById(folder.id) ?: return@launch
+            if (fresh.isLocked && fresh.isSecureLocked) {
                 val s = settingsRepository.settingsFlow.first()
-                repository.disableSecureLockOnFolder(folder, s.workspaceTreeUri)
+                val ok = runCatching { repository.disableSecureLockOnFolder(fresh, s.workspaceTreeUri) }.getOrDefault(false)
+                if (!ok) {
+                    _statusBanner.value = msg(
+                        "সিকিউর লক খোলা যায়নি — আগে ফোল্ডার আনলক করুন",
+                        "Could not remove secure lock — unlock the folder first"
+                    )
+                }
+            } else if (fresh.isLocked) {
+                repository.updateFolder(
+                    fresh.copy(isLocked = false, lockMode = "SIMPLE", lockSalt = null, recoveryKeyHash = null)
+                )
             } else {
-                repository.updateFolder(folder.copy(isLocked = !folder.isLocked))
+                repository.updateFolder(fresh.copy(isLocked = true))
             }
+        }
+    }
+
+    private val pinAttemptPrefs by lazy {
+        app.getSharedPreferences("slate_folder_pin_attempts", Context.MODE_PRIVATE)
+    }
+
+    private fun pinLockoutUntil(folderId: String): Long =
+        pinAttemptPrefs.getLong("lockout_until_$folderId", 0L)
+
+    private fun registerPinFailure(folderId: String) {
+        val fails = pinAttemptPrefs.getInt("fail_count_$folderId", 0) + 1
+        val until = if (fails >= 5) {
+            System.currentTimeMillis() + (30_000L shl (fails - 5).coerceAtMost(5))
+        } else 0L
+        pinAttemptPrefs.edit()
+            .putInt("fail_count_$folderId", fails)
+            .putLong("lockout_until_$folderId", until)
+            .apply()
+    }
+
+    private fun clearPinFailures(folderId: String) {
+        pinAttemptPrefs.edit()
+            .remove("fail_count_$folderId")
+            .remove("lockout_until_$folderId")
+            .apply()
+    }
+
+    /** Verify a SIMPLE folder's own PIN (separate from the app PIN). */
+    fun verifySimpleFolderPin(folder: FolderEntity, pin: String, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            if (System.currentTimeMillis() < pinLockoutUntil(folder.id)) {
+                _statusBanner.value = msg(
+                    "অনেকবার ভুল PIN — কিছুক্ষণ পরে চেষ্টা করুন",
+                    "Too many wrong PIN attempts — try again later"
+                )
+                onResult(false)
+                return@launch
+            }
+            val fresh = repository.getFolderById(folder.id) ?: folder
+            val salt = fresh.lockSalt
+            val expected = fresh.recoveryKeyHash
+            val ok = if (!salt.isNullOrBlank() && !expected.isNullOrBlank()) {
+                VaultCryptoManager.hashSecret(pin, salt) == expected
+            } else {
+                // Legacy simple folders (locked before per-folder PINs) used
+                // the app PIN; keep accepting it so they stay openable.
+                val s = settingsRepository.settingsFlow.first()
+                s.pinHash.isNotEmpty() &&
+                    SettingsRepository.hashSecret(pin) == s.pinHash
+            }
+            if (ok) {
+                clearPinFailures(folder.id)
+            } else {
+                registerPinFailure(folder.id)
+                _statusBanner.value = activeStrings().wrongPin
+            }
+            onResult(ok)
         }
     }
 
@@ -477,23 +745,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         onRecoveryKeyGenerated: (String?) -> Unit
     ) {
         if (pin.length < 4) {
+            _statusBanner.value = msg("PIN কমপক্ষে ৪ সংখ্যার হতে হবে", "PIN must be at least 4 digits")
             onRecoveryKeyGenerated(null)
             return
         }
         viewModelScope.launch {
+            // Folder PIN is its own secret: locking a folder must never set
+            // or change the app PIN as a side effect.
             val cur = settingsRepository.settingsFlow.first()
-            if (cur.pinHash.isEmpty()) {
-                settingsRepository.setAppLock(
-                    enabled = cur.appLockEnabled,
-                    pinOrPattern = pin,
-                    type = cur.appLockType,
-                    biometric = cur.biometricEnabled
+            val fresh = repository.getFolderById(folder.id) ?: folder
+            if (fresh.isSecureLocked) {
+                // Already secure: re-locking (either mode) would overwrite
+                // salt/hash/key record and strand the ciphertext.
+                _statusBanner.value = msg(
+                    "ফোল্ডার আগেই সিকিউর লক করা আছে",
+                    "Folder is already secure-locked"
                 )
+                onRecoveryKeyGenerated(null)
+                return@launch
             }
             if (secureAes) {
-                val res = repository.enableSecureLockOnFolder(folder, pin, cur.workspaceTreeUri)
+                val res = runCatching { repository.enableSecureLockOnFolder(fresh, pin, cur.workspaceTreeUri) }.getOrNull()
                 if (res != null) {
-                    WorkspaceSyncManager.deleteSafFolder(app, folder)
+                    WorkspaceSyncManager.deleteSafFolder(app, fresh)
                     refreshStorageStats()
                     onRecoveryKeyGenerated(res.second)
                 } else {
@@ -501,11 +775,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     onRecoveryKeyGenerated(null)
                 }
             } else {
+                val salt = VaultCryptoManager.generateSaltBase64()
                 repository.updateFolder(
-                    folder.copy(
+                    fresh.copy(
                         isLocked = true,
                         lockMode = "SIMPLE",
-                        isSecureLocked = false
+                        isSecureLocked = false,
+                        lockSalt = salt,
+                        recoveryKeyHash = VaultCryptoManager.hashSecret(pin, salt)
                     )
                 )
                 onRecoveryKeyGenerated(null)
@@ -520,9 +797,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         onResult: (Boolean) -> Unit
     ) {
         viewModelScope.launch {
+            if (System.currentTimeMillis() < pinLockoutUntil(folder.id)) {
+                _statusBanner.value = msg(
+                    "অনেকবার ভুল PIN — কিছুক্ষণ পরে চেষ্টা করুন",
+                    "Too many wrong PIN attempts — try again later"
+                )
+                onResult(false)
+                return@launch
+            }
             val s = settingsRepository.settingsFlow.first()
             val ok = repository.unlockSecureFolderWithSecret(folder.id, secret, isRecoveryKey, s.workspaceTreeUri)
-            if (!ok) {
+            if (ok) {
+                clearPinFailures(folder.id)
+            } else {
+                registerPinFailure(folder.id)
                 _statusBanner.value = if (isRecoveryKey) activeStrings().invalidRecoveryKey else activeStrings().wrongPin
             }
             onResult(ok)
@@ -532,6 +820,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun lockAllSecureFoldersNow() {
         val currentOpenSecure = _openEditorTabs.value.filter { it.isSecureLocked }.map { it.docId }.toSet()
         repository.lockSecureFoldersAndWipeCache()
+        // Session unlocks must die with the vault keys, otherwise
+        // effectiveLockedFolderIds keeps treating secure folders as open
+        // in search/smart filters after auto-lock.
+        _sessionUnlockedFolderIds.value = emptySet()
         if (currentOpenSecure.isNotEmpty()) {
             _openEditorTabs.value = _openEditorTabs.value.filterNot { it.docId in currentOpenSecure }
         }
@@ -541,6 +833,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun moveFolder(folder: FolderEntity, targetParentId: String?) {
         if (folder.id == targetParentId || folder.parentId == targetParentId) return
         viewModelScope.launch {
+            if (folder.isSecureLocked || findOwningSecureFolder(targetParentId) != null ||
+                findOwningSecureFolder(folder.id) != null || subtreeHasSecureFolder(folder.id)
+            ) {
+                _statusBanner.value = msg(
+                    "সিকিউর ফোল্ডার সরানো যায় না — আগে লক খুলুন",
+                    "Secure folders cannot be moved — remove the lock first"
+                )
+                return@launch
+            }
             val allFolders = repository.getAllFoldersSnapshot()
             val invalidTargets = descendantFolderIds(allFolders, folder.id)
             if (targetParentId != null && targetParentId in invalidTargets) return@launch
@@ -556,6 +857,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun copyFolder(folder: FolderEntity, targetParentId: String?) {
         viewModelScope.launch {
+            // Descendant check too: copying a plain parent of a nested
+            // secure folder cloned it unlocked with stranded ciphertext.
+            if (folder.isSecureLocked || findOwningSecureFolder(folder.id) != null ||
+                findOwningSecureFolder(targetParentId) != null || subtreeHasSecureFolder(folder.id)
+            ) {
+                _statusBanner.value = msg(
+                    "সিকিউর ফোল্ডার কপি করা যায় না",
+                    "Secure folders cannot be copied"
+                )
+                return@launch
+            }
             val allFolders = repository.getAllFoldersSnapshot()
             val invalidTargets = descendantFolderIds(allFolders, folder.id)
             if (targetParentId != null && targetParentId in invalidTargets) return@launch
@@ -605,7 +917,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         viewModelScope.launch {
             val id = UUID.randomUUID().toString()
-            val desired = (title.ifBlank { "Untitled Note" }).let { if (it.endsWith(".pdf", true)) it else "$it.pdf" }
+            val desired = PdfDocumentEngine.sanitizeFileName(title.ifBlank { "Untitled Note" })
+                .let { if (it.endsWith(".pdf", true)) it else "$it.pdf" }
             val existingNames = repository.getActiveDocsInFolderSnapshot(_currentFolderId.value).map { it.name }.toSet()
             val cleanName = PdfDocumentEngine.resolveNonCollidingName(desired, existingNames)
             val outFile = File(repository.documentsDir, "$id.pdf")
@@ -652,13 +965,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     lastSavedHash = initialHash
                 )
                 repository.insertDocument(doc)
-                val s = settingsRepository.settingsFlow.first()
-                if (!s.workspaceTreeUri.isNullOrBlank()) {
-                    doc = WorkspaceSyncManager.mirrorDocumentToWorkspaceTree(app, s.workspaceTreeUri, doc, repository)
-                }
-                doc = encryptNewDocIfInsideSecureFolder(doc)
+                val finalized = finalizeNewDoc(doc)
                 refreshStorageStats()
-                onCreated(doc)
+                if (finalized != null) onCreated(finalized)
+            } else {
+                outFile.delete()
+                _statusBanner.value = msg("নোট তৈরি হয়নি", "Could not create note")
             }
         }
     }
@@ -713,13 +1025,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     lastSavedHash = initialHash
                 )
                 repository.insertDocument(doc)
-                if (findOwningSecureFolder(doc.folderId) != null) {
-                    doc = encryptNewDocIfInsideSecureFolder(doc)
-                } else if (!s.workspaceTreeUri.isNullOrBlank()) {
-                    doc = WorkspaceSyncManager.mirrorDocumentToWorkspaceTree(app, s.workspaceTreeUri, doc, repository)
-                }
+                val finalized = finalizeNewDoc(doc)
                 refreshStorageStats()
-                onCreated(doc)
+                if (finalized != null) onCreated(finalized)
+            } else {
+                outFile.delete()
+                _statusBanner.value = msg("হোয়াইটবোর্ড তৈরি হয়নি", "Could not create whiteboard")
             }
         }
     }
@@ -745,10 +1056,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             _mergeProgress.value = null
             refreshStorageStats()
+            if (failedCount > 0) {
+                _statusBanner.value = msg(
+                    "$failedCountটি ফাইল import হয়নি",
+                    "$failedCount file(s) could not be imported"
+                )
+            }
             if (first != null) {
                 onFirstImported?.invoke(first!!)
-            } else if (failedCount > 0) {
-                _statusBanner.value = "Could not import or convert selected file(s)."
             }
         }
     }
@@ -806,7 +1121,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         _mergeProgress.value = ((idx + pct) / total).coerceIn(0.02f, 0.99f)
                     }
                 )
-                if (doc != null && item.target == ImportDestinationTarget.SAME_FOLDER_PDF) {
+                if (doc != null && doc.isSecureLocked &&
+                    item.target == ImportDestinationTarget.SAME_FOLDER_PDF
+                ) {
+                    // Encrypted doc: never write a plaintext sibling copy.
+                    _statusBanner.value = msg(
+                        "সিকিউর ফোল্ডারের ফাইল বাইরে কপি করা হয়নি",
+                        "Secure-folder file was not copied outside"
+                    )
+                } else if (doc != null && item.target == ImportDestinationTarget.SAME_FOLDER_PDF) {
                     val stem = item.displayName.substringBeforeLast('.').ifBlank { "Document" }
                     val targetPdfName = if (item.displayName.endsWith(".pdf", true)) item.displayName else "$stem.pdf"
                     val written = PdfDocumentEngine.writeSiblingPdfToSameFolder(
@@ -818,7 +1141,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     )
                     if (written != null) {
                         val updated = doc.copy(
-                            name = targetPdfName,
+                            // Sibling may have been renamed to avoid overwrite.
+                            name = written.first?.let { File(it).name } ?: targetPdfName,
                             resolvedPath = written.first ?: doc.resolvedPath,
                             safDocumentUri = written.second ?: doc.safDocumentUri,
                             sourceFormat = "PDF",
@@ -835,10 +1159,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             _mergeProgress.value = null
             refreshStorageStats()
+            if (failedCount > 0) {
+                _statusBanner.value = msg(
+                    "$failedCountটি ফাইল import হয়নি",
+                    "$failedCount file(s) could not be imported"
+                )
+            }
             if (first != null) {
                 onFirstImported?.invoke(first!!)
-            } else if (failedCount > 0) {
-                _statusBanner.value = "Could not import or convert selected file(s)."
             }
         }
     }
@@ -926,6 +1254,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         onDone: (DocumentEntity) -> Unit
     ) {
         viewModelScope.launch {
+            if (targetDoc.isSecureLocked) {
+                _statusBanner.value = msg(
+                    "সিকিউর ফোল্ডারের ফাইলে সরাসরি পেজ যোগ করা যায় না",
+                    "Cannot append pages directly to a secure-folder file"
+                )
+                return@launch
+            }
             _mergeProgress.value = 0.08f
             val tempFiles = mutableListOf<File>()
             try {
@@ -943,6 +1278,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _statusBanner.value = "Could not import selected file(s)"
                     return@launch
                 }
+                if (sources.size < uris.size) {
+                    _statusBanner.value = msg(
+                        "${uris.size - sources.size}টি ফাইল যোগ হয়নি",
+                        "${uris.size - sources.size} file(s) could not be appended"
+                    )
+                }
                 val targetFile = File(targetDoc.filePath)
                 when (val res = PdfDocumentEngine.insertPdfPagesAt(
                     context = app,
@@ -952,6 +1293,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     fitSameSize = false
                 ) { pct -> _mergeProgress.value = (0.6f + 0.4f * (pct / 100f)).coerceIn(0.05f, 1f) }) {
                     is MergeOutcome.Success -> {
+                        // Shift existing DB annotations past the inserted pages
+                        // so they stay on their original pages.
+                        val insertedCount = (res.totalPages - targetDoc.pageCount).coerceAtLeast(0)
+                        val pos = insertPosition.coerceIn(0, targetDoc.pageCount)
+                        repository.shiftAnnotationsForInsert(targetDoc.id, pos, insertedCount)
+                        // Annotations embedded in the inserted pages live only
+                        // in the file metadata; the editor reads the DB, so
+                        // copy the inserted range in or they vanish on save.
+                        if (insertedCount > 0) {
+                            val embedded = PdfDocumentEngine.extractEmbeddedMetadata(targetFile)
+                            val insertedAnns = embedded.annotations.filter {
+                                it.pageIndex in pos until pos + insertedCount
+                            }
+                            if (insertedAnns.isNotEmpty()) {
+                                val existing = repository.getPageAnnotations(targetDoc.id)
+                                repository.savePageAnnotations(
+                                    targetDoc.id,
+                                    existing + insertedAnns.map {
+                                        it.copy(id = UUID.randomUUID().toString())
+                                    }
+                                )
+                            }
+                        }
                         renderCache.invalidateFile(targetFile.absolutePath)
                         val newThumb = PdfDocumentEngine.generateAnnotatedThumbnail(
                             app, targetFile, renderCache, repository.getPageAnnotations(targetDoc.id),
@@ -1033,10 +1397,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             lastSavedHash = PdfDocumentEngine.sha256Hex(outFile)
                         )
                         repository.insertDocument(doc)
-                        val finalDoc = mirrorDocIfWorkspaceLinked(doc)
+                        // Embedded annotations carried by mergePdfs.
+                        val embedded = PdfDocumentEngine.extractEmbeddedMetadata(outFile)
+                        if (embedded.annotations.isNotEmpty()) {
+                            repository.savePageAnnotations(id, embedded.annotations)
+                        }
+                        val finalDoc = finalizeNewDoc(doc)
                         refreshStorageStats()
                         _mergeProgress.value = null
-                        onDone(finalDoc)
+                        if (finalDoc != null) onDone(finalDoc)
                     }
                     is MergeOutcome.PasswordRequired -> {
                         _mergeProgress.value = null
@@ -1171,11 +1540,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             }
-            val s = settingsRepository.settingsFlow.first()
-            if (!s.workspaceTreeUri.isNullOrBlank()) {
-                doc = WorkspaceSyncManager.mirrorDocumentToWorkspaceTree(app, s.workspaceTreeUri, doc, repository)
-            }
-            return@withContext doc
+            return@withContext finalizeNewDoc(doc)
         }
 
         val estimatedSize = resolveUriSizeBytes(uri) ?: (resolvedPath?.let { File(it).takeIf { f -> f.exists() }?.length() } ?: 0L)
@@ -1351,7 +1716,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 pageCount = pageCount,
                 allowMetaMatch = true
             )
-            if (metaMatch != null && metaMatch.originType == DocumentOrigin.OPEN_WITH.name && File(metaMatch.filePath).exists()) {
+            // Name+size+pages alone can collide for different files: only
+            // dedup when the content hash also matches.
+            val metaHashMatches = metaMatch != null && runCatching {
+                PdfDocumentEngine.sha256Hex(File(metaMatch.filePath)) == fileHash
+            }.getOrDefault(false)
+            if (metaMatch != null && metaHashMatches &&
+                metaMatch.originType == DocumentOrigin.OPEN_WITH.name && File(metaMatch.filePath).exists()
+            ) {
                 outFile.delete()
                 val updated = metaMatch.copy(
                     lastOpenedAt = System.currentTimeMillis(),
@@ -1432,11 +1804,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
-        if (!isOpenWith) {
-            doc = mirrorDocIfWorkspaceLinked(doc)
+        if (isOpenWith) {
+            // External file opened in place; secure-folder routing does not
+            // apply (folderId is null for open-with).
+            doc
+        } else {
+            finalizeNewDoc(doc)
         }
-        doc = encryptNewDocIfInsideSecureFolder(doc)
-        doc
     }
 
     fun createPdfFromImageUris(uris: List<Uri>, title: String, onCreated: (DocumentEntity) -> Unit) {
@@ -1466,11 +1840,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         lastSavedHash = PdfDocumentEngine.sha256Hex(outFile)
                     )
                     repository.insertDocument(doc)
-                    val finalDoc = mirrorDocIfWorkspaceLinked(doc)
+                    val finalDoc = finalizeNewDoc(doc)
                     refreshStorageStats()
-                    onCreated(finalDoc)
+                    if (finalDoc != null) onCreated(finalDoc)
                 } else {
                     outFile.delete()
+                    _statusBanner.value = msg("PDF তৈরি হয়নি", "Could not create PDF")
                 }
             } finally {
                 _mergeProgress.value = null
@@ -1506,11 +1881,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         lastSavedHash = PdfDocumentEngine.sha256Hex(outFile)
                     )
                     repository.insertDocument(doc)
-                    val finalDoc = mirrorDocIfWorkspaceLinked(doc)
+                    val finalDoc = finalizeNewDoc(doc)
                     refreshStorageStats()
-                    onCreated(finalDoc)
+                    if (finalDoc != null) onCreated(finalDoc)
                 } else {
                     outFile.delete()
+                    _statusBanner.value = msg("PDF তৈরি হয়নি", "Could not create PDF")
                 }
             } finally {
                 _mergeProgress.value = null
@@ -1527,9 +1903,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         onPasswordNeeded: (Int, String) -> Unit
     ) {
         viewModelScope.launch {
+            if (sources.any { it.file?.name?.endsWith(".enc", true) == true }) {
+                _statusBanner.value = msg(
+                    "সিকিউর ফোল্ডারের ফাইল merge করা যায় না",
+                    "Secure-folder files cannot be merged"
+                )
+                return@launch
+            }
             _mergeProgress.value = 0.05f
             val id = UUID.randomUUID().toString()
-            val desired = outputName.ifBlank { "Merged.pdf" }.let { if (it.endsWith(".pdf", true)) it else "$it.pdf" }
+            val desired = PdfDocumentEngine.sanitizeFileName(outputName.ifBlank { "Merged.pdf" }).let { if (it.endsWith(".pdf", true)) it else "$it.pdf" }
             val existingNames = repository.getActiveDocsInFolderSnapshot(targetFolderId).map { it.name }.toSet()
             val cleanName = PdfDocumentEngine.resolveNonCollidingName(desired, existingNames)
             val outFile = File(repository.documentsDir, "$id.pdf")
@@ -1552,13 +1935,50 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         lastSavedHash = PdfDocumentEngine.sha256Hex(outFile)
                     )
                     repository.insertDocument(doc)
-                    val finalDoc = mirrorDocIfWorkspaceLinked(doc)
+                    // Carry DB annotations of the source documents, offset by
+                    // cumulative page counts (embedded ones already remapped
+                    // inside the file by mergePdfs).
+                    val allDocs = repository.getAllActiveDocsSnapshot()
+                    val carried = mutableListOf<com.example.model.PageAnnotation>()
+                    var offset = 0
+                    // Identify skipped sources by index, not label: two
+                    // sources can share a label.
+                    for ((srcIdx, src) in sources.withIndex()) {
+                        val srcDoc = allDocs.find { it.filePath == src.file?.absolutePath }
+                        val srcPages = src.file?.let { PdfDocumentEngine.getPageCount(it) } ?: 0
+                        val wasSkipped = srcIdx in res.skippedIndices
+                        // Page-range sources contribute only the selected
+                        // pages: annotations outside the range must not be
+                        // carried, and the offset advances by the selected
+                        // count, not the whole document.
+                        val selectedPages = if (src.pageRangeText.isBlank()) {
+                            (0 until srcPages).toList()
+                        } else {
+                            PdfDocumentEngine.parsePageRanges(src.pageRangeText, srcPages)
+                        }
+                        if (srcDoc != null && !wasSkipped) {
+                            repository.getPageAnnotations(srcDoc.id).forEach { ann ->
+                                val posInSelection = selectedPages.indexOf(ann.pageIndex)
+                                if (posInSelection >= 0) {
+                                    carried.add(
+                                        ann.copy(
+                                            id = UUID.randomUUID().toString(),
+                                            pageIndex = offset + posInSelection
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                        if (!wasSkipped) offset += selectedPages.size
+                    }
+                    if (carried.isNotEmpty()) repository.savePageAnnotations(id, carried)
+                    val finalDoc = finalizeNewDoc(doc)
                     _mergeProgress.value = null
                     refreshStorageStats()
                     if (res.skippedFiles.isNotEmpty()) {
                         _statusBanner.value = "Skipped corrupt: ${res.skippedFiles.joinToString()}"
                     }
-                    onSuccess(finalDoc)
+                    if (finalDoc != null) onSuccess(finalDoc)
                 }
                 is MergeOutcome.PasswordRequired -> {
                     _mergeProgress.value = null
@@ -1576,66 +1996,97 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun splitDocument(doc: DocumentEntity, rangeText: String?, everyN: Int?) {
         viewModelScope.launch {
+            if (doc.isSecureLocked) {
+                _statusBanner.value = msg(
+                    "সিকিউর ফোল্ডারের ফাইল split করা যায় না",
+                    "Secure-folder files cannot be split"
+                )
+                return@launch
+            }
+            if (rangeText.isNullOrBlank() && (everyN == null || everyN <= 0)) {
+                _statusBanner.value = msg("সঠিক page range দিন", "Enter a valid page range")
+                return@launch
+            }
             _mergeProgress.value = 0.08f
             try {
-                val base = doc.name.replace(Regex("\\.pdf$", RegexOption.IGNORE_CASE), "")
-                val existingNames = repository.getActiveDocsInFolderSnapshot(doc.folderId).map { it.name }.toMutableSet()
-                if (!rangeText.isNullOrBlank()) {
+                val fresh = repository.getDocumentById(doc.id) ?: doc
+                val base = PdfDocumentEngine.sanitizeFileName(
+                    fresh.name.replace(Regex("\.pdf$", RegexOption.IGNORE_CASE), ""), "Document"
+                )
+                val existingNames = repository.getActiveDocsInFolderSnapshot(fresh.folderId)
+                    .map { it.name }.toMutableSet()
+                val sourceAnns = repository.getPageAnnotations(fresh.id)
+                suspend fun registerSplitPart(
+                    out: File,
+                    desiredName: String,
+                    pageIndices: List<Int>
+                ): Boolean {
                     val id = UUID.randomUUID().toString()
-                    val out = File(repository.documentsDir, "$id.pdf")
-                    if (PdfDocumentEngine.splitPdfByRange(File(doc.filePath), rangeText, out)) {
+                    val dest = File(repository.documentsDir, "$id.pdf")
+                    val moved = out.renameTo(dest) || runCatching {
+                        out.copyTo(dest, overwrite = false); out.delete(); true
+                    }.getOrDefault(false)
+                    if (!moved || !dest.exists() || PdfDocumentEngine.getPageCount(dest) <= 0) {
+                        dest.delete()
+                        return false
+                    }
+                    val safeName = PdfDocumentEngine.resolveNonCollidingName(desiredName, existingNames)
+                    existingNames.add(safeName)
+                    val partAnns = sourceAnns
+                        .filter { it.pageIndex in pageIndices }
+                        .map {
+                            it.copy(
+                                id = UUID.randomUUID().toString(),
+                                pageIndex = pageIndices.indexOf(it.pageIndex)
+                            )
+                        }
+                    val thumbPath = PdfDocumentEngine.generateAnnotatedThumbnail(
+                        app, dest, renderCache, partAnns, File(repository.thumbsDir, "$id.png")
+                    )
+                    val created = DocumentEntity(
+                        id = id,
+                        name = safeName,
+                        folderId = fresh.folderId,
+                        filePath = dest.absolutePath,
+                        thumbPath = thumbPath,
+                        pageCount = PdfDocumentEngine.getPageCount(dest),
+                        sizeBytes = dest.length(),
+                        originType = DocumentOrigin.WORKSPACE.name,
+                        canWriteBack = true,
+                        lastSavedAt = System.currentTimeMillis(),
+                        lastSavedHash = PdfDocumentEngine.sha256Hex(dest)
+                    )
+                    repository.insertDocument(created)
+                    if (partAnns.isNotEmpty()) repository.savePageAnnotations(id, partAnns)
+                    return finalizeNewDoc(created) != null
+                }
+                var anySuccess = false
+                if (!rangeText.isNullOrBlank()) {
+                    val indices = PdfDocumentEngine.parsePageRanges(rangeText, fresh.pageCount)
+                    val tmp = File(repository.documentsDir, "split_${UUID.randomUUID()}.pdf")
+                    if (indices.isNotEmpty() &&
+                        PdfDocumentEngine.splitPdfByRange(File(fresh.filePath), rangeText, tmp)
+                    ) {
                         _mergeProgress.value = 0.8f
-                        val safeName = PdfDocumentEngine.resolveNonCollidingName("${base}_split.pdf", existingNames)
-                        existingNames.add(safeName)
-                        val thumbPath = PdfDocumentEngine.generateAnnotatedThumbnail(
-                            app, out, renderCache, emptyList(), File(repository.thumbsDir, "$id.png")
-                        )
-                        val created = DocumentEntity(
-                            id = id,
-                            name = safeName,
-                            folderId = doc.folderId,
-                            filePath = out.absolutePath,
-                            thumbPath = thumbPath,
-                            pageCount = PdfDocumentEngine.getPageCount(out),
-                            sizeBytes = out.length(),
-                            originType = DocumentOrigin.WORKSPACE.name,
-                            canWriteBack = true,
-                            lastSavedAt = System.currentTimeMillis(),
-                            lastSavedHash = PdfDocumentEngine.sha256Hex(out)
-                        )
-                        repository.insertDocument(created)
-                        mirrorDocIfWorkspaceLinked(created)
+                        anySuccess = registerSplitPart(tmp, "${base}_split.pdf", indices)
                     } else {
-                        out.delete()
+                        tmp.delete()
                     }
                 } else if (everyN != null && everyN > 0) {
-                    val files = PdfDocumentEngine.splitPdfByEveryN(File(doc.filePath), everyN, repository.documentsDir, base)
+                    val files = PdfDocumentEngine.splitPdfByEveryN(
+                        File(fresh.filePath), everyN, repository.documentsDir, base
+                    )
                     files.forEachIndexed { idx, f ->
-                        val id = UUID.randomUUID().toString()
-                        val dest = File(repository.documentsDir, "$id.pdf")
-                        f.renameTo(dest)
-                        val safeName = PdfDocumentEngine.resolveNonCollidingName("${base}_part${idx + 1}.pdf", existingNames)
-                        existingNames.add(safeName)
-                        val thumbPath = PdfDocumentEngine.generateAnnotatedThumbnail(
-                            app, dest, renderCache, emptyList(), File(repository.thumbsDir, "$id.png")
-                        )
-                        val created = DocumentEntity(
-                            id = id,
-                            name = safeName,
-                            folderId = doc.folderId,
-                            filePath = dest.absolutePath,
-                            thumbPath = thumbPath,
-                            pageCount = PdfDocumentEngine.getPageCount(dest),
-                            sizeBytes = dest.length(),
-                            originType = DocumentOrigin.WORKSPACE.name,
-                            canWriteBack = true,
-                            lastSavedAt = System.currentTimeMillis(),
-                            lastSavedHash = PdfDocumentEngine.sha256Hex(dest)
-                        )
-                        repository.insertDocument(created)
-                        mirrorDocIfWorkspaceLinked(created)
+                        val start = idx * everyN
+                        val indices = (start until minOf(start + everyN, fresh.pageCount)).toList()
+                        if (registerSplitPart(f, "${base}_part${idx + 1}.pdf", indices)) {
+                            anySuccess = true
+                        }
                         _mergeProgress.value = 0.2f + 0.78f * ((idx + 1f) / files.size.coerceAtLeast(1))
                     }
+                }
+                if (!anySuccess) {
+                    _statusBanner.value = msg("Split হয়নি — range যাচাই করুন", "Split failed — check the range")
                 }
                 refreshStorageStats()
             } finally {
@@ -1645,29 +2096,83 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun renameDocument(doc: DocumentEntity, newName: String) {
-        if (newName.isBlank()) return
-        val desired = if (newName.trim().endsWith(".pdf", true)) newName.trim() else "${newName.trim()}.pdf"
+        val cleanBase = PdfDocumentEngine.sanitizeFileName(newName, "")
+        if (cleanBase.isBlank()) {
+            _statusBanner.value = msg("ফাইলের নাম দিন", "Enter a file name")
+            return
+        }
+        val desired = if (cleanBase.endsWith(".pdf", true)) cleanBase else "$cleanBase.pdf"
         viewModelScope.launch {
-            val siblingNames = repository.getActiveDocsInFolderSnapshot(doc.folderId)
-                .filter { it.id != doc.id }
+            val fresh = repository.getDocumentById(doc.id) ?: return@launch
+            val siblingNames = repository.getActiveDocsInFolderSnapshot(fresh.folderId)
+                .filter { it.id != fresh.id }
                 .map { it.name }
                 .toSet()
             val clean = PdfDocumentEngine.resolveNonCollidingName(desired, siblingNames)
-            val updated = doc.copy(name = clean, updatedAt = System.currentTimeMillis())
+            val updated = fresh.copy(name = clean, updatedAt = System.currentTimeMillis())
             repository.updateDocument(updated)
-            if (doc.originType != DocumentOrigin.OPEN_WITH.name) {
+            if (fresh.originType != DocumentOrigin.OPEN_WITH.name && !fresh.isSecureLocked) {
                 WorkspaceSyncManager.renameSafDocument(app, updated, clean, repository)
             }
         }
     }
 
     fun toggleFavorite(doc: DocumentEntity) {
-        viewModelScope.launch { repository.updateDocument(doc.copy(isFavorite = !doc.isFavorite)) }
+        viewModelScope.launch {
+            val fresh = repository.getDocumentById(doc.id) ?: return@launch
+            repository.setFavorite(fresh.id, !fresh.isFavorite)
+        }
     }
 
     fun moveDocument(doc: DocumentEntity, targetFolderId: String?) {
         if (doc.folderId == targetFolderId) return
         viewModelScope.launch {
+            val freshDoc = repository.getDocumentById(doc.id) ?: return@launch
+            val targetSecure = findOwningSecureFolder(targetFolderId)
+            val sourceSecure = findOwningSecureFolder(freshDoc.folderId)
+            // Moving INTO a secure folder encrypts; moving OUT decrypts.
+            // Either needs that folder unlocked — never leave plaintext
+            // inside, or ciphertext outside, by accident.
+            if (targetSecure != null && !freshDoc.isSecureLocked &&
+                !repository.isSecureFolderUnlocked(targetSecure.id)
+            ) {
+                _statusBanner.value = msg(
+                    "আগে সিকিউর ফোল্ডার আনলক করুন",
+                    "Unlock the secure folder first"
+                )
+                return@launch
+            }
+            if (freshDoc.isSecureLocked && targetSecure != null &&
+                sourceSecure?.id != targetSecure.id
+            ) {
+                // The ciphertext is wrapped with the SOURCE folder's key.
+                // Dropping it into another secure folder would strand it
+                // when the source lock is later removed (key record gone).
+                _statusBanner.value = msg(
+                    "আগে সিকিউর ফোল্ডার থেকে বের করে তারপর সরান",
+                    "Move it out of the secure folder first, then move it in"
+                )
+                return@launch
+            }
+            if (freshDoc.isSecureLocked && targetSecure == null) {
+                val owner = sourceSecure
+                if (owner == null || !repository.isSecureFolderUnlocked(owner.id)) {
+                    _statusBanner.value = msg(
+                        "আগে সিকিউর ফোল্ডার আনলক করুন",
+                        "Unlock the secure folder first"
+                    )
+                    return@launch
+                }
+                val s0 = settingsRepository.settingsFlow.first()
+                val plain = repository.decryptSecureDocToPlain(freshDoc, owner.id, s0.workspaceTreeUri)
+                if (plain == null) {
+                    _statusBanner.value = msg("ডিক্রিপশন ব্যর্থ হয়েছে", "Decryption failed")
+                    return@launch
+                }
+                moveDocument(plain, targetFolderId)
+                return@launch
+            }
+            val doc = freshDoc
             val oldFolderId = doc.folderId
             val siblingNames = repository.getActiveDocsInFolderSnapshot(targetFolderId)
                 .filter { it.id != doc.id }
@@ -1680,7 +2185,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 updatedAt = System.currentTimeMillis()
             )
             repository.updateDocument(updated)
-            if (doc.originType != DocumentOrigin.OPEN_WITH.name) {
+            if (targetSecure != null && !updated.isSecureLocked) {
+                // Encrypt in place and drop any synced plaintext copy.
+                if (doc.originType != DocumentOrigin.OPEN_WITH.name) {
+                    WorkspaceSyncManager.deleteSafDocument(app, doc)
+                    repository.clearDocumentSafLink(doc.id)
+                }
+                finalizeNewDoc(updated)
+                refreshStorageStats()
+                return@launch
+            }
+            if (doc.originType != DocumentOrigin.OPEN_WITH.name && !doc.isSecureLocked) {
                 val s = settingsRepository.settingsFlow.first()
                 if (!s.workspaceTreeUri.isNullOrBlank()) {
                     if (cleanName != doc.name && !doc.safDocumentUri.isNullOrBlank()) {
@@ -1695,8 +2210,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun duplicateDocument(doc: DocumentEntity) {
+        if (doc.isSecureLocked) {
+            _statusBanner.value = msg(
+                "সিকিউর ফোল্ডারের ফাইল কপি করা যায় না",
+                "Secure-folder files cannot be copied"
+            )
+            return
+        }
         viewModelScope.launch {
-            val newDoc = repository.duplicateDocument(doc)
+            val fresh = repository.getDocumentById(doc.id) ?: return@launch
+            val newDoc = repository.duplicateDocument(fresh)
             mirrorDocIfWorkspaceLinked(newDoc)
             refreshStorageStats()
         }
@@ -1719,6 +2242,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     closeEditorTab(doc.id)
                     refreshStorageStats()
+                    _statusBanner.value = msg("রিসাইকেল বিনে পাঠানো হয়েছে", "Moved to recycle bin")
                 }
             }
         }
@@ -1728,8 +2252,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val restored = repository.restoreDocument(doc.id)
             if (restored != null) {
-                mirrorDocIfWorkspaceLinked(restored)
+                if (!restored.isSecureLocked) mirrorDocIfWorkspaceLinked(restored)
                 refreshStorageStats()
+                _statusBanner.value = msg("ফিরিয়ে আনা হয়েছে", "Restored")
+            } else {
+                _statusBanner.value = msg("ফিরিয়ে আনা যায়নি", "Could not restore")
             }
         }
     }
@@ -1777,13 +2304,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun compressDocument(doc: DocumentEntity) {
         viewModelScope.launch {
+            val fresh = repository.getDocumentById(doc.id) ?: return@launch
+            if (fresh.isSecureLocked) {
+                _statusBanner.value = msg("সিকিউর ফাইল compress করা যায় না", "Secure files cannot be compressed")
+                return@launch
+            }
             _mergeProgress.value = 0.05f
             try {
-                val file = File(doc.filePath)
+                val file = File(fresh.filePath)
                 val ok = PdfDocumentEngine.compressPdf(app, file, renderCache, onProgress = { _mergeProgress.value = it })
                 if (ok) {
                     renderCache.invalidateFile(file.absolutePath)
-                    val updated = doc.copy(
+                    val updated = fresh.copy(
                         sizeBytes = file.length(),
                         lastSavedHash = PdfDocumentEngine.sha256Hex(file),
                         updatedAt = System.currentTimeMillis()
@@ -1791,6 +2323,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     repository.updateDocument(updated)
                     mirrorDocIfWorkspaceLinked(updated)
                     refreshStorageStats()
+                    _statusBanner.value = msg("Compress হয়েছে", "Compressed")
+                } else {
+                    _statusBanner.value = msg(
+                        "Compress হয়নি — ফাইল আগের মতোই আছে",
+                        "Compression did not shrink the file; original kept"
+                    )
                 }
             } finally {
                 _mergeProgress.value = null
@@ -1799,44 +2337,57 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun protectDocument(doc: DocumentEntity, password: String) {
+        if (password.length < 4) {
+            _statusBanner.value = msg("পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে", "Password must be at least 4 characters")
+            return
+        }
         viewModelScope.launch {
-            val file = File(doc.filePath)
+            val fresh = repository.getDocumentById(doc.id) ?: return@launch
+            if (fresh.isSecureLocked) {
+                _statusBanner.value = msg("সিকিউর ফাইলে আলাদা পাসওয়ার্ড লাগবে না", "Secure files do not need a separate password")
+                return@launch
+            }
+            val file = File(fresh.filePath)
             val ok = PdfDocumentEngine.protectPdfWithPassword(file, password)
             if (ok) {
-                val updated = doc.copy(
+                val updated = fresh.copy(
                     sizeBytes = file.length(),
                     lastSavedHash = PdfDocumentEngine.sha256Hex(file),
                     updatedAt = System.currentTimeMillis()
                 )
                 repository.updateDocument(updated)
                 mirrorDocIfWorkspaceLinked(updated)
+                _statusBanner.value = msg("পাসওয়ার্ড দেওয়া হয়েছে", "PDF protected")
             } else {
-                _statusBanner.value = "Failed to protect PDF"
+                _statusBanner.value = msg("পাসওয়ার্ড দেওয়া যায়নি", "Failed to protect PDF")
             }
         }
     }
 
     fun unlockDocument(doc: DocumentEntity, password: String) {
         viewModelScope.launch {
-            val file = File(doc.filePath)
+            val fresh = repository.getDocumentById(doc.id) ?: return@launch
+            val file = File(fresh.filePath)
             val ok = PdfDocumentEngine.unlockPdfWithPassword(file, password)
             if (ok) {
-                val updated = doc.copy(
+                val updated = fresh.copy(
                     sizeBytes = file.length(),
                     lastSavedHash = PdfDocumentEngine.sha256Hex(file),
                     updatedAt = System.currentTimeMillis()
                 )
                 repository.updateDocument(updated)
                 mirrorDocIfWorkspaceLinked(updated)
+                _statusBanner.value = msg("পাসওয়ার্ড সরানো হয়েছে", "Password removed")
             } else {
-                _statusBanner.value = "Incorrect password"
+                _statusBanner.value = msg("ভুল পাসওয়ার্ড", "Incorrect password")
             }
         }
     }
 
     fun updateNotesAndTags(doc: DocumentEntity, notes: String, newTagName: String?, newTagColor: String) {
         viewModelScope.launch {
-            repository.updateDocument(doc.copy(notes = notes, updatedAt = System.currentTimeMillis()))
+            val fresh = repository.getDocumentById(doc.id) ?: return@launch
+            repository.updateDocument(fresh.copy(notes = notes.take(2000), updatedAt = System.currentTimeMillis()))
             if (!newTagName.isNullOrBlank()) {
                 repository.createOrAttachTag(doc.id, newTagName, newTagColor)
             }
@@ -1852,18 +2403,48 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun scheduleReminder(doc: DocumentEntity, delayMinutes: Long) {
+        val safeDelay = delayMinutes.coerceIn(1L, 60L * 24L * 30L)
         viewModelScope.launch {
-            val targetTime = System.currentTimeMillis() + delayMinutes * 60_000L
-            repository.updateDocument(doc.copy(reminderAt = targetTime))
-            BackupAndReminderManager.scheduleDocumentReminder(app, doc.id, doc.name, delayMinutes)
+            val fresh = repository.getDocumentById(doc.id) ?: return@launch
+            val targetTime = System.currentTimeMillis() + safeDelay * 60_000L
+            repository.updateDocument(fresh.copy(reminderAt = targetTime))
+            BackupAndReminderManager.scheduleDocumentReminder(app, fresh.id, fresh.name, safeDelay)
+            _statusBanner.value = msg("রিমাইন্ডার দেওয়া হয়েছে", "Reminder set")
+        }
+    }
+
+    fun findDuplicates(onResult: (List<List<DocumentEntity>>) -> Unit) {
+        viewModelScope.launch {
+            onResult(runCatching { repository.findPotentialDuplicates() }.getOrDefault(emptyList()))
         }
     }
 
     fun runGlobalSearch(query: String) {
-        viewModelScope.launch {
-            val lockedIds = getLockedFolderHierarchyIds(repository.getAllFoldersSnapshot())
-            _searchResults.value = repository.globalSearch(query)
-                .filter { it.document.folderId !in lockedIds }
+        searchJob?.cancel()
+        val seq = ++searchSeq
+        // Never show the previous query's hits under the new query.
+        _searchResults.value = emptyList()
+        if (query.isBlank()) {
+            _searchInFlight.value = false
+            return
+        }
+        _searchInFlight.value = true
+        searchJob = viewModelScope.launch {
+            try {
+                val lockedIds = effectiveLockedFolderIds(
+                    repository.getAllFoldersSnapshot(), _sessionUnlockedFolderIds.value
+                )
+                val results = repository.globalSearch(query)
+                    .filter { it.document.folderId !in lockedIds && !it.document.isSecureLocked }
+                // A slower earlier query must not overwrite a newer one.
+                if (seq == searchSeq) _searchResults.value = results
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                if (seq == searchSeq) _searchResults.value = emptyList()
+            } finally {
+                if (seq == searchSeq) _searchInFlight.value = false
+            }
         }
     }
 
@@ -1883,17 +2464,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun exportBackupZip(uri: Uri) {
+        if (_isCloudBusy.value) return
         viewModelScope.launch {
-            val ok = BackupAndReminderManager.exportFullBackupZip(app, uri)
-            _statusBanner.value = if (ok) "Backup ZIP exported successfully" else "Backup export failed"
+            _isCloudBusy.value = true
+            try {
+                val ok = BackupAndReminderManager.exportFullBackupZip(app, uri)
+                _statusBanner.value = if (ok) {
+                    msg("ব্যাকআপ export হয়েছে — ZIP-টি সংবেদনশীল, নিরাপদে রাখুন",
+                        "Backup exported — the ZIP is sensitive, keep it safe")
+                } else msg("ব্যাকআপ export হয়নি", "Backup export failed")
+            } finally {
+                _isCloudBusy.value = false
+            }
         }
     }
 
     fun restoreBackupZip(uri: Uri) {
+        if (_isCloudBusy.value) return
         viewModelScope.launch {
-            val ok = BackupAndReminderManager.importBackupZip(app, uri)
-            _statusBanner.value = if (ok) "Backup restored successfully" else "Restore failed"
-            refreshStorageStats()
+            _isCloudBusy.value = true
+            try {
+                val ok = BackupAndReminderManager.importBackupZip(app, uri)
+                _statusBanner.value = if (ok) {
+                    msg("ব্যাকআপ ফিরিয়ে আনা হয়েছে", "Backup restored")
+                } else msg("Restore হয়নি", "Restore failed")
+                refreshStorageStats()
+            } finally {
+                _isCloudBusy.value = false
+            }
         }
     }
 
@@ -2095,6 +2693,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // --- §7 SAF Workspace Sync & §8 Proprietary .slate Device Share ---
     fun shareDocumentAsSlate(context: Context, doc: DocumentEntity) {
         viewModelScope.launch {
+            val fresh = repository.getDocumentById(doc.id) ?: doc
+            if (fresh.isSecureLocked) {
+                _statusBanner.value = msg(
+                    "সিকিউর ফোল্ডারের ফাইল share করা যায় না",
+                    "Secure-folder files cannot be shared"
+                )
+                return@launch
+            }
+            val doc = fresh
             val file = File(doc.filePath)
             if (!file.exists()) {
                 _statusBanner.value = "Document file missing"
@@ -2200,9 +2807,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     tmpFile.delete()
                     return@withContext null
                 }
-                val pageCount = PdfDocumentEngine.getPageCount(tmpFile).coerceAtLeast(1)
-                tmpFile.copyTo(targetFile, overwrite = true)
-                tmpFile.delete()
+                val pageCount = PdfDocumentEngine.getPageCount(tmpFile)
+                if (pageCount <= 0) {
+                    tmpFile.delete()
+                    return@withContext null
+                }
+                PdfDocumentEngine.replaceFileAtomically(tmpFile, targetFile)
                 renderCache.invalidateFile(targetFile.absolutePath)
 
                 val newHash = PdfDocumentEngine.sha256Hex(targetFile)
@@ -2251,6 +2861,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun performWorkspaceSync(silent: Boolean) {
+        // One sync at a time: observer + pull-to-refresh + resume used to
+        // run concurrently and race each other's file writes.
+        if (!syncMutex.tryLock()) return
+        try {
+            performWorkspaceSyncLocked(silent)
+        } finally {
+            syncMutex.unlock()
+        }
+    }
+
+    private suspend fun performWorkspaceSyncLocked(silent: Boolean) {
         val s = settingsRepository.settingsFlow.first()
         val treeUri = s.workspaceTreeUri
         if (treeUri == null) {
@@ -2263,8 +2884,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         _isSyncingWorkspace.value = true
-        val summary = WorkspaceSyncManager.syncWorkspace(app, treeUri, repository, renderCache)
-        _isSyncingWorkspace.value = false
+        val summary = try {
+            WorkspaceSyncManager.syncWorkspace(app, treeUri, repository, renderCache)
+        } finally {
+            _isSyncingWorkspace.value = false
+        }
         refreshStorageStats()
         if (!silent) {
             if (summary.error != null) {
@@ -2324,6 +2948,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun backupAllWorkspaceToGoogleDrive(activity: Activity) {
+        if (_isCloudBusy.value) return
         viewModelScope.launch {
             when (val auth = GoogleDriveSyncManager.authorizeDriveAccess(activity)) {
                 is DriveAuthOutcome.NeedsResolution -> _pendingDriveResolution.value = auth.pendingIntent
@@ -2331,7 +2956,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 is DriveAuthOutcome.Authorized -> {
                     _isCloudBusy.value = true
                     val (_, devName) = settingsRepository.ensureDeviceIdentity("${Build.MANUFACTURER} ${Build.MODEL}")
-                    val docs = repository.getAllActiveDocsSnapshot()
+                    // Secure-folder ciphertext is never uploaded.
+                    val docs = repository.getAllActiveDocsSnapshot().filter { !it.isSecureLocked }
                     var uploaded = 0
                     var skipped = 0
                     for (doc in docs) {

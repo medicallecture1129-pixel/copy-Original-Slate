@@ -2,13 +2,8 @@ package com.example.ui.theme
 
 import android.app.Activity
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -27,9 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
@@ -40,7 +33,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -63,31 +55,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -100,7 +77,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -120,7 +96,6 @@ import com.example.data.preferences.EditorToolbarIconSlot
 import com.example.data.preferences.MedAtlasThemes
 import com.example.data.preferences.SettingsRepository
 import com.example.data.preferences.SlateBgPattern
-import com.example.data.preferences.SlateBgType
 import com.example.data.preferences.SlateBorderStyle
 import com.example.data.preferences.SlateButtonShape
 import com.example.data.preferences.SlateButtonStyle
@@ -138,19 +113,8 @@ import com.example.data.preferences.SlateToolIconStyle
 import com.example.data.preferences.SlateToolSelectionRing
 import com.example.data.preferences.SlateUiFont
 import com.example.data.preferences.ThemeMode
-import android.graphics.Bitmap
-import android.graphics.BitmapShader
 import android.graphics.Canvas as AndroidCanvas
-import android.graphics.Paint
-import android.graphics.Shader
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.roundToInt
-import kotlin.math.sin
 
 @Immutable
 data class DesignThemeSpec(
@@ -283,69 +247,29 @@ fun resolveSlateTheme(
     glassOpacity: Float = 1.0f
 ): ResolvedSlateTheme {
     // পুরনো ৮ preset-এর যেকোনোটা এলেও MedAtlas ৬ রঙের একটাই হবে; mode/dock ছোঁয়া হয় না।
+    // High Contrast / glass / surface variant সরানো — parameter শুধু caller-compatibility-র জন্য।
     val preset = MedAtlasThemes.normalize(preset)
-    if (highContrast) {
-        val hcPal = preset.dark
-        return ResolvedSlateTheme(
-            preset = preset,
-            isDark = true,
-            highContrast = true,
-            palette = hcPal,
-            bgBase = HighContrastBlack,
-            surface = Color(0xFF0E0E0E),
-            solidSurface = Color(0xFF0E0E0E),
-            surface2 = Color(0xFF1A1A1A),
-            solidSurface2 = Color(0xFF1A1A1A),
-            border = HighContrastWhite,
-            dockBg = Color(0xFF0D0D0D),
-            solidDockBg = Color(0xFF0D0D0D),
-            dockBorder = HighContrastWhite,
-            dockActiveBg = HighContrastYellow.copy(alpha = 0.24f),
-            popupBg = Color(0xFF121212),
-            solidPopupBg = Color(0xFF121212),
-            text = HighContrastWhite,
-            muted = Color(0xFFE2E8F0),
-            accent = HighContrastYellow,
-            accentFg = HighContrastBlack,
-            accentStart = HighContrastYellow,
-            accentEnd = HighContrastYellow,
-            secondary = HighContrastCyan,
-            secondaryFg = HighContrastBlack,
-            radii = preset.radii,
-            headingMono = preset.headingMono
-        )
-    }
-
     val p = if (isDark) preset.dark else preset.light
-
-    // MedAtlas: surface/dock/popup সব solid, border hairline (dark-এ white 10%, light-এ hue 16%)।
+    // Accent লেখা/icon-এর রঙ contrast-safe: light-এ গভীর প্রান্ত (g2),
+    // dark-এ g1-কে সাদার দিকে 30% হালকা। Button gradient হুবহু g1→g2-ই থাকে।
+    val accentText = if (isDark) {
+        Color(ColorUtils.blendARGB(p.accent, android.graphics.Color.WHITE, 0.30f))
+    } else {
+        Color(p.secondary)
+    }
     return ResolvedSlateTheme(
-        preset = preset,
-        isDark = isDark,
-        highContrast = false,
-        palette = p,
-        bgBase = Color(p.bgBase),
-        surface = Color(p.surface),
-        solidSurface = Color(p.surface),
-        surface2 = Color(p.surface2),
-        solidSurface2 = Color(p.surface2),
+        preset = preset, isDark = isDark, highContrast = false, palette = p,
+        bgBase = Color(p.bgBase), surface = Color(p.surface), solidSurface = Color(p.surface),
+        surface2 = Color(p.surface2), solidSurface2 = Color(p.surface2),
         border = Color(p.border).copy(alpha = p.borderAlpha),
-        dockBg = Color(p.dockBg),
-        solidDockBg = Color(p.dockBg),
+        dockBg = Color(p.dockBg), solidDockBg = Color(p.dockBg),
         dockBorder = Color(p.dockBorder).copy(alpha = p.dockBorderAlpha),
         dockActiveBg = Color(p.dockActiveBg).copy(alpha = p.dockActiveAlpha),
-        popupBg = Color(p.surface),
-        solidPopupBg = Color(p.surface),
-        text = Color(p.text),
-        muted = Color(p.muted),
-        accent = Color(p.accent),
-        accentFg = Color(p.accentFg),
-        accentStart = Color(p.accent),
-        accentEnd = Color(p.secondary),
-        secondary = Color(p.secondary),
-        secondaryFg = Color(p.secondaryFg),
-        radii = preset.radii,
-        headingMono = preset.headingMono
+        popupBg = Color(p.surface), solidPopupBg = Color(p.surface),
+        text = Color(p.text), muted = Color(p.muted), accent = accentText,
+        accentFg = Color(p.accentFg), accentStart = Color(p.accent), accentEnd = Color(p.secondary),
+        secondary = Color(p.secondary), secondaryFg = Color(p.secondaryFg),
+        radii = preset.radii, headingMono = preset.headingMono
     )
 }
 
@@ -403,19 +327,7 @@ fun Modifier.slateThemeBackground(overrideBgColor: Color? = null): Modifier = co
 fun resolveIconContainerShape(
     custom: ThemeCustomizationSpec,
     defaultRadiusDp: Dp = 8.dp
-): Shape {
-    return when (custom.iconFrameShape) {
-        SlateIconFrameShape.SQUIRCLE -> RoundedCornerShape(defaultRadiusDp.coerceAtLeast(8.dp))
-        SlateIconFrameShape.CIRCLE -> CircleShape
-        SlateIconFrameShape.CUT_CORNER -> CutCornerShape(6.dp)
-        SlateIconFrameShape.NO_FRAME -> RoundedCornerShape(defaultRadiusDp)
-        SlateIconFrameShape.AUTO_PACK -> when (custom.iconPack) {
-            SlateIconPack.NEON_GLOW -> CircleShape
-            SlateIconPack.SOFT_CLAY -> RoundedCornerShape(9.dp)
-            else -> RoundedCornerShape(defaultRadiusDp)
-        }
-    }
-}
+): Shape = RoundedCornerShape(defaultRadiusDp.coerceAtLeast(8.dp))
 
 fun resolveUiShape(
     buttonShape: SlateButtonShape = SlateButtonShape.SMOOTH_ROUND,
@@ -475,49 +387,41 @@ fun ThemedIcon(
     slot: SlateIconSlot? = null,
     sampleIdOverride: String? = null
 ) {
+    // একটাই icon system: override শুধু explicit slot-এই লাগে।
+    // Vector দেখে slot অনুমান করা হয় না — তাই এক জায়গার override
+    // অপ্রত্যাশিত অন্য জায়গায় ছড়ায় না। Icon pack variant সরানো।
     val slateTheme = LocalSlateTheme.current
     val custom = LocalThemeCustomization.current
-    val pack = custom.iconPack
-    val accent = accentOverride ?: slateTheme.accent
-    val resolvedSlot = slot ?: IconSampleCatalog.inferSlotFor(imageVector)
-    val effectiveOverrides = if (resolvedSlot != null && !sampleIdOverride.isNullOrBlank()) {
-        custom.iconOverrides + (resolvedSlot to sampleIdOverride)
+    val effectiveOverrides = if (slot != null && !sampleIdOverride.isNullOrBlank()) {
+        custom.iconOverrides + (slot to sampleIdOverride)
     } else {
         custom.iconOverrides
     }
-    val resolvedDesign = resolvedSlot?.let {
-        IconSampleCatalog.resolveSampleDesign(it, effectiveOverrides)
-    }
-    val resolvedVector = if (resolvedSlot != null) {
-        IconSampleCatalog.resolveSlotVector(
-            slot = resolvedSlot,
-            overrides = effectiveOverrides,
-            fallback = imageVector
-        )
+    val resolvedDesign = slot?.let { IconSampleCatalog.resolveSampleDesign(it, effectiveOverrides) }
+    val resolvedVector = if (slot != null) {
+        IconSampleCatalog.resolveSlotVector(slot, effectiveOverrides, imageVector)
     } else {
         imageVector
     }
     val multiLayers = resolvedDesign?.layers.orEmpty()
     val iconShape = resolveIconContainerShape(custom, defaultRadiusDp = 8.dp)
-    val noFrame = custom.iconFrameShape == SlateIconFrameShape.NO_FRAME
-    val glassAlphaBoost = if (custom.buttonStyle == SlateButtonStyle.BLUR_ACRYLIC || custom.buttonStyle == SlateButtonStyle.FROSTED_GLASS) {
-        (0.12f + custom.blurIntensity * 0.14f).coerceIn(0.12f, 0.28f)
-    } else 0.15f
-
-    val boxModifier = modifier.defaultMinSize(minWidth = 24.dp, minHeight = 24.dp)
-
-    @Composable
-    fun RenderIconGlyph(
-        monochromeFallbackTint: Color,
-        surfaceBgForContrast: Color,
-        glyphModifier: Modifier,
-        forceMonochrome: Boolean = false
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier.defaultMinSize(minWidth = 24.dp, minHeight = 24.dp)
     ) {
-        if (!forceMonochrome && multiLayers.isNotEmpty()) {
-            Canvas(modifier = glyphModifier) {
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clip(iconShape)
+                    .background(slateTheme.accentGradient())
+            )
+        }
+        if (!selected && multiLayers.isNotEmpty()) {
+            Canvas(modifier = Modifier.matchParentSize()) {
                 drawMultiColorLayers(
                     layers = multiLayers,
-                    surfaceBg = surfaceBgForContrast,
+                    surfaceBg = slateTheme.solidSurface,
                     isDark = slateTheme.isDark,
                     monochromeTint = null
                 )
@@ -526,128 +430,9 @@ fun ThemedIcon(
             Icon(
                 imageVector = resolvedVector,
                 contentDescription = contentDescription,
-                tint = monochromeFallbackTint,
-                modifier = glyphModifier
+                tint = if (selected) slateTheme.accentFg else tint,
+                modifier = Modifier.matchParentSize()
             )
-        }
-    }
-
-    when (pack) {
-        SlateIconPack.MINIMAL_LINE -> {
-            Icon(
-                imageVector = resolvedVector,
-                contentDescription = contentDescription,
-                tint = tint.copy(alpha = if (selected) 1f else 0.88f),
-                modifier = modifier
-            )
-        }
-        SlateIconPack.MODERN_DUOTONE -> {
-            Box(contentAlignment = Alignment.Center, modifier = boxModifier) {
-                if (selected && !noFrame) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .clip(iconShape)
-                            .background(slateTheme.accentGradient())
-                    )
-                }
-                RenderIconGlyph(
-                    monochromeFallbackTint = if (selected && !noFrame) slateTheme.accentFg else if (selected) accent else tint,
-                    surfaceBgForContrast = slateTheme.solidSurface,
-                    glyphModifier = Modifier.matchParentSize()
-                )
-            }
-        }
-        SlateIconPack.FILLED_SOLID -> {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = if (noFrame && !selected) {
-                    boxModifier
-                } else {
-                    boxModifier
-                        .clip(iconShape)
-                        .background(if (selected) slateTheme.accentGradient() else Brush.linearGradient(listOf(accent.copy(alpha = glassAlphaBoost), accent.copy(alpha = glassAlphaBoost))))
-                        .padding(3.dp)
-                }
-            ) {
-                val forceMono = selected && !noFrame
-                RenderIconGlyph(
-                    monochromeFallbackTint = if (forceMono) slateTheme.accentFg else accent,
-                    surfaceBgForContrast = if (forceMono) accent else slateTheme.solidSurface,
-                    glyphModifier = Modifier.matchParentSize(),
-                    forceMonochrome = forceMono
-                )
-            }
-        }
-        SlateIconPack.NEON_GLOW -> {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = boxModifier.drawBehind {
-                    val glowCol = if (selected) accent else slateTheme.secondary
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(glowCol.copy(alpha = if (selected) 0.42f else 0.22f), Color.Transparent),
-                            radius = size.maxDimension * 0.78f
-                        ),
-                        radius = size.maxDimension * 0.78f
-                    )
-                }
-            ) {
-                RenderIconGlyph(
-                    monochromeFallbackTint = if (selected) accent else tint,
-                    surfaceBgForContrast = slateTheme.solidSurface,
-                    glyphModifier = Modifier.matchParentSize()
-                )
-            }
-        }
-        SlateIconPack.SOFT_CLAY -> {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = if (noFrame && !selected) {
-                    boxModifier
-                } else {
-                    boxModifier
-                        .clip(iconShape)
-                        .background(if (selected) accent.copy(alpha = 0.22f) else slateTheme.surface2.copy(alpha = 0.78f))
-                        .border(
-                            width = (0.8f * custom.borderWidthScale.coerceIn(0.5f, 2f)).dp,
-                            color = if (selected) accent else slateTheme.border.copy(alpha = 0.55f),
-                            shape = iconShape
-                        )
-                        .padding(3.dp)
-                }
-            ) {
-                RenderIconGlyph(
-                    monochromeFallbackTint = if (selected) accent else tint,
-                    surfaceBgForContrast = slateTheme.solidSurface2,
-                    glyphModifier = Modifier.matchParentSize()
-                )
-            }
-        }
-        SlateIconPack.SKETCH_INK -> {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = if (noFrame && !selected) {
-                    boxModifier
-                } else {
-                    boxModifier.drawBehind {
-                        drawRoundRect(
-                            color = if (selected) accent else slateTheme.muted.copy(alpha = 0.35f),
-                            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
-                            style = Stroke(
-                                width = (1f * custom.borderWidthScale.coerceIn(0.5f, 2f)).dp.toPx(),
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f))
-                            )
-                        )
-                    }.padding(2.dp)
-                }
-            ) {
-                RenderIconGlyph(
-                    monochromeFallbackTint = if (selected) accent else tint,
-                    surfaceBgForContrast = slateTheme.solidSurface,
-                    glyphModifier = Modifier.matchParentSize()
-                )
-            }
         }
     }
 }
@@ -941,7 +726,6 @@ fun buildDynamicColorScheme(
     surfaceStyle: SlateSurfaceStyle = SlateSurfaceStyle.FROSTED_GLASS,
     glassOpacity: Float = 0.84f
 ): ColorScheme {
-    if (highContrast) return HighContrastDarkScheme
     val resolved = resolveSlateTheme(
         preset = preset,
         isDark = isDark,
@@ -1044,30 +828,6 @@ fun buildDynamicColorScheme(
         )
     }
 }
-
-private val HighContrastDarkScheme = darkColorScheme(
-    primary = HighContrastYellow,
-    onPrimary = HighContrastBlack,
-    primaryContainer = Color(0xFF332D00),
-    onPrimaryContainer = HighContrastYellow,
-    secondary = HighContrastCyan,
-    onSecondary = HighContrastBlack,
-    background = HighContrastBlack,
-    onBackground = HighContrastWhite,
-    surface = Color(0xFF0C0C0C),
-    onSurface = HighContrastWhite,
-    surfaceDim = HighContrastBlack,
-    surfaceBright = Color(0xFF1E1E1E),
-    surfaceContainerLowest = HighContrastBlack,
-    surfaceContainerLow = Color(0xFF0A0A0A),
-    surfaceContainer = Color(0xFF101010),
-    surfaceContainerHigh = Color(0xFF161616),
-    surfaceContainerHighest = Color(0xFF1E1E1E),
-    surfaceVariant = Color(0xFF1A1A1A),
-    onSurfaceVariant = HighContrastWhite,
-    outline = HighContrastWhite,
-    outlineVariant = Color(0xFF444444)
-)
 
 val AppShapes = Shapes(
     small = RoundedCornerShape(16.dp),
@@ -1187,7 +947,7 @@ fun SlateToggleChip(
             )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.defaultMinSize(minHeight = 40.dp).padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -1287,16 +1047,16 @@ fun NotePdfTheme(
     val resolvedSlateTheme = resolveSlateTheme(
         preset = effectivePreset,
         isDark = isDark,
-        highContrast = highContrast,
-        surfaceStyle = surfaceStyle,
+        highContrast = false,
+        surfaceStyle = SlateSurfaceStyle.SOLID_CRISP,
         glassOpacity = glassOpacity
     )
 
     val colorScheme = buildDynamicColorScheme(
         preset = effectivePreset,
         isDark = isDark,
-        highContrast = highContrast,
-        surfaceStyle = surfaceStyle,
+        highContrast = false,
+        surfaceStyle = SlateSurfaceStyle.SOLID_CRISP,
         glassOpacity = glassOpacity
     )
 
@@ -1321,9 +1081,9 @@ fun NotePdfTheme(
     // MedAtlas হুবহু: পুরনো customization (glass/button style/shape/border/radius/pattern)
     // আর প্রভাব ফেলে না; Abd-এর dock style, font, sound, icon override যেমন আছে থাকে।
     val customizationSpec = ThemeCustomizationSpec(
-        iconPack = iconPack,
+        iconPack = SlateIconPack.MODERN_DUOTONE,
         toolIconStyle = SlateToolIconStyle.REALISTIC_STUDIO,
-        uiFont = uiFont,
+        uiFont = SlateUiFont.SYSTEM_BENGALI,
         surfaceStyle = SlateSurfaceStyle.SOLID_CRISP,
         bgPattern = SlateBgPattern.NONE,
         dockStyle = dockStyle,
@@ -1336,7 +1096,7 @@ fun NotePdfTheme(
         buttonShape = SlateButtonShape.SMOOTH_ROUND,
         borderStyle = SlateBorderStyle.HAIRLINE,
         iconFrameShape = SlateIconFrameShape.SQUIRCLE,
-        folderStyle = folderStyle,
+        folderStyle = SlateFolderStyle.CLASSIC_TAB,
         blurIntensity = 0f,
         borderWidthScale = 1.0f,
         cardRadiusDp = 16f,
@@ -1350,7 +1110,7 @@ fun NotePdfTheme(
     )
 
     val primaryArgb = resolvedSlateTheme.accent.toArgb()
-    LaunchedEffect(effectivePreset.id, isDark, highContrast, primaryArgb) {
+    LaunchedEffect(effectivePreset.id, isDark, primaryArgb) {
         if (!view.isInEditMode) {
             runCatching {
                 context.getSharedPreferences(SettingsRepository.OVERLAY_PREFS_NAME, android.content.Context.MODE_PRIVATE)
@@ -1358,7 +1118,7 @@ fun NotePdfTheme(
                     .putInt("theme_accent_argb", primaryArgb)
                     .putString("theme_preset_id", effectivePreset.id)
                     .putBoolean("theme_is_dark", isDark)
-                    .putBoolean("theme_high_contrast", highContrast)
+                    .putBoolean("theme_high_contrast", false)
                     .apply()
             }
         }
@@ -1368,7 +1128,7 @@ fun NotePdfTheme(
             val window = (view.context as? Activity)?.window
             if (window != null) {
                 val controller = WindowCompat.getInsetsController(window, view)
-                val lightIcons = !highContrast && !isDark
+                val lightIcons = !isDark
                 controller.isAppearanceLightStatusBars = lightIcons
                 controller.isAppearanceLightNavigationBars = lightIcons
             }
@@ -1394,7 +1154,7 @@ fun NotePdfTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = buildNotePdfTypography(fontScale, headingMono = effectivePreset.headingMono, uiFont = uiFont),
+            typography = buildNotePdfTypography(fontScale, headingMono = false, uiFont = SlateUiFont.SYSTEM_BENGALI),
             shapes = dynamicShapes
         ) {
             CompositionLocalProvider(LocalContentColor provides resolvedSlateTheme.text) {

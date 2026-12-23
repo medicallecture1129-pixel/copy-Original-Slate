@@ -212,9 +212,20 @@ internal fun decodeRotatedBitmapFromUri(context: Context, uri: Uri, maxDim: Int 
     return try {
         val copied = context.contentResolver.openInputStream(uri)?.use { input ->
             FileOutputStream(tmp).use { output ->
-                input.copyTo(output, 16 * 1024)
+                // Cap the temp copy: a huge/shared file must not fill storage
+                // before the downsampled decode even starts.
+                val buf = ByteArray(64 * 1024)
+                var total = 0L
+                var withinLimit = true
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    total += n
+                    if (total > 64L * 1024 * 1024) { withinLimit = false; break }
+                    output.write(buf, 0, n)
+                }
+                withinLimit
             }
-            true
         } ?: false
         if (!copied || tmp.length() <= 0L) null
         else decodeRotatedBitmapFromFile(tmp, maxDim)
@@ -1885,7 +1896,7 @@ fun UniversalCamScannerEditor(
                                         OcrAndAiService.recognizeTextFromBitmap(ocrSrc)
                                     }
                                     isExtractingOcr = false
-                                    extractedOcrText = recognized.ifBlank { "No text detected on this page." }
+                                    extractedOcrText = recognized.ifBlank { "No English/Latin text detected. This OCR cannot read Bengali (বাংলা) yet." }
                                 }
                             }
                             CamBottomToolButton(
@@ -1971,9 +1982,15 @@ fun UniversalCamScannerEditor(
         extractedOcrText?.let { ocrText ->
             SlateAlertDialog(
                 onDismissRequest = { extractedOcrText = null },
-                title = { Text("Extracted Text (OCR)") },
+                title = { Text("Extracted Text (OCR — English/Latin only)") },
                 text = {
                     Column(modifier = Modifier.height(260.dp).verticalScroll(rememberScrollState())) {
+                        Text(
+                            "বাংলা লেখা এই OCR এখনো পড়তে পারে না — শুধু English/Latin।",
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp
+                        )
+                        Spacer(Modifier.height(8.dp))
                         Text(ocrText, fontSize = 13.sp, lineHeight = 19.sp)
                     }
                 },
@@ -2007,13 +2024,20 @@ fun UniversalCamScannerEditor(
 }
 
 private fun processBatchForOutput(items: List<CamScannerBatchItem>, maxDim: Int = 2000): List<Bitmap> {
+    // Every output bitmap is held in memory at once (plus each source), so
+    // large batches render smaller to stay clear of OOM on low-RAM phones.
+    val effectiveMaxDim = when {
+        items.size > 20 -> minOf(maxDim, 1200)
+        items.size > 8 -> minOf(maxDim, 1600)
+        else -> maxDim
+    }
     return items.map { item ->
         val warped = warpPerspectiveSafe(
             src = item.sourceBitmap,
             quad = item.quad,
             rotationDeg = item.rotationDeg,
             targetAspect = null,
-            maxDim = maxDim
+            maxDim = effectiveMaxDim
         )
         val filtered = applyCamScannerEffect(
             warped = warped,

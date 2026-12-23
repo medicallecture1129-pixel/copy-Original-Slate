@@ -1,8 +1,7 @@
 package com.example.data.local.dao
 
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
+import androidx.room.Upsert
 import androidx.room.Query
 import androidx.room.Update
 import com.example.data.local.entity.AnnotationEntity
@@ -23,6 +22,11 @@ import com.example.data.local.entity.TrashEntryEntity
 import com.example.data.local.entity.VersionSnapshotEntity
 import kotlinx.coroutines.flow.Flow
 
+// NOTE: every insert here is @Upsert, never INSERT OR REPLACE. With the v7
+// ForeignKeys, REPLACE deletes the conflicting parent row first, which fires
+// ON DELETE CASCADE / SET NULL on children (replacing a folder orphaned its
+// documents; replacing a document deleted its annotations). Upsert updates
+// the row in place and leaves children untouched.
 @Dao
 interface FolderDao {
     @Query("SELECT * FROM folders WHERE parentId IS :parentId ORDER BY isPinned DESC, name COLLATE NOCASE ASC")
@@ -40,7 +44,7 @@ interface FolderDao {
     @Query("SELECT * FROM folders WHERE safTreeUri = :safUri LIMIT 1")
     suspend fun getBySafTreeUri(safUri: String): FolderEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insert(folder: FolderEntity)
 
     @Update
@@ -64,7 +68,9 @@ interface DocumentDao {
     @Query("SELECT * FROM documents WHERE deletedAt IS NULL ORDER BY lastOpenedAt DESC, updatedAt DESC")
     fun getAllActiveDocuments(): Flow<List<DocumentEntity>>
 
-    @Query("SELECT * FROM documents WHERE deletedAt IS NULL AND isSecureLocked = 0 ORDER BY lastOpenedAt DESC LIMIT 20")
+    // Fetch well past 20: locked-folder docs are filtered out in the UI, so a
+    // hard LIMIT 20 here made Recent show fewer than 20 unlocked files.
+    @Query("SELECT * FROM documents WHERE deletedAt IS NULL AND isSecureLocked = 0 ORDER BY lastOpenedAt DESC, updatedAt DESC LIMIT 100")
     fun getRecentDocuments(): Flow<List<DocumentEntity>>
 
     @Query("SELECT * FROM documents WHERE deletedAt IS NULL AND isFavorite = 1 AND isSecureLocked = 0 ORDER BY lastOpenedAt DESC, updatedAt DESC")
@@ -79,29 +85,32 @@ interface DocumentDao {
     @Query("SELECT * FROM documents WHERE id = :id")
     fun observeById(id: String): Flow<DocumentEntity?>
 
-    @Query("SELECT * FROM documents WHERE originUri = :uri AND deletedAt IS NULL LIMIT 1")
+    @Query("SELECT * FROM documents WHERE originUri = :uri AND deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1")
     suspend fun getByOriginUri(uri: String): DocumentEntity?
 
-    @Query("SELECT * FROM documents WHERE sourceKey = :key AND deletedAt IS NULL LIMIT 1")
+    @Query("SELECT * FROM documents WHERE sourceKey = :key AND deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1")
     suspend fun getBySourceKey(key: String): DocumentEntity?
 
-    @Query("SELECT * FROM documents WHERE resolvedPath = :path AND deletedAt IS NULL LIMIT 1")
+    @Query("SELECT * FROM documents WHERE resolvedPath = :path AND deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1")
     suspend fun getByResolvedPath(path: String): DocumentEntity?
 
-    @Query("SELECT * FROM documents WHERE safDocumentUri = :safUri AND deletedAt IS NULL LIMIT 1")
+    @Query("SELECT * FROM documents WHERE safDocumentUri = :safUri AND deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1")
     suspend fun getBySafDocumentUri(safUri: String): DocumentEntity?
 
     @Query("SELECT * FROM documents WHERE safDocumentUri IS NOT NULL AND deletedAt IS NULL")
     suspend fun getAllSafLinked(): List<DocumentEntity>
 
-    @Query("SELECT * FROM documents WHERE name = :name AND sizeBytes = :sizeBytes AND pageCount = :pageCount AND deletedAt IS NULL LIMIT 1")
+    @Query("SELECT * FROM documents WHERE name = :name AND sizeBytes = :sizeBytes AND pageCount = :pageCount AND deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1")
     suspend fun getByMeta(name: String, sizeBytes: Long, pageCount: Int): DocumentEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insert(doc: DocumentEntity)
 
     @Update
     suspend fun update(doc: DocumentEntity)
+
+    @Query("UPDATE documents SET isFavorite = :favorite, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun setFavorite(id: String, favorite: Boolean, updatedAt: Long = System.currentTimeMillis())
 
     @Query("UPDATE documents SET deletedAt = :timestamp WHERE id = :id")
     suspend fun softDelete(id: String, timestamp: Long = System.currentTimeMillis())
@@ -124,7 +133,7 @@ interface DocumentDao {
     @Query("SELECT * FROM documents WHERE deletedAt IS NOT NULL AND deletedAt < :cutoff")
     suspend fun getExpiredDeleted(cutoff: Long): List<DocumentEntity>
 
-    @Query("SELECT * FROM documents WHERE deletedAt IS NULL AND (name LIKE '%' || :query || '%' OR notes LIKE '%' || :query || '%')")
+    @Query("SELECT * FROM documents WHERE deletedAt IS NULL AND isSecureLocked = 0 AND (name LIKE '%' || :query || '%' ESCAPE '\\' OR notes LIKE '%' || :query || '%' ESCAPE '\\')")
     suspend fun searchByNameOrNotes(query: String): List<DocumentEntity>
 }
 
@@ -136,13 +145,13 @@ interface AnnotationDao {
     @Query("SELECT * FROM annotations WHERE documentId = :docId ORDER BY pageIndex ASC, createdAt ASC")
     suspend fun getForDocument(docId: String): List<AnnotationEntity>
 
-    @Query("SELECT * FROM annotations WHERE documentId = :docId AND geometryJson LIKE '%' || :query || '%'")
+    @Query("SELECT * FROM annotations WHERE documentId = :docId AND geometryJson LIKE '%' || :query || '%' ESCAPE '\\'")
     suspend fun searchInDocument(docId: String, query: String): List<AnnotationEntity>
 
-    @Query("SELECT * FROM annotations WHERE geometryJson LIKE '%' || :query || '%'")
+    @Query("SELECT * FROM annotations WHERE geometryJson LIKE '%' || :query || '%' ESCAPE '\\'")
     suspend fun searchAll(query: String): List<AnnotationEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertAll(items: List<AnnotationEntity>)
 
     @Query("DELETE FROM annotations WHERE documentId = :docId")
@@ -157,7 +166,7 @@ interface BookmarkDao {
     @Query("SELECT * FROM bookmarks WHERE documentId = :docId ORDER BY pageIndex ASC")
     fun observeForDocument(docId: String): Flow<List<BookmarkEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insert(bookmark: BookmarkEntity)
 
     @Query("DELETE FROM bookmarks WHERE id = :id")
@@ -178,19 +187,28 @@ interface TagDao {
     @Query("SELECT * FROM document_tags")
     fun observeAllDocumentTagRefs(): Flow<List<DocumentTagCrossRef>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Query("SELECT * FROM tags WHERE name = :name COLLATE NOCASE LIMIT 1")
+    suspend fun getTagByName(name: String): TagEntity?
+
+    @Query("SELECT * FROM tags WHERE id = :id LIMIT 1")
+    suspend fun getTagById(id: String): TagEntity?
+
+    @Query("DELETE FROM tags WHERE id NOT IN (SELECT tagId FROM document_tags) AND id NOT IN (SELECT tagId FROM folder_tags)")
+    suspend fun deleteOrphanTags()
+
+    @Upsert
     suspend fun insertTag(tag: TagEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun addTagToDocument(ref: DocumentTagCrossRef)
 
     @Query("DELETE FROM document_tags WHERE documentId = :docId AND tagId = :tagId")
     suspend fun removeTagFromDocument(docId: String, tagId: String)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun addTagToFolder(ref: FolderTagCrossRef)
 
-    @Query("SELECT documentId FROM document_tags dt INNER JOIN tags t ON dt.tagId = t.id WHERE t.name LIKE '%' || :query || '%'")
+    @Query("SELECT documentId FROM document_tags dt INNER JOIN tags t ON dt.tagId = t.id WHERE t.name LIKE '%' || :query || '%' ESCAPE '\\'")
     suspend fun searchDocumentIdsByTag(query: String): List<String>
 
     @Query("DELETE FROM document_tags WHERE documentId = :docId")
@@ -211,10 +229,10 @@ interface PenPresetDao {
     @Query("SELECT COUNT(*) FROM pen_presets")
     suspend fun count(): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insert(preset: PenPresetEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertAll(presets: List<PenPresetEntity>)
 
     @Query("DELETE FROM pen_presets WHERE id = :id")
@@ -227,7 +245,7 @@ interface ExtrasDao {
     @Query("SELECT * FROM saved_signatures ORDER BY createdAt DESC")
     fun observeSignatures(): Flow<List<SavedSignatureEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertSignature(sig: SavedSignatureEntity)
 
     @Query("DELETE FROM saved_signatures WHERE id = :id")
@@ -237,7 +255,7 @@ interface ExtrasDao {
     @Query("SELECT * FROM audio_notes WHERE documentId = :docId ORDER BY createdAt DESC")
     fun observeAudioNotes(docId: String): Flow<List<AudioNoteEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertAudioNote(note: AudioNoteEntity)
 
     @Query("DELETE FROM audio_notes WHERE id = :id")
@@ -250,7 +268,7 @@ interface ExtrasDao {
     @Query("SELECT * FROM flashcards WHERE documentId = :docId ORDER BY createdAt DESC")
     fun observeFlashcardsForDoc(docId: String): Flow<List<FlashcardEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertFlashcard(card: FlashcardEntity)
 
     @Query("DELETE FROM flashcards WHERE id = :id")
@@ -263,7 +281,7 @@ interface ExtrasDao {
     @Query("SELECT * FROM version_snapshots WHERE documentId = :docId ORDER BY createdAt DESC")
     suspend fun getVersions(docId: String): List<VersionSnapshotEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertVersion(v: VersionSnapshotEntity)
 
     @Query("DELETE FROM version_snapshots WHERE id = :id")
@@ -273,7 +291,7 @@ interface ExtrasDao {
     @Query("SELECT * FROM study_sessions ORDER BY createdAt DESC")
     fun observeStudySessions(): Flow<List<StudySessionEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertStudySession(session: StudySessionEntity)
 
     @Query("SELECT * FROM audio_notes WHERE documentId = :docId ORDER BY createdAt DESC")
@@ -292,13 +310,13 @@ interface ExtrasDao {
     suspend fun deleteOcrForDoc(docId: String)
 
     // OCR Page Text
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertOcrText(ocr: PageOcrEntity)
 
     @Query("SELECT * FROM page_ocr_text WHERE documentId = :docId ORDER BY pageIndex ASC")
     suspend fun getOcrForDocument(docId: String): List<PageOcrEntity>
 
-    @Query("SELECT * FROM page_ocr_text WHERE extractedText LIKE '%' || :query || '%'")
+    @Query("SELECT * FROM page_ocr_text WHERE extractedText LIKE '%' || :query || '%' ESCAPE '\\'")
     suspend fun searchOcr(query: String): List<PageOcrEntity>
 }
 
@@ -322,10 +340,10 @@ interface TrackedFileDao {
     @Query("SELECT * FROM tracked_files")
     suspend fun getAllSnapshot(): List<TrackedFileEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(item: TrackedFileEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(items: List<TrackedFileEntity>)
 
     @Query("UPDATE tracked_files SET isMissing = :missing, updatedAt = :updatedAt WHERE id = :id")
@@ -349,7 +367,7 @@ interface TrashDao {
     @Query("SELECT * FROM trash_entries WHERE documentId = :docId LIMIT 1")
     suspend fun getByDocumentId(docId: String): TrashEntryEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insert(entry: TrashEntryEntity)
 
     @Query("DELETE FROM trash_entries WHERE trashId = :trashId")

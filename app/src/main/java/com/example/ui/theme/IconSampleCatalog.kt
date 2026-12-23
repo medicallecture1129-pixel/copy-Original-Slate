@@ -2,11 +2,8 @@ package com.example.ui.theme
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -1850,29 +1847,4 @@ object IconSampleCatalog {
         return samplesFor(slot).find { it.id == chosenId }?.vector ?: fallback ?: samplesFor(slot).first().vector
     }
 
-    fun inferSlotFor(vector: ImageVector): SlateIconSlot? = when {
-        vector === AppIcons.Folder || vector === AppIcons.CreateNewFolder -> SlateIconSlot.FOLDER
-        vector === AppIcons.Description -> SlateIconSlot.PDF_FILE
-        vector === AppIcons.SyncRefresh -> SlateIconSlot.SYNC
-        vector === AppIcons.NavHomeOutline || vector === Icons.Default.Home -> SlateIconSlot.HOME
-        vector === AppIcons.NavRecentClock -> SlateIconSlot.RECENT
-        vector === AppIcons.NavStarOutline || vector === AppIcons.StarBorder ||
-            vector === AppIcons.StarFilled || vector === Icons.Default.Star -> SlateIconSlot.FAVORITES
-        vector === AppIcons.SettingsSliders || vector === Icons.Default.Settings -> SlateIconSlot.SETTINGS
-        vector === Icons.Default.Search -> SlateIconSlot.SEARCH
-        vector === AppIcons.ColorLens -> SlateIconSlot.THEME_STORE
-        vector === AppIcons.CameraAlt -> SlateIconSlot.SCANNER
-        vector === AppIcons.Videocam -> SlateIconSlot.RECORD
-        vector === AppIcons.DeleteSweep -> SlateIconSlot.RECYCLE_BIN
-        vector === AppIcons.Bookmark || vector === AppIcons.BookmarkAdd ||
-            vector === AppIcons.BookmarkRibbon -> SlateIconSlot.BOOKMARK
-        vector === Icons.AutoMirrored.Filled.ArrowBack -> SlateIconSlot.BACK
-        vector === Icons.Default.Menu -> SlateIconSlot.MENU
-        vector === Icons.Default.MoreVert -> SlateIconSlot.MORE
-        vector === AppIcons.Brush || vector === AppIcons.PenFountain -> SlateIconSlot.PEN
-        vector === AppIcons.Highlight || vector === AppIcons.HighlighterTool -> SlateIconSlot.HIGHLIGHTER
-        vector === AppIcons.AutoFixHigh || vector === AppIcons.EraserStroke -> SlateIconSlot.ERASER
-        vector === AppIcons.TextFields || vector === AppIcons.TextTt -> SlateIconSlot.TEXT
-        else -> null
-    }
 }

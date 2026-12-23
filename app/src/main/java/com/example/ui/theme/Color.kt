@@ -2,49 +2,6 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Curated Cohesive Palette Accents
-val AccentBlueLight = Color(0xFF2563EB)
-val AccentBlueDark = Color(0xFF60A5FA)
-val AccentContainerLight = Color(0xFFE0EBFF)
-val OnAccentContainerLight = Color(0xFF0F296B)
-val AccentContainerDark = Color(0xFF172554)
-
-val TealNib = Color(0xFF0D9488)
-val TealNibLight = Color(0xFF5EEAD4)
-val TealContainer = Color(0xFFCCFBF1)
-val OnTealContainer = Color(0xFF064E47)
-
-val AmberBookmark = Color(0xFFD97706)
-val AmberBookmarkLight = Color(0xFFFBBF24)
-val AmberContainer = Color(0xFFFEF3C7)
-
-// High-Contrast Crisp Light Surfaces
-val MinimalLightBg = Color(0xFFEDF1F7)
-val MinimalLightSurface = Color(0xFFFFFFFF)
-val MinimalLightSurfaceLow = Color(0xFFF4F7FC)
-val MinimalLightSurfaceHigh = Color(0xFFE1E8F4)
-val MinimalLightSurfaceVariant = Color(0xFFDDE5F2)
-val MinimalLightOutline = Color(0xFFBFCADD)
-val MinimalLightOnSurface = Color(0xFF0A1120)
-val MinimalLightOnSurfaceVariant = Color(0xFF475569)
-
-// High-Contrast Obsidian Dark Surfaces (clear foreground-to-background separation)
-val MinimalDarkBg = Color(0xFF070A10)
-val MinimalDarkSurface = Color(0xFF141B29)
-val MinimalDarkSurfaceLow = Color(0xFF101622)
-val MinimalDarkSurfaceContainer = Color(0xFF1A2233)
-val MinimalDarkSurfaceHigh = Color(0xFF232D42)
-val MinimalDarkSurfaceHighest = Color(0xFF2D3A54)
-val MinimalDarkSurfaceVariant = Color(0xFF263147)
-val MinimalDarkOutline = Color(0xFF3E4E6E)
-val MinimalDarkOnSurface = Color(0xFFF8FAFC)
-val MinimalDarkOnSurfaceVariant = Color(0xFFCBD5E1)
-
-val HighContrastBlack = Color(0xFF000000)
-val HighContrastWhite = Color(0xFFFFFFFF)
-val HighContrastYellow = Color(0xFFFFEA00)
-val HighContrastCyan = Color(0xFF00E5FF)
-
 // 24 Preset Ink & Highlight Colors
 val PresetInkPalette = listOf(
     0xFF0F172A.toInt(), // Deep Ink Slate

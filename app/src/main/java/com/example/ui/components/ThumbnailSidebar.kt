@@ -209,6 +209,16 @@ fun PowerPointThumbnailSidebar(
     var blankPageTemplateTarget by remember { mutableStateOf<Int?>(null) }
     var formatPickerRequest by remember { mutableStateOf<Pair<List<Int>, Boolean>?>(null) }
 
+    // Prune stale selection/drag state when pages are added/removed.
+    LaunchedEffect(pageCount) {
+        selectedPages = selectedPages.filter { it in 0 until pageCount }.toSet()
+        if (selectedPages.isEmpty()) selectionMode = false
+        if (draggingFromIndex != null && draggingFromIndex !in 0 until pageCount) {
+            draggingFromIndex = null
+            dropSlot = null
+        }
+    }
+
     // Scroll sidebar to active page ONLY if off-screen (preserves scroll position when tapping page #16 etc.)
     LaunchedEffect(currentPageIndex) {
         if (currentPageIndex in 0 until pageCount && draggingFromIndex == null) {
@@ -337,14 +347,14 @@ fun PowerPointThumbnailSidebar(
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                 modifier = Modifier.height(28.dp)
                             ) {
-                                Text("All", style = MaterialTheme.typography.labelSmall)
+                                Text(if (isBangla) "সব" else "All", style = MaterialTheme.typography.labelSmall)
                             }
                             TextButton(
                                 onClick = { selectedPages = emptySet(); selectionMode = false },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                 modifier = Modifier.height(28.dp)
                             ) {
-                                Text("Clear", style = MaterialTheme.typography.labelSmall)
+                                Text(if (isBangla) "মুছুন" else "Clear", style = MaterialTheme.typography.labelSmall)
                             }
                             TextButton(
                                 onClick = {
@@ -353,7 +363,7 @@ fun PowerPointThumbnailSidebar(
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                 modifier = Modifier.height(28.dp)
                             ) {
-                                Text("Invert", style = MaterialTheme.typography.labelSmall)
+                                Text(if (isBangla) "উল্টো" else "Invert", style = MaterialTheme.typography.labelSmall)
                             }
                         }
 
@@ -361,7 +371,7 @@ fun PowerPointThumbnailSidebar(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             ThumbActionTile(
                                 icon = Icons.Default.Delete,
-                                label = "Delete",
+                                label = if (isBangla) "ডিলিট" else "Delete",
                                 enabled = hasSelection,
                                 isDanger = true,
                                 modifier = Modifier.weight(1f),
@@ -371,7 +381,7 @@ fun PowerPointThumbnailSidebar(
                             }
                             ThumbActionTile(
                                 icon = AppIcons.ContentCut,
-                                label = "Cut",
+                                label = if (isBangla) "কাট" else "Cut",
                                 enabled = hasSelection,
                                 modifier = Modifier.weight(1f),
                                 onLongClick = { tooltipHint = "Cut selected pages to paste in a new spot" }
@@ -384,7 +394,7 @@ fun PowerPointThumbnailSidebar(
                             }
                             ThumbActionTile(
                                 icon = AppIcons.ContentCopy,
-                                label = "Copy",
+                                label = if (isBangla) "কপি" else "Copy",
                                 enabled = hasSelection,
                                 modifier = Modifier.weight(1f),
                                 onLongClick = { tooltipHint = "Copy selected pages to clipboard" }
@@ -397,7 +407,7 @@ fun PowerPointThumbnailSidebar(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             ThumbActionTile(
                                 icon = AppIcons.ContentPaste,
-                                label = "Paste",
+                                label = if (isBangla) "পেস্ট" else "Paste",
                                 enabled = hasClipboard,
                                 modifier = Modifier.weight(1f),
                                 onLongClick = { tooltipHint = "Paste copied/cut pages after selection" }
@@ -408,7 +418,7 @@ fun PowerPointThumbnailSidebar(
                             }
                             ThumbActionTile(
                                 icon = AppIcons.NoteAdd,
-                                label = "Duplicate",
+                                label = if (isBangla) "ডুপ্লিকেট" else "Duplicate",
                                 enabled = hasSelection,
                                 modifier = Modifier.weight(1f),
                                 onLongClick = { tooltipHint = "Clone selected pages right next to originals" }
@@ -421,7 +431,7 @@ fun PowerPointThumbnailSidebar(
                             }
                             ThumbActionTile(
                                 icon = AppIcons.Rotate90,
-                                label = "Rotate",
+                                label = if (isBangla) "ঘোরান" else "Rotate",
                                 enabled = hasSelection,
                                 modifier = Modifier.weight(1f),
                                 onLongClick = { tooltipHint = "Rotate selected pages + annotations 90° clockwise" }
@@ -464,7 +474,7 @@ fun PowerPointThumbnailSidebar(
                             }
                             ThumbActionTile(
                                 icon = Icons.Default.Share,
-                                label = "Share",
+                                label = if (isBangla) "শেয়ার" else "Share",
                                 enabled = hasSelection,
                                 modifier = Modifier.weight(1f),
                                 onLongClick = { tooltipHint = "Share selected pages as PDF, PNG, PPTX, or DOCX" }
@@ -570,10 +580,10 @@ fun PowerPointThumbnailSidebar(
                         val isChecked = pageIdx in selectedPages
                         var showMenu by remember { mutableStateOf(false) }
 
-                        var cachedThumb by remember(pageIdx, pdfFile.absolutePath, pdfPageRevision, nightMode, thumbRenderWidth) {
+                        var cachedThumb by remember(pageIdx, pdfFile.absolutePath, pdfFile.lastModified(), pdfFile.length(), pdfPageRevision, nightMode, thumbRenderWidth) {
                             mutableStateOf(renderCache.peekCachedPage(pdfFile, pageIdx, thumbRenderWidth, nightMode))
                         }
-                        LaunchedEffect(pageIdx, pdfPageRevision, nightMode, thumbRenderWidth, pdfFile.absolutePath) {
+                        LaunchedEffect(pageIdx, pdfPageRevision, nightMode, thumbRenderWidth, pdfFile.absolutePath, pdfFile.lastModified(), pdfFile.length()) {
                             val fastHit = renderCache.peekCachedPage(pdfFile, pageIdx, thumbRenderWidth, nightMode)
                             if (fastHit != null) {
                                 cachedThumb = fastHit
@@ -814,13 +824,13 @@ fun PowerPointThumbnailSidebar(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                                 ) {
-                                                    ThumbActionTile(AppIcons.NoteAdd, "+ Before", modifier = Modifier.weight(1f)) {
+                                                    ThumbActionTile(AppIcons.NoteAdd, if (isBangla) "+ আগে" else "+ Before", modifier = Modifier.weight(1f)) {
                                                         showMenu = false; blankPageTemplateTarget = pageIdx
                                                     }
-                                                    ThumbActionTile(AppIcons.NoteAdd, "+ After", modifier = Modifier.weight(1f)) {
+                                                    ThumbActionTile(AppIcons.NoteAdd, if (isBangla) "+ পরে" else "+ After", modifier = Modifier.weight(1f)) {
                                                         showMenu = false; blankPageTemplateTarget = pageIdx + 1
                                                     }
-                                                    ThumbActionTile(AppIcons.FileOpen, "Insert PDF", modifier = Modifier.weight(1f)) {
+                                                    ThumbActionTile(AppIcons.FileOpen, if (isBangla) "PDF ঢোকান" else "Insert PDF", modifier = Modifier.weight(1f)) {
                                                         showMenu = false; onImportPdfAt(pageIdx + 1)
                                                     }
                                                 }
@@ -828,13 +838,13 @@ fun PowerPointThumbnailSidebar(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                                 ) {
-                                                    ThumbActionTile(AppIcons.Rotate90, "Rotate 90°", modifier = Modifier.weight(1f)) {
+                                                    ThumbActionTile(AppIcons.Rotate90, if (isBangla) "৯০° ঘোরান" else "Rotate 90°", modifier = Modifier.weight(1f)) {
                                                         showMenu = false; onRotatePages(setOf(pageIdx), 90)
                                                     }
-                                                    ThumbActionTile(AppIcons.ContentCopy, "Duplicate", modifier = Modifier.weight(1f)) {
+                                                    ThumbActionTile(AppIcons.ContentCopy, if (isBangla) "ডুপ্লিকেট" else "Duplicate", modifier = Modifier.weight(1f)) {
                                                         showMenu = false; onDuplicatePages(setOf(pageIdx))
                                                     }
-                                                    ThumbActionTile(AppIcons.BookmarkRibbon, "Bookmark", modifier = Modifier.weight(1f)) {
+                                                    ThumbActionTile(AppIcons.BookmarkRibbon, if (isBangla) "বুকমার্ক" else "Bookmark", modifier = Modifier.weight(1f)) {
                                                         showMenu = false; onAddBookmark(pageIdx)
                                                     }
                                                 }
@@ -842,7 +852,7 @@ fun PowerPointThumbnailSidebar(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                                 ) {
-                                                    ThumbActionTile(AppIcons.ExportPdf, "Export", modifier = Modifier.weight(1f)) {
+                                                    ThumbActionTile(AppIcons.ExportPdf, if (isBangla) "এক্সপোর্ট" else "Export", modifier = Modifier.weight(1f)) {
                                                         showMenu = false
                                                         if (onExportPagesWithFormat != null) {
                                                             formatPickerRequest = listOf(pageIdx) to false
@@ -853,7 +863,7 @@ fun PowerPointThumbnailSidebar(
                                                     ThumbActionTile(AppIcons.ContentCopy, s.copy, modifier = Modifier.weight(1f)) {
                                                         showMenu = false; onCopyPage(pageIdx)
                                                     }
-                                                    ThumbActionTile(AppIcons.ContentCut, "Cut", modifier = Modifier.weight(1f)) {
+                                                    ThumbActionTile(AppIcons.ContentCut, if (isBangla) "কাট" else "Cut", modifier = Modifier.weight(1f)) {
                                                         showMenu = false; onCutPage(pageIdx)
                                                     }
                                                 }
@@ -863,7 +873,7 @@ fun PowerPointThumbnailSidebar(
                                                 ) {
                                                     ThumbActionTile(
                                                         icon = AppIcons.ContentPaste,
-                                                        label = "Paste",
+                                                        label = if (isBangla) "পেস্ট" else "Paste",
                                                         enabled = hasClipboard,
                                                         modifier = Modifier.weight(1f)
                                                     ) {
@@ -1046,7 +1056,7 @@ fun PowerPointThumbnailSidebar(
             properties = DialogProperties(decorFitsSystemWindows = !isFullscreen),
             title = {
                 EnforceImmersiveStickyIfFullscreen(isFullscreen)
-                Text(if (shareAfter) "Share As..." else "Export As...")
+                Text(if (shareAfter) (if (isBangla) "শেয়ার করুন..." else "Share As...") else (if (isBangla) "এক্সপোর্ট করুন..." else "Export As..."))
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1092,7 +1102,7 @@ fun PowerPointThumbnailSidebar(
             properties = DialogProperties(decorFitsSystemWindows = !isFullscreen),
             title = {
                 EnforceImmersiveStickyIfFullscreen(isFullscreen)
-                Text("Page Template")
+                Text(if (isBangla) "পেজ টেমপ্লেট" else "Page Template")
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

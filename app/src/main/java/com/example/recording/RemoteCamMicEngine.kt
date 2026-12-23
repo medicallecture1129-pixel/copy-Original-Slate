@@ -1303,7 +1303,7 @@ object RecordingLibraryManager {
         SavedRecordingItem(
             displayName = trimmedName,
             uri = savedUri,
-            localPath = if (savedUri.scheme == "file") savedUri.path else null,
+            localPath = if (savedUri.scheme.equals("file", ignoreCase = true)) savedUri.path else null,
             sizeBytes = size,
             durationMs = (endMs - startMs).coerceAtLeast(0L),
             dateAddedSec = System.currentTimeMillis() / 1000L
@@ -1340,7 +1340,7 @@ object RecordingLibraryManager {
 
     fun resolveShareUri(context: Context, item: SavedRecordingItem): Uri {
         val lp = item.localPath
-        if (lp != null && item.uri.scheme == "file") {
+        if (lp != null && item.uri.scheme.equals("file", ignoreCase = true)) {
             return runCatching {
                 FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(lp))
             }.getOrDefault(item.uri)

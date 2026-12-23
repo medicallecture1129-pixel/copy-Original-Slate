@@ -230,8 +230,9 @@ fun InteractivePdfPageCanvas(
     searchHits: List<PdfSearchHit> = emptyList(),
     activeSearchHitIndex: Int = -1,
     hasAnnotationClipboard: Boolean = false,
-    onPasteAtPosition: ((Float, Float) -> Unit)? = null,
+    onPasteAtPosition: ((Int, Float, Float) -> Unit)? = null,
     onAddAnnotation: (PageAnnotation) -> Unit,
+    onAddAnnotations: (List<PageAnnotation>) -> Unit = { list -> list.forEach(onAddAnnotation) },
     onUpdateAnnotation: (PageAnnotation, Boolean) -> Unit,
     onBeginSelectionUndo: () -> Unit = {},
     onUpdateAnnotationsLive: (Map<String, PageAnnotation>) -> Unit = {},
@@ -240,16 +241,19 @@ fun InteractivePdfPageCanvas(
     onLiveStrokeChanged: ((Int, PageAnnotation?) -> Unit)? = null,
     onEraseByIds: (Set<String>) -> Unit,
     onBeginPixelErase: () -> Unit,
+    onBeginStrokeErase: () -> Unit = onBeginPixelErase,
+    onEndEraseSession: () -> Unit = {},
+    onLockedSelectionTap: () -> Unit = {},
     onPixelEraseAt: (Float, Float, Float, Float) -> Unit,
     onPickColor: (Int) -> Unit,
-    onTapPlaceTextBox: (Float, Float, PageAnnotation?) -> Unit,
-    onTapPlaceStickyNote: (Float, Float, PageAnnotation?) -> Unit,
-    onTapPlaceImage: (Float, Float) -> Unit,
-    onTapPlaceSignature: (Float, Float) -> Unit,
-    onTapPlaceStamp: (Float, Float) -> Unit,
-    onTapPlaceSticker: (Float, Float) -> Unit,
-    onTapInternalLink: (Float, Float, PageAnnotation?) -> Unit,
-    onTapVoiceNote: (Float, Float, PageAnnotation?) -> Unit = { _, _, _ -> },
+    onTapPlaceTextBox: (Int, Float, Float, PageAnnotation?) -> Unit,
+    onTapPlaceStickyNote: (Int, Float, Float, PageAnnotation?) -> Unit,
+    onTapPlaceImage: (Int, Float, Float) -> Unit,
+    onTapPlaceSignature: (Int, Float, Float) -> Unit,
+    onTapPlaceStamp: (Int, Float, Float) -> Unit,
+    onTapPlaceSticker: (Int, Float, Float) -> Unit,
+    onTapInternalLink: (Int, Float, Float, PageAnnotation?) -> Unit,
+    onTapVoiceNote: (Int, Float, Float, PageAnnotation?) -> Unit = { _, _, _, _ -> },
     onFollowUrl: (String) -> Unit = {},
     onFollowPageLink: (String?, Int) -> Unit = { _, _ -> },
     onTriggerStylusAction: (StylusButtonAction) -> Unit,
@@ -423,16 +427,39 @@ fun InteractivePdfPageCanvas(
             .distinct()
             .toList()
     }
-    LaunchedEffect(imageMediaPaths) {
-        val missing = imageMediaPaths.filter { p ->
-            val cached = imageBitmapCache.get(p)
+    // Cache key includes the file's stamp so a replaced image at the same path
+    // is never served stale, plus a zoom bucket so zoomed-in images re-decode
+    // sharper instead of staying blurry.
+    val imageZoomBucket = when {
+        zoomScale >= 3f -> 3
+        zoomScale >= 1.6f -> 2
+        else -> 1
+    }
+    val imageCacheKeys = remember(imageMediaPaths, imageZoomBucket) {
+        imageMediaPaths.associateWith { path ->
+            val f = java.io.File(path)
+            "$path|${f.lastModified()}|${f.length()}|z$imageZoomBucket"
+        }
+    }
+    LaunchedEffect(imageCacheKeys) {
+        val missing = imageCacheKeys.filter { (_, key) ->
+            val cached = imageBitmapCache.get(key)
             cached == null || cached.isRecycled
         }
         if (missing.isNotEmpty()) {
             withContext(Dispatchers.IO) {
-                missing.forEach { path ->
-                    decodeDownsampledImageBitmap(path, maxDimPx = 1400)?.let { bmp ->
-                        imageBitmapCache.put(path, bmp)
+                missing.forEach { (path, key) ->
+                    decodeDownsampledImageBitmap(
+                        path,
+                        // Cap so one bitmap cannot exceed the 24MB LruCache
+                        // (a 4200px decode was evicted immediately = blank).
+                        maxDimPx = when (imageZoomBucket) {
+                            3 -> 2400
+                            2 -> 1900
+                            else -> 1400
+                        }
+                    )?.let { bmp ->
+                        imageBitmapCache.put(key, bmp)
                     }
                 }
             }
@@ -583,7 +610,9 @@ fun InteractivePdfPageCanvas(
                     textMeasurer = textMeasurer,
                     nightMode = nightMode,
                     imageBitmapProvider = { path ->
-                        imageBitmapCache.get(path)?.takeIf { !it.isRecycled }
+                        imageCacheKeys[path]?.let { key ->
+                            imageBitmapCache.get(key)?.takeIf { !it.isRecycled }
+                        }
                     },
                     zoomScale = zoomScale
                 )
@@ -1183,9 +1212,9 @@ fun InteractivePdfPageCanvas(
                     if (allowBadgeClick) {
                         m.clickable {
                             when (ann.type) {
-                                AnnotationType.STICKY_NOTE -> onTapPlaceStickyNote(ann.left, ann.top, ann)
-                                AnnotationType.INTERNAL_LINK -> onTapInternalLink(ann.left, ann.top, ann)
-                                AnnotationType.VOICE_NOTE -> onTapVoiceNote(ann.left, ann.top, ann)
+                                AnnotationType.STICKY_NOTE -> onTapPlaceStickyNote(pageIndex, ann.left, ann.top, ann)
+                                AnnotationType.INTERNAL_LINK -> onTapInternalLink(pageIndex, ann.left, ann.top, ann)
+                                AnnotationType.VOICE_NOTE -> onTapVoiceNote(pageIndex, ann.left, ann.top, ann)
                                 else -> Unit
                             }
                         }
@@ -1359,11 +1388,13 @@ fun InteractivePdfPageCanvas(
                             pendingPinTapCandidate = null
                             curOnTouchDownCanvas?.invoke()
 
-                            fun resetActiveTransientState() {
+                            fun resetActiveTransientState(keepLaserStroke: Boolean = false) {
                                 pendingPinTapCandidate = null
                                 clearActiveStroke()
                                 if (curTrackLiveStroke) curOnLiveStrokeChanged?.invoke(pageIndex, null)
-                                activeGestureLaserStroke?.let { laserStrokes.remove(it) }
+                                if (!keepLaserStroke) {
+                                    activeGestureLaserStroke?.let { laserStrokes.remove(it) }
+                                }
                                 activeGestureLaserStroke = null
                                 if (laserStrokes.isEmpty()) laserHasActive = false
                                 lastPixelEraseNorm = null
@@ -1528,6 +1559,7 @@ fun InteractivePdfPageCanvas(
                                                 onBeginPixelErase()
                                                 onPixelEraseAt(nxDown, nyDown, eraserRadiusNorm, curPageAspect)
                                             } else {
+                                                onBeginStrokeErase()
                                                 val hits = findAnnotationsNearPoint(
                                                     anns = curPageAnns, nx = nxDown, ny = nyDown, radius = eraserRadiusNorm,
                                                     cWidth = cWidth, cHeight = cHeight,
@@ -1573,6 +1605,12 @@ fun InteractivePdfPageCanvas(
                                             activeSinglePinCandidate = null
 
                                             val unlockedSel = selectedList.filter { !it.isLocked }
+                                            if (selectedList.isNotEmpty() && unlockedSel.isEmpty() && activeBounds != null &&
+                                                nxDown in (activeBounds.left - handleThresholdX)..(activeBounds.right + handleThresholdX) &&
+                                                nyDown in (activeBounds.top - handleThresholdY)..(activeBounds.bottom + handleThresholdY)
+                                            ) {
+                                                onLockedSelectionTap()
+                                            }
                                             var startedMode = SelectDragMode.NONE
                                             if (activeBounds != null && unlockedSel.isNotEmpty()) {
                                                 if (onlyPinsSelNow) {
@@ -1646,10 +1684,9 @@ fun InteractivePdfPageCanvas(
                                                     lastSnapHapticAxis = initSnap.snappedAxisDeg
                                                     isRotatingSelection = true
                                                 }
-                                                if (startedMode != SelectDragMode.MOVE) {
-                                                    onBeginSelectionUndo()
-                                                    didBeginSelectionUndo = true
-                                                }
+                                                // Undo snapshot is deferred until the first real
+                                                // movement (see move handler) so merely touching
+                                                // a resize/rotate handle never wipes redo.
                                             } else {
                                                 val tapped = findTopmostAnnotationAt(curPage, nxDown, nyDown, cWidth, cHeight, curZoomScale, hostDensity)
                                                 if (tapped != null) {
@@ -1658,10 +1695,10 @@ fun InteractivePdfPageCanvas(
                                                         selectDragMode = SelectDragMode.NONE
                                                         didDoubleTap = true
                                                         when (tapped.type) {
-                                                            AnnotationType.TEXT_BOX -> onTapPlaceTextBox(tapped.left, tapped.top, tapped)
-                                                            AnnotationType.STICKY_NOTE -> onTapPlaceStickyNote(tapped.left, tapped.top, tapped)
-                                                            AnnotationType.INTERNAL_LINK -> onTapInternalLink(tapped.left, tapped.top, tapped)
-                                                            AnnotationType.VOICE_NOTE -> onTapVoiceNote(tapped.left, tapped.top, tapped)
+                                                            AnnotationType.TEXT_BOX -> onTapPlaceTextBox(pageIndex, tapped.left, tapped.top, tapped)
+                                                            AnnotationType.STICKY_NOTE -> onTapPlaceStickyNote(pageIndex, tapped.left, tapped.top, tapped)
+                                                            AnnotationType.INTERNAL_LINK -> onTapInternalLink(pageIndex, tapped.left, tapped.top, tapped)
+                                                            AnnotationType.VOICE_NOTE -> onTapVoiceNote(pageIndex, tapped.left, tapped.top, tapped)
                                                             else -> didDoubleTap = false
                                                         }
                                                     }
@@ -1722,6 +1759,79 @@ fun InteractivePdfPageCanvas(
                                     return@awaitEachGesture
                                 }
 
+                                // A second finger (pinch/pan) must not throw away the stroke
+                                // already drawn: commit it exactly like a normal pen-up.
+                                fun commitActiveStrokeOnInterrupt() {
+                                    when (toolNow) {
+                                        EditorTool.PEN -> {
+                                            val raw = ArrayList(mutableActivePoints)
+                                            if (raw.isNotEmpty()) {
+                                                val smoothEnabled = settingsNow.handwritingSmoothing
+                                                onAddAnnotation(
+                                                    PageAnnotation(
+                                                        id = UUID.randomUUID().toString(),
+                                                        pageIndex = pageIndex,
+                                                        type = AnnotationType.INK_STROKE,
+                                                        colorArgb = curActiveColor,
+                                                        strokeWidth = curStrokeWidth,
+                                                        opacity = curOpacity,
+                                                        penStyle = curPenStyle,
+                                                        isSmooth = smoothEnabled,
+                                                        points = if (smoothEnabled && raw.size >= 2) smoothStrokePoints(raw) else raw
+                                                    )
+                                                )
+                                            }
+                                        }
+                                        EditorTool.HIGHLIGHTER -> {
+                                            val raw = ArrayList(mutableActivePoints)
+                                            if (raw.isNotEmpty()) {
+                                                onAddAnnotation(
+                                                    PageAnnotation(
+                                                        id = UUID.randomUUID().toString(),
+                                                        pageIndex = pageIndex,
+                                                        type = AnnotationType.HIGHLIGHTER,
+                                                        colorArgb = curActiveColor,
+                                                        strokeWidth = curStrokeWidth,
+                                                        opacity = curOpacity,
+                                                        highlighterMode = hlMode,
+                                                        highlighterWaveAmplitude = curHlWaveAmp,
+                                                        points = if (raw.size == 1) listOf(raw[0], raw[0].copy(x = (raw[0].x + 0.001f).coerceAtMost(1f))) else raw
+                                                    )
+                                                )
+                                            }
+                                        }
+                                        EditorTool.SHAPE -> {
+                                            if (curShapeAutoMode) {
+                                                val raw = ArrayList(mutableActivePoints)
+                                                if (raw.size >= 2) {
+                                                    val recognized = if (raw.size >= 4) {
+                                                        recognizeAutoShapeGeometric(
+                                                            pts = raw, cWidth = cWidth, cHeight = cHeight,
+                                                            colorArgb = curActiveColor, fillColorArgb = curFillColor,
+                                                            fillOpacity = curShapeFillOpacity, strokeWidth = curStrokeWidth,
+                                                            opacity = curOpacity, dashStyle = curDashStyle, pageIndex = pageIndex,
+                                                            showCenter = curShapeShowCenter, showIncircle = curShapeShowIncircle, showCircum = curShapeShowCircum
+                                                        )
+                                                    } else null
+                                                    onAddAnnotation(
+                                                        recognized ?: PageAnnotation(
+                                                            id = UUID.randomUUID().toString(),
+                                                            pageIndex = pageIndex,
+                                                            type = AnnotationType.INK_STROKE,
+                                                            colorArgb = curActiveColor,
+                                                            strokeWidth = curStrokeWidth,
+                                                            opacity = curOpacity,
+                                                            penStyle = curPenStyle,
+                                                            points = raw
+                                                        )
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        else -> Unit
+                                    }
+                                }
+
                                 var lastPos = downPos
                                 var upNormally = false
 
@@ -1729,7 +1839,10 @@ fun InteractivePdfPageCanvas(
                                     val ev = awaitPointerEvent(PointerEventPass.Main)
                                     if (ev.changes.count { it.pressed } > 1 || ev.changes.any { it.isConsumed }) {
                                         blockedUntilAllUp = true
-                                        resetActiveTransientState()
+                                        if (!awaitingFingerCommit && pendingPinTapCandidate == null) {
+                                            commitActiveStrokeOnInterrupt()
+                                        }
+                                        resetActiveTransientState(keepLaserStroke = true)
                                         do {
                                             val drain = awaitPointerEvent(PointerEventPass.Main)
                                         } while (drain.changes.any { it.pressed })
@@ -1831,11 +1944,18 @@ fun InteractivePdfPageCanvas(
                                         EditorTool.PEN -> {
                                             val smoothEnabled = settingsNow.handwritingSmoothing
                                             var changed = false
-                                            ch.historical.forEach { hist ->
+                                            val histCount = ch.historical.size
+                                            ch.historical.forEachIndexed { histIdx, hist ->
                                                 val hSnapped = applyToolSnaps(toRawNorm(hist.position))
                                                 val prevH = mutableActivePoints.lastOrNull()
                                                 if (prevH == null || hypot(hSnapped.x - prevH.x, hSnapped.y - prevH.y) > zoomScaledStep) {
-                                                    mutableActivePoints.add(StrokePoint(hSnapped.x, hSnapped.y, pressure, 0f))
+                                                    // Compose exposes no per-sample historical pressure/tilt;
+                                                    // interpolate between the last point and now.
+                                                    val frac = (histIdx + 1).toFloat() / (histCount + 1).toFloat()
+                                                    val histPressure = if (prevH != null) {
+                                                        prevH.pressure + (pressure - prevH.pressure) * frac
+                                                    } else pressure
+                                                    mutableActivePoints.add(StrokePoint(hSnapped.x, hSnapped.y, histPressure, 0f))
                                                     changed = true
                                                 }
                                             }
@@ -1880,7 +2000,13 @@ fun InteractivePdfPageCanvas(
                                                 }
                                             } else if (hlIsLinearMode) {
                                                 val anchor = mutableActivePoints.firstOrNull() ?: StrokePoint(nx, ny, pressure, 0f)
-                                                val pt = StrokePoint(nx, anchor.y, pressure, 0f)
+                                                // STRAIGHT follows the drag direction; underline-style
+                                                // modes stay horizontal because they mark text lines.
+                                                val pt = if (hlMode == HighlighterMode.STRAIGHT) {
+                                                    StrokePoint(nx, ny, pressure, 0f)
+                                                } else {
+                                                    StrokePoint(nx, anchor.y, pressure, 0f)
+                                                }
                                                 mutableActivePoints.clear()
                                                 mutableActivePoints.add(anchor)
                                                 mutableActivePoints.add(pt)
@@ -1905,11 +2031,18 @@ fun InteractivePdfPageCanvas(
                                                 }
                                             } else {
                                                 var changed = false
-                                                ch.historical.forEach { hist ->
+                                                val histCount = ch.historical.size
+                                                ch.historical.forEachIndexed { histIdx, hist ->
                                                     val hSnapped = applyToolSnaps(toRawNorm(hist.position))
                                                     val prevH = mutableActivePoints.lastOrNull()
                                                     if (prevH == null || hypot(hSnapped.x - prevH.x, hSnapped.y - prevH.y) > zoomScaledStep) {
-                                                        mutableActivePoints.add(StrokePoint(hSnapped.x, hSnapped.y, pressure, 0f))
+                                                        // Compose exposes no per-sample historical pressure/tilt;
+                                                        // interpolate between the last point and now.
+                                                        val frac = (histIdx + 1).toFloat() / (histCount + 1).toFloat()
+                                                        val histPressure = if (prevH != null) {
+                                                            prevH.pressure + (pressure - prevH.pressure) * frac
+                                                        } else pressure
+                                                        mutableActivePoints.add(StrokePoint(hSnapped.x, hSnapped.y, histPressure, 0f))
                                                         changed = true
                                                     }
                                                 }
@@ -2037,8 +2170,15 @@ fun InteractivePdfPageCanvas(
                                                 SelectDragMode.RESIZE_BL, SelectDragMode.RESIZE_BR,
                                                 SelectDragMode.RESIZE_T, SelectDragMode.RESIZE_B,
                                                 SelectDragMode.RESIZE_L, SelectDragMode.RESIZE_R -> {
+                                                    if (!didBeginSelectionUndo &&
+                                                        hypot(nx - gestureStartNorm.x, ny - gestureStartNorm.y) > 0.004f &&
+                                                        initialSelectionSnapshot.isNotEmpty()
+                                                    ) {
+                                                        onBeginSelectionUndo()
+                                                        didBeginSelectionUndo = true
+                                                    }
                                                     val origBox = initialCombinedBounds
-                                                    if (origBox != null && initialSelectionSnapshot.isNotEmpty()) {
+                                                    if (didBeginSelectionUndo && origBox != null && initialSelectionSnapshot.isNotEmpty()) {
                                                         val singleOrig = initialSelectionSnapshot.values.singleOrNull()
                                                         val updates = if (singleOrig != null && singleOrig.rotationDeg != 0f &&
                                                             (singleOrig.points.isEmpty() || singleOrig.type == AnnotationType.SIGNATURE)
@@ -2051,8 +2191,15 @@ fun InteractivePdfPageCanvas(
                                                     }
                                                 }
                                                 SelectDragMode.ROTATE -> {
+                                                    if (!didBeginSelectionUndo &&
+                                                        hypot(nx - gestureStartNorm.x, ny - gestureStartNorm.y) > 0.004f &&
+                                                        initialSelectionSnapshot.isNotEmpty()
+                                                    ) {
+                                                        onBeginSelectionUndo()
+                                                        didBeginSelectionUndo = true
+                                                    }
                                                     val origBox = initialCombinedBounds
-                                                    if (origBox != null && initialSelectionSnapshot.isNotEmpty()) {
+                                                    if (didBeginSelectionUndo && origBox != null && initialSelectionSnapshot.isNotEmpty()) {
                                                         val cx = (origBox.left + origBox.right) / 2f
                                                         val cy = (origBox.top + origBox.bottom) / 2f
                                                         val curAngle = atan2((ny - cy) * cHeight, (nx - cx) * cWidth)
@@ -2122,9 +2269,9 @@ fun InteractivePdfPageCanvas(
                                         if (upNormally) {
                                             curOnPageInteraction?.invoke(pageIndex)
                                             when (cand.type) {
-                                                AnnotationType.STICKY_NOTE -> onTapPlaceStickyNote(cand.left, cand.top, cand)
-                                                AnnotationType.INTERNAL_LINK -> onTapInternalLink(cand.left, cand.top, cand)
-                                                AnnotationType.VOICE_NOTE -> onTapVoiceNote(cand.left, cand.top, cand)
+                                                AnnotationType.STICKY_NOTE -> onTapPlaceStickyNote(pageIndex, cand.left, cand.top, cand)
+                                                AnnotationType.INTERNAL_LINK -> onTapInternalLink(pageIndex, cand.left, cand.top, cand)
+                                                AnnotationType.VOICE_NOTE -> onTapVoiceNote(pageIndex, cand.left, cand.top, cand)
                                                 else -> Unit
                                             }
                                         }
@@ -2135,7 +2282,7 @@ fun InteractivePdfPageCanvas(
                                                 val raw = ArrayList(mutableActivePoints)
                                                 clearActiveStroke()
                                                 if (curTrackLiveStroke) curOnLiveStrokeChanged?.invoke(pageIndex, null)
-                                                if (raw.size >= 2) {
+                                                if (raw.isNotEmpty()) {
                                                     curOnPageInteraction?.invoke(pageIndex)
                                                     val handledScribble = if (settingsNow.scribbleToErase && isScribbleEraseGesture(raw)) {
                                                         val hitIds = findIntersectingAnnotations(curPageAnns, raw)
@@ -2146,7 +2293,7 @@ fun InteractivePdfPageCanvas(
                                                     } else false
                                                     if (!handledScribble) {
                                                         val smoothEnabled = settingsNow.handwritingSmoothing
-                                                        val finalPoints = if (smoothEnabled) smoothStrokePoints(raw) else raw
+                                                        val finalPoints = if (smoothEnabled && raw.size >= 2) smoothStrokePoints(raw) else raw
                                                         onAddAnnotation(
                                                             PageAnnotation(
                                                                 id = UUID.randomUUID().toString(),
@@ -2169,28 +2316,30 @@ fun InteractivePdfPageCanvas(
                                                     val lines = textHighlightPreviewLines
                                                     textHighlightStart = null
                                                     textHighlightPreviewLines = emptyList()
-                                                    lines.forEach { (p1, p2) ->
-                                                        if (abs(p2.x - p1.x) > 0.008f) {
-                                                            curOnPageInteraction?.invoke(pageIndex)
-                                                            onAddAnnotation(
-                                                                PageAnnotation(
-                                                                    id = UUID.randomUUID().toString(),
-                                                                    pageIndex = pageIndex,
-                                                                    type = AnnotationType.HIGHLIGHTER,
-                                                                    colorArgb = curActiveColor,
-                                                                    strokeWidth = curStrokeWidth,
-                                                                    opacity = curOpacity,
-                                                                    highlighterMode = HighlighterMode.TEXT_HIGHLIGHT,
-                                                                    points = listOf(p1, p2)
-                                                                )
+                                                    val lineAnns = lines
+                                                        .filter { (p1, p2) -> abs(p2.x - p1.x) > 0.008f }
+                                                        .map { (p1, p2) ->
+                                                            PageAnnotation(
+                                                                id = UUID.randomUUID().toString(),
+                                                                pageIndex = pageIndex,
+                                                                type = AnnotationType.HIGHLIGHTER,
+                                                                colorArgb = curActiveColor,
+                                                                strokeWidth = curStrokeWidth,
+                                                                opacity = curOpacity,
+                                                                highlighterMode = HighlighterMode.TEXT_HIGHLIGHT,
+                                                                points = listOf(p1, p2)
                                                             )
                                                         }
+                                                    if (lineAnns.isNotEmpty()) {
+                                                        curOnPageInteraction?.invoke(pageIndex)
+                                                        // All lines of one drag = one undo step.
+                                                        onAddAnnotations(lineAnns)
                                                     }
                                                 } else {
                                                     val raw = ArrayList(mutableActivePoints)
                                                     clearActiveStroke()
                                                     if (curTrackLiveStroke) curOnLiveStrokeChanged?.invoke(pageIndex, null)
-                                                    if (raw.size >= 2) {
+                                                    if (raw.isNotEmpty()) {
                                                         curOnPageInteraction?.invoke(pageIndex)
                                                         onAddAnnotation(
                                                             PageAnnotation(
@@ -2202,7 +2351,10 @@ fun InteractivePdfPageCanvas(
                                                                 opacity = curOpacity,
                                                                 highlighterMode = hlMode,
                                                                 highlighterWaveAmplitude = curHlWaveAmp,
-                                                                points = raw
+                                                                // A tap is a dot: duplicate the point so it renders.
+                                                                points = if (raw.size == 1) {
+                                                                    listOf(raw[0], raw[0].copy(x = (raw[0].x + 0.001f).coerceAtMost(1f)))
+                                                                } else raw
                                                             )
                                                         )
                                                     }
@@ -2218,14 +2370,29 @@ fun InteractivePdfPageCanvas(
                                                 if (curShapeAutoMode) {
                                                     val raw = ArrayList(mutableActivePoints)
                                                     clearActiveStroke()
-                                                    if (raw.size >= 4) {
-                                                        recognizeAutoShapeGeometric(
-                                                            pts = raw, cWidth = cWidth, cHeight = cHeight,
-                                                            colorArgb = curActiveColor, fillColorArgb = curFillColor,
-                                                            fillOpacity = curShapeFillOpacity, strokeWidth = curStrokeWidth,
-                                                            opacity = curOpacity, dashStyle = curDashStyle, pageIndex = pageIndex,
-                                                            showCenter = curShapeShowCenter, showIncircle = curShapeShowIncircle, showCircum = curShapeShowCircum
-                                                        )?.let { onAddAnnotation(it) }
+                                                    if (raw.isNotEmpty()) {
+                                                        val recognized = if (raw.size >= 4) {
+                                                            recognizeAutoShapeGeometric(
+                                                                pts = raw, cWidth = cWidth, cHeight = cHeight,
+                                                                colorArgb = curActiveColor, fillColorArgb = curFillColor,
+                                                                fillOpacity = curShapeFillOpacity, strokeWidth = curStrokeWidth,
+                                                                opacity = curOpacity, dashStyle = curDashStyle, pageIndex = pageIndex,
+                                                                showCenter = curShapeShowCenter, showIncircle = curShapeShowIncircle, showCircum = curShapeShowCircum
+                                                            )
+                                                        } else null
+                                                        // Unrecognized: keep the drawn stroke as ink, never lose it.
+                                                        onAddAnnotation(
+                                                            recognized ?: PageAnnotation(
+                                                                id = UUID.randomUUID().toString(),
+                                                                pageIndex = pageIndex,
+                                                                type = AnnotationType.INK_STROKE,
+                                                                colorArgb = curActiveColor,
+                                                                strokeWidth = curStrokeWidth,
+                                                                opacity = curOpacity,
+                                                                penStyle = curPenStyle,
+                                                                points = raw
+                                                            )
+                                                        )
                                                     }
                                                 } else {
                                                     val s = shapeStart
@@ -2275,9 +2442,9 @@ fun InteractivePdfPageCanvas(
                                                         if (upNormally && !selectPointerMoved && tappedPin != null) {
                                                             curOnPageInteraction?.invoke(pageIndex)
                                                             when (tappedPin.type) {
-                                                                AnnotationType.STICKY_NOTE -> onTapPlaceStickyNote(tappedPin.left, tappedPin.top, tappedPin)
-                                                                AnnotationType.INTERNAL_LINK -> onTapInternalLink(tappedPin.left, tappedPin.top, tappedPin)
-                                                                AnnotationType.VOICE_NOTE -> onTapVoiceNote(tappedPin.left, tappedPin.top, tappedPin)
+                                                                AnnotationType.STICKY_NOTE -> onTapPlaceStickyNote(pageIndex, tappedPin.left, tappedPin.top, tappedPin)
+                                                                AnnotationType.INTERNAL_LINK -> onTapInternalLink(pageIndex, tappedPin.left, tappedPin.top, tappedPin)
+                                                                AnnotationType.VOICE_NOTE -> onTapVoiceNote(pageIndex, tappedPin.left, tappedPin.top, tappedPin)
                                                                 else -> Unit
                                                             }
                                                         } else if (didBeginSelectionUndo) {
@@ -2345,47 +2512,48 @@ fun InteractivePdfPageCanvas(
                                             EditorTool.TEXT_BOX -> if (upNormally) {
                                                 curOnPageInteraction?.invoke(pageIndex)
                                                 val hit = findTappedBoxAnnotation(curPageAnns.filter { it.type == AnnotationType.TEXT_BOX }, nxUp, nyUp)
-                                                onTapPlaceTextBox(nxUp, nyUp, hit)
+                                                onTapPlaceTextBox(pageIndex, nxUp, nyUp, hit)
                                             }
                                             EditorTool.STICKY_NOTE -> if (upNormally) {
                                                 curOnPageInteraction?.invoke(pageIndex)
                                                 val hit = findTopmostPinAt(curPageAnns.filter { it.type == AnnotationType.STICKY_NOTE }, nxUp, nyUp, cWidth, cHeight, curZoomScale, hostDensity)
                                                     ?: findTappedBoxAnnotation(curPageAnns.filter { it.type == AnnotationType.STICKY_NOTE }, nxUp, nyUp)
-                                                onTapPlaceStickyNote(nxUp, nyUp, hit)
+                                                onTapPlaceStickyNote(pageIndex, nxUp, nyUp, hit)
                                             }
                                             EditorTool.IMAGE -> if (upNormally) {
                                                 curOnPageInteraction?.invoke(pageIndex)
-                                                onTapPlaceImage(nxUp, nyUp)
+                                                onTapPlaceImage(pageIndex, nxUp, nyUp)
                                             }
                                             EditorTool.SIGNATURE -> if (upNormally) {
                                                 curOnPageInteraction?.invoke(pageIndex)
-                                                onTapPlaceSignature(nxUp, nyUp)
+                                                onTapPlaceSignature(pageIndex, nxUp, nyUp)
                                             }
                                             EditorTool.STAMP -> if (upNormally) {
                                                 curOnPageInteraction?.invoke(pageIndex)
-                                                onTapPlaceStamp(nxUp, nyUp)
+                                                onTapPlaceStamp(pageIndex, nxUp, nyUp)
                                             }
                                             EditorTool.STICKER -> if (upNormally) {
                                                 curOnPageInteraction?.invoke(pageIndex)
-                                                onTapPlaceSticker(nxUp, nyUp)
+                                                onTapPlaceSticker(pageIndex, nxUp, nyUp)
                                             }
                                             EditorTool.INTERNAL_LINK -> if (upNormally) {
                                                 curOnPageInteraction?.invoke(pageIndex)
                                                 val hit = findTopmostPinAt(curPageAnns.filter { it.type == AnnotationType.INTERNAL_LINK }, nxUp, nyUp, cWidth, cHeight, curZoomScale, hostDensity)
                                                     ?: findTappedBoxAnnotation(curPageAnns.filter { it.type == AnnotationType.INTERNAL_LINK }, nxUp, nyUp)
-                                                onTapInternalLink(nxUp, nyUp, hit)
+                                                onTapInternalLink(pageIndex, nxUp, nyUp, hit)
                                             }
                                             EditorTool.VOICE_NOTE -> if (upNormally) {
                                                 curOnPageInteraction?.invoke(pageIndex)
                                                 val hit = findTopmostPinAt(curPageAnns.filter { it.type == AnnotationType.VOICE_NOTE }, nxUp, nyUp, cWidth, cHeight, curZoomScale, hostDensity)
                                                     ?: findTappedBoxAnnotation(curPageAnns.filter { it.type == AnnotationType.VOICE_NOTE }, nxUp, nyUp)
-                                                onTapVoiceNote(nxUp, nyUp, hit)
+                                                onTapVoiceNote(pageIndex, nxUp, nyUp, hit)
                                             }
                                             else -> Unit
                                         }
                                     }
                                 }
                             } finally {
+                                onEndEraseSession()
                                 blockedUntilAllUp = false
                                 awaitingFingerCommit = false
                                 activeGestureLaserStroke = null
@@ -2409,7 +2577,7 @@ fun InteractivePdfPageCanvas(
             val pillY = ((pastePos.y * heightPx) - 110f).roundToInt().coerceIn(16, (heightPx.toInt() - 64).coerceAtLeast(16))
             Surface(
                 onClick = {
-                    curOnPasteAtPosition?.invoke(pastePos.x, pastePos.y)
+                    curOnPasteAtPosition?.invoke(pageIndex, pastePos.x, pastePos.y)
                     pastePillNorm = null
                 },
                 shape = RoundedCornerShape(20.dp),
@@ -3520,12 +3688,15 @@ internal fun DrawScope.drawSingleAnnotation(
                     val borderPx = (ann.boxBorderWidth * (w / 420f)).coerceAtLeast(1.5f)
                     drawRect(Color(resolveNightInkColorArgb(it, nightMode)).copy(alpha = safeOpacity), Offset(l, t), Size(bw, bh), style = Stroke(width = borderPx))
                 }
+                // Labels must match reality: ARIAL_SANS is the system sans (not Arial)
+                // and SOLAIMAN_STYLE renders with Noto Sans Bengali (no Solaiman font bundled).
                 val fontFam = when (ann.fontChoice) {
                     TextFontChoice.ARIAL_SANS -> FontFamily.SansSerif
                     TextFontChoice.HIND_SILIGURI -> HindSiliguriFamily
                     TextFontChoice.PLUS_JAKARTA_SANS -> PlusJakartaSansFamily
                     TextFontChoice.JETBRAINS_MONO -> JetBrainsMonoFamily
-                    else -> NotoSansBengaliFamily
+                    TextFontChoice.NOTO_SANS_BENGALI,
+                    TextFontChoice.SOLAIMAN_STYLE -> NotoSansBengaliFamily
                 }
                 val targetFontPx = (ann.fontSizeSp * (w / 380f)).coerceIn(5f, 600f)
                 val fontSizeSpNormalized = with(this) { targetFontPx.toSp() }
@@ -3591,8 +3762,36 @@ internal fun DrawScope.drawSingleAnnotation(
                                     y = (innerT + ((pt.y - minY) / (maxY - minY)) * innerH).coerceIn(innerT, innerT + innerH)
                                 )
                             }
-                            val p = buildSmoothPath(mapped, 1f, 1f)
-                            drawPath(p, baseColor, style = Stroke(width = safeStroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                            // Signature points are one flat list; a pen lift shows up as a
+                            // jump far larger than normal sample spacing. Break the path
+                            // there so separate strokes are not joined by a straight line.
+                            val segLens = (1 until mapped.size).map { i ->
+                                hypot(mapped[i].x - mapped[i - 1].x, mapped[i].y - mapped[i - 1].y)
+                            }.sorted()
+                            val medianSeg = if (segLens.isEmpty()) 0f else segLens[segLens.size / 2]
+                            val jumpThreshold = maxOf(medianSeg * 7f, min(innerW, innerH) * 0.16f, 14f)
+                            val segmentRanges = mutableListOf<IntRange>()
+                            var segStart = 0
+                            for (i in 1 until mapped.size) {
+                                val d = hypot(mapped[i].x - mapped[i - 1].x, mapped[i].y - mapped[i - 1].y)
+                                if (d > jumpThreshold) {
+                                    segmentRanges.add(segStart until i)
+                                    segStart = i
+                                }
+                            }
+                            segmentRanges.add(segStart until mapped.size)
+                            segmentRanges.forEach { range ->
+                                if (range.last - range.first >= 1) {
+                                    val segPath = buildSmoothPath(mapped.subList(range.first, range.last + 1), 1f, 1f)
+                                    drawPath(segPath, baseColor, style = Stroke(width = safeStroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                                } else {
+                                    drawCircle(
+                                        baseColor,
+                                        radius = safeStroke * 0.5f,
+                                        center = Offset(mapped[range.first].x, mapped[range.first].y)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -3609,7 +3808,9 @@ internal fun DrawScope.drawSingleAnnotation(
                 StampKind.DRAFT -> "DRAFT"
                 StampKind.CONFIDENTIAL -> "CONFIDENTIAL"
                 StampKind.IMPORTANT -> "IMPORTANT"
-                StampKind.DATE -> SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date())
+                StampKind.DATE -> ann.text.ifBlank {
+                    SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(ann.createdAt))
+                }
                 null -> ann.text.ifBlank { "STAMP" }
             }
             val midPivot = Offset(l + bw / 2f, t + bh / 2f)
@@ -4146,24 +4347,6 @@ private fun drawSweptCalligraphyRibbonOnAndroidCanvas(
     }
 }
 
-private fun buildRawPrecisionPath(points: List<StrokePoint>, w: Float, h: Float): Path {
-    val path = Path()
-    if (points.isEmpty()) return path
-    path.moveTo(points[0].x * w, points[0].y * h)
-    if (points.size == 2) {
-        path.lineTo(points[1].x * w, points[1].y * h)
-        return path
-    }
-    for (i in 0 until points.size - 1) {
-        val p0 = points[(i - 1).coerceAtLeast(0)]
-        val p1 = points[i]
-        val p2 = points[i + 1]
-        val p3 = points[(i + 2).coerceAtMost(points.lastIndex)]
-        val hdl = clampedCatmullRomHandles(p0, p1, p2, p3)
-        path.cubicTo(hdl[0] * w, hdl[1] * h, hdl[2] * w, hdl[3] * h, p2.x * w, p2.y * h)
-    }
-    return path
-}
 
 private fun buildSmoothAndroidPath(points: List<StrokePoint>, w: Float, h: Float): android.graphics.Path {
     val path = android.graphics.Path()
@@ -4435,15 +4618,62 @@ private fun findAnnotationsNearPoint(
 }
 
 private fun findIntersectingAnnotations(anns: List<PageAnnotation>, scribble: List<StrokePoint>): Set<String> {
-    val sMinX = scribble.minOf { it.x }; val sMaxX = scribble.maxOf { it.x }
-    val sMinY = scribble.minOf { it.y }; val sMaxY = scribble.maxOf { it.y }
+    if (scribble.size < 2) return emptySet()
+    val tol = 0.012f
+    val sMinX = scribble.minOf { it.x } - tol; val sMaxX = scribble.maxOf { it.x } + tol
+    val sMinY = scribble.minOf { it.y } - tol; val sMaxY = scribble.maxOf { it.y } + tol
     return anns.filter { ann ->
         if (ann.isLocked) return@filter false
         val b = annotationBounds(ann)
-        b.right >= sMinX && b.left <= sMaxX && b.bottom >= sMinY && b.top <= sMaxY
+        // Cheap reject only; the real test below is geometric, not bbox overlap.
+        if (b.right < sMinX || b.left > sMaxX || b.bottom < sMinY || b.top > sMaxY) return@filter false
+        if (ann.points.size >= 2 && ann.type != AnnotationType.SIGNATURE) {
+            var hit = false
+            outer@ for (aIdx in 0 until ann.points.size - 1) {
+                val a1 = ann.points[aIdx]
+                val a2 = ann.points[aIdx + 1]
+                for (sIdx in 0 until scribble.size - 1) {
+                    val s1 = scribble[sIdx]
+                    val s2 = scribble[sIdx + 1]
+                    val near = pointToSegmentDist(s1.x, s1.y, a1.x, a1.y, a2.x, a2.y) <= tol ||
+                        pointToSegmentDist(s2.x, s2.y, a1.x, a1.y, a2.x, a2.y) <= tol ||
+                        pointToSegmentDist(a1.x, a1.y, s1.x, s1.y, s2.x, s2.y) <= tol ||
+                        pointToSegmentDist(a2.x, a2.y, s1.x, s1.y, s2.x, s2.y) <= tol
+                    if (near) {
+                        hit = true
+                        break@outer
+                    }
+                }
+            }
+            hit
+        } else {
+            // Box-like object: a scribble point inside it, or a scribble segment
+            // crossing it (sampled), counts — mere bbox overlap does not.
+            val inside = scribble.any { pt ->
+                pt.x in (b.left - tol)..(b.right + tol) && pt.y in (b.top - tol)..(b.bottom + tol)
+            }
+            if (inside) {
+                true
+            } else {
+                var crossed = false
+                seg@ for (i in 0 until scribble.size - 1) {
+                    val s1 = scribble[i]
+                    val s2 = scribble[i + 1]
+                    for (k in 1..7) {
+                        val f = k / 8f
+                        val px = s1.x + (s2.x - s1.x) * f
+                        val py = s1.y + (s2.y - s1.y) * f
+                        if (px in (b.left - tol)..(b.right + tol) && py in (b.top - tol)..(b.bottom + tol)) {
+                            crossed = true
+                            break@seg
+                        }
+                    }
+                }
+                crossed
+            }
+        }
     }.map { it.id }.toSet()
 }
-
 private fun findStrokeSelectMatches(
     anns: List<PageAnnotation>,
     stroke: List<Offset>,
