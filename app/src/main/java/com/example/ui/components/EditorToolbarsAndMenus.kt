@@ -414,14 +414,14 @@ fun EditorLeftSmallBar(
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     TooltipIconButton(
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        customContent = { SlateToolSvgIcon(kind = SlateToolIconKind.BACK_ARROW, modifier = Modifier.fillMaxSize()) },
                         tooltip = "Back",
                         buttonSize = btnSize,
                         testTagName = "editor_back_btn",
                         onClick = onBack
                     )
                     TooltipIconButton(
-                        icon = Icons.Default.Menu,
+                        customContent = { SlateToolSvgIcon(kind = SlateToolIconKind.MENU_LINES, modifier = Modifier.fillMaxSize()) },
                         tooltip = "Menu",
                         selected = showMainMenu,
                         buttonSize = btnSize,
@@ -443,7 +443,7 @@ fun EditorLeftSmallBar(
                         onClick = onToggleTreasureBox
                     )
                     TooltipIconButton(
-                        icon = Icons.Default.Search,
+                        customContent = { SlateToolSvgIcon(kind = SlateToolIconKind.SEARCH_LENS, modifier = Modifier.fillMaxSize()) },
                         tooltip = s.searchInPdf,
                         selected = showSearchBar,
                         buttonSize = btnSize,
@@ -488,14 +488,14 @@ fun EditorLeftSmallBar(
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 TooltipIconButton(
-                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    customContent = { SlateToolSvgIcon(kind = SlateToolIconKind.BACK_ARROW, modifier = Modifier.fillMaxSize()) },
                     tooltip = "Back",
                     buttonSize = btnSize,
                     testTagName = "editor_back_btn",
                     onClick = onBack
                 )
                 TooltipIconButton(
-                    icon = Icons.Default.Menu,
+                    customContent = { SlateToolSvgIcon(kind = SlateToolIconKind.MENU_LINES, modifier = Modifier.fillMaxSize()) },
                     tooltip = "Menu",
                     selected = showMainMenu,
                     buttonSize = btnSize,
@@ -517,7 +517,7 @@ fun EditorLeftSmallBar(
                     onClick = onToggleTreasureBox
                 )
                 TooltipIconButton(
-                    icon = Icons.Default.Search,
+                    customContent = { SlateToolSvgIcon(kind = SlateToolIconKind.SEARCH_LENS, modifier = Modifier.fillMaxSize()) },
                     tooltip = s.searchInPdf,
                     selected = showSearchBar,
                     buttonSize = btnSize,
@@ -654,7 +654,7 @@ fun EditorRightPageBar(
                         onClick = onAddBlankPage
                     )
                     TooltipIconButton(
-                        icon = AppIcons.KeyboardArrowLeft,
+                        customContent = { SlateToolSvgIcon(kind = SlateToolIconKind.PREV_PAGE, modifier = Modifier.fillMaxSize()) },
                         tooltip = "Previous Page",
                         enabled = currentPageIndex > 0,
                         buttonSize = btnSize,
@@ -677,7 +677,7 @@ fun EditorRightPageBar(
                             horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             SlateToolSvgIcon(
-                                kind = SlateToolIconKind.THUMBNAILS_SIDEBAR,
+                                kind = SlateToolIconKind.PAGES_GRID,
                                 isSelected = showThumbnailSidebar,
                                 modifier = Modifier.size(13.dp)
                             )
@@ -693,7 +693,7 @@ fun EditorRightPageBar(
                         }
                     }
                     TooltipIconButton(
-                        icon = AppIcons.KeyboardArrowRight,
+                        customContent = { SlateToolSvgIcon(kind = SlateToolIconKind.NEXT_PAGE, modifier = Modifier.fillMaxSize()) },
                         tooltip = "Next Page",
                         enabled = currentPageIndex < pageCount - 1,
                         buttonSize = btnSize,
@@ -752,7 +752,7 @@ fun EditorRightPageBar(
                     onClick = onAddBlankPage
                 )
                 TooltipIconButton(
-                    icon = AppIcons.KeyboardArrowLeft,
+                    customContent = { SlateToolSvgIcon(kind = SlateToolIconKind.PREV_PAGE, modifier = Modifier.fillMaxSize()) },
                     tooltip = "Previous Page",
                     enabled = currentPageIndex > 0,
                     buttonSize = btnSize,
@@ -775,7 +775,7 @@ fun EditorRightPageBar(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         SlateToolSvgIcon(
-                            kind = SlateToolIconKind.THUMBNAILS_SIDEBAR,
+                            kind = SlateToolIconKind.PAGES_GRID,
                             isSelected = showThumbnailSidebar,
                             modifier = Modifier.size(16.dp)
                         )
@@ -790,7 +790,7 @@ fun EditorRightPageBar(
                     }
                 }
                 TooltipIconButton(
-                    icon = AppIcons.KeyboardArrowRight,
+                    customContent = { SlateToolSvgIcon(kind = SlateToolIconKind.NEXT_PAGE, modifier = Modifier.fillMaxSize()) },
                     tooltip = "Next Page",
                     enabled = currentPageIndex < pageCount - 1,
                     buttonSize = btnSize,
@@ -923,14 +923,11 @@ fun EditorCenterToolBar(
             if (!readOnly) {
                 val isSelectActive = activeTool == EditorTool.SELECT ||
                     activeTool == EditorTool.LASSO_SELECT ||
-                    activeTool == EditorTool.RECT_SELECT ||
-                    activeTool == EditorTool.STROKE_SELECT
+                    activeTool == EditorTool.RECT_SELECT
                 val selBtnActive = isSelectActive || openPopup == EditorPopupType.SELECT
                 val resolvedSelectIcon = when {
-                    activeTool == EditorTool.STROKE_SELECT -> SlateToolIconKind.SELECT_STROKE
                     activeTool == EditorTool.LASSO_SELECT -> SlateToolIconKind.SELECT_LASSO
                     activeTool == EditorTool.RECT_SELECT -> SlateToolIconKind.SELECT_BOX
-                    selectionMode == SelectionMode.STROKE -> SlateToolIconKind.SELECT_STROKE
                     selectionMode == SelectionMode.LASSO || selectIsLasso -> SlateToolIconKind.SELECT_LASSO
                     else -> SlateToolIconKind.SELECT_BOX
                 }
@@ -2132,18 +2129,6 @@ fun AnchoredToolOptionsPopup(
                                 )
                             },
                             label = "Lasso"
-                        )
-                        SlateToggleChip(
-                            checked = selectionMode == SelectionMode.STROKE,
-                            onClick = { onSetSelectionMode(SelectionMode.STROKE) },
-                            leadingContent = {
-                                SlateToolSvgIcon(
-                                    kind = SlateToolIconKind.SELECT_STROKE,
-                                    isSelected = selectionMode == SelectionMode.STROKE,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            },
-                            label = "Stroke"
                         )
                     }
 

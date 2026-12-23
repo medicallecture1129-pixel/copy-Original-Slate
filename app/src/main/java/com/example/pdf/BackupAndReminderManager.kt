@@ -50,8 +50,24 @@ import java.util.zip.ZipOutputStream
 
 object BackupAndReminderManager {
 
+    /**
+     * Exports a full backup ZIP.
+     *
+     * Deliberately EXCLUDED (security): the vault index key
+     * (shared_prefs/slate_vault_index_key.xml — with it, anyone holding the ZIP
+     * could decrypt locked_index.enc and brute-force the folder PIN offline),
+     * the settings DataStore (contains the app PIN hash, trivially reversible
+     * for a 4-digit PIN), and folders.recoveryKeyHash (nulled in the DB copy).
+     * Consequence: settings/PIN are not restored from backup, and secure-folder
+     * contents can only be unlocked after a restore on a device that still has
+     * the original vault index key. The ZIP itself is still unencrypted —
+     * treat it as sensitive.
+     */
     suspend fun exportFullBackupZip(context: Context, targetUri: Uri): Boolean = withContext(Dispatchers.IO) {
-        val snapDb = File(context.cacheDir, "backup_snapshot_${System.currentTimeMillis()}.db")
+        val stamp = System.currentTimeMillis()
+        val snapDb = File(context.cacheDir, "backup_snapshot_$stamp.db")
+        val snapWal = File(snapDb.absolutePath + "-wal")
+        val snapShm = File(snapDb.absolutePath + "-shm")
         try {
             val app = context.applicationContext as NotePdfApp
             val writableDb = app.database.openHelper.writableDatabase
@@ -61,36 +77,29 @@ object BackupAndReminderManager {
                 snapDb.exists() && snapDb.length() > 0L
             }.getOrDefault(false)
 
-            val dbFile = writableDb.path?.takeIf { it.isNotBlank() }?.let { File(it) }
-                ?: context.getDatabasePath("notepdf_database.db")
             if (!vacuumed) {
+                // Fall back to copying the live DB + WAL into cache and letting
+                // SQLite recover it there, so the copy can still be sanitized
+                // below. Never export the raw live files unsanitized.
+                val dbFile = writableDb.path?.takeIf { it.isNotBlank() }?.let { File(it) }
+                    ?: context.getDatabasePath("notepdf_database.db")
+                if (!dbFile.exists()) return@withContext false
                 runCatching {
-                    writableDb.query("PRAGMA wal_checkpoint(TRUNCATE)").use { c ->
-                        c.moveToFirst()
-                    }
+                    writableDb.query("PRAGMA wal_checkpoint(TRUNCATE)").use { c -> c.moveToFirst() }
                 }
+                dbFile.copyTo(snapDb, overwrite = true)
+                File(dbFile.absolutePath + "-wal").takeIf { it.exists() }?.copyTo(snapWal, overwrite = true)
+                File(dbFile.absolutePath + "-shm").takeIf { it.exists() }?.copyTo(snapShm, overwrite = true)
             }
-            val walFile = File(dbFile.absolutePath + "-wal")
-            val shmFile = File(dbFile.absolutePath + "-shm")
-            val dsFile = File(context.filesDir, "datastore/notepdf_settings.preferences_pb")
+            if (!snapDb.exists() || snapDb.length() == 0L) return@withContext false
+            if (!sanitizeBackupDbCopy(snapDb)) return@withContext false
+
             context.contentResolver.openOutputStream(targetUri)?.use { rawOut ->
                 ZipOutputStream(BufferedOutputStream(rawOut)).use { zos ->
-                    if (vacuumed) {
-                        addFileToZip(zos, snapDb, "db/notepdf_database.db")
-                    } else {
-                        if (dbFile.exists()) {
-                            addFileToZip(zos, dbFile, "db/notepdf_database.db")
-                        }
-                        if (walFile.exists() && walFile.length() > 0L) {
-                            addFileToZip(zos, walFile, "db/notepdf_database.db-wal")
-                        }
-                        if (shmFile.exists() && shmFile.length() > 0L) {
-                            addFileToZip(zos, shmFile, "db/notepdf_database.db-shm")
-                        }
-                    }
-                    if (dsFile.exists()) {
-                        addFileToZip(zos, dsFile, "datastore/notepdf_settings.preferences_pb")
-                    }
+                    addFileToZip(zos, snapDb, "db/notepdf_database.db")
+                    // NOTE: datastore/notepdf_settings.preferences_pb (PIN hash)
+                    // and vault_prefs/slate_vault_index_key.xml (vault key) are
+                    // intentionally NOT included. See KDoc above.
                     addDirToZip(zos, app.repository.documentsDir, "documents")
                     addDirToZip(zos, app.repository.mediaDir, "media")
                     addDirToZip(zos, app.repository.audioDir, "audio")
@@ -99,10 +108,6 @@ object BackupAndReminderManager {
                     val treeUriStr = runCatching { app.settingsRepository.settingsFlow.first().workspaceTreeUri }.getOrNull()
                     val vaultRoot = app.repository.resolveVaultRoot(treeUriStr)
                     addDirToZip(zos, vaultRoot, "vault")
-                    val vaultPrefs = File(context.applicationInfo.dataDir, "shared_prefs/slate_vault_index_key.xml")
-                    if (vaultPrefs.exists()) {
-                        addFileToZip(zos, vaultPrefs, "vault_prefs/slate_vault_index_key.xml")
-                    }
                     val syncReal = RealPathResolver.resolveTreeRealPath(context, treeUriStr)
                     if (!syncReal.isNullOrBlank()) {
                         val syncDir = File(syncReal)
@@ -122,78 +127,227 @@ object BackupAndReminderManager {
             false
         } finally {
             runCatching { snapDb.delete() }
+            runCatching { snapWal.delete() }
+            runCatching { snapShm.delete() }
         }
     }
 
+    /** Nulls secret hashes in a backup DB copy and checkpoints it into a single file. */
+    private fun sanitizeBackupDbCopy(dbCopy: File): Boolean {
+        return runCatching {
+            val db = SQLiteDatabase.openDatabase(
+                dbCopy.absolutePath, null, SQLiteDatabase.OPEN_READWRITE
+            )
+            try {
+                val folderCols = HashSet<String>()
+                db.rawQuery("PRAGMA table_info(folders)", null).use { c ->
+                    val nameIdx = c.getColumnIndex("name")
+                    while (c.moveToNext()) {
+                        if (nameIdx >= 0) c.getString(nameIdx)?.let { folderCols.add(it) }
+                    }
+                }
+                if ("recoveryKeyHash" in folderCols) {
+                    db.execSQL("UPDATE folders SET recoveryKeyHash = NULL WHERE recoveryKeyHash IS NOT NULL")
+                }
+                runCatching {
+                    db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { c -> c.moveToFirst() }
+                }
+            } finally {
+                db.close()
+            }
+            dbCopy.exists() && dbCopy.length() > 0L
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Restores a backup ZIP safely:
+     * 1. Extract everything into a private staging dir first (canonical-path
+     *    Zip-Slip guard, size caps). Nothing live is touched yet.
+     * 2. Validate the staged DB (integrity_check + required tables).
+     * 3. Apply files, keeping a rollback copy of every overwritten file; then
+     *    merge the DB in one Room transaction. Any failure rolls the files
+     *    back, leaving the previous state intact.
+     * Merge semantics are kept (existing data not in the backup is preserved).
+     * The vault index key entry of old backups is ignored on purpose.
+     */
     suspend fun importBackupZip(context: Context, sourceUri: Uri): Boolean = withContext(Dispatchers.IO) {
         val app = context.applicationContext as NotePdfApp
         val stamp = System.currentTimeMillis()
-        val tempDb = File(context.cacheDir, "restore_db_$stamp.db")
-        val tempWal = File(tempDb.absolutePath + "-wal")
-        val tempShm = File(tempDb.absolutePath + "-shm")
-        var restoredAnyData = false
+        val stagingDir = File(context.cacheDir, "restore_staging_$stamp")
+        val rollbackDir = File(context.cacheDir, "restore_rollback_$stamp")
         try {
             val treeUriStr = runCatching { app.settingsRepository.settingsFlow.first().workspaceTreeUri }.getOrNull()
             val vaultRoot = app.repository.resolveVaultRoot(treeUriStr)
             val syncReal = RealPathResolver.resolveTreeRealPath(context, treeUriStr)?.let { File(it) }
-            var hasDbEntry = false
-            context.contentResolver.openInputStream(sourceUri)?.use { rawIn ->
+
+            // category prefix -> (staging subdir, live destination root)
+            val categories: List<Triple<String, File, File?>> = listOf(
+                Triple("db/", File(stagingDir, "db"), null),
+                Triple("datastore/", File(stagingDir, "datastore"), File(context.filesDir, "datastore")),
+                Triple("documents/", File(stagingDir, "documents"), app.repository.documentsDir),
+                Triple("media/", File(stagingDir, "media"), app.repository.mediaDir),
+                Triple("audio/", File(stagingDir, "audio"), app.repository.audioDir),
+                Triple("thumbs/", File(stagingDir, "thumbs"), app.repository.thumbsDir),
+                Triple("versions/", File(stagingDir, "versions"), app.repository.versionsDir),
+                Triple("vault/", File(stagingDir, "vault"), vaultRoot),
+                Triple(
+                    "sync_workspace/", File(stagingDir, "sync_workspace"),
+                    syncReal?.takeIf { it.exists() && it.canWrite() }
+                )
+            )
+            val stagedFiles = mutableListOf<Pair<File, File>>() // staged file -> live target
+            var stagedDb: File? = null
+            var totalExtracted = 0L
+            val maxEntryBytes = 2L * 1024 * 1024 * 1024
+            val maxTotalBytes = 8L * 1024 * 1024 * 1024
+
+            val input = context.contentResolver.openInputStream(sourceUri)
+                ?: return@withContext false
+            input.use { rawIn ->
                 ZipInputStream(BufferedInputStream(rawIn)).use { zis ->
                     var entry: ZipEntry? = zis.nextEntry
                     while (entry != null) {
-                        val name = entry.name
-                        if (!entry.isDirectory && !name.contains("..")) {
-                            val targetFile: File? = when {
-                                name == "db/notepdf_database.db" -> {
-                                    hasDbEntry = true
-                                    tempDb
+                        val rawName = entry.name.replace('\\', '/')
+                        if (!entry.isDirectory) {
+                            // Never restore the vault index key from a backup file.
+                            if (rawName.startsWith("vault_prefs/")) {
+                                zis.closeEntry()
+                                entry = zis.nextEntry
+                                continue
+                            }
+                            val cat = categories.firstOrNull { rawName.startsWith(it.first) }
+                            if (cat != null) {
+                                val rel = rawName.removePrefix(cat.first)
+                                val staged = safeChildFile(cat.second, rel)
+                                    ?: return@withContext false // Zip-Slip attempt: abort, nothing touched
+                                if (cat.first == "sync_workspace/" && cat.third == null) {
+                                    // No writable sync folder: skip, as before.
+                                } else {
+                                    staged.parentFile?.mkdirs()
+                                    var entryBytes = 0L
+                                    FileOutputStream(staged).use { out ->
+                                        val buf = ByteArray(64 * 1024)
+                                        while (true) {
+                                            val read = zis.read(buf)
+                                            if (read <= 0) break
+                                            entryBytes += read
+                                            totalExtracted += read
+                                            if (entryBytes > maxEntryBytes || totalExtracted > maxTotalBytes) {
+                                                return@withContext false
+                                            }
+                                            out.write(buf, 0, read)
+                                        }
+                                    }
+                                    when {
+                                        cat.first == "db/" && rel == "notepdf_database.db" -> stagedDb = staged
+                                        cat.first == "db/" -> Unit // wal/shm stay beside the staged DB
+                                        else -> {
+                                            val destRoot = cat.third
+                                            if (destRoot != null) {
+                                                val target = safeChildFile(destRoot, rel)
+                                                    ?: return@withContext false
+                                                stagedFiles.add(staged to target)
+                                            }
+                                        }
+                                    }
                                 }
-                                name == "db/notepdf_database.db-wal" -> tempWal
-                                name == "db/notepdf_database.db-shm" -> tempShm
-                                name == "datastore/notepdf_settings.preferences_pb" ->
-                                    File(context.filesDir, "datastore/notepdf_settings.preferences_pb")
-                                name == "vault_prefs/slate_vault_index_key.xml" ->
-                                    File(context.applicationInfo.dataDir, "shared_prefs/slate_vault_index_key.xml")
-                                name.startsWith("documents/") ->
-                                    File(app.repository.documentsDir, name.removePrefix("documents/"))
-                                name.startsWith("media/") ->
-                                    File(app.repository.mediaDir, name.removePrefix("media/"))
-                                name.startsWith("audio/") ->
-                                    File(app.repository.audioDir, name.removePrefix("audio/"))
-                                name.startsWith("thumbs/") ->
-                                    File(app.repository.thumbsDir, name.removePrefix("thumbs/"))
-                                name.startsWith("versions/") ->
-                                    File(app.repository.versionsDir, name.removePrefix("versions/"))
-                                name.startsWith("vault/") ->
-                                    File(vaultRoot, name.removePrefix("vault/"))
-                                name.startsWith("sync_workspace/") && syncReal != null && syncReal.canWrite() ->
-                                    File(syncReal, name.removePrefix("sync_workspace/"))
-                                else -> null
                             }
-                            if (targetFile != null) {
-                                targetFile.parentFile?.mkdirs()
-                                FileOutputStream(targetFile).use { out -> zis.copyTo(out) }
-                                restoredAnyData = true
-                            }
+                            // Unknown top-level entries are ignored (forward compatibility).
                         }
                         zis.closeEntry()
                         entry = zis.nextEntry
                     }
                 }
-            } ?: return@withContext false
-
-            if (hasDbEntry && tempDb.exists() && tempDb.length() > 0L) {
-                importDatabaseIntoLiveRoom(app, tempDb)
-                restoredAnyData = true
             }
-            restoredAnyData
+
+            if (stagedDb == null && stagedFiles.isEmpty()) return@withContext false
+
+            // Validate BEFORE touching anything live.
+            val dbToImport = stagedDb?.takeIf { it.exists() && it.length() > 0L }
+            if (stagedDb != null && dbToImport == null) return@withContext false
+            if (dbToImport != null && !isValidBackupDb(dbToImport)) return@withContext false
+
+            // Apply files with rollback copies, then the DB. Any failure
+            // restores the previous files and leaves the DB transaction uncommitted.
+            val applied = mutableListOf<Pair<File, File?>>() // live target -> rollback copy (null = newly created)
+            // Duplicate entries for one target: keep only the last, so rollback
+            // copies always hold the true pre-restore file.
+            val uniqueStagedFiles = stagedFiles.asReversed()
+                .distinctBy { it.second.absolutePath }
+                .asReversed()
+            try {
+                for ((staged, target) in uniqueStagedFiles) {
+                    target.parentFile?.mkdirs()
+                    val rollbackCopy = if (target.exists()) {
+                        val relToStaging = staged.relativeTo(stagingDir).path
+                        File(rollbackDir, relToStaging).also { copy ->
+                            copy.parentFile?.mkdirs()
+                            target.copyTo(copy, overwrite = true)
+                        }
+                    } else null
+                    val tmp = File(target.parentFile, ".restore_tmp_${target.name}_$stamp")
+                    staged.copyTo(tmp, overwrite = true)
+                    if (!tmp.renameTo(target)) {
+                        tmp.copyTo(target, overwrite = true)
+                        tmp.delete()
+                    }
+                    applied.add(target to rollbackCopy)
+                }
+                if (dbToImport != null) {
+                    importDatabaseIntoLiveRoom(app, dbToImport)
+                }
+            } catch (t: Throwable) {
+                // Roll back in reverse order.
+                for ((target, rollbackCopy) in applied.asReversed()) {
+                    runCatching {
+                        if (rollbackCopy != null && rollbackCopy.exists()) {
+                            rollbackCopy.copyTo(target, overwrite = true)
+                        } else {
+                            target.delete()
+                        }
+                    }
+                }
+                return@withContext false
+            }
+            true
         } catch (_: Throwable) {
             false
         } finally {
-            runCatching { tempDb.delete() }
-            runCatching { tempWal.delete() }
-            runCatching { tempShm.delete() }
+            runCatching { stagingDir.deleteRecursively() }
+            runCatching { rollbackDir.deleteRecursively() }
         }
+    }
+
+    /** Returns [rel] resolved inside [base], or null if it would escape [base] (Zip-Slip). */
+    private fun safeChildFile(base: File, rel: String): File? {
+        if (rel.isBlank() || rel.startsWith("/")) return null
+        val segments = rel.split('/')
+        if (segments.any { it == ".." || it.isEmpty() }) return null
+        val baseCanon = base.canonicalFile
+        val child = File(baseCanon, rel).canonicalFile
+        return if (child.path.startsWith(baseCanon.path + File.separator)) child else null
+    }
+
+    /** integrity_check + required tables, read-only, before any live data is touched. */
+    private fun isValidBackupDb(dbFile: File): Boolean {
+        return runCatching {
+            val db = SQLiteDatabase.openDatabase(
+                dbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY
+            )
+            try {
+                val integrityOk = db.rawQuery("PRAGMA integrity_check", null).use { c ->
+                    c.moveToFirst() && c.getString(0)?.equals("ok", ignoreCase = true) == true
+                }
+                if (!integrityOk) return@runCatching false
+                val tables = HashSet<String>()
+                db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null).use { c ->
+                    while (c.moveToNext()) c.getString(0)?.let { tables.add(it) }
+                }
+                "folders" in tables && "documents" in tables
+            } finally {
+                db.close()
+            }
+        }.getOrDefault(false)
     }
 
     private suspend fun importDatabaseIntoLiveRoom(app: NotePdfApp, backupDbFile: File) {
@@ -593,7 +747,7 @@ object BackupAndReminderManager {
                 }
                 trashEntries.forEach { liveDb.trashDao().insert(it) }
             }
-            app.repository.refreshAllTrackedFiles(null)
+            runCatching { app.repository.refreshAllTrackedFiles(null) }
         } finally {
             runCatching { db.close() }
         }

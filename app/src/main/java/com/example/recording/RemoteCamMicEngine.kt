@@ -66,6 +66,8 @@ import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.nio.ByteBuffer
+import java.security.MessageDigest
+import java.security.SecureRandom
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -82,6 +84,9 @@ private const val PKT_VIDEO: Byte = 1
 private const val PKT_AUDIO: Byte = 2
 private const val PKT_PING: Byte = 3
 private const val PKT_PONG: Byte = 4
+private const val PKT_AUTH: Byte = 5
+private const val PKT_AUTH_OK: Byte = 6
+private const val PKT_AUTH_FAIL: Byte = 7
 
 enum class FacecamSourceOption(val labelEn: String, val labelBn: String) {
     NONE("Off", "বন্ধ"),
@@ -434,6 +439,20 @@ class RemoteCamMicSender(private val context: Context) {
     private val _connectedClients = MutableStateFlow(0)
     val connectedClients: StateFlow<Int> = _connectedClients.asStateFlow()
 
+    /**
+     * One-time 6-digit pairing code for this sender session. A receiver must
+     * present it as its first packet; no audio/video is sent before that.
+     * Regenerated on every start(), cleared on stop(). UI should display it
+     * next to the IP addresses (it is also appended to localIps as a
+     * "Pairing code" row so existing UI shows it without changes).
+     * NOTE: this is authentication only — the stream itself is still
+     * unencrypted on the local network.
+     */
+    private val _pairingCode = MutableStateFlow("")
+    val pairingCode: StateFlow<String> = _pairingCode.asStateFlow()
+    @Volatile private var authFailCount = 0
+    @Volatile private var authLockoutUntilMs = 0L
+
     private val _sentFps = MutableStateFlow(0)
     val sentFps: StateFlow<Int> = _sentFps.asStateFlow()
 
@@ -468,6 +487,17 @@ class RemoteCamMicSender(private val context: Context) {
 
     private class ClientConn(val socket: Socket, val out: DataOutputStream) {
         val writeLock = Any()
+        val authenticated = AtomicBoolean(false)
+    }
+
+    private fun updateClientCount() {
+        _connectedClients.value = clients.count { it.authenticated.get() }
+    }
+
+    private fun publishLocalIps() {
+        val ips = RecordingDeviceUtils.getLocalIpv4Addresses()
+        val code = _pairingCode.value
+        _localIps.value = if (code.isBlank()) ips else ips + ("Pairing code" to code)
     }
 
     private val clients = CopyOnWriteArrayList<ClientConn>()
@@ -485,7 +515,10 @@ class RemoteCamMicSender(private val context: Context) {
     ) {
         stop()
         useFrontCamera = frontCamera
-        _localIps.value = RecordingDeviceUtils.getLocalIpv4Addresses()
+        _pairingCode.value = "%06d".format(SecureRandom().nextInt(1_000_000))
+        authFailCount = 0
+        authLockoutUntilMs = 0L
+        publishLocalIps()
         _isRunning.value = true
 
         startTcpServer()
@@ -514,7 +547,6 @@ class RemoteCamMicSender(private val context: Context) {
                     val dos = DataOutputStream(BufferedOutputStream(sock.getOutputStream(), 32768))
                     val conn = ClientConn(sock, dos)
                     clients.add(conn)
-                    _connectedClients.value = clients.size
                     launchClientReader(conn)
                 }
             }
@@ -530,6 +562,35 @@ class RemoteCamMicSender(private val context: Context) {
                     val ts = dis.readLong()
                     val len = dis.readInt().coerceIn(0, 1024 * 1024)
                     val payload = if (len > 0) ByteArray(len).also { dis.readFully(it) } else ByteArray(0)
+                    if (!conn.authenticated.get()) {
+                        // First packet must be the pairing code. Anything else
+                        // (including old unauthenticated receivers) is rejected
+                        // before a single audio/video packet is sent.
+                        val presented = if (type == PKT_AUTH) {
+                            String(payload, Charsets.UTF_8).trim()
+                        } else ""
+                        val expected = _pairingCode.value
+                        val lockedOut = System.currentTimeMillis() < authLockoutUntilMs
+                        val ok = !lockedOut && expected.isNotBlank() &&
+                            MessageDigest.isEqual(
+                                presented.toByteArray(Charsets.UTF_8),
+                                expected.toByteArray(Charsets.UTF_8)
+                            )
+                        if (ok) {
+                            conn.authenticated.set(true)
+                            authFailCount = 0
+                            updateClientCount()
+                            sendPacket(conn, PKT_AUTH_OK, System.currentTimeMillis(), ByteArray(0))
+                            continue
+                        }
+                        authFailCount++
+                        if (authFailCount >= 5) {
+                            authLockoutUntilMs = System.currentTimeMillis() + 60_000L
+                            authFailCount = 0
+                        }
+                        sendPacket(conn, PKT_AUTH_FAIL, System.currentTimeMillis(), ByteArray(0))
+                        break
+                    }
                     if (type == PKT_PING && payload.size >= 8) {
                         val resp = ByteArray(16)
                         val bb = ByteBuffer.wrap(resp)
@@ -545,7 +606,7 @@ class RemoteCamMicSender(private val context: Context) {
             }
             clients.remove(conn)
             runCatching { conn.socket.close() }
-            _connectedClients.value = clients.size
+            updateClientCount()
         }
     }
 
@@ -561,14 +622,13 @@ class RemoteCamMicSender(private val context: Context) {
         } catch (_: Throwable) {
             clients.remove(conn)
             runCatching { conn.socket.close() }
-            _connectedClients.value = clients.size
+            updateClientCount()
         }
     }
 
     private fun broadcastPacket(type: Byte, tsMs: Long, payload: ByteArray) {
-        if (clients.isEmpty()) return
         for (c in clients) {
-            sendPacket(c, type, tsMs, payload)
+            if (c.authenticated.get()) sendPacket(c, type, tsMs, payload)
         }
     }
 
@@ -579,7 +639,7 @@ class RemoteCamMicSender(private val context: Context) {
             try {
                 while (isActive && _isRunning.value) {
                     val ips = RecordingDeviceUtils.getLocalIpv4Addresses()
-                    _localIps.value = ips
+                    publishLocalIps()
                     val primaryIp = ips.firstOrNull()?.second ?: "127.0.0.1"
                     val msg = "SLATE_CAM_BEACON|$deviceName|$SLATE_REMOTE_AV_PORT|$primaryIp".toByteArray(Charsets.UTF_8)
                     runCatching {
@@ -656,7 +716,7 @@ class RemoteCamMicSender(private val context: Context) {
                                 }
                                 _previewTick.value = nowNs
 
-                                if (clients.isNotEmpty() && videoSending.compareAndSet(false, true)) {
+                                if (clients.any { it.authenticated.get() } && videoSending.compareAndSet(false, true)) {
                                     val baos = ByteArrayOutputStream(32768)
                                     finalBmp.compress(Bitmap.CompressFormat.JPEG, 66, baos)
                                     val jpeg = baos.toByteArray()
@@ -751,7 +811,7 @@ class RemoteCamMicSender(private val context: Context) {
                                 bytes[i * 2 + 1] = ((v shr 8) and 0xFF).toByte()
                             }
                         }
-                        if (clients.isNotEmpty()) {
+                        if (clients.any { it.authenticated.get() }) {
                             val pkt = bytes.copyOf(read * 2)
                             broadcastPacket(PKT_AUDIO, System.currentTimeMillis(), pkt)
                         }
@@ -776,6 +836,7 @@ class RemoteCamMicSender(private val context: Context) {
 
     fun stop() {
         _isRunning.value = false
+        _pairingCode.value = ""
         camSessionGen.incrementAndGet()
         videoSending.set(false)
         // Stop AudioRecord first to unblock ar.read(), let audioJob.finally release it safely!
@@ -851,21 +912,41 @@ class RemoteCamMicReceiver {
 
     fun getLatestBitmapUnsafe(): Bitmap? = synchronized(frameLock) { latestBmp?.takeIf { !it.isRecycled } }
 
-    fun connect(hostIp: String, port: Int = SLATE_REMOTE_AV_PORT) {
+    /**
+     * Connects and authenticates with the sender's one-time pairing code.
+     * [pairingCode] may be passed directly, or embedded in [hostIp] as
+     * "192.168.1.5:123456" (so the existing single IP text field can carry it
+     * until the UI gets a dedicated code field).
+     */
+    fun connect(hostIp: String, port: Int = SLATE_REMOTE_AV_PORT, pairingCode: String = "") {
         disconnect()
-        val cleanIp = hostIp.trim().ifBlank { "127.0.0.1" }
+        val rawHost = hostIp.trim().ifBlank { "127.0.0.1" }
+        val embeddedCode = rawHost.substringAfter(':', "").trim()
+            .takeIf { it.length == 6 && it.all { ch -> ch.isDigit() } }
+        val cleanIp = if (embeddedCode != null) rawHost.substringBefore(':').trim() else rawHost
+        val code = pairingCode.trim().ifBlank { embeddedCode ?: "" }
         _statusText.value = "Connecting to $cleanIp:$port..."
         connJob = scope.launch {
+            var authFailed = false
             try {
                 val sock = Socket()
                 sock.tcpNoDelay = true
                 sock.connect(InetSocketAddress(cleanIp, port), 5000)
                 socket = sock
-                _isConnected.value = true
-                _statusText.value = "Connected ($cleanIp)"
 
                 val dos = DataOutputStream(BufferedOutputStream(sock.getOutputStream(), 4096))
                 val dis = DataInputStream(BufferedInputStream(sock.getInputStream(), 65536))
+
+                // Authenticate first; sender sends no audio/video before this.
+                val codeBytes = code.toByteArray(Charsets.UTF_8)
+                synchronized(dos) {
+                    dos.writeByte(PKT_AUTH.toInt())
+                    dos.writeLong(System.currentTimeMillis())
+                    dos.writeInt(codeBytes.size)
+                    if (codeBytes.isNotEmpty()) dos.write(codeBytes)
+                    dos.flush()
+                }
+                _statusText.value = "Authenticating with pairing code..."
 
                 pingJob = scope.launch {
                     while (isActive && !sock.isClosed) {
@@ -893,6 +974,17 @@ class RemoteCamMicReceiver {
                     val payload = if (len > 0) ByteArray(len).also { dis.readFully(it) } else ByteArray(0)
 
                     when (type) {
+                        PKT_AUTH_OK -> {
+                            _isConnected.value = true
+                            _statusText.value = "Connected ($cleanIp)"
+                        }
+                        PKT_AUTH_FAIL -> {
+                            authFailed = true
+                            _statusText.value =
+                                "Pairing code required/wrong: on the sender check the 6-digit code, " +
+                                "then enter IP:code here (e.g. $cleanIp:123456)."
+                            break
+                        }
                         PKT_VIDEO -> {
                             val bmp = BitmapFactory.decodeByteArray(payload, 0, payload.size)
                             if (bmp != null) {
@@ -944,7 +1036,9 @@ class RemoteCamMicReceiver {
                     }
                 }
             } catch (t: Throwable) {
-                _statusText.value = "Disconnected: ${t.message ?: "Connection closed"}"
+                if (!authFailed) {
+                    _statusText.value = "Disconnected: ${t.message ?: "Connection closed"}"
+                }
             } finally {
                 _isConnected.value = false
                 _receivedFps.value = 0

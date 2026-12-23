@@ -77,6 +77,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.hypot
 import kotlin.math.sqrt
 
@@ -486,6 +487,27 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     private val _hasUnsavedChanges = MutableStateFlow(false)
     val hasUnsavedChanges: StateFlow<Boolean> = _hasUnsavedChanges.asStateFlow()
 
+    /**
+     * Bumped on every edit (see markDirtyAndScheduleAutoSave). A save snapshots
+     * this value at start; when it finishes it may only clear the unsaved flag
+     * if the generation is unchanged — otherwise the user drew during the save
+     * and those newer edits are still unsaved.
+     */
+    private val editGeneration = AtomicLong(0L)
+
+    /** Clears unsaved state only if nothing was edited since [generationAtSaveStart]. Returns true if cleared. */
+    private fun clearUnsavedIfUnchanged(generationAtSaveStart: Long): Boolean {
+        val unchanged = editGeneration.get() == generationAtSaveStart
+        if (unchanged) {
+            _hasUnsavedChanges.value = false
+            _saveState.value = EditorSaveState.SAVED
+        } else {
+            _hasUnsavedChanges.value = true
+            _saveState.value = EditorSaveState.UNSAVED
+        }
+        return unchanged
+    }
+
     private val _workingPdfPath = MutableStateFlow<String?>(null)
     val workingPdfPath: StateFlow<String?> = _workingPdfPath.asStateFlow()
 
@@ -531,6 +553,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun markDirtyAndScheduleAutoSave() {
+        editGeneration.incrementAndGet()
         _hasUnsavedChanges.value = true
         _saveState.value = EditorSaveState.UNSAVED
         incrementalDebounceJob?.cancel()
@@ -933,7 +956,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 _selectIsLasso.value = false
             }
             EditorTool.STROKE_SELECT -> {
-                _selectionMode.value = SelectionMode.STROKE
+                _selectionMode.value = SelectionMode.BOX
                 _selectIsLasso.value = false
             }
             else -> Unit
@@ -962,7 +985,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 EditorTool.SELECT
             }
             EditorTool.STROKE_SELECT -> {
-                _selectionMode.value = SelectionMode.STROKE
+                _selectionMode.value = SelectionMode.BOX
                 _selectIsLasso.value = false
                 EditorTool.SELECT
             }
@@ -3810,6 +3833,12 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
             return@withLock SaveResult.NeedsFormatAwareChoice(doc.name, doc.sourceFormat, targetPdfName, canSame)
         }
 
+        // Snapshot everything this save will write. Edits made while the save
+        // runs bump editGeneration and must survive (see clearUnsavedIfUnchanged).
+        val generationAtSaveStart = editGeneration.get()
+        val annotationsSnapshot = _annotations.value
+        val pageBackgroundsSnapshot = _pageBackgrounds.value
+        val pageLayoutSnapshot = _docPageLayout.value
         _saveState.value = EditorSaveState.SAVING
         if (showProgressDialog && !isAutoSave) {
             _saveProgressPercent.value = 5
@@ -3840,7 +3869,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         val res: SaveResult = PdfDocumentEngine.saveAnnotatedPdfSafely(
             context = app,
             sourceFile = file,
-            annotations = _annotations.value,
+            annotations = annotationsSnapshot,
             saveMode = mode,
             originUriString = if (skipWriteBack) null else doc.originUri,
             resolvedPathHint = if (skipWriteBack) null else doc.resolvedPath,
@@ -3849,9 +3878,9 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
             docName = doc.name,
             isExternalOpenWith = isExternalOpenWith,
             skipUriWriteBack = skipWriteBack,
-            pageBackgrounds = _pageBackgrounds.value,
+            pageBackgrounds = pageBackgroundsSnapshot,
             safDocumentUriString = if (skipWriteBack) null else doc.safDocumentUri,
-            pageLayout = _docPageLayout.value,
+            pageLayout = pageLayoutSnapshot,
             preferIncremental = preferIncremental && mode == SaveMode.EDITABLE,
             expectedDiskLastModified = if (skipWriteBack) null else doc.openedDiskLastModified,
             forceOverwriteOnConflict = forceOverwriteConflict,
@@ -3861,10 +3890,16 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         when (res) {
             is SaveResult.Success -> {
                 if (showProgressDialog && !isAutoSave) _saveProgressPercent.value = 97
-                repository.clearCrashDraft(doc.id)
+                val editedDuringSave = editGeneration.get() != generationAtSaveStart
+                // Only drop the crash draft if it cannot contain newer edits.
+                if (!editedDuringSave) repository.clearCrashDraft(doc.id)
                 if (!doc.isSecureLocked && mode == SaveMode.FLATTEN && !isAutoSave) {
-                    _annotations.value = emptyList()
-                    repository.savePageAnnotations(doc.id, emptyList())
+                    // The snapshot is now baked into the PDF. Remove exactly those
+                    // annotations; anything drawn/changed during the save stays.
+                    val baked = annotationsSnapshot.toSet()
+                    val remaining = _annotations.value.filterNot { it in baked }
+                    _annotations.value = remaining
+                    repository.savePageAnnotations(doc.id, remaining)
                     renderCache.invalidateFile(file.absolutePath)
                     val cleanDest = File(app.cacheDir, "clean_render_${doc.id}.pdf")
                     PdfDocumentEngine.createCleanRenderFile(file, cleanDest)
@@ -3872,14 +3907,14 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                     _cleanRenderFile.value = cleanDest
                     _pdfPageRevision.value++
                 } else {
-                    repository.savePageAnnotations(doc.id, _annotations.value)
+                    repository.savePageAnnotations(doc.id, annotationsSnapshot)
                     renderCache.invalidateFile(file.absolutePath)
                 }
                 val thumbSrcFile = _cleanRenderFile.value?.takeIf { it.exists() } ?: file
                 val newThumb = PdfDocumentEngine.generateAnnotatedThumbnail(
-                    app, thumbSrcFile, renderCache, _annotations.value,
+                    app, thumbSrcFile, renderCache, annotationsSnapshot,
                     File(repository.thumbsDir, "${doc.id}.png"), _nightMode.value,
-                    _pageBackgrounds.value[0]
+                    pageBackgroundsSnapshot[0]
                 ) ?: doc.thumbPath
                 var updatedDoc = doc.copy(
                     pageCount = _pageCount.value,
@@ -3891,7 +3926,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                     openedDiskLastModified = res.newDiskLastModified ?: doc.openedDiskLastModified,
                     lastSaveMs = res.durationMs,
                     lastSaveWasIncremental = res.isIncremental,
-                    draftPath = null,
+                    draftPath = if (editedDuringSave) doc.draftPath else null,
                     updatedAt = res.savedAt
                 )
                 if (updatedDoc.isSecureLocked && !activeOwningSecureFolderId.isNullOrBlank()) {
@@ -3918,8 +3953,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                     _limitedModeReason.value = null
                 }
                 _document.value = updatedDoc
-                _hasUnsavedChanges.value = false
-                _saveState.value = EditorSaveState.SAVED
+                clearUnsavedIfUnchanged(generationAtSaveStart)
                 if (isAutoSave && res.isIncremental) {
                     autoSaveBannerJob?.cancel()
                     val label = if (s.language == AppLanguage.BANGLA) {
@@ -3934,7 +3968,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                 }
                 if (!isAutoSave) {
-                    repository.recordVersionSnapshot(updatedDoc, _annotations.value, "Manual save", s.maxVersionHistory)
+                    repository.recordVersionSnapshot(updatedDoc, annotationsSnapshot, "Manual save", s.maxVersionHistory)
                     _saveEvent.value = res
                 }
                 if (showProgressDialog && !isAutoSave) {
@@ -4088,6 +4122,10 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
     fun saveCopyToUri(targetUri: Uri, newDisplayName: String? = null) {
         val doc = _document.value ?: return
         viewModelScope.launch {
+            val generationAtSaveStart = editGeneration.get()
+            val annotationsSnapshot = _annotations.value
+            val pageBackgroundsSnapshot = _pageBackgrounds.value
+            val pageLayoutSnapshot = _docPageLayout.value
             _saveState.value = EditorSaveState.SAVING
             val rwFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             runCatching { app.contentResolver.takePersistableUriPermission(targetUri, rwFlags) }
@@ -4104,16 +4142,16 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                     context = app,
                     sourcePdfFile = file,
                     renderCache = renderCache,
-                    annotations = _annotations.value,
-                    pageBackgrounds = _pageBackgrounds.value,
+                    annotations = annotationsSnapshot,
+                    pageBackgrounds = pageBackgroundsSnapshot,
                     mimeType = resolvedMime,
                     originUriString = targetUri.toString(),
                     isExternalOpenWith = false
                 )
                 if (imgRes is SaveResult.Success) {
                     val resolvedPath = PdfDocumentEngine.resolveRealPath(app, targetUri)
-                    repository.clearCrashDraft(doc.id)
-                    repository.savePageAnnotations(doc.id, _annotations.value)
+                    if (editGeneration.get() == generationAtSaveStart) repository.clearCrashDraft(doc.id)
+                    repository.savePageAnnotations(doc.id, annotationsSnapshot)
                     val now = System.currentTimeMillis()
                     val rebound = doc.copy(
                         name = resolvedName,
@@ -4130,8 +4168,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                     repository.updateDocument(rebound)
                     _document.value = rebound
-                    _hasUnsavedChanges.value = false
-                    _saveState.value = EditorSaveState.SAVED
+                    clearUnsavedIfUnchanged(generationAtSaveStart)
                     _limitedModeReason.value = null
                     _saveEvent.value = imgRes
                 } else {
@@ -4147,15 +4184,15 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
             val prepRes = PdfDocumentEngine.saveAnnotatedPdfSafely(
                 context = app,
                 sourceFile = tempOut,
-                annotations = _annotations.value,
+                annotations = annotationsSnapshot,
                 saveMode = s.saveMode,
                 originUriString = null,
                 resolvedPathHint = null,
                 keepBackup = false,
                 backupsDir = repository.backupsDir,
                 docName = doc.name,
-                pageBackgrounds = _pageBackgrounds.value,
-                pageLayout = _docPageLayout.value
+                pageBackgrounds = pageBackgroundsSnapshot,
+                pageLayout = pageLayoutSnapshot
             )
             if (prepRes is SaveResult.Success) {
                 val ok = PdfDocumentEngine.writeFileToUri(app, tempOut, targetUri)
@@ -4168,8 +4205,8 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                         tempOut.copyTo(file, overwrite = true)
                     }
                     renderCache.invalidateFile(file.absolutePath)
-                    repository.clearCrashDraft(doc.id)
-                    repository.savePageAnnotations(doc.id, _annotations.value)
+                    if (editGeneration.get() == generationAtSaveStart) repository.clearCrashDraft(doc.id)
+                    repository.savePageAnnotations(doc.id, annotationsSnapshot)
                     val now = System.currentTimeMillis()
                     var rebound = doc.copy(
                         name = resolvedName,
@@ -4202,8 +4239,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                         repository.updateDocument(rebound)
                     }
                     _document.value = rebound
-                    _hasUnsavedChanges.value = false
-                    _saveState.value = EditorSaveState.SAVED
+                    clearUnsavedIfUnchanged(generationAtSaveStart)
                     _limitedModeReason.value = null
                     _saveEvent.value = SaveResult.Success(
                         replacedOriginalUri = true,
@@ -4297,6 +4333,8 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
             _annotations.value = restored
             _pageCount.value = snapshot.pageCount
             _pdfPageRevision.value++
+            markDirtyAndScheduleAutoSave()
+            scheduleDraftSnapshot()
             refreshPageMetadataAsync(file)
         }
     }

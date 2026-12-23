@@ -110,3 +110,17 @@ val FolderColorPalette = listOf(
     "#7C3AED", "#DB2777", "#059669", "#0284C7",
     "#EA580C", "#4B5563"
 )
+
+// MedAtlas theme gradient প্রান্ত (g1 → g2) — ৬ রঙ, Light/Dark দুটোতেই একই গভীরতা
+val MedAtlasGreenStart = Color(0xFF129E76)
+val MedAtlasGreenEnd = Color(0xFF065F4A)
+val MedAtlasBlueStart = Color(0xFF155DA8)
+val MedAtlasBlueEnd = Color(0xFF0A3D75)
+val MedAtlasVioletStart = Color(0xFF6A3EC9)
+val MedAtlasVioletEnd = Color(0xFF45208F)
+val MedAtlasAmberStart = Color(0xFFA86A12)
+val MedAtlasAmberEnd = Color(0xFF744606)
+val MedAtlasRoseStart = Color(0xFFC22A6D)
+val MedAtlasRoseEnd = Color(0xFF841747)
+val MedAtlasTealStart = Color(0xFF0F828D)
+val MedAtlasTealEnd = Color(0xFF07525C)

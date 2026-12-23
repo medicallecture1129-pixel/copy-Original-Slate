@@ -1480,7 +1480,7 @@ fun InteractivePdfPageCanvas(
                                 val effectiveSelectionMode = when (toolNow) {
                                     EditorTool.LASSO_SELECT -> SelectionMode.LASSO
                                     EditorTool.RECT_SELECT -> SelectionMode.BOX
-                                    EditorTool.STROKE_SELECT -> SelectionMode.STROKE
+                                    EditorTool.STROKE_SELECT -> SelectionMode.BOX
                                     else -> if (curSelectionMode == SelectionMode.BOX && curSelectIsLasso) SelectionMode.LASSO else curSelectionMode
                                 }
                                 val invZoom = 1f / curZoomScale.coerceAtLeast(1f)
@@ -1692,10 +1692,6 @@ fun InteractivePdfPageCanvas(
                                                         SelectionMode.LASSO -> {
                                                             selectDragMode = SelectDragMode.LASSO_DRAW
                                                             lassoPoints = listOf(Offset(nxDown, nyDown))
-                                                        }
-                                                        SelectionMode.STROKE -> {
-                                                            selectDragMode = SelectDragMode.STROKE_DRAW
-                                                            strokeSelectPoints = listOf(Offset(nxDown, nyDown))
                                                         }
                                                         SelectionMode.BOX -> {
                                                             selectDragMode = SelectDragMode.RECT_DRAW

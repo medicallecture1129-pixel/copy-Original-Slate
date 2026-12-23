@@ -101,6 +101,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -374,8 +375,30 @@ fun HomeScreen(
     val inMultiSelect = multiSelectIds.isNotEmpty()
 
     val lockedFolderIds = remember(allFolders) { getLockedFolderHierarchyIds(allFolders) }
-    LaunchedEffect(currentFolderId, lockedFolderIds) {
-        if (currentFolderId != null && currentFolderId in lockedFolderIds) {
+    // Folders the user has unlocked with PIN/recovery/biometric in this session.
+    // Unlocking does not clear FolderEntity.isLocked, so without this set the
+    // guard below kicked the user straight back to root after a correct PIN
+    // (locked folders could never be opened). rememberSaveable so returning
+    // from the editor does not re-lock; process death + app lock still gates it.
+    var sessionUnlockedFolderIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    val effectiveLockedFolderIds = remember(allFolders, lockedFolderIds, sessionUnlockedFolderIds) {
+        if (sessionUnlockedFolderIds.isEmpty()) {
+            lockedFolderIds
+        } else {
+            val unlockedHierarchy = sessionUnlockedFolderIds.flatMap { descendantFolderIds(allFolders, it) }.toSet()
+            lockedFolderIds - unlockedHierarchy
+        }
+    }
+    val requestUnlockFolder: (FolderEntity, () -> Unit) -> Unit = { folder, action ->
+        onRequestUnlockFolder(folder) {
+            if (folder.id !in sessionUnlockedFolderIds) {
+                sessionUnlockedFolderIds = ArrayList(sessionUnlockedFolderIds + folder.id)
+            }
+            action()
+        }
+    }
+    LaunchedEffect(currentFolderId, effectiveLockedFolderIds) {
+        if (currentFolderId != null && currentFolderId in effectiveLockedFolderIds) {
             viewModel.navigateToFolder(null)
         }
     }
@@ -398,24 +421,24 @@ fun HomeScreen(
             .sortedWith(compareByDescending<FolderEntity> { it.isPinned }.thenBy { it.name.lowercase() })
     }
 
-    val visibleDocs = remember(allDocs, currentFolderId, smartFilter, selectedTagFilterId, docTagRefs, sortField, sortOrder, lockedFolderIds) {
+    val visibleDocs = remember(allDocs, currentFolderId, smartFilter, selectedTagFilterId, docTagRefs, sortField, sortOrder, effectiveLockedFolderIds) {
         val base = when (smartFilter) {
             SmartFilter.NONE -> allDocs.filter { it.folderId == currentFolderId }
             SmartFilter.SYNCED -> allDocs.filter {
-                it.originType != DocumentOrigin.OPEN_WITH.name && it.folderId !in lockedFolderIds
+                it.originType != DocumentOrigin.OPEN_WITH.name && it.folderId !in effectiveLockedFolderIds
             }
             SmartFilter.EXTERNAL -> allDocs.filter {
-                it.originType == DocumentOrigin.OPEN_WITH.name && it.folderId !in lockedFolderIds
+                it.originType == DocumentOrigin.OPEN_WITH.name && it.folderId !in effectiveLockedFolderIds
             }
             SmartFilter.THIS_WEEK -> {
                 val weekAgo = System.currentTimeMillis() - 7L * 24 * 3600_000L
-                allDocs.filter { it.lastOpenedAt >= weekAgo && it.folderId !in lockedFolderIds }
+                allDocs.filter { it.lastOpenedAt >= weekAgo && it.folderId !in effectiveLockedFolderIds }
             }
-            SmartFilter.FAVORITES -> allDocs.filter { it.isFavorite && it.folderId !in lockedFolderIds }
-            SmartFilter.LARGE_FILES -> allDocs.filter { it.sizeBytes >= 1024 * 1024 && it.folderId !in lockedFolderIds }
+            SmartFilter.FAVORITES -> allDocs.filter { it.isFavorite && it.folderId !in effectiveLockedFolderIds }
+            SmartFilter.LARGE_FILES -> allDocs.filter { it.sizeBytes >= 1024 * 1024 && it.folderId !in effectiveLockedFolderIds }
             SmartFilter.BY_TAG -> {
                 val ids = docTagRefs.filter { it.tagId == selectedTagFilterId }.map { it.documentId }.toSet()
-                allDocs.filter { it.id in ids && it.folderId !in lockedFolderIds }
+                allDocs.filter { it.id in ids && it.folderId !in effectiveLockedFolderIds }
             }
         }
         val cmp: Comparator<DocumentEntity> = when (sortField) {
@@ -543,7 +566,7 @@ fun HomeScreen(
                                     DropdownMenuItem(text = { Text("${s.sortSize} (${s.descending})") }, onClick = { showSortMenu = false; viewModel.setSort(SortField.SIZE, SortOrder.DESC) })
                                     DropdownMenuItem(text = { Text(s.duplicateCheck) }, onClick = {
                                         showSortMenu = false
-                                        val unlockedDocs = allDocs.filter { it.folderId !in lockedFolderIds }
+                                        val unlockedDocs = allDocs.filter { it.folderId !in effectiveLockedFolderIds }
                                         duplicateGroups = unlockedDocs.groupBy { "${it.sizeBytes}_${it.pageCount}" }.values.filter { it.size > 1 && it.first().sizeBytes > 0 }
                                     })
                                 }
@@ -929,44 +952,54 @@ fun HomeScreen(
                             FolderGridCard(
                                 folder = folder,
                                 onClick = {
-                                    if (folder.isLocked) {
-                                        onRequestUnlockFolder(folder) { viewModel.navigateToFolder(folder.id) }
+                                    if (folder.isLocked && folder.id !in sessionUnlockedFolderIds) {
+                                        requestUnlockFolder(folder) { viewModel.navigateToFolder(folder.id) }
                                     } else {
                                         viewModel.navigateToFolder(folder.id)
                                     }
                                 },
                                 onRename = {
-                                    if (folder.isLocked) {
-                                        onRequestUnlockFolder(folder) { editingFolder = folder }
+                                    if (folder.isLocked && folder.id !in sessionUnlockedFolderIds) {
+                                        requestUnlockFolder(folder) { editingFolder = folder }
                                     } else {
                                         editingFolder = folder
                                     }
                                 },
                                 onMove = {
-                                    if (folder.isLocked) {
-                                        onRequestUnlockFolder(folder) { movingFolder = folder }
+                                    if (folder.isLocked && folder.id !in sessionUnlockedFolderIds) {
+                                        requestUnlockFolder(folder) { movingFolder = folder }
                                     } else {
                                         movingFolder = folder
                                     }
                                 },
                                 onCopy = {
-                                    if (folder.isLocked) {
-                                        onRequestUnlockFolder(folder) { viewModel.copyFolder(folder, currentFolderId) }
+                                    if (folder.isLocked && folder.id !in sessionUnlockedFolderIds) {
+                                        requestUnlockFolder(folder) { viewModel.copyFolder(folder, currentFolderId) }
                                     } else {
                                         viewModel.copyFolder(folder, currentFolderId)
                                     }
                                 },
                                 onPin = { viewModel.togglePinFolder(folder) },
                                 onLock = {
-                                    if (folder.isLocked) {
-                                        onRequestUnlockFolder(folder) { viewModel.toggleLockFolder(folder) }
-                                    } else {
-                                        pendingSetPinFolder = folder
+                                    when {
+                                        folder.isLocked && folder.id !in sessionUnlockedFolderIds ->
+                                            requestUnlockFolder(folder) {
+                                                sessionUnlockedFolderIds =
+                                                    ArrayList(sessionUnlockedFolderIds - folder.id)
+                                                viewModel.toggleLockFolder(folder)
+                                            }
+                                        folder.isLocked -> {
+                                            // Already authenticated this session: remove lock directly.
+                                            sessionUnlockedFolderIds =
+                                                ArrayList(sessionUnlockedFolderIds - folder.id)
+                                            viewModel.toggleLockFolder(folder)
+                                        }
+                                        else -> pendingSetPinFolder = folder
                                     }
                                 },
                                 onDelete = {
-                                    if (folder.isLocked) {
-                                        onRequestUnlockFolder(folder) { viewModel.deleteFolder(folder) }
+                                    if (folder.isLocked && folder.id !in sessionUnlockedFolderIds) {
+                                        requestUnlockFolder(folder) { viewModel.deleteFolder(folder) }
                                     } else {
                                         viewModel.deleteFolder(folder)
                                     }
@@ -1049,44 +1082,54 @@ fun HomeScreen(
                             FolderGridCard(
                                 folder = folder,
                                 onClick = {
-                                    if (folder.isLocked) {
-                                        onRequestUnlockFolder(folder) { viewModel.navigateToFolder(folder.id) }
+                                    if (folder.isLocked && folder.id !in sessionUnlockedFolderIds) {
+                                        requestUnlockFolder(folder) { viewModel.navigateToFolder(folder.id) }
                                     } else {
                                         viewModel.navigateToFolder(folder.id)
                                     }
                                 },
                                 onRename = {
-                                    if (folder.isLocked) {
-                                        onRequestUnlockFolder(folder) { editingFolder = folder }
+                                    if (folder.isLocked && folder.id !in sessionUnlockedFolderIds) {
+                                        requestUnlockFolder(folder) { editingFolder = folder }
                                     } else {
                                         editingFolder = folder
                                     }
                                 },
                                 onMove = {
-                                    if (folder.isLocked) {
-                                        onRequestUnlockFolder(folder) { movingFolder = folder }
+                                    if (folder.isLocked && folder.id !in sessionUnlockedFolderIds) {
+                                        requestUnlockFolder(folder) { movingFolder = folder }
                                     } else {
                                         movingFolder = folder
                                     }
                                 },
                                 onCopy = {
-                                    if (folder.isLocked) {
-                                        onRequestUnlockFolder(folder) { viewModel.copyFolder(folder, currentFolderId) }
+                                    if (folder.isLocked && folder.id !in sessionUnlockedFolderIds) {
+                                        requestUnlockFolder(folder) { viewModel.copyFolder(folder, currentFolderId) }
                                     } else {
                                         viewModel.copyFolder(folder, currentFolderId)
                                     }
                                 },
                                 onPin = { viewModel.togglePinFolder(folder) },
                                 onLock = {
-                                    if (folder.isLocked) {
-                                        onRequestUnlockFolder(folder) { viewModel.toggleLockFolder(folder) }
-                                    } else {
-                                        pendingSetPinFolder = folder
+                                    when {
+                                        folder.isLocked && folder.id !in sessionUnlockedFolderIds ->
+                                            requestUnlockFolder(folder) {
+                                                sessionUnlockedFolderIds =
+                                                    ArrayList(sessionUnlockedFolderIds - folder.id)
+                                                viewModel.toggleLockFolder(folder)
+                                            }
+                                        folder.isLocked -> {
+                                            // Already authenticated this session: remove lock directly.
+                                            sessionUnlockedFolderIds =
+                                                ArrayList(sessionUnlockedFolderIds - folder.id)
+                                            viewModel.toggleLockFolder(folder)
+                                        }
+                                        else -> pendingSetPinFolder = folder
                                     }
                                 },
                                 onDelete = {
-                                    if (folder.isLocked) {
-                                        onRequestUnlockFolder(folder) { viewModel.deleteFolder(folder) }
+                                    if (folder.isLocked && folder.id !in sessionUnlockedFolderIds) {
+                                        requestUnlockFolder(folder) { viewModel.deleteFolder(folder) }
                                     } else {
                                         viewModel.deleteFolder(folder)
                                     }
@@ -1629,6 +1672,9 @@ fun HomeScreen(
             onDismiss = { pendingSetPinFolder = null },
             onConfirm = { pin, secureAes ->
                 pendingSetPinFolder = null
+                // A freshly locked folder must ask for its PIN on next entry,
+                // even if it was session-unlocked before the lock was removed.
+                sessionUnlockedFolderIds = ArrayList(sessionUnlockedFolderIds - folder.id)
                 viewModel.lockFolderWithMode(folder, pin, secureAes) { recKey ->
                     if (!recKey.isNullOrBlank()) {
                         revealedRecoveryKey = folder.name to recKey
@@ -1649,7 +1695,7 @@ fun HomeScreen(
     pendingImportUris?.let { uris ->
         SmartImportOptionsDialog(
             fileCount = uris.size,
-            allDocs = allDocs.filter { it.folderId !in lockedFolderIds },
+            allDocs = allDocs.filter { it.folderId !in effectiveLockedFolderIds },
             defaultFitSameSize = settings.fitMergedPagesSameSize,
             initialMappingItems = pendingImportMappings,
             availableFolders = allFolders.filter { !it.isLocked },

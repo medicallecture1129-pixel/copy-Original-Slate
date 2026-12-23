@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,6 +48,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import android.content.Context
 import com.example.R
 import com.example.core.i18n.LocalAppStrings
 import com.example.data.preferences.SettingsRepository
@@ -91,6 +93,52 @@ fun LockScreen(
     var recoveryInput by remember { mutableStateOf("") }
     var isVerifying by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    // PIN attempt limit: 5 wrong tries -> lockout 30s, doubling per further
+    // failure (max 15 min). Persisted in SharedPreferences so killing the app
+    // or switching between app-lock and folder-lock does not reset it.
+    // Biometric unlock stays available during lockout (strong auth) and a
+    // success resets the counter.
+    val attemptPrefs = remember(context) {
+        context.getSharedPreferences("slate_lock_attempts", Context.MODE_PRIVATE)
+    }
+    var lockoutUntilMs by remember {
+        mutableLongStateOf(attemptPrefs.getLong("lockout_until_ms", 0L))
+    }
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val lockoutRemainingSec = ((lockoutUntilMs - nowMs + 999L) / 1000L).coerceAtLeast(0L)
+    val isLockedOut = lockoutRemainingSec > 0L
+    LaunchedEffect(lockoutUntilMs) {
+        while (System.currentTimeMillis() < lockoutUntilMs) {
+            nowMs = System.currentTimeMillis()
+            delay(500L)
+        }
+        nowMs = System.currentTimeMillis()
+    }
+    val isBanglaUi = s.wrongPin.any { it in '\u0980'..'\u09FF' }
+    fun lockoutMessage(): String {
+        val sec = ((lockoutUntilMs - System.currentTimeMillis() + 999L) / 1000L).coerceAtLeast(1L)
+        return if (isBanglaUi) {
+            "অনেকবার ভুল চেষ্টা হয়েছে। $sec সেকেন্ড পরে আবার চেষ্টা করুন।"
+        } else {
+            "Too many wrong attempts. Try again in ${sec}s."
+        }
+    }
+    fun registerFailedAttempt() {
+        val fails = attemptPrefs.getInt("fail_count", 0) + 1
+        val editor = attemptPrefs.edit().putInt("fail_count", fails)
+        if (fails >= 5) {
+            val shift = (fails - 5).coerceAtMost(5)
+            val lockoutMs = (30_000L shl shift).coerceAtMost(15 * 60_000L)
+            lockoutUntilMs = System.currentTimeMillis() + lockoutMs
+            editor.putLong("lockout_until_ms", lockoutUntilMs)
+        }
+        editor.apply()
+    }
+    fun registerSuccessfulUnlock() {
+        attemptPrefs.edit().remove("fail_count").remove("lockout_until_ms").apply()
+        lockoutUntilMs = 0L
+    }
     val hasPin = expectedPinHash.isNotEmpty() || onVerifySecret != null
     val canBiometric = remember(context, onVerifySecret) {
         if (onVerifySecret != null) false else {
@@ -107,6 +155,7 @@ fun LockScreen(
             executor,
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    registerSuccessfulUnlock()
                     onUnlocked()
                 }
 
@@ -145,10 +194,15 @@ fun LockScreen(
     LaunchedEffect(entered, onVerifySecret) {
         if (onVerifySecret == null && entered.length == 4 && expectedPinHash.isNotEmpty()) {
             delay(220L)
-            if (SettingsRepository.hashSecret(entered) == expectedPinHash) {
+            if (isLockedOut) {
+                errorMsg = lockoutMessage()
+                entered = ""
+            } else if (SettingsRepository.hashSecret(entered) == expectedPinHash) {
+                registerSuccessfulUnlock()
                 onUnlocked()
             } else {
-                errorMsg = s.wrongPin
+                registerFailedAttempt()
+                errorMsg = if (isLockedOut) lockoutMessage() else s.wrongPin
                 entered = ""
             }
         }
@@ -217,12 +271,18 @@ fun LockScreen(
                 }
                 Spacer(Modifier.height(16.dp))
                 Button(
-                    enabled = recoveryInput.trim().length >= 8 && !isVerifying,
+                    enabled = recoveryInput.trim().length >= 8 && !isVerifying && !isLockedOut,
                     onClick = {
                         isVerifying = true
                         onVerifySecret(recoveryInput.trim(), true) { ok ->
                             isVerifying = false
-                            if (ok) onUnlocked() else errorMsg = s.invalidRecoveryKey
+                            if (ok) {
+                                registerSuccessfulUnlock()
+                                onUnlocked()
+                            } else {
+                                registerFailedAttempt()
+                                errorMsg = if (isLockedOut) lockoutMessage() else s.invalidRecoveryKey
+                            }
                         }
                     }
                 ) {
@@ -261,6 +321,14 @@ fun LockScreen(
                     Spacer(Modifier.height(10.dp))
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
+                if (isLockedOut) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        lockoutMessage(),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
 
                 if (hasPin) {
                     val maxLen = if (onVerifySecret != null) 8 else 4
@@ -279,7 +347,7 @@ fun LockScreen(
                                         modifier = Modifier
                                             .size(66.dp)
                                             .clip(CircleShape)
-                                            .clickable(enabled = !isVerifying) {
+                                            .clickable(enabled = !isVerifying && (!isLockedOut || key == "BIO")) {
                                                 errorMsg = null
                                                 when (key) {
                                                     "DEL" -> if (entered.isNotEmpty()) entered = entered.dropLast(1)
@@ -310,13 +378,17 @@ fun LockScreen(
                 if (onVerifySecret != null) {
                     Spacer(Modifier.height(18.dp))
                     Button(
-                        enabled = entered.length >= 4 && !isVerifying,
+                        enabled = entered.length >= 4 && !isVerifying && !isLockedOut,
                         onClick = {
                             isVerifying = true
                             onVerifySecret(entered, false) { ok ->
                                 isVerifying = false
-                                if (ok) onUnlocked() else {
-                                    errorMsg = s.wrongPin
+                                if (ok) {
+                                    registerSuccessfulUnlock()
+                                    onUnlocked()
+                                } else {
+                                    registerFailedAttempt()
+                                    errorMsg = if (isLockedOut) lockoutMessage() else s.wrongPin
                                     entered = ""
                                 }
                             }

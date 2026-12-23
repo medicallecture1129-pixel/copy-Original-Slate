@@ -14,7 +14,7 @@ enum class HighlighterMode {
 
 @Serializable
 enum class SelectionMode {
-    BOX, LASSO, STROKE
+    BOX, LASSO
 }
 
 @Serializable

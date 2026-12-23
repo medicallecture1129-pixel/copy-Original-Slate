@@ -391,7 +391,13 @@ enum class SlateToolIconKind {
     ADD_PAGE,
     THUMBNAILS_SIDEBAR,
     FULLSCREEN_EXPAND,
-    MORE_MENU
+    MORE_MENU,
+    BACK_ARROW,
+    MENU_LINES,
+    SEARCH_LENS,
+    PREV_PAGE,
+    NEXT_PAGE,
+    PAGES_GRID
 }
 
 fun PenStyle.toSlateToolIconKind(): SlateToolIconKind = when (this) {
@@ -454,6 +460,7 @@ fun SlateToolSvgIcon(
     if (kind == SlateToolIconKind.TEXT_STYLE) {
         val textSample = resolvedSampleId ?: "txt_dashed"
         val safeInk = when {
+            textSample == "txt_dashed" -> Color(0xFF263238)
             dynamicColor == Color.Unspecified -> if (toolStyle == com.example.data.preferences.SlateToolIconStyle.NEON_CYBER) slateTheme.accent else slateTheme.text
             !isDarkSurface && dynamicColor.luminance() > 0.88f -> slateTheme.text
             isDarkSurface && dynamicColor.luminance() < 0.12f -> Color(0xFFF1F5F9)
@@ -519,34 +526,22 @@ fun SlateToolSvgIcon(
                         )
                     }
                     else -> {
+                        // HTML text: silver card, ওপরে highlight band
                         drawRoundRect(
-                            color = frameColor.copy(alpha = if (isSelected) 0.16f else 0.07f),
+                            brush = Brush.linearGradient(
+                                listOf(Color(0xFFF4F7FA), Color(0xFFB9C4CF), Color(0xFF7C8A97)),
+                                start = Offset(px(8f), py(8f)), end = Offset(px(40f), py(40f))
+                            ),
                             topLeft = Offset(px(8.5f), py(8.5f)),
                             size = Size(31f * u, 31f * u),
-                            cornerRadius = CornerRadius(4f * u, 4f * u)
+                            cornerRadius = CornerRadius(6.5f * u, 6.5f * u)
                         )
                         drawRoundRect(
-                            color = frameColor,
+                            color = Color.White.copy(alpha = 0.45f),
                             topLeft = Offset(px(8.5f), py(8.5f)),
-                            size = Size(31f * u, 31f * u),
-                            cornerRadius = CornerRadius(4f * u, 4f * u),
-                            style = Stroke(
-                                width = sw,
-                                pathEffect = if (toolStyle == com.example.data.preferences.SlateToolIconStyle.FLAT_MINIMAL) null else PathEffect.dashPathEffect(floatArrayOf(3.5f * u, 2.5f * u))
-                            )
+                            size = Size(31f * u, 10f * u),
+                            cornerRadius = CornerRadius(6.5f * u, 6.5f * u)
                         )
-                        if (toolStyle != com.example.data.preferences.SlateToolIconStyle.FLAT_MINIMAL) {
-                            val dotR = 2.0f * u
-                            listOf(
-                                Offset(px(8.5f), py(8.5f)),
-                                Offset(px(39.5f), py(8.5f)),
-                                Offset(px(8.5f), py(39.5f)),
-                                Offset(px(39.5f), py(39.5f))
-                            ).forEach { c ->
-                                drawCircle(color = if (isDarkSurface) Color(0xFF0F172A) else Color.White, radius = dotR, center = c)
-                                drawCircle(color = frameColor, radius = dotR, center = c, style = Stroke(sw * 0.85f))
-                            }
-                        }
                     }
                 }
             }
@@ -556,8 +551,8 @@ fun SlateToolSvgIcon(
             ) {
                 Text(
                     text = when (textSample) {
-                        "txt_solid_card" -> "Aa"
-                        else -> "T"
+                        "txt_serif_badge", "txt_cursor_bar" -> "T"
+                        else -> "Aa"
                     },
                     color = safeInk,
                     fontFamily = when (textSample) {
@@ -569,7 +564,7 @@ fun SlateToolSvgIcon(
                     fontSize = if (textSample == "txt_solid_card") (textGlyphSize.value * 0.82f).sp else textGlyphSize,
                     lineHeight = textGlyphSize
                 )
-                if (textSample == "txt_dashed" || textSample == "txt_serif_badge") {
+                if (textSample == "txt_serif_badge") {
                     Spacer(Modifier.height(1.dp))
                     Box(
                         modifier = Modifier
@@ -680,10 +675,18 @@ fun SlateToolSvgIcon(
             scale(scaleX = scaleF, scaleY = scaleF, pivot = pivot)
             if (tiltDeg != 0f) rotate(degrees = tiltDeg, pivot = pivot)
         }) {
+            if (isWritingTool) {
+                // HTML ground shadow
+                drawOval(
+                    color = Color.Black.copy(alpha = 0.20f),
+                    topLeft = pt(13f, 40.5f),
+                    size = Size(25f * u, 5f * u)
+                )
+            }
             when (kind) {
                 SlateToolIconKind.HAND_PAN -> {
-                    val handFill = if (isDarkSurface) Color(0xFF334155) else Color(0xFFF8FAFC)
-                    val palmTint = themeAccent.copy(alpha = if (isDarkSurface) 0.24f else 0.14f)
+                    val handFill = Color(0xFFF2B183) // HTML skin tone
+                    val palmTint = Color(0xFFFFD9B3).copy(alpha = 0.55f)
                     when (resolvedSampleId) {
                         "pan_grab_hand" -> {
                             // Closed gripping fist + tactile drag arc
@@ -859,12 +862,7 @@ fun SlateToolSvgIcon(
                 }
 
                 SlateToolIconKind.SELECT_LASSO -> {
-                    val lassoCol = when (resolvedSampleId) {
-                        "sel_lasso_rose", "sel_magic_spark" -> cStroke(Color(0xFFEC4899))
-                        "sel_lasso_cyan", "sel_cursor_pointer" -> cStroke(Color(0xFF06B6D4))
-                        "sel_lasso_solid", "sel_corner_brackets" -> cStroke(Color(0xFF10B981))
-                        else -> cStroke(Color(0xFF8B5CF6))
-                    }
+                    val lassoCol = themeAccent
                     val loop = Path().apply {
                         moveTo(px(16f), py(30.5f))
                         cubicTo(px(7f), py(27.5f), px(7.8f), py(12f), px(22.2f), py(10.5f))
@@ -947,7 +945,7 @@ fun SlateToolSvgIcon(
                     }
                     drawPath(inkTrail, bpInk.copy(alpha = 0.85f), style = Stroke(sw(2.0f), cap = StrokeCap.Round))
                     val ringCol = if (resolvedSampleId == "pen_grip_banded" || resolvedSampleId == "pen_bp_gold") cFill(Color(0xFFF59E0B)) else metallicSilver
-                    val showClip = resolvedSampleId != "pen_minimal_needle" && resolvedSampleId != "pen_bp_slim"
+                    val showClip = true
                     rotate(42f, pivot = pt(24f, 24f)) {
                         drawRoundRect(ringCol, pt(21.5f, 6.2f), Size(5.0f * u, 3.8f * u), CornerRadius(1.4f * u, 1.4f * u))
                         drawRoundRect(outline, pt(21.5f, 6.2f), Size(5.0f * u, 3.8f * u), CornerRadius(1.4f * u, 1.4f * u), style = Stroke(sw(1.4f)))
@@ -960,8 +958,11 @@ fun SlateToolSvgIcon(
                             drawPath(clip, ringCol, style = Stroke(sw(2.3f), cap = StrokeCap.Round, join = StrokeJoin.Round))
                             drawPath(clip, outline, style = Stroke(sw(1.3f), cap = StrokeCap.Round, join = StrokeJoin.Round))
                         }
-                        drawRoundRect(barrelLight, pt(19.0f, 10.0f), Size(10.0f * u, 19.6f * u), CornerRadius(2.4f * u, 2.4f * u))
-                        drawRect(bpInk, pt(19.0f, 21.4f), Size(10.0f * u, 8.2f * u))
+                        drawRoundRect(
+                            Brush.linearGradient(listOf(Color(0xFF5B8DEF), Color(0xFF2456C4), Color(0xFF123A8F)), start = pt(19f, 10f), end = pt(29f, 30f)),
+                            pt(19.0f, 10.0f), Size(10.0f * u, 19.6f * u), CornerRadius(2.4f * u, 2.4f * u)
+                        )
+                        drawRect(Color.White.copy(alpha = 0.38f), pt(20.2f, 11f), Size(2.6f * u, 17.6f * u))
                         if (resolvedSampleId == "pen_grip_banded" || resolvedSampleId == "pen_bp_gold") {
                             drawRect(cFill(Color(0xFFF59E0B)), pt(18.5f, 20.0f), Size(11.0f * u, 2.2f * u))
                         } else if (resolvedSampleId == "pen_hex_architect" || resolvedSampleId == "pen_bp_hex") {
@@ -987,14 +988,14 @@ fun SlateToolSvgIcon(
                         else -> metallicSilver
                     }
                     rotate(42f, pivot = pt(24f, 24f)) {
-                        drawRoundRect(htInk, pt(19.2f, 6.4f), Size(9.6f * u, 4.4f * u), CornerRadius(1.2f * u, 1.2f * u))
+                        drawRoundRect(Color(0xFF1F2937), pt(19.2f, 6.4f), Size(9.6f * u, 4.4f * u), CornerRadius(1.2f * u, 1.2f * u))
                         drawRoundRect(outline, pt(19.2f, 6.4f), Size(9.6f * u, 4.4f * u), CornerRadius(1.2f * u, 1.2f * u), style = Stroke(sw(1.5f)))
-                        drawRect(barrelLight, pt(19.2f, 10.8f), Size(9.6f * u, 16.0f * u))
-                        val bandCol = when (resolvedSampleId) {
-                            "pen_grip_banded", "pen_ht_gold" -> cFill(Color(0xFFF59E0B))
-                            "pen_ht_blueprint" -> cFill(Color(0xFF2563EB))
-                            else -> htInk
-                        }
+                        drawRect(
+                            Brush.linearGradient(listOf(Color(0xFF4B5563), Color(0xFF1F2937), Color(0xFF0B1220)), start = pt(19f, 11f), end = pt(29f, 27f)),
+                            pt(19.2f, 10.8f), Size(9.6f * u, 16.0f * u)
+                        )
+                        drawRect(Color.White.copy(alpha = 0.30f), pt(20.4f, 11.4f), Size(2.2f * u, 14.8f * u))
+                        val bandCol = metallicSilver
                         drawRect(bandCol, pt(19.2f, 16.4f), Size(9.6f * u, 4.2f * u))
                         if (resolvedSampleId == "pen_hex_architect" || resolvedSampleId == "pen_ht_blueprint") {
                             drawLine(outline.copy(alpha = 0.45f), pt(22.4f, 10.8f), pt(22.4f, 26.8f), strokeWidth = sw(1.0f))
@@ -1034,6 +1035,7 @@ fun SlateToolSvgIcon(
                                 drawPath(nib, outline, style = Stroke(sw(1.5f), join = StrokeJoin.Round))
                                 drawCircle(outline, radius = 1.5f * u, center = pt(24f, 31.4f))
                                 drawLine(outline, pt(24f, 33f), pt(24f, 40.4f), strokeWidth = sw(1.5f))
+                                drawCircle(inkColor, radius = 1.6f * u, center = pt(24f, 41.2f))
                             }
                         }
                         "pen_hex_architect" -> {
@@ -1073,7 +1075,10 @@ fun SlateToolSvgIcon(
                         }
                         else -> {
                             rotate(42f, pivot = pt(24f, 24f)) {
-                                drawRoundRect(inkColor, pt(19.0f, 6.4f), Size(10.0f * u, 14.2f * u), CornerRadius(3.0f * u, 3.0f * u))
+                                drawRoundRect(
+                                    Brush.linearGradient(listOf(Color(0xFF4B5563), Color(0xFF1F2937), Color(0xFF0B1220)), start = pt(19f, 6f), end = pt(29f, 21f)),
+                                    pt(19.0f, 6.4f), Size(10.0f * u, 14.2f * u), CornerRadius(3.0f * u, 3.0f * u)
+                                )
                                 drawLine(Color.White.copy(alpha = 0.40f), pt(21.6f, 8.6f), pt(21.6f, 18.6f), strokeWidth = sw(1.4f), cap = StrokeCap.Round)
                                 drawRoundRect(outline, pt(19.0f, 6.4f), Size(10.0f * u, 14.2f * u), CornerRadius(3.0f * u, 3.0f * u), style = Stroke(sw(1.6f)))
                                 drawRoundRect(goldRich, pt(18.0f, 20.6f), Size(12.0f * u, 3.0f * u), CornerRadius(1.0f * u, 1.0f * u))
@@ -1111,24 +1116,19 @@ fun SlateToolSvgIcon(
                         drawRect(cFill(b1), pt(19.2f, 14.4f), Size(3.2f * u, 13.6f * u))
                         drawRect(cFill(b2), pt(22.4f, 14.4f), Size(3.2f * u, 13.6f * u))
                         drawRect(cFill(b3), pt(25.6f, 14.4f), Size(3.2f * u, 13.6f * u))
-                        drawRect(inkColor, pt(19.2f, 28.0f), Size(9.6f * u, 2.4f * u))
+                        drawRect(cFill(b3), pt(19.2f, 28.0f), Size(9.6f * u, 2.4f * u))
                         drawRect(outline, pt(19.2f, 14.4f), Size(9.6f * u, 16.0f * u), style = Stroke(sw(1.6f)))
                         val wood = poly(::px, ::py, 19.2f to 30.4f, 28.8f to 30.4f, 25.5f to 36.8f, 22.5f to 36.8f)
                         drawPath(wood, Color(0xFFFEF3C7))
                         drawPath(wood, outline, style = Stroke(sw(1.5f), join = StrokeJoin.Round))
                         val lead = poly(::px, ::py, 22.3f to 36.6f, 25.7f to 36.6f, 24.0f to 41.4f)
-                        drawPath(lead, Color(0xFF1E293B))
+                        drawPath(lead, inkColor) // ডগায় বাছাই করা কালির রঙ
                         drawPath(lead, outline, style = Stroke(sw(1.2f), join = StrokeJoin.Round))
                     }
                 }
 
                 SlateToolIconKind.PEN_MARKER -> {
-                    val mkColor = when (resolvedSampleId) {
-                        "pen_mk_aqua" -> cStroke(Color(0xFF06B6D4))
-                        "pen_mk_coral" -> cStroke(Color(0xFFF43F5E))
-                        "pen_mk_amber" -> cStroke(Color(0xFFF59E0B))
-                        else -> inkColor
-                    }
+                    val mkColor = inkColor // ডগা ও band-এ বাছাই করা কালি
                     drawRoundRect(
                         color = mkColor.copy(alpha = 0.36f),
                         topLeft = pt(7.0f, 36.8f),
@@ -1136,8 +1136,12 @@ fun SlateToolSvgIcon(
                         cornerRadius = CornerRadius(1.8f * u, 1.8f * u)
                     )
                     rotate(42f, pivot = pt(24f, 23f)) {
-                        drawRoundRect(barrelLight, pt(17.0f, 6.2f), Size(14.0f * u, 17.8f * u), CornerRadius(2.8f * u, 2.8f * u))
-                        drawRect(mkColor, pt(17.0f, 15.6f), Size(14.0f * u, 8.4f * u))
+                        drawRoundRect(
+                            Brush.linearGradient(listOf(Color(0xFF4B5563), Color(0xFF1F2937), Color(0xFF0B1220)), start = pt(17f, 6f), end = pt(31f, 24f)),
+                            pt(17.0f, 6.2f), Size(14.0f * u, 17.8f * u), CornerRadius(2.8f * u, 2.8f * u)
+                        )
+                        drawRect(Color.White.copy(alpha = 0.32f), pt(18.6f, 7.2f), Size(3.4f * u, 16f * u))
+                        drawRect(mkColor, pt(17.0f, 19.8f), Size(14.0f * u, 4.2f * u))
                         drawRoundRect(outline, pt(17.0f, 6.2f), Size(14.0f * u, 17.8f * u), CornerRadius(2.8f * u, 2.8f * u), style = Stroke(sw(1.6f)))
                         drawLine(outline, pt(17.2f, 15.6f), pt(30.8f, 15.6f), strokeWidth = sw(1.2f))
                         val collar = poly(::px, ::py, 17.6f to 24.0f, 30.4f to 24.0f, 28.4f to 30.0f, 19.6f to 30.0f)
@@ -1150,12 +1154,9 @@ fun SlateToolSvgIcon(
                 }
 
                 SlateToolIconKind.PEN_BRUSH -> {
-                    val (handleTop, handleBot, plumeCol) = when (resolvedSampleId) {
-                        "pen_br_bamboo" -> Triple(Color(0xFF84CC16), Color(0xFF4D7C0F), cStroke(Color(0xFF10B981)))
-                        "pen_br_rose" -> Triple(Color(0xFFF472B6), Color(0xFFBE185D), cStroke(Color(0xFFEC4899)))
-                        "pen_br_teal" -> Triple(Color(0xFF38BDF8), Color(0xFF0369A1), cStroke(Color(0xFF06B6D4)))
-                        else -> Triple(Color(0xFFD97706), Color(0xFF92400E), inkColor)
-                    }
+                    val handleTop = Color(0xFFF3C98B)
+                    val handleBot = Color(0xFFA96A26)
+                    val plumeCol = inkColor // ব্রাশের ডগায় বাছাই করা কালি
                     val wave = Path().apply {
                         moveTo(px(7.0f), py(40.5f))
                         cubicTo(px(11.0f), py(36.2f), px(15.2f), py(42.2f), px(19.5f), py(38.8f))
@@ -1188,12 +1189,8 @@ fun SlateToolSvgIcon(
                 }
 
                 SlateToolIconKind.PEN_CALLIGRAPHY -> {
-                    val (nibCol, collarCol) = when (resolvedSampleId) {
-                        "pen_cg_feather" -> cStroke(Color(0xFF8B5CF6)) to cFill(Color(0xFFEC4899))
-                        "pen_cg_ebony" -> cStroke(Color(0xFF334155)) to cFill(Color(0xFFF59E0B))
-                        "pen_cg_emerald" -> cStroke(Color(0xFF10B981)) to cFill(Color(0xFF38BDF8))
-                        else -> inkColor to cFill(Color(0xFFF59E0B))
-                    }
+                    val nibCol = inkColor // flat nib-এর কিনারায় বাছাই করা কালি
+                    val collarCol = cFill(Color(0xFFE8B93E))
                     val flourish = Path().apply {
                         moveTo(px(7.0f), py(40.2f))
                         cubicTo(px(12.2f), py(35.8f), px(18.5f), py(42.6f), px(25.5f), py(38.6f))
@@ -1201,15 +1198,18 @@ fun SlateToolSvgIcon(
                     drawPath(flourish, nibCol.copy(alpha = 0.88f), style = Stroke(sw(3.1f), cap = StrokeCap.Round))
                     rotate(42f, pivot = pt(24f, 23f)) {
                         val body = poly(::px, ::py, 20.2f to 6.2f, 27.8f to 6.2f, 29.6f to 18.8f, 18.4f to 18.8f)
-                        drawPath(body, barrelLight)
+                        drawPath(body, Brush.linearGradient(listOf(Color(0xFF4B5563), Color(0xFF0B1220)), start = pt(19f, 6f), end = pt(29f, 19f)))
                         drawPath(body, outline, style = Stroke(sw(1.5f), join = StrokeJoin.Round))
                         drawRoundRect(collarCol, pt(17.8f, 18.8f), Size(12.4f * u, 3.0f * u), CornerRadius(1.0f * u, 1.0f * u))
                         drawRoundRect(outline, pt(17.8f, 18.8f), Size(12.4f * u, 3.0f * u), CornerRadius(1.0f * u, 1.0f * u), style = Stroke(sw(1.4f)))
                         val nib = poly(::px, ::py, 18.4f to 21.8f, 29.6f to 21.8f, 31.8f to 34.0f, 16.2f to 37.8f)
-                        drawPath(nib, nibCol)
+                        drawPath(nib, Brush.linearGradient(listOf(Color(0xFFFFE9A8), Color(0xFFE8B93E), Color(0xFFA87408)), start = pt(17f, 22f), end = pt(31f, 37f)))
                         drawPath(nib, outline, style = Stroke(sw(1.6f), join = StrokeJoin.Round))
-                        drawCircle(Color.White.copy(alpha = 0.92f), radius = 1.4f * u, center = pt(24f, 27.0f))
-                        drawLine(Color.White.copy(alpha = 0.92f), pt(24f, 28.0f), pt(24f, 35.6f), strokeWidth = sw(1.5f), cap = StrokeCap.Round)
+                        drawCircle(Color(0xFF7A5503), radius = 1.4f * u, center = pt(24f, 27.0f))
+                        drawLine(Color(0xFF7A5503), pt(24f, 28.0f), pt(24f, 34.6f), strokeWidth = sw(1.5f), cap = StrokeCap.Round)
+                        val inkEdge = poly(::px, ::py, 16.2f to 37.8f, 31.8f to 34.0f, 32.4f to 37.2f, 16.8f to 41.0f)
+                        drawPath(inkEdge, nibCol)
+                        drawPath(inkEdge, outline, style = Stroke(sw(1.3f), join = StrokeJoin.Round))
                     }
                 }
 
@@ -1231,20 +1231,7 @@ fun SlateToolSvgIcon(
                         SlateToolIconKind.HL_WAVE -> HighlighterMode.WAVE_UNDERLINE
                         else -> highlighterMode
                     }
-                    val hlTint = when (resolvedSampleId) {
-                        "hl_freehand_wave", "hl_wave_rose" -> cStroke(Color(0xFFEC4899))
-                        "hl_freehand_glow", "hl_squiggly_amber" -> cStroke(Color(0xFFF59E0B))
-                        "hl_freehand_marker", "hl_snap_emerald", "hl_wave_emerald" -> cStroke(Color(0xFF10B981))
-                        "hl_straight_bar", "hl_squiggly_violet" -> cStroke(Color(0xFF8B5CF6))
-                        "hl_straight_dual", "hl_wave_ocean" -> cStroke(Color(0xFF0EA5E9))
-                        "hl_straight_glow", "hl_wave_neon" -> cStroke(Color(0xFF06B6D4))
-                        "hl_snap_bracket", "hl_under_accent" -> cStroke(Color(0xFFF97316))
-                        "hl_snap_pill" -> cStroke(Color(0xFFA855F7))
-                        "hl_under_glow", "hl_squiggly_teal" -> cStroke(Color(0xFF14B8A6))
-                        "hl_strike_crimson", "hl_strike_bold" -> cStroke(Color(0xFFEF4444))
-                        "hl_strike_dual" -> cStroke(Color(0xFFFB7185))
-                        else -> inkColor
-                    }
+                    val hlTint = inkColor // ডগা ও দাগে বাছাই করা কালি
                     when (effectiveHlMode) {
                         HighlighterMode.FREEHAND -> {
                             when (resolvedSampleId) {
@@ -1409,8 +1396,11 @@ fun SlateToolSvgIcon(
                             drawPath(tip, outline, style = Stroke(sw(1.5f)))
                         }
                         else -> rotate(42f, pivot = pt(24f, 20.2f)) {
-                            drawRoundRect(barrelMid, pt(17.5f, 6.2f), Size(13f * u, 18.5f * u), CornerRadius(3.2f * u, 3.2f * u))
-                            drawRoundRect(hlTint.copy(alpha = 0.35f), pt(17.5f, 6.2f), Size(13f * u, 5.2f * u), CornerRadius(2.4f * u, 2.4f * u))
+                            drawRoundRect(
+                                Brush.linearGradient(listOf(Color(0xFFFFE082), Color(0xFFF9A825), Color(0xFFC17900)), start = pt(17f, 6f), end = pt(31f, 25f)),
+                                pt(17.5f, 6.2f), Size(13f * u, 18.5f * u), CornerRadius(3.2f * u, 3.2f * u)
+                            )
+                            drawRect(Color.White.copy(alpha = 0.42f), pt(19.2f, 7.2f), Size(3.2f * u, 16.5f * u))
                             drawRoundRect(outline, pt(17.5f, 6.2f), Size(13f * u, 18.5f * u), CornerRadius(3.2f * u, 3.2f * u), style = Stroke(sw(1.8f)))
                             val chisel = poly(::px, ::py, 19.2f to 24.7f, 28.8f to 24.7f, 28.0f to 35.2f, 20.0f to 31.8f)
                             drawPath(chisel, hlTint)
@@ -1420,7 +1410,7 @@ fun SlateToolSvgIcon(
                 }
 
                 SlateToolIconKind.ERASER_STROKE -> {
-                    val sleeveCol = Color(0xFFF59E0B)
+                    val sleeveCol = Color(0xFF2F7FE0)
                     when (resolvedSampleId) {
                         "era_angled_wedge" -> {
                             val coral = Color(0xFFFB7185)
@@ -1458,7 +1448,7 @@ fun SlateToolSvgIcon(
                             rotate(-38f, pivot = pt(23f, 20.5f)) {
                                 drawRoundRect(sleeveCol, pt(15.2f, 7.2f), Size(13.6f * u, 14f * u), CornerRadius(2.6f * u, 2.6f * u))
                                 drawRoundRect(outline, pt(15.2f, 7.2f), Size(13.6f * u, 14f * u), CornerRadius(2.6f * u, 2.6f * u), style = Stroke(sw(1.8f)))
-                                drawRoundRect(Color(0xFFF8FAFC), pt(15.2f, 21.2f), Size(13.6f * u, 11f * u), CornerRadius(2.2f * u, 2.2f * u))
+                                drawRoundRect(Color(0xFFF8BBD0), pt(15.2f, 21.2f), Size(13.6f * u, 11f * u), CornerRadius(2.2f * u, 2.2f * u))
                                 drawRoundRect(outline, pt(15.2f, 21.2f), Size(13.6f * u, 11f * u), CornerRadius(2.2f * u, 2.2f * u), style = Stroke(sw(1.8f)))
                             }
                             drawLine(sleeveCol, pt(8f, 38.5f), pt(17.5f, 36.2f), strokeWidth = sw(3.0f), cap = StrokeCap.Round)
@@ -1522,28 +1512,17 @@ fun SlateToolSvgIcon(
                             drawCircle(Color.White, radius = 2.1f * u, center = pt(24f, 24f))
                         }
                         else -> {
-                            drawLine(
-                                color = dotCol.copy(alpha = 0.30f),
-                                start = pt(20.5f, 20.5f),
-                                end = pt(36.5f, 36.5f),
-                                strokeWidth = sw(5.4f),
-                                cap = StrokeCap.Round
+                            // HTML laser: লাল crosshair target
+                            drawCircle(dotCol, radius = 12.8f * u, center = pt(24f, 24f), style = Stroke(sw(2.6f)))
+                            drawCircle(dotCol.copy(alpha = 0.65f), radius = 6.4f * u, center = pt(24f, 24f), style = Stroke(sw(2.0f)))
+                            drawLine(dotCol, pt(24f, 3f), pt(24f, 12f), strokeWidth = sw(2.7f), cap = StrokeCap.Round)
+                            drawLine(dotCol, pt(24f, 36f), pt(24f, 45f), strokeWidth = sw(2.7f), cap = StrokeCap.Round)
+                            drawLine(dotCol, pt(3f, 24f), pt(12f, 24f), strokeWidth = sw(2.7f), cap = StrokeCap.Round)
+                            drawLine(dotCol, pt(36f, 24f), pt(45f, 24f), strokeWidth = sw(2.7f), cap = StrokeCap.Round)
+                            drawCircle(
+                                Brush.radialGradient(listOf(Color(0xFFFF8A80), Color(0xFFE53935), Color(0xFF9E1410)), center = pt(24f, 24f), radius = 4f * u),
+                                radius = 3.4f * u, center = pt(24f, 24f)
                             )
-                            drawLine(
-                                color = dotCol,
-                                start = pt(20.5f, 20.5f),
-                                end = pt(36.5f, 36.5f),
-                                strokeWidth = sw(2.1f),
-                                cap = StrokeCap.Round
-                            )
-                            drawCircle(dotCol.copy(alpha = 0.26f + 0.18f * selectAnim), radius = (8.0f + 1.6f * selectAnim) * u, center = pt(37.0f, 37.0f))
-                            drawCircle(dotCol, radius = (4.2f + 0.5f * selectAnim) * u, center = pt(37.0f, 37.0f))
-                            drawCircle(Color.White, radius = 1.6f * u, center = pt(37.0f, 37.0f))
-                            rotate(-45f, pivot = pt(15.2f, 15.2f)) {
-                                drawRoundRect(metallicSilver, pt(11.2f, 6.2f), Size(8.0f * u, 16.5f * u), CornerRadius(3.0f * u, 3.0f * u))
-                                drawRoundRect(outline, pt(11.2f, 6.2f), Size(8.0f * u, 16.5f * u), CornerRadius(3.0f * u, 3.0f * u), style = Stroke(sw(1.8f)))
-                                drawCircle(dotCol, radius = 2.0f * u, center = pt(15.2f, 15.2f))
-                            }
                         }
                     }
                 }
@@ -1771,25 +1750,14 @@ fun SlateToolSvgIcon(
                             drawLine(themeAccent, pt(15f, 24f), pt(33f, 24f), strokeWidth = sw(3.2f), cap = StrokeCap.Round)
                         }
                         else -> {
-                            drawRoundRect(
-                                color = themeAccent.copy(alpha = 0.16f),
-                                topLeft = pt(7.5f, 9.5f),
-                                size = Size(25f * u, 25f * u),
-                                cornerRadius = CornerRadius(6.5f * u, 6.5f * u)
+                            // HTML insert: নীল gradient বৃত্ত, সাদা plus
+                            drawCircle(
+                                Brush.linearGradient(listOf(Color(0xFF7DB4F2), Color(0xFF2F7FE0), Color(0xFF155DA8)), start = pt(8f, 8f), end = pt(40f, 40f)),
+                                radius = 17f * u, center = pt(24f, 24f)
                             )
-                            drawRoundRect(
-                                color = outline.copy(alpha = 0.7f),
-                                topLeft = pt(7.5f, 9.5f),
-                                size = Size(25f * u, 25f * u),
-                                cornerRadius = CornerRadius(6.5f * u, 6.5f * u),
-                                style = Stroke(sw(2.1f))
-                            )
-                            drawCircle(slateTheme.secondary, radius = 2.4f * u, center = pt(15.5f, 17.5f))
-                            drawLine(outline.copy(alpha = 0.55f), pt(13f, 25.5f), pt(22.5f, 25.5f), strokeWidth = sw(2.0f), cap = StrokeCap.Round)
-                            drawCircle(themeAccent, radius = 9.5f * u, center = pt(31.5f, 31.5f))
-                            drawCircle(barrelLight, radius = 9.5f * u, center = pt(31.5f, 31.5f), style = Stroke(sw(1.6f)))
-                            drawLine(slateTheme.accentFg, pt(31.5f, 26.8f), pt(31.5f, 36.2f), strokeWidth = sw(2.5f), cap = StrokeCap.Round)
-                            drawLine(slateTheme.accentFg, pt(26.8f, 31.5f), pt(36.2f, 31.5f), strokeWidth = sw(2.5f), cap = StrokeCap.Round)
+                            drawCircle(Color.White.copy(alpha = 0.35f), radius = 6f * u, center = pt(18f, 16.5f))
+                            drawLine(Color.White, pt(24f, 15f), pt(24f, 33f), strokeWidth = sw(4.8f), cap = StrokeCap.Round)
+                            drawLine(Color.White, pt(15f, 24f), pt(33f, 24f), strokeWidth = sw(4.8f), cap = StrokeCap.Round)
                         }
                     }
                 }
@@ -2319,6 +2287,46 @@ fun SlateToolSvgIcon(
                             drawCircle(amb, radius = 3.6f * u, center = pt(24f, 37f))
                         }
                     }
+                }
+
+                SlateToolIconKind.BACK_ARROW -> {
+                    drawLine(themeAccent, pt(30f, 9f), pt(15f, 24f), strokeWidth = sw(5.2f), cap = StrokeCap.Round)
+                    drawLine(themeAccent, pt(15f, 24f), pt(30f, 39f), strokeWidth = sw(5.2f), cap = StrokeCap.Round)
+                }
+
+                SlateToolIconKind.MENU_LINES -> {
+                    drawLine(themeAccent, pt(10.5f, 15f), pt(37.5f, 15f), strokeWidth = sw(4.5f), cap = StrokeCap.Round)
+                    drawLine(Color(0xFFFB8C00), pt(10.5f, 24f), pt(27f, 24f), strokeWidth = sw(4.5f), cap = StrokeCap.Round)
+                    drawLine(themeAccent, pt(27f, 24f), pt(37.5f, 24f), strokeWidth = sw(4.5f), cap = StrokeCap.Round)
+                    drawLine(themeAccent, pt(10.5f, 33f), pt(37.5f, 33f), strokeWidth = sw(4.5f), cap = StrokeCap.Round)
+                }
+
+                SlateToolIconKind.SEARCH_LENS -> {
+                    drawCircle(Color(0xFF8CC8FF).copy(alpha = 0.30f), radius = 12f * u, center = pt(20.5f, 20.5f))
+                    drawCircle(themeAccent, radius = 12f * u, center = pt(20.5f, 20.5f), style = Stroke(sw(4.0f)))
+                    val glint = Path().apply {
+                        moveTo(px(14.5f), py(16f))
+                        quadraticTo(px(16.5f), py(12.5f), px(20f), py(11.5f))
+                    }
+                    drawPath(glint, Color.White, style = Stroke(sw(3.0f), cap = StrokeCap.Round))
+                    drawLine(Color(0xFF37474F), pt(29.5f, 29.5f), pt(40.5f, 40.5f), strokeWidth = sw(5.5f), cap = StrokeCap.Round)
+                }
+
+                SlateToolIconKind.PREV_PAGE -> {
+                    drawLine(slateTheme.muted, pt(30f, 10.5f), pt(16.5f, 24f), strokeWidth = sw(4.8f), cap = StrokeCap.Round)
+                    drawLine(slateTheme.muted, pt(16.5f, 24f), pt(30f, 37.5f), strokeWidth = sw(4.8f), cap = StrokeCap.Round)
+                }
+
+                SlateToolIconKind.NEXT_PAGE -> {
+                    drawLine(slateTheme.text, pt(18f, 10.5f), pt(31.5f, 24f), strokeWidth = sw(4.8f), cap = StrokeCap.Round)
+                    drawLine(slateTheme.text, pt(31.5f, 24f), pt(18f, 37.5f), strokeWidth = sw(4.8f), cap = StrokeCap.Round)
+                }
+
+                SlateToolIconKind.PAGES_GRID -> {
+                    drawRoundRect(Color(0xFF29B6F6), pt(6f, 6f), Size(15.5f * u, 15.5f * u), CornerRadius(3f * u, 3f * u))
+                    drawRoundRect(Color(0xFFFB8C00), pt(26.5f, 6f), Size(15.5f * u, 15.5f * u), CornerRadius(3f * u, 3f * u))
+                    drawRoundRect(themeAccent, pt(6f, 26.5f), Size(15.5f * u, 15.5f * u), CornerRadius(3f * u, 3f * u))
+                    drawRoundRect(Color(0xFFAB47BC), pt(26.5f, 26.5f), Size(15.5f * u, 15.5f * u), CornerRadius(3f * u, 3f * u))
                 }
 
                 SlateToolIconKind.TEXT_STYLE -> Unit

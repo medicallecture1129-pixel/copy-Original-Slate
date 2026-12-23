@@ -33,11 +33,10 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -72,10 +72,7 @@ import com.example.data.preferences.AppSettings
 import com.example.data.preferences.EditorToolOverridesCodec
 import com.example.data.preferences.EditorToolbarIconSlot
 import com.example.data.preferences.IconOverridesCodec
-import com.example.data.preferences.PresetSlateThemes
-import com.example.data.preferences.SlateBgPattern
-import com.example.data.preferences.SlateButtonShape
-import com.example.data.preferences.SlateButtonStyle
+import com.example.data.preferences.MedAtlasThemes
 import com.example.data.preferences.SlateIconSlot
 import com.example.data.preferences.SlateThemePreset
 import com.example.data.preferences.ThemeMode
@@ -85,6 +82,7 @@ import com.example.ui.theme.AppIcons
 import com.example.ui.theme.EditorToolSampleCatalog
 import com.example.ui.theme.IconSampleCatalog
 import com.example.ui.theme.LocalDesignTheme
+import com.example.ui.theme.SlateAlertDialog
 import com.example.ui.theme.LocalSlateTheme
 import com.example.ui.theme.LocalThemeCustomization
 import com.example.ui.theme.SlateToolIconKind
@@ -98,14 +96,10 @@ import com.example.ui.theme.slateBorderEffect
 import com.example.ui.theme.slateStyledSurface
 import com.example.ui.theme.slateThemeBackground
 import com.example.viewmodel.MainViewModel
-import java.util.Locale
-import kotlin.math.roundToInt
 
 private enum class ThemeStoreTab {
     THEMES,
-    ANIMATIONS,
-    ICONS,
-    BUTTONS
+    ICONS
 }
 
 private enum class PreviewContextMode {
@@ -145,33 +139,12 @@ private sealed class StoreIconTarget {
     }
 }
 
-private val StoreRainbowThemeOrder = listOf(
-    "rose", "apricot", "ochre", "sage", "sky", "indigo", "lavender", "mono"
-)
-
-private val StoreStaticAnimations = listOf(
-    SlateBgPattern.NONE,
-    SlateBgPattern.AURORA_MESH,
-    SlateBgPattern.SOFT_PAPER,
-    SlateBgPattern.CALM_VIGNETTE,
-    SlateBgPattern.BLUEPRINT_GRID
-)
-
-private val StoreDynamicAnimations = listOf(
-    SlateBgPattern.FLOATING_BOKEH,
-    SlateBgPattern.SILK_WAVES,
-    SlateBgPattern.STARLIGHT_PARALLAX,
-    SlateBgPattern.ZEN_RIPPLES,
-    SlateBgPattern.PRISM_SWEEP
-)
-
 private val StoreIconTargets: List<StoreIconTarget> = listOf(
     // 1. Main Bottom Toolbar (in exact serial order) + grouped Sub-Tools
     StoreIconTarget.ToolTarget(EditorToolbarIconSlot.HAND_PAN, SlateToolIconKind.HAND_PAN, "1. Hand / Pan", "১. হ্যান্ড / প্যান", "MAIN"),
     StoreIconTarget.ToolTarget(EditorToolbarIconSlot.SELECT, SlateToolIconKind.SELECT_BOX, "2. Select Mode", "২. সিলেক্ট মোড", "MAIN"),
     StoreIconTarget.ToolTarget(EditorToolbarIconSlot.SELECT_BOX, SlateToolIconKind.SELECT_BOX, "Select: Box", "সিলেক্ট: বক্স", "SUB_TOOLS"),
     StoreIconTarget.ToolTarget(EditorToolbarIconSlot.SELECT_LASSO, SlateToolIconKind.SELECT_LASSO, "Select: Lasso", "সিলেক্ট: ল্যাসো", "SUB_TOOLS"),
-    StoreIconTarget.ToolTarget(EditorToolbarIconSlot.SELECT_STROKE, SlateToolIconKind.SELECT_STROKE, "Select: Stroke", "সিলেক্ট: স্ট্রোক", "SUB_TOOLS"),
     StoreIconTarget.ToolTarget(EditorToolbarIconSlot.PEN, SlateToolIconKind.PEN_FOUNTAIN, "3. Pen Tool", "৩. কলম টুল", "MAIN"),
     StoreIconTarget.ToolTarget(EditorToolbarIconSlot.PEN_BALLPOINT, SlateToolIconKind.PEN_BALLPOINT, "Pen: Ballpoint", "কলম: বলপয়েন্ট", "SUB_TOOLS"),
     StoreIconTarget.ToolTarget(EditorToolbarIconSlot.PEN_HARD_TIP, SlateToolIconKind.PEN_HARD_TIP, "Pen: Hard-Tip", "কলম: হার্ড-টিপ", "SUB_TOOLS"),
@@ -280,16 +253,8 @@ fun ThemeStoreScreen(
         EditorToolOverridesCodec.decode(settings.toolIconOverridesJson)
     }
 
-    var sliderCardRadius by remember(settings.cardRadiusDp) { mutableFloatStateOf(settings.cardRadiusDp) }
-    var sliderBtnRadius by remember(settings.btnRadiusDp) { mutableFloatStateOf(settings.btnRadiusDp) }
-    var sliderBorderWidth by remember(settings.borderWidthDp) { mutableFloatStateOf(settings.borderWidthDp) }
-    var sliderDockRadius by remember(settings.dockRadiusDp) { mutableFloatStateOf(settings.dockRadiusDp) }
-    var sliderGlassBlur by remember(settings.glassBlurDp) { mutableFloatStateOf(settings.glassBlurDp) }
-
-    val rainbowThemes = remember {
-        val byId = PresetSlateThemes.associateBy { it.id }
-        StoreRainbowThemeOrder.mapNotNull { byId[it] }
-    }
+    val medAtlasThemes = MedAtlasThemes.all
+    var showResetConfirm by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -313,19 +278,14 @@ fun ThemeStoreScreen(
                 },
                 onReset = {
                     ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                    sliderCardRadius = 16f
-                    sliderBtnRadius = 12f
-                    sliderBorderWidth = 1.2f
-                    sliderDockRadius = 22f
-                    sliderGlassBlur = 14f
-                    viewModel.resetThemeStoreDefaults()
+                    showResetConfirm = true
                 }
             )
 
             // 2. Sticky Context-Aware Live Preview
             StickyLivePreviewCard(
                 themeName = slateTheme.preset.name,
-                animName = settings.bgPattern.localizedLabel(s),
+                animName = when (settings.themeMode) { ThemeMode.DARK -> "Dark"; ThemeMode.LIGHT -> "Light"; ThemeMode.SYSTEM -> "System" },
                 previewMode = previewMode,
                 onSelectPreviewMode = { mode ->
                     ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
@@ -354,9 +314,8 @@ fun ThemeStoreScreen(
                     ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
                     activeTab = tab
                     previewMode = when (tab) {
-                        ThemeStoreTab.THEMES, ThemeStoreTab.ANIMATIONS -> PreviewContextMode.APP_AND_TOOLBARS
+                        ThemeStoreTab.THEMES -> PreviewContextMode.APP_AND_TOOLBARS
                         ThemeStoreTab.ICONS -> PreviewContextMode.EDITOR_BARS
-                        ThemeStoreTab.BUTTONS -> PreviewContextMode.ALL_BUTTONS
                     }
                 }
             )
@@ -378,18 +337,18 @@ fun ThemeStoreScreen(
                         ThemeStoreTab.THEMES -> {
                             item {
                                 StoreSectionLabel(
-                                    text = if (isBn) "মিনিমালিস্ট রেইনবো থিম (লাইট ও ডার্ক সিঙ্ক)"
-                                    else "Minimalist Rainbow Themes (Light & Dark Synced)"
+                                    text = if (isBn) "MedAtlas থিম — ৬ রঙ (Light ও Dark)"
+                                    else "MedAtlas Theme — 6 Colors (Light & Dark)"
                                 )
                             }
                             item {
                                 StoreGrid(
-                                    items = rainbowThemes,
+                                    items = medAtlasThemes,
                                     columns = columns
                                 ) { theme ->
                                     ThemePaletteCard(
                                         theme = theme,
-                                        selected = settings.selectedPaletteId == theme.id,
+                                        selected = MedAtlasThemes.normalizeId(settings.selectedPaletteId) == theme.id,
                                         onClick = {
                                             ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
                                             viewModel.selectSlateTheme(theme.id)
@@ -397,51 +356,51 @@ fun ThemeStoreScreen(
                                     )
                                 }
                             }
-                        }
-
-                        ThemeStoreTab.ANIMATIONS -> {
                             item {
                                 StoreSectionLabel(
-                                    text = if (isBn) "স্থির ও প্রশান্ত অ্যাম্বিয়েন্ট অ্যানিমেশন"
-                                    else "Static & Calm Ambient Animations"
+                                    text = if (isBn) "মোড" else "Mode"
                                 )
                             }
                             item {
-                                StoreGrid(
-                                    items = StoreStaticAnimations,
-                                    columns = columns
-                                ) { pattern ->
-                                    SelectionPickCard(
-                                        title = pattern.localizedLabel(s),
-                                        subtitle = pattern.localizedSubtitle(s),
-                                        selected = settings.bgPattern == pattern,
-                                        onClick = {
-                                            ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                                            viewModel.setBgPattern(pattern)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    listOf(
+                                        ThemeMode.LIGHT to (if (isBn) "☀ Light" else "☀ Light"),
+                                        ThemeMode.DARK to (if (isBn) "🌙 Dark" else "🌙 Dark"),
+                                        ThemeMode.SYSTEM to (if (isBn) "System" else "System")
+                                    ).forEach { (mode, label) ->
+                                        val modeSelected = settings.themeMode == mode
+                                        Surface(
+                                            onClick = {
+                                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                                viewModel.setThemeMode(mode)
+                                            },
+                                            shape = RoundedCornerShape(16.dp),
+                                            color = Color.Transparent,
+                                            border = BorderStroke(
+                                                width = if (modeSelected) 1.8.dp else 1.dp,
+                                                color = if (modeSelected) slateTheme.accent else slateTheme.border
+                                            ),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .background(
+                                                    if (modeSelected) slateTheme.accentGradient()
+                                                    else Brush.linearGradient(listOf(slateTheme.surface, slateTheme.surface))
+                                                )
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (modeSelected) slateTheme.accentFg else slateTheme.text,
+                                                maxLines = 1,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+                                            )
                                         }
-                                    )
-                                }
-                            }
-                            item {
-                                StoreSectionLabel(
-                                    text = if (isBn) "ডাইনামিক প্রবহমান অ্যানিমেশন"
-                                    else "Dynamic Flowing Animations"
-                                )
-                            }
-                            item {
-                                StoreGrid(
-                                    items = StoreDynamicAnimations,
-                                    columns = columns
-                                ) { pattern ->
-                                    SelectionPickCard(
-                                        title = pattern.localizedLabel(s),
-                                        subtitle = pattern.localizedSubtitle(s),
-                                        selected = settings.bgPattern == pattern,
-                                        onClick = {
-                                            ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                                            viewModel.setBgPattern(pattern)
-                                        }
-                                    )
+                                    }
                                 }
                             }
                         }
@@ -565,120 +524,38 @@ fun ThemeStoreScreen(
                             }
                         }
 
-                        ThemeStoreTab.BUTTONS -> {
-                            item {
-                                StoreSectionLabel(
-                                    text = if (isBn) "রিয়েল-টাইম বর্ডার ও রাউন্ডনেস স্লাইডার"
-                                    else "Real-Time Border & Roundness Sliders"
-                                )
-                            }
-                            item {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    StoreSliderRow(
-                                        label = if (isBn) "কার্ড কর্নার রাউন্ডনেস" else "Card Corner Roundness",
-                                        valueText = "${sliderCardRadius.roundToInt()}dp",
-                                        value = sliderCardRadius,
-                                        valueRange = 2f..28f,
-                                        onValueChange = { raw ->
-                                            val snapped = raw.roundToInt().toFloat().coerceIn(2f, 28f)
-                                            sliderCardRadius = snapped
-                                            viewModel.setCardRadiusDp(snapped)
-                                        }
-                                    )
-                                    StoreSliderRow(
-                                        label = if (isBn) "বাটন ও আইকন রাউন্ডনেস" else "Button & Icon Roundness",
-                                        valueText = "${sliderBtnRadius.roundToInt()}dp",
-                                        value = sliderBtnRadius,
-                                        valueRange = 2f..24f,
-                                        onValueChange = { raw ->
-                                            val snapped = raw.roundToInt().toFloat().coerceIn(2f, 24f)
-                                            sliderBtnRadius = snapped
-                                            viewModel.setBtnRadiusDp(snapped)
-                                        }
-                                    )
-                                    StoreSliderRow(
-                                        label = if (isBn) "বর্ডার স্ট্রোক পুরুত্ব" else "Border Stroke Thickness",
-                                        valueText = "${String.format(Locale.US, "%.1f", sliderBorderWidth)}dp",
-                                        value = sliderBorderWidth,
-                                        valueRange = 0f..3.5f,
-                                        onValueChange = { raw ->
-                                            val snapped = ((raw * 5f).roundToInt() / 5f).coerceIn(0f, 3.5f)
-                                            sliderBorderWidth = snapped
-                                            viewModel.setBorderWidthDp(snapped)
-                                        }
-                                    )
-                                    StoreSliderRow(
-                                        label = if (isBn) "টুলবার ও ডক রাউন্ডনেস" else "Toolbar & Dock Roundness",
-                                        valueText = "${sliderDockRadius.roundToInt()}dp",
-                                        value = sliderDockRadius,
-                                        valueRange = 6f..32f,
-                                        onValueChange = { raw ->
-                                            val snapped = raw.roundToInt().toFloat().coerceIn(6f, 32f)
-                                            sliderDockRadius = snapped
-                                            viewModel.setDockRadiusDp(snapped)
-                                        }
-                                    )
-                                    StoreSliderRow(
-                                        label = if (isBn) "গ্লাস ব্লার তীব্রতা" else "Glass Blur Intensity",
-                                        valueText = "${sliderGlassBlur.roundToInt()}dp",
-                                        value = sliderGlassBlur,
-                                        valueRange = 0f..24f,
-                                        onValueChange = { raw ->
-                                            val snapped = raw.roundToInt().toFloat().coerceIn(0f, 24f)
-                                            sliderGlassBlur = snapped
-                                            viewModel.setGlassBlurDp(snapped)
-                                        }
-                                    )
-                                }
-                            }
-                            item {
-                                StoreSectionLabel(
-                                    text = if (isBn) "৮টি বাটন ও সারফেস ডিজাইন স্যাম্পল"
-                                    else "8 Button & Surface Design Samples"
-                                )
-                            }
-                            item {
-                                StoreGrid(
-                                    items = SlateButtonStyle.entries,
-                                    columns = columns
-                                ) { style ->
-                                    SelectionPickCard(
-                                        title = style.localizedLabel(s),
-                                        subtitle = style.localizedSubtitle(s),
-                                        selected = settings.buttonStyle == style,
-                                        onClick = {
-                                            ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                                            viewModel.setButtonStyle(style)
-                                        }
-                                    )
-                                }
-                            }
-                            item {
-                                StoreSectionLabel(
-                                    text = if (isBn) "৬টি বাটন শেপ জ্যামিতি স্যাম্পল"
-                                    else "6 Button Shape Geometry Samples"
-                                )
-                            }
-                            item {
-                                StoreGrid(
-                                    items = SlateButtonShape.entries,
-                                    columns = columns
-                                ) { shape ->
-                                    SelectionPickCard(
-                                        title = shape.localizedLabel(s),
-                                        subtitle = shape.localizedSubtitle(s),
-                                        selected = settings.buttonShape == shape,
-                                        onClick = {
-                                            ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                                            viewModel.setButtonShape(shape)
-                                        }
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
             }
+        }
+
+        if (showResetConfirm) {
+            SlateAlertDialog(
+                onDismissRequest = { showResetConfirm = false },
+                title = { Text(if (isBn) "থিম রিসেট করবেন?" else "Reset theme?") },
+                text = {
+                    Text(
+                        if (isBn) "রঙ Original Green-এ ফিরবে, icon override ও থিমের বাকি সেটিং default-এ ফিরবে। আপনার Dark/Light মোড আর dock style (slim rail) যেমন আছে তেমনই থাকবে।"
+                        else "Color returns to Original Green; icon overrides and other theme settings return to defaults. Your Dark/Light mode and dock style (slim rail) stay as they are."
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val keepMode = settings.themeMode
+                        val keepDock = settings.dockStyle
+                        showResetConfirm = false
+                        viewModel.resetThemeStoreDefaults()
+                        viewModel.setThemeMode(keepMode)
+                        viewModel.setDockStyle(keepDock)
+                        viewModel.selectSlateTheme(MedAtlasThemes.DEFAULT_ID)
+                    }) { Text(if (isBn) "রিসেট" else "Reset", color = slateTheme.accent, fontWeight = FontWeight.Bold) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showResetConfirm = false }) {
+                        Text(if (isBn) "বাতিল" else "Cancel", color = slateTheme.muted)
+                    }
+                }
+            )
         }
 
         SnackbarHost(
@@ -1342,20 +1219,24 @@ private fun StoreSegmentTabs(
         ThemeStoreTab.entries.forEach { tab ->
             val selected = activeTab == tab
             val label = when (tab) {
-                ThemeStoreTab.THEMES -> if (isBn) "থিম (৮)" else "Themes (8)"
-                ThemeStoreTab.ANIMATIONS -> if (isBn) "অ্যানিমেশন (১০)" else "Animations (10)"
+                ThemeStoreTab.THEMES -> if (isBn) "থিম (৬ রঙ)" else "Themes (6 Colors)"
                 ThemeStoreTab.ICONS -> if (isBn) "সব আইকন ও টুল" else "All Icons & Tools"
-                ThemeStoreTab.BUTTONS -> if (isBn) "বাটন, বর্ডার ও স্লাইডার" else "Buttons, Borders & Sliders"
             }
             Surface(
                 onClick = { onSelectTab(tab) },
                 shape = CircleShape,
-                color = if (selected) slateTheme.accent else slateTheme.surface,
+                color = Color.Transparent,
                 border = BorderStroke(
                     width = 1.dp,
                     color = if (selected) slateTheme.accent else slateTheme.border
                 ),
-                modifier = Modifier.testTag("theme_store_tab_${tab.name}")
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(
+                        if (selected) slateTheme.accentGradient()
+                        else Brush.linearGradient(listOf(slateTheme.surface, slateTheme.surface))
+                    )
+                    .testTag("theme_store_tab_${tab.name}")
             ) {
                 Text(
                     text = label,
@@ -1431,23 +1312,29 @@ private fun ThemePaletteCard(
     onClick: () -> Unit
 ) {
     val slateTheme = LocalSlateTheme.current
-    val designSpec = LocalDesignTheme.current
-    val cardRadius = designSpec.smallRadiusDp.coerceIn(6.dp, 22.dp)
-    val shape = RoundedCornerShape(cardRadius)
+    val shape = RoundedCornerShape(16.dp)
+    val g1 = Color(theme.dark.accent)
+    val g2 = Color(theme.dark.secondary)
 
     Surface(
         onClick = onClick,
         shape = shape,
-        color = if (selected) slateTheme.dockActiveBg else slateTheme.surface,
+        color = Color.Transparent,
         border = BorderStroke(
-            width = if (selected) 1.8.dp else 1.2.dp,
-            color = if (selected) slateTheme.accent else slateTheme.border
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) g1 else slateTheme.border
         ),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                if (selected) Brush.linearGradient(listOf(g1, g2))
+                else Brush.linearGradient(listOf(slateTheme.surface, slateTheme.surface))
+            )
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1458,35 +1345,56 @@ private fun ThemePaletteCard(
                     text = theme.name,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = slateTheme.text,
+                    color = if (selected) Color.White else slateTheme.text,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(end = 4.dp)
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                if (selected) {
+                    Text(text = "✓", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            }
+            // আসল রঙের preview: dark bg + light bg, মাঝে gradient button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(30.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(1.dp, if (selected) Color.White.copy(alpha = 0.35f) else slateTheme.border, RoundedCornerShape(10.dp))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(30.dp)
+                        .background(Color(theme.dark.bgBase)),
+                    contentAlignment = Alignment.Center
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(13.dp)
-                            .clip(CircleShape)
-                            .background(Color(theme.dark.accent))
-                            .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
+                            .size(width = 26.dp, height = 12.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Brush.linearGradient(listOf(g1, g2)))
                     )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(30.dp)
+                        .background(Color(theme.light.bgBase)),
+                    contentAlignment = Alignment.Center
+                ) {
                     Box(
                         modifier = Modifier
-                            .size(13.dp)
-                            .clip(CircleShape)
-                            .background(Color(theme.light.linearTop ?: theme.light.bgBase))
-                            .border(1.dp, Color.Gray.copy(alpha = 0.35f), CircleShape)
+                            .size(width = 26.dp, height = 12.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Brush.linearGradient(listOf(g1, g2)))
                     )
                 }
             }
             Text(
                 text = theme.badge,
                 fontSize = 10.sp,
-                color = slateTheme.muted,
+                color = if (selected) Color.White.copy(alpha = 0.85f) else slateTheme.muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1762,60 +1670,5 @@ private fun AppIconMultiColorGlyph(
             tint = fallbackTint,
             modifier = modifier
         )
-    }
-}
-
-@Composable
-private fun StoreSliderRow(
-    label: String,
-    valueText: String,
-    value: Float,
-    valueRange: ClosedFloatingPointRange<Float>,
-    onValueChange: (Float) -> Unit
-) {
-    val slateTheme = LocalSlateTheme.current
-    val designSpec = LocalDesignTheme.current
-    val shape = RoundedCornerShape(designSpec.smallRadiusDp.coerceIn(6.dp, 20.dp))
-
-    Surface(
-        shape = shape,
-        color = slateTheme.surface,
-        border = BorderStroke(1.dp, slateTheme.border),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = label,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = slateTheme.text
-                )
-                Text(
-                    text = valueText,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = slateTheme.accent
-                )
-            }
-            Slider(
-                value = value,
-                onValueChange = onValueChange,
-                valueRange = valueRange,
-                colors = SliderDefaults.colors(
-                    thumbColor = slateTheme.accent,
-                    activeTrackColor = slateTheme.accent,
-                    inactiveTrackColor = slateTheme.border
-                ),
-                modifier = Modifier.fillMaxWidth().height(30.dp)
-            )
-        }
     }
 }

@@ -417,7 +417,7 @@ enum class PaletteTarget {
 }
 
 data class AppSettings(
-    val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val themeMode: ThemeMode = ThemeMode.DARK,
     val selectedPaletteId: String = "sage",
     val highContrast: Boolean = false,
     val language: AppLanguage = AppLanguage.ENGLISH,
@@ -800,7 +800,7 @@ class SettingsRepository(private val context: Context) {
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { p ->
         val resolvedThemeId = migrateThemeId(p[Keys.SELECTED_PALETTE_ID])
         val built = AppSettings(
-            themeMode = runCatching { ThemeMode.valueOf(p[Keys.THEME_MODE] ?: "LIGHT") }.getOrDefault(ThemeMode.LIGHT),
+            themeMode = runCatching { ThemeMode.valueOf(p[Keys.THEME_MODE] ?: "DARK") }.getOrDefault(ThemeMode.LIGHT),
             selectedPaletteId = resolvedThemeId,
             highContrast = p[Keys.HIGH_CONTRAST] ?: false,
             language = runCatching { AppLanguage.valueOf(p[Keys.LANGUAGE] ?: "ENGLISH") }.getOrDefault(AppLanguage.ENGLISH),

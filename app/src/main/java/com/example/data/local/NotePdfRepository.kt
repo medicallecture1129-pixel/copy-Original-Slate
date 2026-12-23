@@ -28,6 +28,7 @@ import com.example.security.VaultCryptoManager
 import com.example.security.VaultFolderKeyRecord
 import com.example.security.VaultIndex
 import com.example.security.VaultIndexEntry
+import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -174,7 +175,8 @@ class NotePdfRepository(
     }
 
     suspend fun savePageAnnotations(docId: String, annotations: List<PageAnnotation>) = withContext(Dispatchers.IO) {
-        db.annotationDao().deleteAllForDocument(docId)
+        // Serialize BEFORE touching the DB, then delete+insert in ONE transaction:
+        // a crash/failure in between can no longer wipe the saved annotations.
         val entities = annotations.map { ann ->
             AnnotationEntity(
                 id = ann.id,
@@ -188,8 +190,11 @@ class NotePdfRepository(
                 createdAt = ann.createdAt
             )
         }
-        if (entities.isNotEmpty()) {
-            db.annotationDao().insertAll(entities)
+        db.withTransaction {
+            db.annotationDao().deleteAllForDocument(docId)
+            if (entities.isNotEmpty()) {
+                db.annotationDao().insertAll(entities)
+            }
         }
     }
 

@@ -327,6 +327,17 @@ class CanvasClassRecorder(
         return try {
             activeConfig = config
             activeDocName = docName.removeSuffix(".pdf").ifBlank { "Document" }
+            // Foreground service so mic/camera recording survives background /
+            // screen-off. Must be started while the app is in the foreground
+            // (user just tapped record). Best-effort: failure never blocks recording.
+            val fgsWithMic = config.audioSource == RecordingAudioSourceOption.INTERNAL_MIC ||
+                config.audioSource == RecordingAudioSourceOption.USB_WIRED_MIC
+            val fgsWithCamera = config.facecamSource == FacecamSourceOption.FRONT ||
+                config.facecamSource == FacecamSourceOption.BACK ||
+                config.facecamSource == FacecamSourceOption.USB_EXTERNAL
+            if (fgsWithMic || fgsWithCamera) {
+                RecordingForegroundService.start(context, fgsWithMic, fgsWithCamera, activeDocName)
+            }
             isMicMuted = false
             currentMicLevelNorm = 0f
             dynamicSyncOffsetMs = config.syncOffsetMs.coerceIn(0L, 400L)
@@ -1540,6 +1551,7 @@ class CanvasClassRecorder(
     }
 
     private fun cleanupResources() {
+        RecordingForegroundService.stop(context)
         pageCache.evictAll()
         runCatching { audioRecord?.stop() }
         runCatching { audioRecord?.release() }

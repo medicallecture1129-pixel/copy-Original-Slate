@@ -600,3 +600,147 @@ fun SlateLauncherIconStyle.localizedSubtitle(s: AppStrings): String = if (!isBn(
 
 fun TopTabsBarMode.localizedLabel(s: AppStrings): String = if (isBn(s)) labelBn else labelEn
 
+
+/**
+ * MedAtlas theme — হুবহু একটাই theme system: Light/Dark + ৬ রঙ, 16px radius,
+ * সব button গভীর (gradient g1→g2), selected fill theme gradient থেকে।
+ * (Slate-Realistic-Editor.html / MedAtlas "২ নম্বর" depth, hue শুধু বদলায়।)
+ *
+ * পুরনো ৮ preset-এর id-ই reuse করা হয়েছে (sage/indigo/lavender/ochre/rose/sky),
+ * যাতে SettingsRepository-র validation/migration Abd-এর saved config
+ * (dark mode, slim rail, বেছে নেওয়া রঙের hue family) না মোছে।
+ * বাদ পড়া apricot→Amber Gold, mono→Original Green হিসেবে normalize হয়।
+ */
+object MedAtlasThemes {
+
+    const val DEFAULT_ID = "sage" // Original Green
+
+    private fun palette(
+        bgTop: Int, bgBase: Int, bar: Int, panel: Int, card: Int,
+        text: Int, muted: Int, g1: Int, g2: Int, isDark: Boolean
+    ): SlateThemePaletteColors = SlateThemePaletteColors(
+        bgBase = bgBase,
+        glow1 = g1, glow1Alpha = if (isDark) 0.07f else 0.05f, glow1X = 0.20f, glow1Y = 0.15f,
+        glow2 = g2, glow2Alpha = if (isDark) 0.05f else 0.04f, glow2X = 0.80f, glow2Y = 0.78f,
+        bgType = SlateBgType.LINEAR, linearAngleDeg = 160f,
+        linearMid = bgBase, linearTop = bgTop, linearBot = bgBase,
+        surface = panel, surfaceAlpha = 1.0f,
+        surface2 = card, surface2Alpha = 1.0f,
+        border = if (isDark) 0xFFFFFFFF.toInt() else g2,
+        borderAlpha = if (isDark) 0.10f else 0.16f,
+        dockBg = bar, dockBgAlpha = 1.0f,
+        dockBorder = if (isDark) 0xFFFFFFFF.toInt() else g2,
+        dockBorderAlpha = if (isDark) 0.10f else 0.16f,
+        dockActiveBg = g1, dockActiveAlpha = if (isDark) 0.32f else 0.18f,
+        text = text, muted = muted,
+        accent = g1, accentFg = 0xFFFFFFFF.toInt(),
+        secondary = g2, secondaryFg = 0xFFFFFFFF.toInt()
+    )
+
+    private fun preset(
+        id: String, name: String, badge: String, g1: Int, g2: Int,
+        darkBgTop: Int, darkBg: Int, darkBar: Int, darkPanel: Int, darkCard: Int, darkMuted: Int,
+        lightBgTop: Int, lightBg: Int, lightCard: Int, lightText: Int, lightMuted: Int
+    ): SlateThemePreset = SlateThemePreset(
+        id = id, name = name, badge = badge,
+        category = SlateThemeCategory.MINIMAL,
+        headingMono = false,
+        radii = SlateThemeRadii(16f, 16f, 999f, 16f, 16f),
+        light = palette(
+            bgTop = lightBgTop, bgBase = lightBg, bar = 0xFFFFFFFF.toInt(),
+            panel = 0xFFFFFFFF.toInt(), card = lightCard,
+            text = lightText, muted = lightMuted, g1 = g1, g2 = g2, isDark = false
+        ),
+        dark = palette(
+            bgTop = darkBgTop, bgBase = darkBg, bar = darkBar,
+            panel = darkPanel, card = darkCard,
+            text = 0xFFEEF5F1.toInt(), muted = darkMuted, g1 = g1, g2 = g2, isDark = true
+        )
+    )
+
+    val all: List<SlateThemePreset> = listOf(
+        preset(
+            id = "sage", name = "Original Green", badge = "সবুজ • MedAtlas",
+            g1 = 0xFF129E76.toInt(), g2 = 0xFF065F4A.toInt(),
+            darkBgTop = 0xFF101714.toInt(), darkBg = 0xFF0C120F.toInt(),
+            darkBar = 0xFF16211C.toInt(), darkPanel = 0xFF182420.toInt(),
+            darkCard = 0xFF1E2D27.toInt(), darkMuted = 0xFF9DB8AC.toInt(),
+            lightBgTop = 0xFFEEF3EE.toInt(), lightBg = 0xFFE3EDE4.toInt(),
+            lightCard = 0xFFF2F7F3.toInt(), lightText = 0xFF17352A.toInt(),
+            lightMuted = 0xFF5D7A6C.toInt()
+        ),
+        preset(
+            id = "indigo", name = "Royal Blue", badge = "নীল • MedAtlas",
+            g1 = 0xFF155DA8.toInt(), g2 = 0xFF0A3D75.toInt(),
+            darkBgTop = 0xFF0E1622.toInt(), darkBg = 0xFF0A1018.toInt(),
+            darkBar = 0xFF13202F.toInt(), darkPanel = 0xFF152635.toInt(),
+            darkCard = 0xFF1B3045.toInt(), darkMuted = 0xFF9DB4C8.toInt(),
+            lightBgTop = 0xFFEDF2F8.toInt(), lightBg = 0xFFE1EAF3.toInt(),
+            lightCard = 0xFFF1F6FA.toInt(), lightText = 0xFF16324F.toInt(),
+            lightMuted = 0xFF5C748C.toInt()
+        ),
+        preset(
+            id = "lavender", name = "Violet", badge = "বেগুনি • MedAtlas",
+            g1 = 0xFF6A3EC9.toInt(), g2 = 0xFF45208F.toInt(),
+            darkBgTop = 0xFF161022.toInt(), darkBg = 0xFF100C18.toInt(),
+            darkBar = 0xFF1D1530.toInt(), darkPanel = 0xFF211838.toInt(),
+            darkCard = 0xFF2A1F47.toInt(), darkMuted = 0xFFB3A6D4.toInt(),
+            lightBgTop = 0xFFF1EEF9.toInt(), lightBg = 0xFFE6E0F3.toInt(),
+            lightCard = 0xFFF5F2FB.toInt(), lightText = 0xFF2C1D52.toInt(),
+            lightMuted = 0xFF6E5F94.toInt()
+        ),
+        preset(
+            id = "ochre", name = "Amber Gold", badge = "সোনালি • MedAtlas",
+            g1 = 0xFFA86A12.toInt(), g2 = 0xFF744606.toInt(),
+            darkBgTop = 0xFF1F180A.toInt(), darkBg = 0xFF171106.toInt(),
+            darkBar = 0xFF2A2010.toInt(), darkPanel = 0xFF2F2413.toInt(),
+            darkCard = 0xFF3B2D18.toInt(), darkMuted = 0xFFCBB28A.toInt(),
+            lightBgTop = 0xFFF8F1E2.toInt(), lightBg = 0xFFF1E6CF.toInt(),
+            lightCard = 0xFFFBF6EA.toInt(), lightText = 0xFF45300D.toInt(),
+            lightMuted = 0xFF85704B.toInt()
+        ),
+        preset(
+            id = "rose", name = "Rose", badge = "গোলাপি • MedAtlas",
+            g1 = 0xFFC22A6D.toInt(), g2 = 0xFF841747.toInt(),
+            darkBgTop = 0xFF200E17.toInt(), darkBg = 0xFF180A11.toInt(),
+            darkBar = 0xFF2C1420.toInt(), darkPanel = 0xFF331827.toInt(),
+            darkCard = 0xFF40202F.toInt(), darkMuted = 0xFFD4A9BC.toInt(),
+            lightBgTop = 0xFFF9EDF2.toInt(), lightBg = 0xFFF3DFE8.toInt(),
+            lightCard = 0xFFFCF3F7.toInt(), lightText = 0xFF4A1830.toInt(),
+            lightMuted = 0xFF8C5C70.toInt()
+        ),
+        preset(
+            id = "sky", name = "Teal", badge = "টিল • MedAtlas",
+            g1 = 0xFF0F828D.toInt(), g2 = 0xFF07525C.toInt(),
+            darkBgTop = 0xFF0A1C1F.toInt(), darkBg = 0xFF071416.toInt(),
+            darkBar = 0xFF10282C.toInt(), darkPanel = 0xFF123035.toInt(),
+            darkCard = 0xFF183C42.toInt(), darkMuted = 0xFF9FC6CB.toInt(),
+            lightBgTop = 0xFFEAF3F4.toInt(), lightBg = 0xFFDDEBEC.toInt(),
+            lightCard = 0xFFF0F7F7.toInt(), lightText = 0xFF123A40.toInt(),
+            lightMuted = 0xFF55767B.toInt()
+        )
+    )
+
+    /** যেকোনো পুরনো/নতুন id → ৬ রঙের একটার id। Config মোছে না, hue family রাখে। */
+    fun normalizeId(rawId: String?): String = when (rawId?.trim()?.lowercase()) {
+        "sage", "green", "original_green", "mono", "emerald", "forest" -> "sage"
+        "indigo", "blue", "royal_blue", "cobalt" -> "indigo"
+        "lavender", "violet", "purple", "plum" -> "lavender"
+        "ochre", "amber", "amber_gold", "gold", "apricot", "orange", "sand", "olive" -> "ochre"
+        "rose", "pink", "crimson", "coral" -> "rose"
+        "sky", "teal", "cyan", "ocean" -> "sky"
+        else -> DEFAULT_ID
+    }
+
+    fun presetForId(rawId: String?): SlateThemePreset =
+        all.firstOrNull { it.id == normalizeId(rawId) } ?: all.first()
+
+    /** পুরনো preset object এলেও MedAtlas palette-ই ফিরবে (id অনুযায়ী)। */
+    fun normalize(preset: SlateThemePreset): SlateThemePreset = presetForId(preset.id)
+
+    /** Gradient-এর দুই প্রান্ত (g1, g2) — selected fill / deep button-এর জন্য। */
+    fun gradientForId(rawId: String?): Pair<Int, Int> {
+        val p = presetForId(rawId)
+        return p.dark.accent to p.dark.secondary
+    }
+}
