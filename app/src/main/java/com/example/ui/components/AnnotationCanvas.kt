@@ -836,7 +836,7 @@ fun InteractivePdfPageCanvas(
                         val handleWorldY = cy - stemDist * cos(degRad).toFloat()
                         val ccwDeg = normalizeAngle360(-displayDeg)
                         val roundedDeg = (ccwDeg.roundToInt() % 360).let { if (it < 0) it + 360 else it }
-                        val angleText = "$roundedDeg°"
+                        val angleText = "${roundedDeg}°"
                         val measuredAngle = textMeasurer.measure(
                             text = angleText,
                             style = TextStyle(

@@ -1058,7 +1058,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             refreshStorageStats()
             if (failedCount > 0) {
                 _statusBanner.value = msg(
-                    "$failedCountটি ফাইল import হয়নি",
+                    "${failedCount}টি ফাইল import হয়নি",
                     "$failedCount file(s) could not be imported"
                 )
             }
@@ -1161,7 +1161,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             refreshStorageStats()
             if (failedCount > 0) {
                 _statusBanner.value = msg(
-                    "$failedCountটি ফাইল import হয়নি",
+                    "${failedCount}টি ফাইল import হয়নি",
                     "$failedCount file(s) could not be imported"
                 )
             }
@@ -2011,7 +2011,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val fresh = repository.getDocumentById(doc.id) ?: doc
                 val base = PdfDocumentEngine.sanitizeFileName(
-                    fresh.name.replace(Regex("\.pdf$", RegexOption.IGNORE_CASE), ""), "Document"
+                    fresh.name.replace(Regex("\\.pdf$", RegexOption.IGNORE_CASE), ""), "Document"
                 )
                 val existingNames = repository.getActiveDocsInFolderSnapshot(fresh.folderId)
                     .map { it.name }.toMutableSet()

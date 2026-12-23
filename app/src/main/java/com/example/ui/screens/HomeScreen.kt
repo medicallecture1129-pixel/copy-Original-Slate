@@ -2000,6 +2000,7 @@ private fun HomeSectionHeader(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FolderGridCard(
     folder: FolderEntity,
