@@ -304,7 +304,7 @@ abstract class AppDatabase : RoomDatabase() {
         // default false; existing folder rows are untouched.
         val MIGRATION_7_8 = object : Migration(7, 8) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE folders ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0")
+                addColumnIfMissing(db, "folders", "isFavorite", "ALTER TABLE folders ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0")
             }
         }
 

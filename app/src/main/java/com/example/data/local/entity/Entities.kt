@@ -60,7 +60,6 @@ data class FolderEntity(
     val iconName: String = "folder",
     val iconColorHex: String = "#FFFFFF",
     val isPinned: Boolean = false,
-    val isFavorite: Boolean = false,
     val isLocked: Boolean = false,
     val lockMode: String = "SIMPLE",
     val isSecureLocked: Boolean = false,
@@ -69,7 +68,8 @@ data class FolderEntity(
     val vaultBiometricAllowed: Boolean = true,
     val safTreeUri: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isFavorite: Boolean = false
 )
 
 @Entity(
