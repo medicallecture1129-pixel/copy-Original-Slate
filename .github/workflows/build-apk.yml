@@ -42,6 +42,14 @@ jobs:
       - name: Build debug APK
         run: gradle :app:assembleDebug --stacktrace
 
+      - name: Verify APK before publishing
+        run: |
+          BT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools/36.0.0"
+          "$BT/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
+          "$BT/zipalign" -c -v 4 app/build/outputs/apk/debug/app-debug.apk | tail -5
+          "$BT/aapt2" dump badging app/build/outputs/apk/debug/app-debug.apk | head -5
+          unzip -t app/build/outputs/apk/debug/app-debug.apk | tail -2
+
       - name: Prepare APK file
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk SLATE.apk
