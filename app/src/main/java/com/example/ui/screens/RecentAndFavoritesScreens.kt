@@ -11,39 +11,48 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +60,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
@@ -60,6 +70,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.i18n.AppLanguage
 import com.example.core.i18n.LocalAppStrings
 import com.example.data.local.entity.DocumentEntity
+import com.example.data.local.entity.FolderEntity
 import com.example.data.preferences.SlateIconSlot
 import com.example.pdf.PdfDocumentEngine
 import com.example.pdf.RealPathResolver
@@ -71,23 +82,222 @@ import com.example.ui.theme.FolderColorPalette
 import com.example.ui.theme.LocalImmersiveFullscreen
 import com.example.ui.theme.LocalSlateTheme
 import com.example.ui.theme.SlateAlertDialog
+import com.example.ui.theme.SlateDropdownMenu
 import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.contrastContentColorFor
 import com.example.viewmodel.MainViewModel
 import com.example.viewmodel.effectiveLockedFolderIds
+import com.example.viewmodel.descendantFolderIds
 import java.io.File
+
+private enum class DocSortOption { NAME_ASC, NAME_DESC, DATE_DESC, DATE_ASC, SIZE_DESC }
+
+/** One grid cell in Recent/Favorites: a document or a folder card. */
+private sealed interface GridEntry {
+    val key: String
+    val name: String
+    val date: Long
+    val sizeBytes: Long
+
+    data class Doc(val doc: DocumentEntity) : GridEntry {
+        override val key get() = "d_${doc.id}"
+        override val name get() = doc.name
+        override val date get() = doc.lastOpenedAt
+        override val sizeBytes get() = doc.sizeBytes
+    }
+
+    data class Folder(val folder: FolderEntity, override val sizeBytes: Long) : GridEntry {
+        override val key get() = "f_${folder.id}"
+        override val name get() = folder.name
+        override val date get() = folder.updatedAt
+    }
+}
+
+private fun sortedEntries(entries: List<GridEntry>, option: DocSortOption?): List<GridEntry> =
+    when (option) {
+        null -> entries
+        DocSortOption.NAME_ASC -> entries.sortedBy { it.name.lowercase() }
+        DocSortOption.NAME_DESC -> entries.sortedByDescending { it.name.lowercase() }
+        DocSortOption.DATE_DESC -> entries.sortedByDescending { it.date }
+        DocSortOption.DATE_ASC -> entries.sortedBy { it.date }
+        DocSortOption.SIZE_DESC -> entries.sortedByDescending { it.sizeBytes }
+    }
+
+/** Subtree doc count + total size per folder, same rule as Home. */
+private fun folderStats(
+    allFolders: List<FolderEntity>,
+    allDocs: List<DocumentEntity>
+): Map<String, Pair<Int, Long>> {
+    val counts = mutableMapOf<String, Pair<Int, Long>>()
+    for (folder in allFolders) {
+        val subtree = descendantFolderIds(allFolders, folder.id)
+        val docs = allDocs.filter { it.folderId in subtree }
+        counts[folder.id] = docs.size to docs.sumOf { it.sizeBytes }
+    }
+    return counts
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DocGridHeader(
+    title: String,
+    subtitle: String,
+    searchLabel: String,
+    onOpenSearch: () -> Unit,
+    sortOption: DocSortOption?,
+    onSortChange: (DocSortOption) -> Unit
+) {
+    val s = LocalAppStrings.current
+    val slateTheme = LocalSlateTheme.current
+    var showSortMenu by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Column(modifier = Modifier.weight(1.2f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = slateTheme.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = slateTheme.muted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Surface(
+            onClick = onOpenSearch,
+            shape = RoundedCornerShape(50),
+            color = slateTheme.surface,
+            contentColor = slateTheme.muted,
+            border = androidx.compose.foundation.BorderStroke(1.dp, slateTheme.border),
+            modifier = Modifier.weight(1f, fill = false).widthIn(max = 300.dp).height(52.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(Icons.Default.Search, contentDescription = searchLabel, tint = slateTheme.text, modifier = Modifier.size(22.dp))
+                Text(
+                    text = searchLabel,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = slateTheme.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Box {
+            Surface(
+                onClick = { showSortMenu = true },
+                shape = RoundedCornerShape(14.dp),
+                color = slateTheme.surface,
+                contentColor = slateTheme.text,
+                border = androidx.compose.foundation.BorderStroke(1.dp, slateTheme.border),
+                modifier = Modifier.size(52.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(AppIcons.ViewList, contentDescription = s.sortName, tint = slateTheme.text, modifier = Modifier.size(24.dp))
+                }
+            }
+            SlateDropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
+                val sortItems = listOf(
+                    DocSortOption.NAME_ASC to "${s.sortName} (A-Z)",
+                    DocSortOption.NAME_DESC to "${s.sortName} (Z-A)",
+                    DocSortOption.DATE_DESC to "${s.sortDate} (${s.descending})",
+                    DocSortOption.DATE_ASC to "${s.sortDate} (${s.ascending})",
+                    DocSortOption.SIZE_DESC to "${s.sortSize} (${s.descending})"
+                )
+                sortItems.forEach { (option, label) ->
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        leadingIcon = {
+                            if (sortOption == option) {
+                                Icon(Icons.Default.Check, contentDescription = null, tint = slateTheme.accent, modifier = Modifier.size(18.dp))
+                            } else {
+                                Box(modifier = Modifier.size(18.dp))
+                            }
+                        },
+                        onClick = { showSortMenu = false; onSortChange(option) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DocSectionHeader(title: String, count: Int, isBangla: Boolean) {
+    val slateTheme = LocalSlateTheme.current
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, top = 10.dp, end = 20.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = slateTheme.text,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = if (isBangla) "$countটি আইটেম" else "$count items",
+            style = MaterialTheme.typography.bodySmall,
+            color = slateTheme.muted
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddPillFab(label: String, onAdd: () -> Unit) {
+    val slateTheme = LocalSlateTheme.current
+    val shape = RoundedCornerShape(50)
+    Surface(
+        onClick = onAdd,
+        shape = shape,
+        color = Color.Transparent,
+        contentColor = slateTheme.accentFg,
+        shadowElevation = 6.dp,
+        modifier = Modifier.padding(end = 8.dp, bottom = 16.dp)
+            .clip(shape)
+            .background(slateTheme.accentGradient(), shape)
+    ) {
+        Row(
+            modifier = Modifier.height(56.dp).padding(horizontal = 26.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(Icons.Default.Add, contentDescription = label, modifier = Modifier.size(24.dp))
+            Text(text = label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecentScreen(
     viewModel: MainViewModel,
     onOpenDocument: (DocumentEntity) -> Unit,
-    onNavigateToHomeFolder: ((String?) -> Unit)? = null
+    onNavigateToHomeFolder: ((String?) -> Unit)? = null,
+    onOpenSearch: () -> Unit = {},
+    onAdd: () -> Unit = {}
 ) {
     val s = LocalAppStrings.current
     val context = LocalContext.current
     val allRecents by viewModel.recentDocs.collectAsStateWithLifecycle()
     val allFolders by viewModel.allFolders.collectAsStateWithLifecycle()
+    val allActiveDocs by viewModel.allActiveDocs.collectAsStateWithLifecycle()
     val trackedFiles by viewModel.trackedFiles.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
     val mergeProgress by viewModel.mergeProgress.collectAsStateWithLifecycle()
@@ -95,8 +305,29 @@ fun RecentScreen(
     val lockedFolderIds = remember(allFolders, sessionUnlockedFolderIds) {
         effectiveLockedFolderIds(allFolders, sessionUnlockedFolderIds)
     }
-    val recents = remember(allRecents, lockedFolderIds) {
+    val recentsBase = remember(allRecents, lockedFolderIds) {
         allRecents.filter { it.folderId !in lockedFolderIds }.take(20)
+    }
+    var recentSortName by rememberSaveable { mutableStateOf(DocSortOption.DATE_DESC.name) }
+    val recentSort = DocSortOption.entries.firstOrNull { it.name == recentSortName }
+    val recentFolderStats = remember(allFolders, allActiveDocs) { folderStats(allFolders, allActiveDocs) }
+    // Recently updated folders sit in the same grid as recent documents
+    // (locked folders excluded, same rule as documents).
+    val recentFolders = remember(allFolders, lockedFolderIds) {
+        allFolders.filter { it.id !in lockedFolderIds }
+            .sortedByDescending { it.updatedAt }
+            .take(6)
+    }
+    val recentEntries = remember(recentsBase, recentFolders, recentFolderStats, recentSort) {
+        sortedEntries(
+            recentsBase.map { GridEntry.Doc(it) } +
+                recentFolders.map { GridEntry.Folder(it, recentFolderStats[it.id]?.second ?: 0L) },
+            recentSort
+        )
+    }
+    val missingDocs = remember(recentsBase, trackedFiles) {
+        val tracked = trackedFiles.associateBy { it.documentId }
+        recentsBase.filter { tracked[it.id]?.isMissing == true }
     }
     val trackedMap = remember(trackedFiles) { trackedFiles.associateBy { it.documentId } }
     val allFoldersMap = remember(allFolders) { allFolders.associateBy { it.id } }
@@ -139,6 +370,7 @@ fun RecentScreen(
     var relocatingDoc by remember { mutableStateOf<DocumentEntity?>(null) }
     var pendingDeleteDoc by remember { mutableStateOf<DocumentEntity?>(null) }
     var pendingCompressDoc by remember { mutableStateOf<DocumentEntity?>(null) }
+    var pendingDeleteFolder by remember { mutableStateOf<FolderEntity?>(null) }
 
     val openSinglePersistableContract = remember {
         object : ActivityResultContracts.OpenDocument() {
@@ -161,36 +393,34 @@ fun RecentScreen(
         }
     }
 
-    val designSpec = com.example.ui.theme.LocalDesignTheme.current
+    val isBangla = settings.language == AppLanguage.BANGLA
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = bgColor,
         contentColor = contentColor,
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            Column {
-                TopAppBar(
-                    title = { Text(s.recentLast20Title) },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = slateTheme.surface,
-                        scrolledContainerColor = slateTheme.solidSurface,
-                        titleContentColor = slateTheme.text,
-                        navigationIconContentColor = slateTheme.text,
-                        actionIconContentColor = slateTheme.text
-                    )
-                )
-                HorizontalDivider(
-                    thickness = if (designSpec.crispGridLines) 1.dp else 0.75.dp,
-                    color = slateTheme.border
-                )
-            }
+        floatingActionButton = {
+            AddPillFab(label = if (isBangla) "যোগ করুন" else "Add", onAdd = onAdd)
         }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            DocGridHeader(
+                title = s.navRecent,
+                subtitle = if (isBangla) "সম্প্রতি খোলা নোটবুক ও ডকুমেন্ট" else "Recently opened notebooks and documents",
+                searchLabel = if (isBangla) "খুঁজুন" else "Search",
+                onOpenSearch = onOpenSearch,
+                sortOption = recentSort,
+                onSortChange = { recentSortName = it.name }
+            )
+            DocSectionHeader(
+                title = if (isBangla) "সম্প্রতি খোলা" else "Opened Recently",
+                count = recentEntries.size,
+                isBangla = isBangla
+            )
             if (mergeProgress != null) {
                 LinearProgressIndicator(progress = { mergeProgress ?: 0f }, modifier = Modifier.fillMaxWidth())
             }
-            if (recents.isEmpty()) {
+            if (recentEntries.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxSize().padding(32.dp),
                     contentAlignment = Alignment.Center
@@ -201,12 +431,37 @@ fun RecentScreen(
                     }
                 }
             } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(recents, key = { it.id }) { doc ->
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val columns = when {
+                        maxWidth >= 700.dp -> GridCells.Fixed(3)
+                        maxWidth >= 480.dp -> GridCells.Fixed(2)
+                        else -> GridCells.Adaptive(156.dp)
+                    }
+                    LazyVerticalGrid(
+                        columns = columns,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 110.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                    items(recentEntries, key = { it.key }) { entry ->
+                      when (entry) {
+                        is GridEntry.Folder -> {
+                            val folder = entry.folder
+                            FolderGridCard(
+                                folder = folder,
+                                docCount = recentFolderStats[folder.id]?.first ?: 0,
+                                totalSizeBytes = recentFolderStats[folder.id]?.second ?: 0L,
+                                isBangla = isBangla,
+                                onToggleFavorite = { viewModel.toggleFavoriteFolder(folder) },
+                                onClick = { onNavigateToHomeFolder?.invoke(folder.id) },
+                                onCopy = { viewModel.copyFolder(folder, folder.parentId) },
+                                onPin = { viewModel.togglePinFolder(folder) },
+                                onDelete = { pendingDeleteFolder = folder }
+                            )
+                        }
+                        is GridEntry.Doc -> {
+                        val doc = entry.doc
                         val tracked = trackedMap[doc.id]
                         val folderChain = remember(doc.folderId, allFoldersMap) {
                             buildFolderChainNames(doc.folderId, allFoldersMap)
@@ -221,11 +476,12 @@ fun RecentScreen(
                         }
                         DocumentCardItem(
                             doc = doc,
-                            isGrid = false,
+                            isGrid = true,
                             isSelected = false,
                             renderCache = viewModel.renderCache,
                             trackedInfo = tracked,
                             folderPathLabel = compactLoc,
+                            isBangla = isBangla,
                             onClick = { onOpenDocument(doc) },
                             onLongClick = { fileInfoDoc = doc },
                             onFavorite = { viewModel.toggleFavorite(doc) },
@@ -257,9 +513,11 @@ fun RecentScreen(
                                 relocateLauncher.launch(arrayOf("application/pdf", "*/*"))
                             }
                         )
+                        }
+                      }
                     }
-                    item(key = "smart_relink_card") {
-                        val missingDocs = recents.filter { trackedMap[it.id]?.isMissing == true }
+                    if (missingDocs.isNotEmpty()) {
+                    item(key = "smart_relink_card", span = { GridItemSpan(maxLineSpan) }) {
                         AppCard(
                             innerPadding = 12.dp,
                             containerColor = slateTheme.surface2,
@@ -299,9 +557,31 @@ fun RecentScreen(
                             }
                         }
                     }
+                    }
+                    }
                 }
             }
         }
+    }
+
+    pendingDeleteFolder?.let { folder ->
+        SlateAlertDialog(
+            onDismissRequest = { pendingDeleteFolder = null },
+            title = { Text(s.delete) },
+            text = {
+                Text(
+                    if (isBangla) "\"${folder.name}\" ফোল্ডারটি রিসাইকেল বিনে পাঠানো হবে।"
+                    else "Folder \"${folder.name}\" will be moved to the recycle bin."
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.deleteFolder(folder)
+                    pendingDeleteFolder = null
+                }) { Text(s.delete) }
+            },
+            dismissButton = { TextButton(onClick = { pendingDeleteFolder = null }) { Text(s.cancel) } }
+        )
     }
 
     DocListActionDialogs(
@@ -349,12 +629,15 @@ fun RecentScreen(
 fun FavoritesScreen(
     viewModel: MainViewModel,
     onOpenDocument: (DocumentEntity) -> Unit,
-    onNavigateToHomeFolder: ((String?) -> Unit)? = null
+    onNavigateToHomeFolder: ((String?) -> Unit)? = null,
+    onOpenSearch: () -> Unit = {},
+    onAdd: () -> Unit = {}
 ) {
     val s = LocalAppStrings.current
     val context = LocalContext.current
     val allFavorites by viewModel.favoriteDocs.collectAsStateWithLifecycle()
     val allFolders by viewModel.allFolders.collectAsStateWithLifecycle()
+    val allActiveDocs by viewModel.allActiveDocs.collectAsStateWithLifecycle()
     val trackedFiles by viewModel.trackedFiles.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
     val mergeProgress by viewModel.mergeProgress.collectAsStateWithLifecycle()
@@ -362,8 +645,21 @@ fun FavoritesScreen(
     val lockedFolderIds = remember(allFolders, sessionUnlockedFolderIds) {
         effectiveLockedFolderIds(allFolders, sessionUnlockedFolderIds)
     }
-    val favorites = remember(allFavorites, lockedFolderIds) {
+    val favoritesBase = remember(allFavorites, lockedFolderIds) {
         allFavorites.filter { it.folderId !in lockedFolderIds }
+    }
+    var favoritesSortName by rememberSaveable { mutableStateOf("") }
+    val favoritesSort = DocSortOption.entries.firstOrNull { it.name == favoritesSortName }
+    val favoriteFolderStats = remember(allFolders, allActiveDocs) { folderStats(allFolders, allActiveDocs) }
+    val favoriteFolders = remember(allFolders, lockedFolderIds) {
+        allFolders.filter { it.isFavorite && it.id !in lockedFolderIds }
+    }
+    val favoriteEntries = remember(favoritesBase, favoriteFolders, favoriteFolderStats, favoritesSort) {
+        sortedEntries(
+            favoritesBase.map { GridEntry.Doc(it) } +
+                favoriteFolders.map { GridEntry.Folder(it, favoriteFolderStats[it.id]?.second ?: 0L) },
+            favoritesSort
+        )
     }
     val trackedMap = remember(trackedFiles) { trackedFiles.associateBy { it.documentId } }
     val allFoldersMap = remember(allFolders) { allFolders.associateBy { it.id } }
@@ -403,6 +699,7 @@ fun FavoritesScreen(
     var relocatingDoc by remember { mutableStateOf<DocumentEntity?>(null) }
     var pendingDeleteDoc by remember { mutableStateOf<DocumentEntity?>(null) }
     var pendingCompressDoc by remember { mutableStateOf<DocumentEntity?>(null) }
+    var pendingDeleteFolder by remember { mutableStateOf<FolderEntity?>(null) }
 
     val openSinglePersistableContract = remember {
         object : ActivityResultContracts.OpenDocument() {
@@ -425,36 +722,34 @@ fun FavoritesScreen(
         }
     }
 
-    val favDesign = com.example.ui.theme.LocalDesignTheme.current
+    val isBangla = settings.language == AppLanguage.BANGLA
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = bgColor,
         contentColor = contentColor,
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            Column {
-                TopAppBar(
-                    title = { Text(s.navFavorites) },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = slateTheme.surface,
-                        scrolledContainerColor = slateTheme.solidSurface,
-                        titleContentColor = slateTheme.text,
-                        navigationIconContentColor = slateTheme.text,
-                        actionIconContentColor = slateTheme.text
-                    )
-                )
-                HorizontalDivider(
-                    thickness = if (favDesign.crispGridLines) 1.dp else 0.75.dp,
-                    color = slateTheme.border
-                )
-            }
+        floatingActionButton = {
+            AddPillFab(label = if (isBangla) "যোগ করুন" else "Add", onAdd = onAdd)
         }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            DocGridHeader(
+                title = s.navFavorites,
+                subtitle = if (isBangla) "আপনার তারকা দেওয়া নোটবুক ও ডকুমেন্ট" else "Your starred notebooks and documents",
+                searchLabel = if (isBangla) "খুঁজুন" else "Search",
+                onOpenSearch = onOpenSearch,
+                sortOption = favoritesSort,
+                onSortChange = { favoritesSortName = it.name }
+            )
+            DocSectionHeader(
+                title = if (isBangla) "তারকা দেওয়া আইটেম" else "Starred Items",
+                count = favoriteEntries.size,
+                isBangla = isBangla
+            )
             if (mergeProgress != null) {
                 LinearProgressIndicator(progress = { mergeProgress ?: 0f }, modifier = Modifier.fillMaxWidth())
             }
-            if (favorites.isEmpty()) {
+            if (favoriteEntries.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxSize().padding(32.dp),
                     contentAlignment = Alignment.Center
@@ -465,12 +760,37 @@ fun FavoritesScreen(
                     }
                 }
             } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(favorites, key = { it.id }) { doc ->
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val columns = when {
+                        maxWidth >= 700.dp -> GridCells.Fixed(3)
+                        maxWidth >= 480.dp -> GridCells.Fixed(2)
+                        else -> GridCells.Adaptive(156.dp)
+                    }
+                    LazyVerticalGrid(
+                        columns = columns,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 110.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                    items(favoriteEntries, key = { it.key }) { entry ->
+                      when (entry) {
+                        is GridEntry.Folder -> {
+                            val folder = entry.folder
+                            FolderGridCard(
+                                folder = folder,
+                                docCount = favoriteFolderStats[folder.id]?.first ?: 0,
+                                totalSizeBytes = favoriteFolderStats[folder.id]?.second ?: 0L,
+                                isBangla = isBangla,
+                                onToggleFavorite = { viewModel.toggleFavoriteFolder(folder) },
+                                onClick = { onNavigateToHomeFolder?.invoke(folder.id) },
+                                onCopy = { viewModel.copyFolder(folder, folder.parentId) },
+                                onPin = { viewModel.togglePinFolder(folder) },
+                                onDelete = { pendingDeleteFolder = folder }
+                            )
+                        }
+                        is GridEntry.Doc -> {
+                        val doc = entry.doc
                         val tracked = trackedMap[doc.id]
                         val folderChain = remember(doc.folderId, allFoldersMap) {
                             buildFolderChainNames(doc.folderId, allFoldersMap)
@@ -485,11 +805,12 @@ fun FavoritesScreen(
                         }
                         DocumentCardItem(
                             doc = doc,
-                            isGrid = false,
+                            isGrid = true,
                             isSelected = false,
                             renderCache = viewModel.renderCache,
                             trackedInfo = tracked,
                             folderPathLabel = compactLoc,
+                            isBangla = isBangla,
                             onClick = { onOpenDocument(doc) },
                             onLongClick = { fileInfoDoc = doc },
                             onFavorite = { viewModel.toggleFavorite(doc) },
@@ -521,10 +842,33 @@ fun FavoritesScreen(
                                 relocateLauncher.launch(arrayOf("application/pdf", "*/*"))
                             }
                         )
+                        }
+                      }
+                    }
                     }
                 }
             }
         }
+    }
+
+    pendingDeleteFolder?.let { folder ->
+        SlateAlertDialog(
+            onDismissRequest = { pendingDeleteFolder = null },
+            title = { Text(s.delete) },
+            text = {
+                Text(
+                    if (isBangla) "\"${folder.name}\" ফোল্ডারটি রিসাইকেল বিনে পাঠানো হবে।"
+                    else "Folder \"${folder.name}\" will be moved to the recycle bin."
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.deleteFolder(folder)
+                    pendingDeleteFolder = null
+                }) { Text(s.delete) }
+            },
+            dismissButton = { TextButton(onClick = { pendingDeleteFolder = null }) { Text(s.cancel) } }
+        )
     }
 
     DocListActionDialogs(

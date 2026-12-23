@@ -25,6 +25,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
@@ -46,6 +47,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -108,8 +110,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke as DrawStroke
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -122,6 +127,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -163,6 +169,18 @@ import com.example.ui.theme.LocalDesignTheme
 import com.example.ui.theme.LocalImmersiveFullscreen
 import com.example.ui.theme.LocalSlateTheme
 import com.example.ui.theme.LocalThemeCustomization
+import com.example.ui.theme.MedAtlasAmberEnd
+import com.example.ui.theme.MedAtlasAmberStart
+import com.example.ui.theme.MedAtlasBlueEnd
+import com.example.ui.theme.MedAtlasBlueStart
+import com.example.ui.theme.MedAtlasGreenEnd
+import com.example.ui.theme.MedAtlasGreenStart
+import com.example.ui.theme.MedAtlasRoseEnd
+import com.example.ui.theme.MedAtlasRoseStart
+import com.example.ui.theme.MedAtlasTealEnd
+import com.example.ui.theme.MedAtlasTealStart
+import com.example.ui.theme.MedAtlasVioletEnd
+import com.example.ui.theme.MedAtlasVioletStart
 import com.example.ui.theme.SlateAlertDialog
 import com.example.ui.theme.SlateDropdownMenu
 import com.example.ui.theme.ThemeSoundHapticEngine
@@ -182,6 +200,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -202,7 +221,8 @@ fun HomeScreen(
     onOpenRecycleBin: () -> Unit,
     onOpenScanner: () -> Unit,
     onOpenThemeStore: () -> Unit = {},
-    onRequestUnlockFolder: (FolderEntity, () -> Unit) -> Unit
+    onRequestUnlockFolder: (FolderEntity, () -> Unit) -> Unit,
+    addRequest: Int = 0
 ) {
     val s = LocalAppStrings.current
     val context = LocalContext.current
@@ -354,6 +374,7 @@ fun HomeScreen(
 
     // State for Add bottom sheet & dialogs
     var showAddSheet by remember { mutableStateOf(false) }
+    LaunchedEffect(addRequest) { if (addRequest > 0) showAddSheet = true }
     var showCreateFolder by remember { mutableStateOf(false) }
     var showCreateBlankPdf by remember { mutableStateOf(false) }
     var showSortMenu by remember { mutableStateOf(false) }
@@ -552,119 +573,163 @@ fun HomeScreen(
                     }
                 )
             } else {
-                val homeDesign = LocalDesignTheme.current
-                Column {
-                    TopAppBar(
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = slateTheme.surface,
-                            scrolledContainerColor = slateTheme.solidSurface,
-                            titleContentColor = slateTheme.text,
-                            navigationIconContentColor = slateTheme.text,
-                            actionIconContentColor = slateTheme.text
-                        ),
-                        title = { Text(s.homeTitle, style = MaterialTheme.typography.titleLarge) },
-                        actions = {
-                            if (!settings.workspaceTreeUri.isNullOrBlank()) {
-                                IconButton(onClick = {
-                                    ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                                    viewModel.syncWorkspaceFolderNow(silent = false)
-                                }, modifier = Modifier.testTag("home_sync_btn")) {
-                                    ThemedIcon(AppIcons.SyncRefresh, contentDescription = s.syncWorkspaceBtn, slot = SlateIconSlot.SYNC)
-                                }
-                            }
-                            IconButton(onClick = {
+                val isBanglaHome = settings.language == AppLanguage.BANGLA
+                Column(modifier = Modifier.background(slateTheme.surface)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                s.navHome,
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = slateTheme.text,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                if (isBanglaHome) "আপনার নোটবুক ও ডকুমেন্ট" else "Your notebooks and documents",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = slateTheme.muted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Surface(
+                            onClick = {
                                 ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
                                 onOpenSearch()
-                            }, modifier = Modifier.testTag("home_search_btn")) {
-                                ThemedIcon(Icons.Default.Search, contentDescription = s.searchPlaceholder, slot = SlateIconSlot.SEARCH)
-                            }
-                            IconButton(onClick = {
-                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                                onOpenThemeStore()
-                            }, modifier = Modifier.testTag("home_theme_store_btn")) {
-                                ThemedIcon(AppIcons.ColorLens, contentDescription = s.themeStoreTitle, accentOverride = slateTheme.accent, slot = SlateIconSlot.THEME_STORE)
-                            }
-                            IconButton(onClick = {
-                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                                viewModel.toggleGridView()
-                            }, modifier = Modifier.testTag("home_view_toggle")) {
-                                ThemedIcon(if (isGridView) AppIcons.ViewList else AppIcons.GridView, contentDescription = if (isGridView) s.listView else s.gridView)
-                            }
-                            Box {
-                                IconButton(onClick = {
-                                    ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                                    showSortMenu = true
-                                }, modifier = Modifier.testTag("home_sort_btn")) {
-                                    ThemedIcon(AppIcons.Sort, contentDescription = s.sortName)
-                                }
-                                SlateDropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
-                                    DropdownMenuItem(text = { Text("${s.sortName} (A-Z)") }, onClick = { showSortMenu = false; viewModel.setSort(SortField.NAME, SortOrder.ASC) })
-                                    DropdownMenuItem(text = { Text("${s.sortName} (Z-A)") }, onClick = { showSortMenu = false; viewModel.setSort(SortField.NAME, SortOrder.DESC) })
-                                    DropdownMenuItem(text = { Text("${s.sortDate} (${s.descending})") }, onClick = { showSortMenu = false; viewModel.setSort(SortField.DATE, SortOrder.DESC) })
-                                    DropdownMenuItem(text = { Text("${s.sortDate} (${s.ascending})") }, onClick = { showSortMenu = false; viewModel.setSort(SortField.DATE, SortOrder.ASC) })
-                                    DropdownMenuItem(text = { Text("${s.sortSize} (${s.descending})") }, onClick = { showSortMenu = false; viewModel.setSort(SortField.SIZE, SortOrder.DESC) })
-                                    DropdownMenuItem(text = { Text(s.duplicateCheck) }, onClick = {
-                                        showSortMenu = false
-                                        // Content-hash based (size+pages alone
-                                        // flagged different files as duplicates).
-                                        viewModel.findDuplicates { groups ->
-                                            duplicateGroups = groups.map { grp ->
-                                                grp.filter { it.folderId !in effectiveLockedFolderIds }
-                                            }.filter { it.size > 1 }
-                                        }
-                                    })
-                                }
-                            }
-                            Box {
-                                IconButton(onClick = {
-                                    ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                                    showRecordingStudioMenu = true
-                                }) {
-                                    ThemedIcon(AppIcons.Videocam, contentDescription = s.classRecordingLabel, slot = SlateIconSlot.RECORD)
-                                }
-                                SlateDropdownMenu(expanded = showRecordingStudioMenu, onDismissRequest = { showRecordingStudioMenu = false }) {
-                                    DropdownMenuItem(
-                                        text = { Text(s.recMyRecordingsBtn) },
-                                        leadingIcon = { ThemedIcon(AppIcons.Videocam, contentDescription = null, slot = SlateIconSlot.RECORD, modifier = Modifier.size(18.dp)) },
-                                        onClick = {
-                                            showRecordingStudioMenu = false
-                                            showHomeRecordingsLibrary = true
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(s.recSenderModeBtn) },
-                                        leadingIcon = { ThemedIcon(AppIcons.Devices, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                        onClick = {
-                                            showRecordingStudioMenu = false
-                                            showHomeSenderMode = true
-                                        }
-                                    )
-                                }
-                            }
-                            IconButton(onClick = {
-                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                                onOpenRecycleBin()
-                            }, modifier = Modifier.testTag("home_recycle_btn")) {
-                                ThemedIcon(AppIcons.DeleteSweep, contentDescription = s.recycleBin, slot = SlateIconSlot.RECYCLE_BIN)
+                            },
+                            shape = RoundedCornerShape(50),
+                            color = slateTheme.solidSurface2,
+                            border = BorderStroke(1.dp, slateTheme.border),
+                            modifier = Modifier.weight(1f, fill = false).widthIn(max = 300.dp).height(52.dp).testTag("home_search_btn")
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(Icons.Default.Search, contentDescription = if (isBanglaHome) "খুঁজুন" else "Search", tint = Color.White, modifier = Modifier.size(26.dp))
+                                Text(if (isBanglaHome) "খুঁজুন" else "Search", color = slateTheme.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                    )
-                    HorizontalDivider(
-                        thickness = if (homeDesign.crispGridLines) 1.dp else 0.75.dp,
-                        color = slateTheme.border
-                    )
+                        Box {
+                            Surface(
+                                onClick = {
+                                    ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                    showSortMenu = true
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = slateTheme.solidSurface2,
+                                border = BorderStroke(1.dp, slateTheme.border),
+                                modifier = Modifier.size(52.dp).testTag("home_sort_btn")
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    ThemedIcon(AppIcons.ViewList, contentDescription = s.sortName, tint = slateTheme.text, modifier = Modifier.size(24.dp))
+                                }
+                            }
+                            SlateDropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
+                                DropdownMenuItem(text = { Text("${s.sortName} (A-Z)") }, onClick = { showSortMenu = false; viewModel.setSort(SortField.NAME, SortOrder.ASC) })
+                                DropdownMenuItem(text = { Text("${s.sortName} (Z-A)") }, onClick = { showSortMenu = false; viewModel.setSort(SortField.NAME, SortOrder.DESC) })
+                                DropdownMenuItem(text = { Text("${s.sortDate} (${s.descending})") }, onClick = { showSortMenu = false; viewModel.setSort(SortField.DATE, SortOrder.DESC) })
+                                DropdownMenuItem(text = { Text("${s.sortDate} (${s.ascending})") }, onClick = { showSortMenu = false; viewModel.setSort(SortField.DATE, SortOrder.ASC) })
+                                DropdownMenuItem(text = { Text("${s.sortSize} (${s.descending})") }, onClick = { showSortMenu = false; viewModel.setSort(SortField.SIZE, SortOrder.DESC) })
+                                DropdownMenuItem(text = { Text(s.duplicateCheck) }, onClick = {
+                                    showSortMenu = false
+                                    viewModel.findDuplicates { groups ->
+                                        duplicateGroups = groups.map { grp ->
+                                            grp.filter { it.folderId !in effectiveLockedFolderIds }
+                                        }.filter { it.size > 1 }
+                                    }
+                                })
+                                HorizontalDivider(color = slateTheme.border)
+                                DropdownMenuItem(text = { Text(s.filterAll) }, onClick = { showSortMenu = false; viewModel.setSmartFilter(SmartFilter.NONE, null); viewModel.navigateToFolder(null) })
+                                DropdownMenuItem(text = { Text(s.filterSynced) }, onClick = { showSortMenu = false; viewModel.setSmartFilter(SmartFilter.SYNCED) })
+                                DropdownMenuItem(text = { Text(s.filterExternal) }, onClick = { showSortMenu = false; viewModel.setSmartFilter(SmartFilter.EXTERNAL) })
+                                DropdownMenuItem(text = { Text(s.smartThisWeek) }, onClick = { showSortMenu = false; viewModel.setSmartFilter(SmartFilter.THIS_WEEK) })
+                                DropdownMenuItem(text = { Text(s.smartFavorites) }, onClick = { showSortMenu = false; viewModel.setSmartFilter(SmartFilter.FAVORITES) })
+                                DropdownMenuItem(text = { Text(s.smartLargeFiles) }, onClick = { showSortMenu = false; viewModel.setSmartFilter(SmartFilter.LARGE_FILES) })
+                                allTags.forEach { tag ->
+                                    DropdownMenuItem(text = { Text("#${tag.name}", maxLines = 1, overflow = TextOverflow.Ellipsis) }, onClick = { showSortMenu = false; viewModel.setSmartFilter(SmartFilter.BY_TAG, tag.id) })
+                                }
+                                HorizontalDivider(color = slateTheme.border)
+                                DropdownMenuItem(
+                                    text = { Text(if (isGridView) s.listView else s.gridView) },
+                                    leadingIcon = { ThemedIcon(if (isGridView) AppIcons.ViewList else AppIcons.GridView, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                    onClick = {
+                                        ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                        showSortMenu = false
+                                        viewModel.toggleGridView()
+                                    },
+                                    modifier = Modifier.testTag("home_view_toggle")
+                                )
+                                if (!settings.workspaceTreeUri.isNullOrBlank()) {
+                                    DropdownMenuItem(
+                                        text = { Text(s.syncWorkspaceBtn) },
+                                        leadingIcon = { ThemedIcon(AppIcons.SyncRefresh, contentDescription = null, slot = SlateIconSlot.SYNC, modifier = Modifier.size(18.dp)) },
+                                        onClick = {
+                                            ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                            showSortMenu = false
+                                            viewModel.syncWorkspaceFolderNow(silent = false)
+                                        },
+                                        modifier = Modifier.testTag("home_sync_btn")
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(s.themeStoreTitle) },
+                                    leadingIcon = { ThemedIcon(AppIcons.ColorLens, contentDescription = null, accentOverride = slateTheme.accent, slot = SlateIconSlot.THEME_STORE, modifier = Modifier.size(18.dp)) },
+                                    onClick = {
+                                        ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                        showSortMenu = false
+                                        onOpenThemeStore()
+                                    },
+                                    modifier = Modifier.testTag("home_theme_store_btn")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(s.recMyRecordingsBtn) },
+                                    leadingIcon = { ThemedIcon(AppIcons.Videocam, contentDescription = null, slot = SlateIconSlot.RECORD, modifier = Modifier.size(18.dp)) },
+                                    onClick = {
+                                        ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                        showSortMenu = false
+                                        showHomeRecordingsLibrary = true
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(s.recSenderModeBtn) },
+                                    leadingIcon = { ThemedIcon(AppIcons.Devices, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                    onClick = {
+                                        ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                        showSortMenu = false
+                                        showHomeSenderMode = true
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(s.recycleBin) },
+                                    leadingIcon = { ThemedIcon(AppIcons.DeleteSweep, contentDescription = null, slot = SlateIconSlot.RECYCLE_BIN, modifier = Modifier.size(18.dp)) },
+                                    onClick = {
+                                        ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                        showSortMenu = false
+                                        onOpenRecycleBin()
+                                    },
+                                    modifier = Modifier.testTag("home_recycle_btn")
+                                )
+                            }
+                        }
+                    }
                 }
             }
         },
         floatingActionButton = {
             val fabInteraction = remember { MutableInteractionSource() }
             val safeScale = settings.uiScale.coerceIn(0.85f, 1.25f)
-            val designSpec = LocalDesignTheme.current
-            val fabShape = resolveUiShape(customSpec.buttonShape, designSpec.fabRadiusDp)
+            val fabShape = RoundedCornerShape(50)
             Box(
                 modifier = Modifier
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.End))
-                    .padding(bottom = 8.dp, end = 4.dp)
+                    .padding(bottom = 16.dp, end = 8.dp)
             ) {
                 Surface(
                     onClick = {
@@ -677,7 +742,7 @@ fun HomeScreen(
                     contentColor = slateTheme.accentFg,
                     shadowElevation = 0.dp,
                     modifier = Modifier
-                        .size((52f / safeScale).dp)
+                        .height((56f / safeScale).dp)
                         .slateSpringPress(fabInteraction, pressedScale = 0.92f)
                         .slateStyledSurface(
                             shape = fabShape,
@@ -686,15 +751,25 @@ fun HomeScreen(
                             isAccentFilled = true
                         )
                         .slateBorderEffect(
-                            cornerRadiusDp = designSpec.fabRadiusDp,
+                            cornerRadiusDp = 999.dp,
                             borderColor = slateTheme.dockBorder,
                             glowColor = slateTheme.accent,
                             isHighlighted = true
                         )
                         .testTag("home_add_fab")
                 ) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Add, contentDescription = s.addPdfMerge, modifier = Modifier.size((24f / safeScale).dp))
+                    Row(
+                        modifier = Modifier.padding(horizontal = 22.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = s.addPdfMerge, modifier = Modifier.size((26f / safeScale).dp))
+                        Text(
+                            if (settings.language == AppLanguage.BANGLA) "যোগ করুন" else "Add",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = slateTheme.accentFg
+                        )
                     }
                 }
             }
@@ -810,7 +885,10 @@ fun HomeScreen(
                 }
             }
 
-            // Smart Folders Quick Strip
+            // Smart Folders Quick Strip: hidden in the default All view (image-exact);
+            // filters are activated from the sort menu and this row only appears
+            // while a filter is active so it can be cleared/changed.
+            if (smartFilter != SmartFilter.NONE) {
             val chipShape = resolveUiShape(customSpec.buttonShape, 999.dp)
             val chipColors = FilterChipDefaults.filterChipColors(
                 selectedContainerColor = slateTheme.accent,
@@ -926,6 +1004,7 @@ fun HomeScreen(
                     )
                 }
             }
+            }
 
             // Breadcrumb Navigation (Sync Root > Folder > Subfolder)
             if (smartFilter == SmartFilter.NONE && (syncRootName != null || breadcrumbs.isNotEmpty())) {
@@ -981,17 +1060,40 @@ fun HomeScreen(
                     }
                 }
             } else if (isGridView) {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 156.dp),
-                    contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 92.dp + navBottomInset),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    columns = when {
+                        maxWidth >= 700.dp -> GridCells.Fixed(3)
+                        maxWidth >= 480.dp -> GridCells.Fixed(2)
+                        else -> GridCells.Adaptive(minSize = 156.dp)
+                    },
+                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 92.dp + navBottomInset),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    if (visibleFolders.isNotEmpty()) {
-                        item(key = "hdr_folders_grid", span = { GridItemSpan(maxLineSpan) }) {
-                            HomeSectionHeader(title = "${s.folders} (${visibleFolders.size})")
+                    if (currentFolderId == null && smartFilter == SmartFilter.NONE) {
+                        item(key = "hdr_all_files_grid", span = { GridItemSpan(maxLineSpan) }) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    if (settings.language == AppLanguage.BANGLA) "সব ফাইল" else "All Files",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = homeContentColor,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    "${visibleFolders.size + visibleDocs.size} " + if (settings.language == AppLanguage.BANGLA) "আইটেম" else "items",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = slateTheme.muted
+                                )
+                            }
                         }
+                    }
+                    if (visibleFolders.isNotEmpty()) {
                         items(visibleFolders, key = { "f_${it.id}" }) { folder ->
                             FolderGridCard(
                                 folder = folder,
@@ -1026,6 +1128,7 @@ fun HomeScreen(
                                         viewModel.copyFolder(folder, currentFolderId)
                                     }
                                 },
+                                onToggleFavorite = { viewModel.toggleFavoriteFolder(folder) },
                                 onPin = { viewModel.togglePinFolder(folder) },
                                 onLock = {
                                     when {
@@ -1053,12 +1156,6 @@ fun HomeScreen(
                         }
                     }
                     if (visibleDocs.isNotEmpty()) {
-                        item(key = "hdr_docs_grid", span = { GridItemSpan(maxLineSpan) }) {
-                            HomeSectionHeader(
-                                title = "${if (settings.language == AppLanguage.BANGLA) "ডকুমেন্ট" else "Documents"} (${visibleDocs.size})",
-                                modifier = Modifier.padding(top = if (visibleFolders.isNotEmpty()) 6.dp else 0.dp)
-                            )
-                        }
                         items(visibleDocs, key = { "d_${it.id}" }) { doc ->
                             val isSel = doc.id in multiSelectIds
                             val tracked = trackedMap[doc.id]
@@ -1075,6 +1172,7 @@ fun HomeScreen(
                             }
                             DocumentCardItem(
                                 doc = doc,
+                                isBangla = settings.language == AppLanguage.BANGLA,
                                 isGrid = true,
                                 isSelected = isSel,
                                 renderCache = viewModel.renderCache,
@@ -1131,6 +1229,7 @@ fun HomeScreen(
                         }
                     }
                 }
+                }
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 92.dp + navBottomInset),
@@ -1175,6 +1274,7 @@ fun HomeScreen(
                                         viewModel.copyFolder(folder, currentFolderId)
                                     }
                                 },
+                                onToggleFavorite = { viewModel.toggleFavoriteFolder(folder) },
                                 onPin = { viewModel.togglePinFolder(folder) },
                                 onLock = {
                                     when {
@@ -1224,6 +1324,7 @@ fun HomeScreen(
                             }
                             DocumentCardItem(
                                 doc = doc,
+                                isBangla = settings.language == AppLanguage.BANGLA,
                                 isGrid = false,
                                 isSelected = isSel,
                                 renderCache = viewModel.renderCache,
@@ -1975,6 +2076,103 @@ fun HomeScreen(
     }
 }
 
+private fun slateCoverColors(seed: String): Pair<Color, Color> {
+    val pairs = listOf(
+        MedAtlasGreenStart to MedAtlasGreenEnd,
+        MedAtlasBlueStart to MedAtlasBlueEnd,
+        MedAtlasVioletStart to MedAtlasVioletEnd,
+        MedAtlasAmberStart to MedAtlasAmberEnd,
+        MedAtlasRoseStart to MedAtlasRoseEnd,
+        MedAtlasTealStart to MedAtlasTealEnd
+    )
+    return pairs[(seed.hashCode() and Int.MAX_VALUE) % pairs.size]
+}
+
+private fun slateCoverGradient(seed: String): Brush {
+    val pair = slateCoverColors(seed)
+    return Brush.linearGradient(listOf(pair.first, pair.second))
+}
+
+private fun formatSlateCardDate(millis: Long, isBangla: Boolean): String {
+    if (millis <= 0L) return ""
+    val now = Calendar.getInstance()
+    val then = Calendar.getInstance().apply { timeInMillis = millis }
+    val sameDay = now.get(Calendar.YEAR) == then.get(Calendar.YEAR) &&
+        now.get(Calendar.DAY_OF_YEAR) == then.get(Calendar.DAY_OF_YEAR)
+    val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
+    val isYesterday = yesterday.get(Calendar.YEAR) == then.get(Calendar.YEAR) &&
+        yesterday.get(Calendar.DAY_OF_YEAR) == then.get(Calendar.DAY_OF_YEAR)
+    return when {
+        sameDay -> {
+            val time = SimpleDateFormat("h:mm a", Locale.US).format(Date(millis))
+            if (isBangla) "আজ, $time" else "Today, $time"
+        }
+        isYesterday -> {
+            val time = SimpleDateFormat("h:mm a", Locale.US).format(Date(millis))
+            if (isBangla) "গতকাল, $time" else "Yesterday, $time"
+        }
+        else -> SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date(millis))
+    }
+}
+
+@Composable
+private fun SlatePageGraphic(
+    modifier: Modifier = Modifier,
+    accentColor: Color = MedAtlasGreenStart
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = Color.White,
+        shadowElevation = 2.dp,
+        modifier = modifier
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val marginX = w * 0.18f
+            val lineStartX = w * 0.10f
+            val lineEndX = w * 0.90f
+            // Red margin line
+            drawLine(
+                color = Color(0xFFF2A0A0),
+                start = Offset(marginX, h * 0.08f),
+                end = Offset(marginX, h * 0.92f),
+                strokeWidth = 2f
+            )
+            // Grey ruled lines
+            listOf(0.24f, 0.40f, 0.56f, 0.72f, 0.86f).forEach { fy ->
+                drawLine(
+                    color = Color(0xFFC3CFD2),
+                    start = Offset(lineStartX, h * fy),
+                    end = Offset(lineEndX, h * fy),
+                    strokeWidth = 2f
+                )
+            }
+            // Two wavy handwriting lines in the cover colour / slate
+            fun wavy(yFraction: Float, color: Color) {
+                val y = h * yFraction
+                val x0 = w * 0.30f
+                val x1 = w * 0.82f
+                val amp = h * 0.022f
+                val segments = 8
+                val segW = (x1 - x0) / segments
+                val path = Path().apply {
+                    moveTo(x0, y)
+                    for (i in 0 until segments) {
+                        val cx = x0 + segW * i + segW / 2f
+                        val cy = if (i % 2 == 0) y - amp else y + amp
+                        val ex = x0 + segW * (i + 1)
+                        quadraticTo(cx, cy, ex, y)
+                    }
+                }
+                drawPath(path = path, color = color, style = DrawStroke(width = 3f))
+            }
+            wavy(0.20f, accentColor)
+            wavy(0.36f, Color(0xFF334155))
+        }
+    }
+}
+
 @Composable
 private fun HomeSectionHeader(
     title: String,
@@ -1989,9 +2187,9 @@ private fun HomeSectionHeader(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = LocalSlateTheme.current.text
         )
         HorizontalDivider(
             modifier = Modifier.weight(1f),
@@ -2002,154 +2200,189 @@ private fun HomeSectionHeader(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FolderGridCard(
+internal fun FolderGridCard(
     folder: FolderEntity,
     docCount: Int = 0,
     totalSizeBytes: Long = 0L,
     isBangla: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
     onClick: () -> Unit,
-    onRename: () -> Unit,
-    onMove: () -> Unit,
+    // Nullable: screens without rename/move/lock dialogs (Recent/Favorites)
+    // pass null and those menu items are hidden instead of dead.
+    onRename: (() -> Unit)? = null,
+    onMove: (() -> Unit)? = null,
     onCopy: () -> Unit,
     onPin: () -> Unit,
-    onLock: () -> Unit,
+    onLock: (() -> Unit)? = null,
     onDelete: () -> Unit
 ) {
     val s = LocalAppStrings.current
     val view = LocalView.current
     val customSpec = LocalThemeCustomization.current
-    val designSpec = LocalDesignTheme.current
     var menu by remember { mutableStateOf(false) }
-    val folderColor = runCatching { Color(AndroidColor.parseColor(folder.colorHex)) }.getOrDefault(MaterialTheme.colorScheme.primary)
+    val folderColor = runCatching { Color(AndroidColor.parseColor(folder.colorHex)) }.getOrDefault(MedAtlasTealStart)
     val iconColor = runCatching { Color(AndroidColor.parseColor(folder.iconColorHex)) }.getOrDefault(Color.White)
     val slateTheme = LocalSlateTheme.current
-    val folderStyle = customSpec.folderStyle
 
-    val cardContainer = when (folderStyle) {
-        SlateFolderStyle.GLASS_SLEEVE -> folderColor.copy(alpha = if (slateTheme.isDark) 0.16f else 0.10f)
-        SlateFolderStyle.NEON_HUD -> if (slateTheme.isDark) slateTheme.solidSurface else slateTheme.surface
-        else -> slateTheme.surface
-    }
-    val cardBorder = when (folderStyle) {
-        SlateFolderStyle.NEON_HUD -> folderColor.copy(alpha = 0.78f)
-        SlateFolderStyle.GLASS_SLEEVE -> folderColor.copy(alpha = 0.45f)
-        else -> slateTheme.border
-    }
-
-    Column(
+    AppCard(
+        innerPadding = 14.dp,
+        borderColor = slateTheme.border,
         modifier = Modifier.fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = { menu = true })
+            .combinedClickable(onClick = { ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic); onClick() }, onLongClick = { menu = true })
             .testTag("folder_card_${folder.id}")
     ) {
-        if (folderStyle == SlateFolderStyle.CLASSIC_TAB) {
+        Column {
             Box(
                 modifier = Modifier
-                    .padding(start = 12.dp)
-                    .width(40.dp)
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
-                    .background(folderColor.copy(alpha = 0.72f))
-            )
-        }
-        Box(modifier = Modifier.fillMaxWidth()) {
-            AppCard(
-                innerPadding = 12.dp,
-                containerColor = cardContainer,
-                borderColor = cardBorder,
-                onClick = {
-                    ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                    onClick()
-                },
-                modifier = Modifier.fillMaxWidth()
+                    .fillMaxWidth()
+                    .aspectRatio(2.05f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                folderColor,
+                                Color(
+                                    red = folderColor.red * 0.58f,
+                                    green = folderColor.green * 0.58f,
+                                    blue = folderColor.blue * 0.58f,
+                                    alpha = 1f
+                                )
+                            )
+                        )
+                    )
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (folderStyle == SlateFolderStyle.GLASS_SLEEVE) {
+                SlatePageGraphic(
+                    accentColor = folderColor,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 18.dp)
+                        .fillMaxWidth(0.34f)
+                        .aspectRatio(0.78f)
+                )
+                // Amber folder shape with tab, centred in the right half
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxWidth(0.5f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.68f)
+                            .aspectRatio(1.25f)
+                    ) {
+                        // Tab
                         Box(
                             modifier = Modifier
-                                .width(4.dp)
-                                .height(34.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(folderColor)
+                                .align(Alignment.TopStart)
+                                .fillMaxWidth(0.45f)
+                                .height(14.dp)
+                                .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                                .background(Color(0xFFF7C948))
                         )
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Surface(
-                        shape = com.example.ui.theme.resolveIconContainerShape(
-                            customSpec,
-                            defaultRadiusDp = (designSpec.smallRadiusDp - 2.dp).coerceAtLeast(4.dp)
-                        ),
-                        color = folderColor.copy(alpha = 0.14f),
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            ThemedIcon(
-                                imageVector = folderIconVector(folder.iconName),
-                                contentDescription = null,
-                                tint = folderColor,
-                                accentOverride = folderColor,
-                                selected = true,
-                                slot = SlateIconSlot.FOLDER,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(folder.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (folder.isPinned) ThemedIcon(AppIcons.PushPin, null, modifier = Modifier.size(14.dp), tint = slateTheme.secondary)
-                            if (folder.isLocked) ThemedIcon(Icons.Default.Lock, null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.error)
-                            if (folder.isSecureLocked) {
-                                Surface(
-                                    shape = RoundedCornerShape(4.dp),
-                                    color = MaterialTheme.colorScheme.errorContainer
-                                ) {
-                                    Text(
-                                        text = s.aes256Badge,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onErrorContainer,
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                    )
-                                }
+                        // Body
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(top = 10.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFFF2A41F)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (folder.iconName != "folder") {
+                                Icon(
+                                    imageVector = folderIconVector(folder.iconName),
+                                    contentDescription = null,
+                                    tint = iconColor,
+                                    modifier = Modifier.size(36.dp)
+                                )
                             }
                         }
-                        Text(
-                            text = if (isBangla)
-                                "${com.example.core.i18n.toBanglaDigits(docCount)}টি ফাইল • ${formatFileSizeCompact(totalSizeBytes)}"
-                            else "$docCount files • ${formatFileSizeCompact(totalSizeBytes)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = slateTheme.muted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
                     }
-                    Box {
-                        IconButton(onClick = {
-                            ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                            menu = true
-                        }, modifier = Modifier.size(30.dp)) {
-                            ThemedIcon(Icons.Default.MoreVert, contentDescription = s.moreOptions)
-                        }
-                        SlateDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text(if (isBangla) "ফোল্ডার সম্পাদনা" else "Edit Folder") }, onClick = { menu = false; onRename() })
-                            DropdownMenuItem(text = { Text(if (folder.isPinned) s.unpinFolder else s.pinFolder) }, onClick = { menu = false; onPin() })
-                            DropdownMenuItem(text = { Text(if (folder.isLocked) s.unlockFolder else s.lockFolder) }, onClick = { menu = false; onLock() })
-                            DropdownMenuItem(text = { Text(s.move) }, onClick = { menu = false; onMove() })
-                            DropdownMenuItem(text = { Text(s.copy) }, onClick = { menu = false; onCopy() })
-                            DropdownMenuItem(text = { Text(s.delete, color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; onDelete() })
+                }
+                if (folder.isPinned || folder.isLocked || folder.isSecureLocked) {
+                    Row(
+                        modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (folder.isPinned) ThemedIcon(AppIcons.PushPin, null, modifier = Modifier.size(16.dp), tint = Color.White)
+                        if (folder.isLocked) ThemedIcon(Icons.Default.Lock, null, modifier = Modifier.size(16.dp), tint = Color.White)
+                        if (folder.isSecureLocked) {
+                            Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.errorContainer) {
+                                Text(
+                                    text = s.aes256Badge,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
-            if (folderStyle == SlateFolderStyle.NEON_HUD) {
-                Canvas(modifier = Modifier.matchParentSize()) {
-                    val bracketLen = 10.dp.toPx()
-                    val strokeW = 2.dp.toPx()
-                    drawLine(folderColor, Offset(4f, 4f), Offset(4f + bracketLen, 4f), strokeW)
-                    drawLine(folderColor, Offset(4f, 4f), Offset(4f, 4f + bracketLen), strokeW)
-                    drawLine(folderColor, Offset(size.width - 4f, size.height - 4f), Offset(size.width - 4f - bracketLen, size.height - 4f), strokeW)
-                    drawLine(folderColor, Offset(size.width - 4f, size.height - 4f), Offset(size.width - 4f, size.height - 4f - bracketLen), strokeW)
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    folder.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = slateTheme.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = {
+                    ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                    onToggleFavorite()
+                }, modifier = Modifier.size(34.dp)) {
+                    Icon(
+                        AppIcons.StarFilled,
+                        contentDescription = s.favorite,
+                        tint = if (folder.isFavorite) Color(0xFFF5B921) else slateTheme.muted,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
+                Box {
+                    IconButton(onClick = {
+                        ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                        menu = true
+                    }, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Default.MoreVert, contentDescription = s.moreOptions, tint = slateTheme.text)
+                    }
+                    SlateDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        if (onRename != null) {
+                            DropdownMenuItem(text = { Text(if (isBangla) "ফোল্ডার সম্পাদনা" else "Edit Folder") }, onClick = { menu = false; onRename() })
+                        }
+                        DropdownMenuItem(text = { Text(if (folder.isPinned) s.unpinFolder else s.pinFolder) }, onClick = { menu = false; onPin() })
+                        if (onLock != null) {
+                            DropdownMenuItem(text = { Text(if (folder.isLocked) s.unlockFolder else s.lockFolder) }, onClick = { menu = false; onLock() })
+                        }
+                        if (onMove != null) {
+                            DropdownMenuItem(text = { Text(s.move) }, onClick = { menu = false; onMove() })
+                        }
+                        DropdownMenuItem(text = { Text(s.copy) }, onClick = { menu = false; onCopy() })
+                        DropdownMenuItem(text = { Text(s.delete, color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; onDelete() })
+                    }
+                }
+            }
+            Text(
+                text = if (isBangla)
+                    "ফোল্ডার • ${com.example.core.i18n.toBanglaDigits(docCount)}টি ফাইল"
+                else "Folder • $docCount files",
+                style = MaterialTheme.typography.bodySmall,
+                color = slateTheme.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            val folderDate = formatSlateCardDate(folder.updatedAt, isBangla)
+            if (folderDate.isNotBlank()) {
+                Text(
+                    text = folderDate,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = slateTheme.muted,
+                    maxLines = 1
+                )
             }
         }
     }
@@ -2227,7 +2460,8 @@ fun DocumentCardItem(
     trackedInfo: TrackedFileEntity? = null,
     folderPathLabel: String? = null,
     onFileInfo: (() -> Unit)? = null,
-    onLocateMissing: (() -> Unit)? = null
+    onLocateMissing: (() -> Unit)? = null,
+    isBangla: Boolean = false
 ) {
     val s = LocalAppStrings.current
     var menu by remember { mutableStateOf(false) }
@@ -2281,29 +2515,77 @@ fun DocumentCardItem(
             .testTag("doc_card_${doc.id}")
     ) {
         if (isGrid) {
-            Column {
+            Column(modifier = Modifier.padding(14.dp)) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(1.1f)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .aspectRatio(2.05f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(slateCoverGradient(doc.id + doc.name))
                 ) {
-                    val thumbImage = remember(thumb) { thumb?.takeIf { !it.isRecycled }?.asImageBitmap() }
-                    if (thumbImage != null) {
-                        Image(
-                            bitmap = thumbImage,
-                            contentDescription = doc.name,
-                            contentScale = ContentScale.Crop,
-                            filterQuality = FilterQuality.High,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        Icon(
-                            AppIcons.Description,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                            modifier = Modifier.size(36.dp).align(Alignment.Center)
-                        )
+                    SlatePageGraphic(
+                        accentColor = slateCoverColors(doc.id + doc.name).first,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = 18.dp)
+                            .fillMaxWidth(0.34f)
+                            .aspectRatio(0.78f)
+                    )
+                    val isPdfDoc = doc.name.endsWith(".pdf", ignoreCase = true) ||
+                        doc.filePath.endsWith(".pdf", ignoreCase = true)
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .fillMaxWidth(0.5f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isPdfDoc) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.52f)
+                                    .aspectRatio(0.78f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color.White)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(26.dp)
+                                        .background(Color(0xFFD93A3A)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        "PDF",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    repeat(4) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(3.dp)
+                                                .clip(RoundedCornerShape(2.dp))
+                                                .background(Color(0xFFC3CFD2))
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            Text(
+                                text = doc.name.trim().firstOrNull()?.uppercase() ?: "S",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 44.sp
+                            )
+                        }
                     }
                     if (isSelected) {
                         Surface(
@@ -2335,58 +2617,62 @@ fun DocumentCardItem(
                             }
                         }
                     }
-                    Surface(
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                        shape = CircleShape,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
-                    ) {
-                        val favView = LocalView.current
-                        val favSpec = LocalThemeCustomization.current
-                        IconButton(
-                            onClick = {
-                                ThemeSoundHapticEngine.playTap(favView, favSpec.soundHaptic)
-                                onFavorite()
-                            },
-                            modifier = Modifier.size(30.dp)
-                        ) {
-                            ThemedIcon(
-                                if (doc.isFavorite) Icons.Default.Star else AppIcons.StarBorder,
-                                contentDescription = s.favorite,
-                                tint = if (doc.isFavorite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                selected = doc.isFavorite,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
                 }
-                Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(doc.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            "${s.pagesCount(doc.pageCount)} • ${formatFileSizeCompact(doc.sizeBytes)} • ${dateFmt.format(Date(doc.updatedAt))}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        doc.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = slateTheme.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    val favView = LocalView.current
+                    val favSpec = LocalThemeCustomization.current
+                    IconButton(
+                        onClick = {
+                            ThemeSoundHapticEngine.playTap(favView, favSpec.soundHaptic)
+                            onFavorite()
+                        },
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(
+                            AppIcons.StarFilled,
+                            contentDescription = s.favorite,
+                            tint = if (doc.isFavorite) Color(0xFFF5B921) else slateTheme.muted,
+                            modifier = Modifier.size(22.dp)
                         )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            if (sourceMissing) {
-                                MiniSemanticChip(text = s.missingFileTag, accent = missingRed)
-                                if (onLocateMissing != null) {
-                                    MiniSemanticChip(text = s.locateFileBtn, accent = syncedEmerald, onClick = onLocateMissing)
-                                }
-                            } else if (isExternal) {
-                                MiniSemanticChip(text = s.openWithBadge, accent = externalAmber)
-                                MiniSemanticChip(text = s.badgeExternal, accent = externalAmber)
-                            } else {
-                                MiniSemanticChip(text = s.badgeSynced, accent = syncedEmerald)
-                                MiniSemanticChip(text = s.badgeVector, accent = vectorCyan)
-                            }
-                        }
                     }
                     DocumentMenuBox(menu, { menu = it }, doc, onRename, onDuplicate, onMove, onShare, onSplit, onCompress, onProtect, onUnlock, onTagsNotes, onReminder, onPrint, onDelete, onSendToDevice, onFileInfo)
+                }
+                val isPdfMeta = doc.name.endsWith(".pdf", ignoreCase = true) ||
+                    doc.filePath.endsWith(".pdf", ignoreCase = true)
+                Text(
+                    text = "${if (isPdfMeta) "Document" else "Notebook"} • ${s.pagesCount(doc.pageCount)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = slateTheme.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = formatSlateCardDate(doc.updatedAt, isBangla),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = slateTheme.muted,
+                    maxLines = 1
+                )
+                if (sourceMissing) {
+                    Spacer(Modifier.height(4.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        MiniSemanticChip(text = s.missingFileTag, accent = missingRed)
+                        if (onLocateMissing != null) {
+                            MiniSemanticChip(text = s.locateFileBtn, accent = syncedEmerald, onClick = onLocateMissing)
+                        }
+                    }
                 }
             }
         } else {
@@ -2456,11 +2742,11 @@ fun DocumentCardItem(
                     ThemeSoundHapticEngine.playTap(listFavView, listFavSpec.soundHaptic)
                     onFavorite()
                 }) {
-                    ThemedIcon(
-                        if (doc.isFavorite) Icons.Default.Star else AppIcons.StarBorder,
+                    Icon(
+                        AppIcons.StarFilled,
                         contentDescription = s.favorite,
-                        tint = if (doc.isFavorite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        selected = doc.isFavorite
+                        tint = if (doc.isFavorite) Color(0xFFF5B921) else slateTheme.muted,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
                 DocumentMenuBox(menu, { menu = it }, doc, onRename, onDuplicate, onMove, onShare, onSplit, onCompress, onProtect, onUnlock, onTagsNotes, onReminder, onPrint, onDelete, onSendToDevice, onFileInfo)

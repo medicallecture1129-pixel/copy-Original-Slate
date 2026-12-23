@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -13,19 +14,23 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -42,9 +47,14 @@ import kotlinx.coroutines.delay
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.i18n.AppLanguage
 import com.example.core.i18n.LocalAppStrings
@@ -97,61 +107,82 @@ fun GlobalSearchScreen(
         }
     }
 
-    val designSpec = com.example.ui.theme.LocalDesignTheme.current
     val slateTheme = LocalSlateTheme.current
     val view = LocalView.current
     val customSpec = LocalThemeCustomization.current
+    val isWideScreen = LocalConfiguration.current.screenWidthDp >= 600
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         modifier = Modifier.fillMaxSize().slateThemeBackground(),
         containerColor = Color.Transparent,
         contentColor = slateTheme.text,
         topBar = {
-            Column {
-                TopAppBar(
-                    title = { Text(if (isBangla) "সার্চ" else "Global Search") },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = slateTheme.surface,
-                        scrolledContainerColor = slateTheme.solidSurface,
-                        titleContentColor = slateTheme.text,
-                        navigationIconContentColor = slateTheme.text,
-                        actionIconContentColor = slateTheme.text
-                    ),
-                    navigationIcon = {
-                        IconButton(onClick = {
-                            ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                            onBack()
-                        }) {
-                            ThemedIcon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = s.cancel, tint = slateTheme.text)
-                        }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = if (isWideScreen) 20.dp else 12.dp, end = 20.dp, top = 18.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (!isWideScreen) {
+                    IconButton(onClick = {
+                        ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                        onBack()
+                    }) {
+                        ThemedIcon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = s.cancel,
+                            tint = slateTheme.text,
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
-                )
-                HorizontalDivider(
-                    thickness = if (designSpec.crispGridLines) 1.dp else 0.75.dp,
-                    color = slateTheme.border
-                )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = if (isBangla) "সার্চ" else "Search",
+                        color = slateTheme.text,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = if (isBangla) "ফাইল, লেখা, মন্তব্য, ট্যাগ ও নোট খুঁজুন"
+                        else "Find files, text, comments, tags and notes",
+                        color = slateTheme.muted,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             }
         },
         bottomBar = { SlateNavigationBarScrim() }
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.fillMaxSize().padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text(s.searchPlaceholder) },
+                placeholder = { Text(if (isBangla) "খুঁজুন" else "Search") },
                 leadingIcon = { ThemedIcon(Icons.Default.Search, contentDescription = null, slot = SlateIconSlot.SEARCH, tint = slateTheme.muted) },
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(designSpec.smallRadiusDp),
+                shape = RoundedCornerShape(50),
                 singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = slateTheme.accent,
+                    unfocusedBorderColor = slateTheme.border,
+                    focusedContainerColor = slateTheme.surface,
+                    unfocusedContainerColor = slateTheme.surface,
+                    cursorColor = slateTheme.accent,
+                    focusedTextColor = slateTheme.text,
+                    unfocusedTextColor = slateTheme.text,
+                    focusedPlaceholderColor = slateTheme.muted,
+                    unfocusedPlaceholderColor = slateTheme.muted
+                ),
                 modifier = Modifier.fillMaxWidth()
             )
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.horizontalScroll(rememberScrollState())
             ) {
                 listOf(
                     null to if (isBangla) "সব" else "All",
                     "TITLE" to if (isBangla) "নাম" else "Name",
-                    "OCR" to "PDF/OCR",
+                    "OCR" to "PDF / OCR",
                     "COMMENT" to if (isBangla) "মন্তব্য" else "Comments",
                     "TAG" to if (isBangla) "ট্যাগ" else "Tags",
                     "NOTE" to if (isBangla) "নোট" else "Notes"
@@ -162,7 +193,13 @@ fun GlobalSearchScreen(
                             ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
                             filterSource = src
                         },
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(designSpec.smallRadiusDp),
+                        shape = RoundedCornerShape(50),
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = slateTheme.surface2,
+                            labelColor = slateTheme.muted,
+                            selectedContainerColor = slateTheme.accentStart,
+                            selectedLabelColor = Color.White
+                        ),
                         label = { Text(lbl, maxLines = 1) }
                     )
                 }
@@ -177,20 +214,75 @@ fun GlobalSearchScreen(
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(filtered) { hit ->
                     AppCard(
                         onClick = { onOpenDocumentAtPage(hit.document, hit.pageIndex) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column {
-                            Text(hit.document.name, style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                "${hit.matchSource}${if (hit.pageIndex != null) " • ${if (isBangla) "পেজ" else "Page"} ${hit.pageIndex + 1}" else ""}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(hit.matchSnippet, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                        val isPdfDocument = hit.document.name.endsWith(".pdf", ignoreCase = true)
+                        val typeLabel = when {
+                            isPdfDocument && isBangla -> "ডকুমেন্ট"
+                            isPdfDocument -> "Document"
+                            isBangla -> "নোটবুক"
+                            else -> "Notebook"
+                        }
+                        val sourceLabel = when (hit.matchSource) {
+                            "TITLE", "OCR" -> typeLabel
+                            "COMMENT" -> if (isBangla) "মন্তব্য" else "Comments"
+                            "TAG" -> if (isBangla) "ট্যাগ" else "Tags"
+                            "NOTE" -> if (isBangla) "নোট" else "Notes"
+                            else -> hit.matchSource
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(slateTheme.accentGradient()),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = hit.document.name.trim().firstOrNull()
+                                        ?.uppercaseChar()?.toString() ?: "S",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp),
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Spacer(Modifier.width(16.dp))
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    hit.document.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = slateTheme.text,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    "$sourceLabel${if (hit.pageIndex != null) " • ${if (isBangla) "পেজ" else "Page"} ${hit.pageIndex + 1}" else ""}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = slateTheme.accent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (hit.matchSnippet.isNotBlank()) {
+                                    Text(
+                                        hit.matchSnippet,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = slateTheme.muted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
                     }
                 }

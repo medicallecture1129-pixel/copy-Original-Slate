@@ -60,6 +60,7 @@ data class FolderEntity(
     val iconName: String = "folder",
     val iconColorHex: String = "#FFFFFF",
     val isPinned: Boolean = false,
+    val isFavorite: Boolean = false,
     val isLocked: Boolean = false,
     val lockMode: String = "SIMPLE",
     val isSecureLocked: Boolean = false,

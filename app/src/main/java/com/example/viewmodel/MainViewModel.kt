@@ -548,6 +548,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun toggleFavoriteFolder(folder: FolderEntity) {
+        viewModelScope.launch {
+            val fresh = repository.getFolderById(folder.id) ?: return@launch
+            repository.updateFolder(fresh.copy(isFavorite = !fresh.isFavorite))
+        }
+    }
+
     fun openOrFocusTab(doc: DocumentEntity) {
         val current = _openEditorTabs.value.toMutableList()
         val existingIdx = current.indexOfFirst { it.docId == doc.id }

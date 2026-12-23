@@ -12,6 +12,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,18 +24,22 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,11 +47,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -97,7 +105,6 @@ import com.example.ui.theme.LocalThemeCustomization
 import com.example.ui.theme.NotePdfTheme
 import com.example.ui.theme.SlateNavigationBarScrim
 import com.example.ui.theme.ThemeSoundHapticEngine
-import com.example.ui.theme.ThemedIcon
 import com.example.ui.theme.slateBorderEffect
 import com.example.ui.theme.slateStyledSurface
 import com.example.ui.theme.slateThemeBackground
@@ -344,6 +351,7 @@ private fun NotePdfRootApp(
     val splashGateOpen = appReady
     var appUnlocked by remember { mutableStateOf(false) }
     var pendingFolderUnlock by remember { mutableStateOf<Pair<com.example.data.local.entity.FolderEntity, () -> Unit>?>(null) }
+    var homeAddRequest by remember { mutableIntStateOf(0) }
 
     val driveResolutionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
@@ -472,16 +480,18 @@ private fun NotePdfRootApp(
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDest = navBackStackEntry?.destination
+    val isSearchRoute = currentDest?.hasRoute<SearchRoute>() == true
     val showTopLevelNav = currentDest?.hasRoute<HomeRoute>() == true ||
         currentDest?.hasRoute<RecentRoute>() == true ||
         currentDest?.hasRoute<FavoritesRoute>() == true ||
-        currentDest?.hasRoute<SettingsRoute>() == true
+        currentDest?.hasRoute<SettingsRoute>() == true ||
+        isSearchRoute
 
     val navItems = listOf(
-        NavTabEntry(HomeRoute, s.navHome, AppIcons.NavHomeOutline, SlateIconSlot.HOME, "nav_home"),
+        NavTabEntry(HomeRoute, s.navHome, Icons.Default.Home, SlateIconSlot.HOME, "nav_home"),
         NavTabEntry(RecentRoute, s.navRecent, AppIcons.NavRecentClock, SlateIconSlot.RECENT, "nav_recent"),
-        NavTabEntry(FavoritesRoute, s.navFavorites, AppIcons.NavStarOutline, SlateIconSlot.FAVORITES, "nav_favorites"),
-        NavTabEntry(SettingsRoute, s.navSettings, AppIcons.SettingsSliders, SlateIconSlot.SETTINGS, "nav_settings")
+        NavTabEntry(FavoritesRoute, s.navFavorites, AppIcons.StarFilled, SlateIconSlot.FAVORITES, "nav_favorites"),
+        NavTabEntry(SettingsRoute, s.navSettings, Icons.Default.Settings, SlateIconSlot.SETTINGS, "nav_settings")
     )
 
     fun navigateTopLevel(route: Any) {
@@ -512,7 +522,8 @@ private fun NotePdfRootApp(
                             modifier = Modifier.testTag("bottom_nav_bar")
                         ) {
                             navItems.forEach { entry ->
-                                val selected = currentDest?.hasRoute(entry.route::class) == true
+                                val selected = currentDest?.hasRoute(entry.route::class) == true ||
+                                    (isSearchRoute && entry.route == HomeRoute)
                                 NavigationBarItem(
                                     selected = selected,
                                     onClick = {
@@ -520,11 +531,14 @@ private fun NotePdfRootApp(
                                         navigateTopLevel(entry.route)
                                     },
                                     icon = {
-                                        ThemedIcon(
+                                        Icon(
                                             imageVector = entry.icon,
                                             contentDescription = entry.label,
-                                            selected = selected,
-                                            slot = entry.slot,
+                                            tint = when {
+                                                entry.route == FavoritesRoute -> Color(0xFFF5B921)
+                                                selected -> slateTheme.accent
+                                                else -> slateTheme.text.copy(alpha = 0.75f)
+                                            },
                                             modifier = Modifier.size(24.dp)
                                         )
                                     },
@@ -538,8 +552,8 @@ private fun NotePdfRootApp(
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = slateTheme.accent,
                                         selectedTextColor = slateTheme.accent,
-                                        unselectedIconColor = slateTheme.muted,
-                                        unselectedTextColor = slateTheme.muted,
+                                        unselectedIconColor = slateTheme.text.copy(alpha = 0.75f),
+                                        unselectedTextColor = slateTheme.text.copy(alpha = 0.75f),
                                         indicatorColor = slateTheme.dockActiveBg
                                     ),
                                     modifier = Modifier.testTag(entry.tag)
@@ -657,64 +671,115 @@ private fun NotePdfRootApp(
                     .consumeWindowInsets(innerPadding)
             ) {
                 if (showTopLevelNav && useNavRail) {
-                    val railShape = RoundedCornerShape(
-                        topEnd = designSpec.toolbarRadiusDp,
-                        bottomEnd = designSpec.toolbarRadiusDp
-                    )
-                    Surface(
-                        color = Color.Transparent,
-                        contentColor = slateTheme.text,
-                        border = BorderStroke(designSpec.cardBorderWidthDp, slateTheme.dockBorder),
-                        shape = railShape,
+                    val railShape = RoundedCornerShape(24.dp)
+                    Box(
                         modifier = Modifier
                             .fillMaxHeight()
-                            .slateStyledSurface(
-                                shape = railShape,
-                                baseColor = slateTheme.dockBg,
-                                accentColor = slateTheme.accent,
-                                isPopupOrDock = true
-                            )
+                            .padding(start = 10.dp, top = 10.dp, bottom = 10.dp)
                     ) {
-                        NavigationRail(
-                            containerColor = Color.Transparent,
-                            modifier = Modifier.fillMaxHeight().navigationBarsPadding()
-                        ) {
-                            navItems.forEach { entry ->
-                                val selected = currentDest?.hasRoute(entry.route::class) == true
-                                NavigationRailItem(
-                                    selected = selected,
-                                    onClick = {
-                                        ThemeSoundHapticEngine.playTap(view, settings.soundHapticProfile)
-                                        navigateTopLevel(entry.route)
-                                    },
-                                    icon = {
-                                        ThemedIcon(
-                                            imageVector = entry.icon,
-                                            contentDescription = entry.label,
-                                            selected = selected,
-                                            slot = entry.slot,
-                                            modifier = Modifier.size(24.dp)
-                                        )
-                                    },
-                                    label = { Text(entry.label) },
-                                    colors = androidx.compose.material3.NavigationRailItemDefaults.colors(
-                                        selectedIconColor = slateTheme.accent,
-                                        selectedTextColor = slateTheme.accent,
-                                        unselectedIconColor = slateTheme.muted,
-                                        unselectedTextColor = slateTheme.muted,
-                                        indicatorColor = slateTheme.dockActiveBg
-                                    ),
-                                    modifier = Modifier.testTag(entry.tag)
+                        Surface(
+                            color = Color.Transparent,
+                            contentColor = slateTheme.text,
+                            border = BorderStroke(designSpec.cardBorderWidthDp, slateTheme.dockBorder),
+                            shape = railShape,
+                            modifier = Modifier
+                                .width(100.dp)
+                                .fillMaxHeight()
+                                .slateStyledSurface(
+                                    shape = railShape,
+                                    baseColor = slateTheme.dockBg,
+                                    accentColor = slateTheme.accent,
+                                    isPopupOrDock = true
                                 )
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .navigationBarsPadding()
+                                    .padding(horizontal = 10.dp, vertical = 16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(20.dp)
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(60.dp)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(slateTheme.accentGradient()),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "S",
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.headlineMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    Text(
+                                        text = "SLATE",
+                                        color = slateTheme.text,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(20.dp))
+                                navItems.forEach { entry ->
+                                    val selected = currentDest?.hasRoute(entry.route::class) == true ||
+                                        (isSearchRoute && entry.route == HomeRoute)
+                                    val isFavorites = entry.route == FavoritesRoute
+                                    val tileShape = RoundedCornerShape(16.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(84.dp)
+                                            .clip(tileShape)
+                                            .then(
+                                                if (selected) Modifier.background(slateTheme.accentGradient())
+                                                else Modifier
+                                            )
+                                            .clickable {
+                                                ThemeSoundHapticEngine.playTap(view, settings.soundHapticProfile)
+                                                navigateTopLevel(entry.route)
+                                            }
+                                            .testTag(entry.tag),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = entry.icon,
+                                                contentDescription = entry.label,
+                                                tint = when {
+                                                    isFavorites -> Color(0xFFF5B921)
+                                                    selected -> Color.White
+                                                    else -> slateTheme.text.copy(alpha = 0.75f)
+                                                },
+                                                modifier = Modifier.size(26.dp)
+                                            )
+                                            Text(
+                                                text = entry.label,
+                                                color = if (selected) Color.White else slateTheme.text.copy(alpha = 0.75f),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
-
+                val navHostContent: @Composable () -> Unit = {
                 NavHost(
                     navController = navController,
                     startDestination = HomeRoute,
-                    modifier = Modifier.weight(1f).fillMaxHeight()
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     composable<HomeRoute> {
                         HomeScreen(
@@ -726,7 +791,8 @@ private fun NotePdfRootApp(
                             onOpenThemeStore = { navController.navigate(ThemeStoreRoute) },
                             onRequestUnlockFolder = { folder, action ->
                                 pendingFolderUnlock = folder to action
-                            }
+                            },
+                            addRequest = homeAddRequest
                         )
                     }
                     composable<RecentRoute> {
@@ -735,6 +801,11 @@ private fun NotePdfRootApp(
                             onOpenDocument = { doc -> navController.navigate(EditorRoute(doc.id, doc.lastOpenedPage)) },
                             onNavigateToHomeFolder = { folderId ->
                                 mainViewModel.navigateToFolder(folderId)
+                                navigateTopLevel(HomeRoute)
+                            },
+                            onOpenSearch = { navController.navigate(SearchRoute) },
+                            onAdd = {
+                                homeAddRequest++
                                 navigateTopLevel(HomeRoute)
                             }
                         )
@@ -745,6 +816,11 @@ private fun NotePdfRootApp(
                             onOpenDocument = { doc -> navController.navigate(EditorRoute(doc.id, doc.lastOpenedPage)) },
                             onNavigateToHomeFolder = { folderId ->
                                 mainViewModel.navigateToFolder(folderId)
+                                navigateTopLevel(HomeRoute)
+                            },
+                            onOpenSearch = { navController.navigate(SearchRoute) },
+                            onAdd = {
+                                homeAddRequest++
                                 navigateTopLevel(HomeRoute)
                             }
                         )
@@ -810,6 +886,29 @@ private fun NotePdfRootApp(
                             onOpenThemeStore = { navController.navigate(ThemeStoreRoute) },
                             onBack = { navController.popBackStack() }
                         )
+                    }
+                }
+                }
+                if (showTopLevelNav && useNavRail) {
+                    val panelShape = RoundedCornerShape(24.dp)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .padding(start = 6.dp, top = 10.dp, end = 10.dp, bottom = 10.dp)
+                            .clip(panelShape)
+                            .background(slateTheme.surface, panelShape)
+                            .border(1.dp, slateTheme.border, panelShape)
+                    ) {
+                        navHostContent()
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    ) {
+                        navHostContent()
                     }
                 }
             }
