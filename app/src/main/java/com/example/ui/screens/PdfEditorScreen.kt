@@ -1,11 +1,16 @@
 package com.example.ui.screens
 
+import com.example.ui.components.SlateIconButton
+import com.example.ui.components.SlateMenuItem
+import com.example.ui.components.SlateOutlinedButton
+import com.example.ui.components.SlatePrimaryButton
+import com.example.ui.components.SlateTextButton
+
 import android.Manifest
 import android.app.Activity
 import android.app.Application
 import android.content.ContentValues
 import android.content.Intent
-import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -92,7 +97,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -194,15 +198,9 @@ import com.example.recording.RecordingConfig
 import com.example.recording.RecordingLaserStroke
 import com.example.recording.RemoteCamMicReceiver
 import com.example.recording.SLATE_REMOTE_AV_PORT
-import com.example.recording.NoiseCancelledVoiceRecorder
-import com.example.ui.components.AiAssistantDialog
 import com.example.ui.components.AnchoredToolOptionsPopup
-import com.example.ui.components.AudioNotesDialog
 import com.example.ui.components.BookmarksAndTocDialog
 import com.example.ui.components.FormFieldsDialog
-import com.example.ui.components.GoToPageDialog
-import com.example.ui.components.PagePropertiesDialog
-import com.example.ui.components.StudySummaryDialog
 import com.example.ui.components.CamScannerFilesEditorDialog
 import com.example.ui.components.CameraScanScreen
 import com.example.ui.components.ClassRecordingSetupDialog
@@ -381,7 +379,6 @@ fun PdfEditorScreen(
     val canRedo by activeVm.canRedo.collectAsStateWithLifecycle()
     val verticalScroll by activeVm.verticalScrollMode.collectAsStateWithLifecycle()
     val nightMode by activeVm.nightMode.collectAsStateWithLifecycle()
-    val orientationLocked by activeVm.orientationLocked.collectAsStateWithLifecycle()
     val readOnly by activeVm.readOnlyMode.collectAsStateWithLifecycle()
     val presentationMode by activeVm.presentationMode.collectAsStateWithLifecycle()
     val gridSnap by activeVm.gridSnapEnabled.collectAsStateWithLifecycle()
@@ -397,9 +394,7 @@ fun PdfEditorScreen(
     val bookmarkedPages = remember(bookmarks) { bookmarks.map { it.pageIndex }.toSet() }
     val versions by activeVm.versions.collectAsStateWithLifecycle()
     val tocEntries by activeVm.tocEntries.collectAsStateWithLifecycle()
-    val audioNotes by activeVm.audioNotes.collectAsStateWithLifecycle()
     val formFields by activeVm.formFields.collectAsStateWithLifecycle()
-    val aiState by activeVm.aiState.collectAsStateWithLifecycle()
     val savedSignatures by activeVm.savedSignatures.collectAsStateWithLifecycle()
     val pendingCrashDraft by activeVm.pendingCrashDraft.collectAsStateWithLifecycle()
     val saveEvent by activeVm.saveEvent.collectAsStateWithLifecycle()
@@ -591,15 +586,6 @@ fun PdfEditorScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    DisposableEffect(orientationLocked) {
-        if (orientationLocked) {
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
-        } else {
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        }
-        onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -1495,66 +1481,7 @@ fun PdfEditorScreen(
     var showExportDialog by remember { mutableStateOf(false) }
     var showVersionsDialog by remember { mutableStateOf(false) }
     var showBookmarksTocDialog by remember { mutableStateOf(false) }
-    var showGoToPageDialog by remember { mutableStateOf(false) }
-    var showAudioNotesDialog by remember { mutableStateOf(false) }
-    var showStudySummaryDialog by remember { mutableStateOf(false) }
-    var showPagePropertiesDialog by remember { mutableStateOf(false) }
     var showFormFieldsDialog by remember { mutableStateOf(false) }
-    var showStudyHelperDialog by remember { mutableStateOf(false) }
-    var studyHelperConsent by remember { mutableStateOf(false) }
-    var audioNoteRecorder by remember { mutableStateOf<NoiseCancelledVoiceRecorder?>(null) }
-    var audioNoteFile by remember { mutableStateOf<File?>(null) }
-    var audioNoteStartMs by remember { mutableLongStateOf(0L) }
-    var isRecordingAudioNote by remember { mutableStateOf(false) }
-    var playingAudioNoteId by remember { mutableStateOf<String?>(null) }
-    var audioNotePlayer by remember { mutableStateOf<android.media.MediaPlayer?>(null) }
-
-    fun stopAudioNotePlayback() {
-        runCatching { audioNotePlayer?.stop() }
-        runCatching { audioNotePlayer?.release() }
-        audioNotePlayer = null
-        playingAudioNoteId = null
-    }
-    fun startAudioNoteRecording() {
-        val dir = mainViewModel.repository.audioDir
-        val target = File(dir, "audionote_${UUID.randomUUID()}.m4a")
-        runCatching {
-            if (!dir.exists()) dir.mkdirs()
-            val recorder = NoiseCancelledVoiceRecorder(context)
-            if (recorder.start(target)) {
-                audioNoteRecorder = recorder
-                audioNoteFile = target
-                audioNoteStartMs = System.currentTimeMillis()
-                isRecordingAudioNote = true
-            } else {
-                runCatching { target.delete() }
-                scope.launch { snackbarHostState.showSnackbar("Microphone unavailable") }
-            }
-        }.onFailure {
-            runCatching { target.delete() }
-            scope.launch { snackbarHostState.showSnackbar("Microphone unavailable") }
-        }
-    }
-    DisposableEffect(Unit) {
-        onDispose {
-            // Leaving the editor mid-record/playback must not leak the
-            // recorder (mic stays hot) or the player.
-            runCatching { audioNoteRecorder?.stop() }
-            audioNoteRecorder = null
-            if (isRecordingAudioNote) {
-                isRecordingAudioNote = false
-                audioNoteFile?.delete()
-                audioNoteFile = null
-            }
-            stopAudioNotePlayback()
-        }
-    }
-    val audioNotePermLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) startAudioNoteRecording()
-        else scope.launch { snackbarHostState.showSnackbar("Microphone permission required") }
-    }
     var showSplitPickerDialog by remember { mutableStateOf(false) }
     var showClearMenuConfirm by remember { mutableStateOf<Boolean?>(null) }
     var styleInspectorSelectionKey by remember { mutableStateOf<Set<String>?>(null) }
@@ -1736,9 +1663,8 @@ fun PdfEditorScreen(
                 val showPullHandle = chromeVisible && hasOpenTabs &&
                     topTabsMode == TopTabsBarMode.AUTO_HIDE_PULL_DOWN && !topTabsRevealed
                 val showLimitedStrip = chromeVisible && limitedModeReason != null
-                val showAutoSavedStrip = !presentationMode && autoSaveBanner != null
                 val showSearchVisible = showSearchBar && chromeVisible
-                val anyTopVisible = showSearchVisible || showTabsPanel || showPullHandle || showLimitedStrip || showAutoSavedStrip
+                val anyTopVisible = showSearchVisible || showTabsPanel || showPullHandle || showLimitedStrip
                 val customSpecTop = LocalThemeCustomization.current
                 val tabChipShape = resolveUiShape(customSpecTop.buttonShape, 10.dp)
                 Column(modifier = Modifier.fillMaxWidth().then(if (anyTopVisible) statusBarMod else Modifier)) {
@@ -1881,7 +1807,7 @@ fun PdfEditorScreen(
                                                     overflow = TextOverflow.Ellipsis,
                                                     modifier = Modifier.widthIn(max = 136.dp)
                                                 )
-                                                IconButton(
+                                                SlateIconButton(
                                                     onClick = {
                                                         val closeTabNow: () -> Unit = {
                                                             val remaining = openTabs.filterNot { it.docId == tab.docId }
@@ -1944,13 +1870,13 @@ fun PdfEditorScreen(
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
                                         )
-                                        TextButton(
+                                        SlateTextButton(
                                             onClick = { launchSaveAsCopy() },
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                         ) {
                                             Text(s.saveAsCopy, color = slateTheme.accent, style = MaterialTheme.typography.labelSmall)
                                         }
-                                        TextButton(
+                                        SlateTextButton(
                                             onClick = { grantFileWriteLauncher.launch(arrayOf("application/pdf")) },
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                         ) {
@@ -1958,33 +1884,6 @@ fun PdfEditorScreen(
                                         }
                                     }
                                     HorizontalDivider(color = slateTheme.dockBorder)
-                                }
-                            }
-                        }
-                    }
-
-                    AnimatedVisibility(
-                        visible = showAutoSavedStrip,
-                        enter = fadeIn(tween(180)),
-                        exit = fadeOut(tween(240))
-                    ) {
-                        autoSaveBanner?.let { banner ->
-                            Box(
-                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = Color(0xFF15803D).copy(alpha = 0.92f),
-                                    contentColor = Color.White,
-                                    shadowElevation = 2.dp
-                                ) {
-                                    Text(
-                                        text = banner,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                    )
                                 }
                             }
                         }
@@ -2096,7 +1995,7 @@ fun PdfEditorScreen(
                                             color = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
                                         )
-                                        DropdownMenuItem(
+                                        SlateMenuItem(
                                             text = { Text(if (verticalScroll) "Horizontal Page Flip" else "Vertical Scroll") },
                                             leadingIcon = {
                                                 ThemedIcon(
@@ -2111,7 +2010,7 @@ fun PdfEditorScreen(
                                                 activeVm.toggleVerticalScroll()
                                             }
                                         )
-                                        DropdownMenuItem(
+                                        SlateMenuItem(
                                             text = { Text(s.nightMode) },
                                             leadingIcon = { ThemedIcon(AppIcons.FilterBAndW, contentDescription = null, selected = nightMode, modifier = Modifier.size(18.dp)) },
                                             trailingIcon = {
@@ -2125,7 +2024,7 @@ fun PdfEditorScreen(
                                                 activeVm.toggleNightMode()
                                             }
                                         )
-                                        DropdownMenuItem(
+                                        SlateMenuItem(
                                             text = { Text(s.readOnlyMode) },
                                             leadingIcon = {
                                                 ThemedIcon(
@@ -2146,21 +2045,7 @@ fun PdfEditorScreen(
                                                 activeVm.toggleReadOnly()
                                             }
                                         )
-                                        DropdownMenuItem(
-                                            text = { Text("Orientation Lock") },
-                                            leadingIcon = { ThemedIcon(AppIcons.RotateRight, contentDescription = null, selected = orientationLocked, modifier = Modifier.size(18.dp)) },
-                                            trailingIcon = {
-                                                if (orientationLocked) {
-                                                    ThemedIcon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, selected = true, modifier = Modifier.size(16.dp))
-                                                }
-                                            },
-                                            onClick = {
-                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
-                                                showMoreMenu = false
-                                                activeVm.toggleOrientationLock()
-                                            }
-                                        )
-                                        DropdownMenuItem(
+                                        SlateMenuItem(
                                             text = { Text(s.presentationMode) },
                                             leadingIcon = { ThemedIcon(AppIcons.Fullscreen, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                             onClick = {
@@ -2169,32 +2054,13 @@ fun PdfEditorScreen(
                                                 activeVm.togglePresentationMode()
                                             }
                                         )
-                                        DropdownMenuItem(
+                                        SlateMenuItem(
                                             text = { Text(s.splitScreenMode) },
                                             leadingIcon = { ThemedIcon(AppIcons.LaptopWindows, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                             onClick = {
                                                 ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
                                                 showMoreMenu = false
                                                 showSplitPickerDialog = true
-                                            }
-                                        )
-                                        val tabsModeLabel = when (settings.topTabsBarMode) {
-                                            TopTabsBarMode.AUTO_HIDE_PULL_DOWN -> s.topTabsAutoHide
-                                            TopTabsBarMode.ALWAYS_ON -> s.topTabsAlwaysOn
-                                            TopTabsBarMode.ALWAYS_OFF -> s.topTabsAlwaysOff
-                                        }
-                                        DropdownMenuItem(
-                                            text = { Text("${s.topTabsModeLabel}: $tabsModeLabel") },
-                                            leadingIcon = { ThemedIcon(AppIcons.ViewList, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                            onClick = {
-                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
-                                                val nextMode = when (settings.topTabsBarMode) {
-                                                    TopTabsBarMode.AUTO_HIDE_PULL_DOWN -> TopTabsBarMode.ALWAYS_ON
-                                                    TopTabsBarMode.ALWAYS_ON -> TopTabsBarMode.ALWAYS_OFF
-                                                    TopTabsBarMode.ALWAYS_OFF -> TopTabsBarMode.AUTO_HIDE_PULL_DOWN
-                                                }
-                                                mainViewModel.setTopTabsBarMode(nextMode)
-                                                if (nextMode != TopTabsBarMode.AUTO_HIDE_PULL_DOWN) topTabsRevealed = false
                                             }
                                         )
                                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -2205,16 +2071,7 @@ fun PdfEditorScreen(
                                             color = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
                                         )
-                                        DropdownMenuItem(
-                                            text = { Text(s.themeStoreTitle) },
-                                            leadingIcon = { ThemedIcon(AppIcons.ColorLens, contentDescription = null, selected = true, modifier = Modifier.size(18.dp)) },
-                                            onClick = {
-                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
-                                                showMoreMenu = false
-                                                onOpenThemeStore()
-                                            }
-                                        )
-                                        DropdownMenuItem(
+                                        SlateMenuItem(
                                             text = { Text(s.classRecordingLabel) },
                                             leadingIcon = { ThemedIcon(AppIcons.Videocam, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                             onClick = {
@@ -2223,7 +2080,7 @@ fun PdfEditorScreen(
                                                 showRecordingSetupDialog = true
                                             }
                                         )
-                                        DropdownMenuItem(
+                                        SlateMenuItem(
                                             text = { Text(s.versionHistory) },
                                             leadingIcon = { ThemedIcon(AppIcons.History, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                             onClick = {
@@ -2232,83 +2089,13 @@ fun PdfEditorScreen(
                                                 showVersionsDialog = true
                                             }
                                         )
-                                        DropdownMenuItem(
+                                        SlateMenuItem(
                                             text = { Text(s.bookmarksAndToc) },
                                             leadingIcon = { ThemedIcon(AppIcons.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                             onClick = {
                                                 ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
                                                 showMoreMenu = false
                                                 showBookmarksTocDialog = true
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(s.goToPage) },
-                                            leadingIcon = { ThemedIcon(AppIcons.Description, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                            onClick = {
-                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
-                                                showMoreMenu = false
-                                                showGoToPageDialog = true
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(s.audioNotes) },
-                                            leadingIcon = { ThemedIcon(AppIcons.Mic, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                            onClick = {
-                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
-                                                showMoreMenu = false
-                                                showAudioNotesDialog = true
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(s.studySummary) },
-                                            leadingIcon = { ThemedIcon(AppIcons.Description, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                            onClick = {
-                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
-                                                showMoreMenu = false
-                                                showStudySummaryDialog = true
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("Offline Study Helper (not AI)") },
-                                            leadingIcon = { ThemedIcon(AppIcons.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                            onClick = {
-                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
-                                                showMoreMenu = false
-                                                showStudyHelperDialog = true
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(s.pageProperties) },
-                                            leadingIcon = { ThemedIcon(AppIcons.Tune, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                            onClick = {
-                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
-                                                showMoreMenu = false
-                                                showPagePropertiesDialog = true
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("Fill PDF Form") },
-                                            leadingIcon = { ThemedIcon(AppIcons.Description, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                            onClick = {
-                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
-                                                showMoreMenu = false
-                                                showFormFieldsDialog = true
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(s.clearDocument, color = MaterialTheme.colorScheme.error) },
-                                            leadingIcon = {
-                                                ThemedIcon(
-                                                    Icons.Default.Delete,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.error,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            },
-                                            onClick = {
-                                                ThemeSoundHapticEngine.playTap(view, editorThemeCustom.soundHaptic)
-                                                showMoreMenu = false
-                                                showClearMenuConfirm = true
                                             }
                                         )
                                     },
@@ -2530,6 +2317,7 @@ fun PdfEditorScreen(
                                 onActivatePane = { activeSplitPane = 0 },
                                 onWritingActiveChanged = { active ->
                                     isWritingActive = active
+                                    editorViewModel.setWritingActive(active)
                                     if (active) {
                                         openPopup = EditorPopupType.NONE
                                         topTabsRevealed = false
@@ -2652,6 +2440,7 @@ fun PdfEditorScreen(
                                     onActivatePane = { activeSplitPane = 1 },
                                     onWritingActiveChanged = { active ->
                                         isWritingActive = active
+                                        secondaryVm?.setWritingActive(active)
                                         if (active) openPopup = EditorPopupType.NONE
                                     },
                                     onClearPopups = { openPopup = EditorPopupType.NONE },
@@ -3037,7 +2826,7 @@ fun PdfEditorScreen(
                                 }
                                 activeVm.togglePresentationMode()
                             }
-                            OutlinedButton(
+                            SlateOutlinedButton(
                                 onClick = exitPresentationAction,
                                 modifier = Modifier.align(Alignment.TopEnd).then(statusBarMod).padding(12.dp)
                             ) { Text("Exit Presentation") }
@@ -3221,7 +3010,7 @@ fun PdfEditorScreen(
                                             Icon(AppIcons.DragHandleDots, contentDescription = null, tint = slateTheme.accent, modifier = Modifier.size(15.dp))
                                             Text(s.recTeleprompterLabel, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = slateTheme.accent)
                                         }
-                                        IconButton(onClick = { showTeleprompterOverlay = false }, modifier = Modifier.size(22.dp)) {
+                                        SlateIconButton(onClick = { showTeleprompterOverlay = false }, modifier = Modifier.size(22.dp)) {
                                             Icon(Icons.Default.Close, contentDescription = s.close, tint = slateTheme.muted, modifier = Modifier.size(15.dp))
                                         }
                                     }
@@ -3267,7 +3056,7 @@ fun PdfEditorScreen(
                                             )
                                         }
                                     }
-                                    OutlinedButton(
+                                    SlateOutlinedButton(
                                         onClick = {
                                             recordingCountdownJob?.cancel()
                                             recordingCountdownJob = null
@@ -3316,7 +3105,6 @@ fun PdfEditorScreen(
                                 ) {
                                     Row(
                                         modifier = Modifier
-                                            .horizontalScroll(rememberScrollState())
                                             .padding(horizontal = 10.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -3348,7 +3136,7 @@ fun PdfEditorScreen(
                                                 )
                                         )
                                         Text(
-                                            text = "${if (isClassRecordingPaused) "PAUSED" else "REC"} $timeStr",
+                                            text = "PAUSED $timeStr",
                                             color = slateTheme.text,
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Bold
@@ -3376,7 +3164,7 @@ fun PdfEditorScreen(
                                                             )
                                                     )
                                                 }
-                                                IconButton(
+                                                SlateIconButton(
                                                     onClick = {
                                                         val nextMuted = !isRecordingMicMuted
                                                         isRecordingMicMuted = nextMuted
@@ -3409,7 +3197,7 @@ fun PdfEditorScreen(
 
                                             // Live Facecam PiP toggle (tap PiP preview directly to cycle corners)
                                             if (pendingRecordingConfig.facecamSource != FacecamSourceOption.NONE) {
-                                                IconButton(
+                                                SlateIconButton(
                                                     onClick = {
                                                         val nextVis = !livePipVisible
                                                         livePipVisible = nextVis
@@ -3427,7 +3215,7 @@ fun PdfEditorScreen(
                                             }
 
                                             // Clean Record Mode Toggle
-                                            IconButton(
+                                            SlateIconButton(
                                                 onClick = { cleanRecordModeActive = !cleanRecordModeActive },
                                                 modifier = Modifier.size(28.dp)
                                             ) {
@@ -3441,7 +3229,7 @@ fun PdfEditorScreen(
 
                                             // Teleprompter Toggle (if script was provided)
                                             if (pendingRecordingConfig.teleprompterText.isNotBlank()) {
-                                                IconButton(
+                                                SlateIconButton(
                                                     onClick = { showTeleprompterOverlay = !showTeleprompterOverlay },
                                                     modifier = Modifier.size(28.dp)
                                                 ) {
@@ -3455,7 +3243,7 @@ fun PdfEditorScreen(
                                             }
 
                                             // Instant Annotated Page Snapshot
-                                            IconButton(
+                                            SlateIconButton(
                                                 onClick = { scope.launch { captureAndSaveAnnotatedPageSnapshot() } },
                                                 modifier = Modifier.size(28.dp)
                                             ) {
@@ -3502,7 +3290,7 @@ fun PdfEditorScreen(
                                             }
                                         }
 
-                                        IconButton(
+                                        SlateIconButton(
                                             onClick = {
                                                 if (isClassRecordingPaused) {
                                                     classRecorder.resume()
@@ -3522,7 +3310,7 @@ fun PdfEditorScreen(
                                             )
                                         }
 
-                                        IconButton(
+                                        SlateIconButton(
                                             onClick = {
                                                 recDockCollapsed = !recDockCollapsed
                                                 if (recDockCollapsed) showGainStrip = false
@@ -4071,6 +3859,38 @@ fun PdfEditorScreen(
                         }
                     )
                 }
+            // Auto-save banner: overlay only, never in topBar, so appearing/
+            // disappearing cannot shift the page while writing. No clickable /
+            // pointer input: touches pass through to the canvas underneath.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .then(statusBarMod)
+                    .padding(top = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                AnimatedVisibility(
+                    visible = !presentationMode && autoSaveBanner != null,
+                    enter = fadeIn(tween(180)),
+                    exit = fadeOut(tween(240))
+                ) {
+                    autoSaveBanner?.let { banner ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFF15803D).copy(alpha = 0.92f),
+                            contentColor = Color.White,
+                            shadowElevation = 2.dp
+                        ) {
+                            Text(
+                                text = banner,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+            }
             }
         }
 
@@ -4157,7 +3977,7 @@ fun PdfEditorScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text("Chapters (.txt & .srt saved)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                    TextButton(onClick = {
+                                    SlateTextButton(onClick = {
                                         clipboard.setText(AnnotatedString(recOut.chaptersText))
                                         scope.launch { snackbarHostState.showSnackbar("Chapters copied") }
                                     }) { Text("Copy", style = MaterialTheme.typography.labelSmall) }
@@ -4171,7 +3991,7 @@ fun PdfEditorScreen(
                             }
                         }
                     }
-                    OutlinedButton(
+                    SlateOutlinedButton(
                         onClick = {
                             finishedRecordingPrompt = null
                             showRecordingsLibraryDialog = true
@@ -4185,7 +4005,7 @@ fun PdfEditorScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                SlatePrimaryButton(onClick = {
                     val requestedName = recName.trim()
                     finishedRecordingPrompt = null
                     scope.launch {
@@ -4197,7 +4017,7 @@ fun PdfEditorScreen(
                 }) { Text(s.confirm) }
             },
             dismissButton = {
-                TextButton(onClick = {
+                SlateTextButton(onClick = {
                     finishedRecordingPrompt = null
                     scope.launch { snackbarHostState.showSnackbar("Saved recording: Movies/SLATE/${recOut.displayName}") }
                 }) { Text(s.close) }
@@ -4214,8 +4034,8 @@ fun PdfEditorScreen(
                 Text(s.crashRecoveryTitle)
             },
             text = { Text(s.crashRecoveryPromptShort) },
-            confirmButton = { Button(onClick = { activeVm.recoverCrashDraft() }) { Text(s.recoverDraft) } },
-            dismissButton = { TextButton(onClick = { activeVm.discardCrashDraft() }) { Text(s.discardDraft) } }
+            confirmButton = { SlatePrimaryButton(onClick = { activeVm.recoverCrashDraft() }) { Text(s.recoverDraft) } },
+            dismissButton = { SlateTextButton(onClick = { activeVm.discardCrashDraft() }) { Text(s.discardDraft) } }
         )
     }
 
@@ -4234,7 +4054,7 @@ fun PdfEditorScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !hasAllFilesAccess) {
-                        Button(
+                        SlatePrimaryButton(
                             onClick = {
                                 val appPermIntent = Intent(
                                     Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
@@ -4250,7 +4070,7 @@ fun PdfEditorScreen(
                         ) { Text(s.grantAllFilesAccess) }
                     }
                     if (isImageDoc && mediaOriginUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        OutlinedButton(
+                        SlateOutlinedButton(
                             onClick = {
                                 pendingSaveAsFallback = null
                                 runCatching {
@@ -4263,7 +4083,7 @@ fun PdfEditorScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) { Text(s.grantWriteAccessFile) }
                     } else {
-                        OutlinedButton(
+                        SlateOutlinedButton(
                             onClick = {
                                 pendingSaveAsFallback = null
                                 grantFileWriteLauncher.launch(arrayOf(if (isImageDoc) "image/*" else "application/pdf"))
@@ -4271,7 +4091,7 @@ fun PdfEditorScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) { Text(s.grantWriteAccessFile) }
                     }
-                    OutlinedButton(
+                    SlateOutlinedButton(
                         onClick = {
                             pendingSaveAsFallback = null
                             grantFolderTreeLauncher.launch(null)
@@ -4281,13 +4101,13 @@ fun PdfEditorScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                SlatePrimaryButton(onClick = {
                     pendingSaveAsFallback = null
                     launchSaveAsCopy()
                 }) { Text(s.saveAsCopy) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingSaveAsFallback = null }) { Text(s.cancel) }
+                SlateTextButton(onClick = { pendingSaveAsFallback = null }) { Text(s.cancel) }
             }
         )
     }
@@ -4308,7 +4128,7 @@ fun PdfEditorScreen(
                 )
             },
             confirmButton = {
-                Button(
+                SlatePrimaryButton(
                     onClick = {
                         val lbl = customChapterInput.trim().ifBlank { "Page ${activeRecordingPageIndex + 1}" }
                         classRecorder.addChapterMarker(lbl)
@@ -4322,7 +4142,7 @@ fun PdfEditorScreen(
                 ) { Text(s.save) }
             },
             dismissButton = {
-                TextButton(onClick = { showCustomChapterDialog = false }) { Text(s.cancel) }
+                SlateTextButton(onClick = { showCustomChapterDialog = false }) { Text(s.cancel) }
             }
         )
     }
@@ -4860,142 +4680,6 @@ fun PdfEditorScreen(
             onDismiss = { showBookmarksTocDialog = false }
         )
     }
-    if (showGoToPageDialog) {
-        GoToPageDialog(
-            currentPage = currentPageIndex,
-            pageCount = pageCount,
-            isFullscreen = isFullscreen,
-            onGoToPage = { activeVm.onPageSelected(it.coerceIn(0, (pageCount - 1).coerceAtLeast(0))) },
-            onDismiss = { showGoToPageDialog = false }
-        )
-    }
-    if (showAudioNotesDialog) {
-        AudioNotesDialog(
-            audioNotes = audioNotes,
-            isRecording = isRecordingAudioNote,
-            playingId = playingAudioNoteId,
-            isFullscreen = isFullscreen,
-            onToggleRecord = {
-                if (isRecordingAudioNote) {
-                    runCatching { audioNoteRecorder?.stop() }
-                    audioNoteRecorder = null
-                    isRecordingAudioNote = false
-                    val file = audioNoteFile
-                    val duration = (System.currentTimeMillis() - audioNoteStartMs).coerceAtLeast(0L)
-                    if (file != null && file.exists() && file.length() > 0L) {
-                        activeVm.saveAudioNote(
-                            file.absolutePath,
-                            "Audio note • Page ${currentPageIndex + 1}",
-                            duration
-                        )
-                    } else if (file != null) {
-                        // Empty/failed take is never saved: don't orphan it.
-                        runCatching { file.delete() }
-                    }
-                    audioNoteFile = null
-                } else {
-                    val granted = androidx.core.content.ContextCompat.checkSelfPermission(
-                        context, Manifest.permission.RECORD_AUDIO
-                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                    if (granted) startAudioNoteRecording()
-                    else audioNotePermLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                }
-            },
-            onPlayOrStop = { note ->
-                if (playingAudioNoteId == note.id) {
-                    stopAudioNotePlayback()
-                } else {
-                    stopAudioNotePlayback()
-                    val player = android.media.MediaPlayer()
-                    runCatching {
-                        player.setDataSource(note.filePath)
-                        player.setOnCompletionListener { stopAudioNotePlayback() }
-                        player.setOnErrorListener { _, _, _ ->
-                            if (audioNotePlayer === player) stopAudioNotePlayback()
-                            scope.launch { snackbarHostState.showSnackbar("Could not play audio note") }
-                            true
-                        }
-                        // prepare() blocks the main thread on file I/O.
-                        player.setOnPreparedListener {
-                            // Stopped/replaced while preparing: don't start.
-                            if (audioNotePlayer === player) {
-                                runCatching { player.start() }
-                            }
-                        }
-                        audioNotePlayer = player
-                        playingAudioNoteId = note.id
-                        player.prepareAsync()
-                    }.onFailure {
-                        if (audioNotePlayer === player) {
-                            audioNotePlayer = null
-                            playingAudioNoteId = null
-                        }
-                        runCatching { player.release() }
-                        scope.launch { snackbarHostState.showSnackbar("Could not play audio note") }
-                    }
-                }
-            },
-            onDelete = { note ->
-                if (playingAudioNoteId == note.id) stopAudioNotePlayback()
-                activeVm.deleteAudioNote(note)
-            },
-            onDismiss = {
-                if (isRecordingAudioNote) {
-                    runCatching { audioNoteRecorder?.stop() }
-                    audioNoteRecorder = null
-                    isRecordingAudioNote = false
-                    audioNoteFile?.delete()
-                    audioNoteFile = null
-                }
-                stopAudioNotePlayback()
-                showAudioNotesDialog = false
-            }
-        )
-    }
-    if (showStudySummaryDialog) {
-        StudySummaryDialog(
-            annotations = annotations,
-            isFullscreen = isFullscreen,
-            onJumpToPage = { activeVm.onPageSelected(it.coerceIn(0, (pageCount - 1).coerceAtLeast(0))) },
-            onCreateFlashcard = { q, a -> activeVm.addFlashcardFromHighlight(q, a) },
-            onExportSummaryText = { summary ->
-                runCatching {
-                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_SUBJECT, "Study Summary")
-                        putExtra(Intent.EXTRA_TEXT, summary)
-                    }
-                    context.startActivity(Intent.createChooser(sendIntent, "Share study summary"))
-                }
-            },
-            onDismiss = { showStudySummaryDialog = false }
-        )
-    }
-    if (showStudyHelperDialog) {
-        AiAssistantDialog(
-            aiState = aiState,
-            hasConsent = studyHelperConsent,
-            isOnline = false,
-            isFullscreen = isFullscreen,
-            onGrantConsent = { studyHelperConsent = true },
-            onRunTask = { activeVm.runAiStudyTask(it) },
-            onInsertAsNote = { activeVm.insertCapturedText(it) },
-            onDismiss = {
-                activeVm.resetAiState()
-                showStudyHelperDialog = false
-            }
-        )
-    }
-    if (showPagePropertiesDialog) {
-        PagePropertiesDialog(
-            isFullscreen = isFullscreen,
-            onApplyCrop = { activeVm.cropCurrentPage(it) },
-            onApplyDecorations = { addNums, header, footer, watermark, bg ->
-                activeVm.applyPageDecorations(addNums, header, footer, watermark, bg)
-            },
-            onDismiss = { showPagePropertiesDialog = false }
-        )
-    }
     if (showFormFieldsDialog) {
         FormFieldsDialog(
             fields = formFields,
@@ -5030,7 +4714,7 @@ fun PdfEditorScreen(
                 EnforceImmersiveStickyIfFullscreen(isFullscreen)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (splitFolderId != null && splitSearchQuery.isBlank()) {
-                        IconButton(
+                        SlateIconButton(
                             onClick = { splitFolderId = activeSplitFolder?.parentId },
                             modifier = Modifier.size(28.dp)
                         ) {
@@ -5119,25 +4803,25 @@ fun PdfEditorScreen(
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { showSplitPickerDialog = false }) { Text(s.close) } }
+            dismissButton = { SlateTextButton(onClick = { showSplitPickerDialog = false }) { Text(s.close) } }
         )
     }
-    showClearMenuConfirm?.let { clearAll ->
+    showClearMenuConfirm?.let {
         SlateAlertDialog(
             onDismissRequest = { showClearMenuConfirm = null },
             properties = DialogProperties(decorFitsSystemWindows = !isFullscreen),
             title = {
                 EnforceImmersiveStickyIfFullscreen(isFullscreen)
-                Text(if (clearAll) s.clearDocument else s.clearPage)
+                Text(s.clearPage)
             },
             text = { Text("Are you sure? You can undo right after.") },
             confirmButton = {
-                Button(onClick = {
-                    if (clearAll) activeVm.clearAllDocumentAnnotations() else activeVm.clearCurrentPageAnnotations()
+                SlatePrimaryButton(onClick = {
+                    activeVm.clearCurrentPageAnnotations()
                     showClearMenuConfirm = null
                 }) { Text(s.confirm) }
             },
-            dismissButton = { TextButton(onClick = { showClearMenuConfirm = null }) { Text(s.cancel) } }
+            dismissButton = { SlateTextButton(onClick = { showClearMenuConfirm = null }) { Text(s.cancel) } }
         )
     }
 
@@ -5191,25 +4875,25 @@ fun PdfEditorScreen(
             },
             confirmButton = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(
+                    SlatePrimaryButton(
                         onClick = { activeVm.resolveConflictOverwrite() },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(s.conflictOverwrite) }
-                    OutlinedButton(
+                    SlateOutlinedButton(
                         onClick = {
                             activeVm.dismissConflictPrompt()
                             launchSaveAsCopy()
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(s.saveAsCopy) }
-                    OutlinedButton(
+                    SlateOutlinedButton(
                         onClick = { activeVm.reloadDocumentFromDisk() },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(s.conflictReloadDisk) }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { activeVm.dismissConflictPrompt() }) { Text(s.cancel) }
+                SlateTextButton(onClick = { activeVm.dismissConflictPrompt() }) { Text(s.cancel) }
             }
         )
     }
@@ -5234,16 +4918,16 @@ fun PdfEditorScreen(
             },
             confirmButton = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(
+                    SlatePrimaryButton(
                         enabled = prompt.canSaveSameFolder,
                         onClick = { activeVm.confirmFormatAwareSave(FormatSaveChoice.SAME_FOLDER_PDF) {} },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("${s.savePdfSameFolder} (${prompt.targetPdfName})") }
-                    OutlinedButton(
+                    SlateOutlinedButton(
                         onClick = { activeVm.confirmFormatAwareSave(FormatSaveChoice.SYNC_FOLDER) {} },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(s.saveToSyncFolder) }
-                    OutlinedButton(
+                    SlateOutlinedButton(
                         onClick = {
                             activeVm.confirmFormatAwareSave(FormatSaveChoice.CHOOSE_LOCATION) {
                                 launchSaveAsCopy()
@@ -5254,7 +4938,7 @@ fun PdfEditorScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { activeVm.dismissFormatSavePrompt() }) { Text(s.cancel) }
+                SlateTextButton(onClick = { activeVm.dismissFormatSavePrompt() }) { Text(s.cancel) }
             }
         )
     }
@@ -5513,7 +5197,7 @@ private fun EditorDocumentPane(
                     modifier = Modifier.weight(1f)
                 )
                 if (onCloseSplitPane != null) {
-                    IconButton(onClick = onCloseSplitPane, modifier = Modifier.size(26.dp)) {
+                    SlateIconButton(onClick = onCloseSplitPane, modifier = Modifier.size(26.dp)) {
                         Icon(Icons.Default.Close, contentDescription = "Close Split", modifier = Modifier.size(16.dp))
                     }
                 }
@@ -6046,15 +5730,14 @@ private fun SelectionStyleInspectorCard(
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold
                 )
-                IconButton(onClick = onDismiss, modifier = Modifier.size(26.dp)) {
+                SlateIconButton(onClick = onDismiss, modifier = Modifier.size(26.dp)) {
                     Icon(Icons.Default.Close, contentDescription = "Close", modifier = Modifier.size(16.dp))
                 }
             }
 
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
+            FlowRow(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 PresetInkPalette.take(8).forEach { col ->
                     ColorSwatchDot(
@@ -6083,7 +5766,7 @@ private fun SelectionStyleInspectorCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Size $sizeLabel${if (sizeRange.endInclusive > 60f) "sp" else "px"}",
+                        text = "Size $sizeLabelsp",
                         style = MaterialTheme.typography.labelSmall
                     )
                     Slider(
@@ -6148,8 +5831,8 @@ private fun SelectionStyleInspectorCard(
             }
 
             if (hasStamp) {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     StampKind.entries.forEach { sk ->

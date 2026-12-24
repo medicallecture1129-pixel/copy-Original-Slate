@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ui.components.SlatePrimaryButton
+import com.example.ui.components.SlateTextButton
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color as AndroidColor
@@ -491,9 +494,7 @@ fun RecentScreen(
                             onShare = {
                                 if (doc.isSecureLocked) {
                                     viewModel.showBanner(
-                                        if (settings.language == AppLanguage.BANGLA)
-                                            "সিকিউর ফাইল share করা যায় না" else "Secure files cannot be shared"
-                                    )
+                                        "Secure files cannot be shared")
                                 } else {
                                     PdfDocumentEngine.shareFile(context, File(doc.filePath))
                                 }
@@ -529,9 +530,7 @@ fun RecentScreen(
                                     relocateLauncher.launch(arrayOf("application/pdf", "*/*"))
                                 } else {
                                     viewModel.showBanner(
-                                        if (settings.language == AppLanguage.BANGLA)
-                                            "কোনো হারানো ফাইল নেই" else "No missing files"
-                                    )
+                                        "No missing files")
                                 }
                             }
                         ) {
@@ -548,9 +547,7 @@ fun RecentScreen(
                                     color = slateTheme.muted
                                 )
                                 Text(
-                                    text = if (settings.language == AppLanguage.BANGLA)
-                                        "${missingDocs.size}টি হারানো ফাইল — tap করে খুঁজুন"
-                                    else "${missingDocs.size} missing file(s) — tap to locate",
+                                    text = "${missingDocs.size} missing file(s) — tap to locate",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = slateTheme.accent
                                 )
@@ -820,9 +817,7 @@ fun FavoritesScreen(
                             onShare = {
                                 if (doc.isSecureLocked) {
                                     viewModel.showBanner(
-                                        if (settings.language == AppLanguage.BANGLA)
-                                            "সিকিউর ফাইল share করা যায় না" else "Secure files cannot be shared"
-                                    )
+                                        "Secure files cannot be shared")
                                 } else {
                                     PdfDocumentEngine.shareFile(context, File(doc.filePath))
                                 }
@@ -944,14 +939,12 @@ private fun DocListActionDialogs(
             title = { Text(s.delete) },
             text = {
                 Text(
-                    if (isBangla) "\"${doc.name}\" রিসাইকেল বিনে পাঠানো হবে।"
-                    else "\"${doc.name}\" will be moved to the recycle bin."
-                )
+                    "\"${doc.name}\" will be moved to the recycle bin.")
             },
             confirmButton = {
-                Button(onClick = { viewModel.softDeleteDocument(doc); onDismissDelete() }) { Text(s.delete) }
+                SlatePrimaryButton(onClick = { viewModel.softDeleteDocument(doc); onDismissDelete() }) { Text(s.delete) }
             },
-            dismissButton = { TextButton(onClick = onDismissDelete) { Text(s.cancel) } }
+            dismissButton = { SlateTextButton(onClick = onDismissDelete) { Text(s.cancel) } }
         )
     }
 
@@ -962,16 +955,12 @@ private fun DocListActionDialogs(
             title = { Text(s.compressPdf) },
             text = {
                 Text(
-                    if (isBangla)
-                        "Compress করলে পেজ ছবিতে পরিণত হবে — লেখা select/search করা যাবে না, link ও annotation হারাতে পারে। আসল ফাইল বদলে যাবে।"
-                    else
-                        "Compressing rasterizes pages: text will no longer be selectable/searchable and links/annotations may be lost. The original file is replaced."
-                )
+                    "Compressing rasterizes pages: text will no longer be selectable/searchable and links/annotations may be lost. The original file is replaced.")
             },
             confirmButton = {
-                Button(onClick = { viewModel.compressDocument(doc); onDismissCompress() }) { Text(s.compressPdf) }
+                SlatePrimaryButton(onClick = { viewModel.compressDocument(doc); onDismissCompress() }) { Text(s.compressPdf) }
             },
-            dismissButton = { TextButton(onClick = onDismissCompress) { Text(s.cancel) } }
+            dismissButton = { SlateTextButton(onClick = onDismissCompress) { Text(s.cancel) } }
         )
     }
 
@@ -986,9 +975,9 @@ private fun DocListActionDialogs(
             },
             text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true) },
             confirmButton = {
-                Button(onClick = { viewModel.renameDocument(doc, name); onDismissRename() }, enabled = name.isNotBlank()) { Text(s.save) }
+                SlatePrimaryButton(onClick = { viewModel.renameDocument(doc, name); onDismissRename() }, enabled = name.isNotBlank()) { Text(s.save) }
             },
-            dismissButton = { TextButton(onClick = onDismissRename) { Text(s.cancel) } }
+            dismissButton = { SlateTextButton(onClick = onDismissRename) { Text(s.cancel) } }
         )
     }
 
@@ -1019,25 +1008,25 @@ private fun DocListActionDialogs(
                     OutlinedTextField(
                         value = rangeText,
                         onValueChange = { rangeText = it.filter { c -> c.isDigit() || c == '-' || c == ',' || c == ' ' } },
-                        label = { Text(if (isBangla) "পেজ range (যেমন 1-3, 5)" else "Page Range (e.g. 1-3, 5)") },
+                        label = { Text("Page Range (e.g. 1-3, 5)") },
                         singleLine = true
                     )
                     OutlinedTextField(
                         value = everyNText,
                         onValueChange = { everyNText = it.filter { c -> c.isDigit() }.take(4) },
-                        label = { Text(if (isBangla) "অথবা প্রতি N পেজে ভাগ" else "Or Split Every N Pages") },
+                        label = { Text("Or Split Every N Pages") },
                         singleLine = true
                     )
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                SlatePrimaryButton(onClick = {
                     val n = everyNText.toIntOrNull()
                     viewModel.splitDocument(doc, if (n == null) rangeText else null, n)
                     onDismissSplit()
                 }) { Text(s.confirm) }
             },
-            dismissButton = { TextButton(onClick = onDismissSplit) { Text(s.cancel) } }
+            dismissButton = { SlateTextButton(onClick = onDismissSplit) { Text(s.cancel) } }
         )
     }
 
@@ -1053,19 +1042,19 @@ private fun DocListActionDialogs(
             text = {
                 OutlinedTextField(
                     value = pwd, onValueChange = { pwd = it },
-                    label = { Text(if (isBangla) "পাসওয়ার্ড" else "Password") },
+                    label = { Text("Password") },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
                 )
             },
             confirmButton = {
-                Button(onClick = {
+                SlatePrimaryButton(onClick = {
                     if (isProtect) viewModel.protectDocument(doc, pwd) else viewModel.unlockDocument(doc, pwd)
                     onDismissPassword()
                 }, enabled = pwd.isNotBlank()) { Text(s.confirm) }
             },
-            dismissButton = { TextButton(onClick = onDismissPassword) { Text(s.cancel) } }
+            dismissButton = { SlateTextButton(onClick = onDismissPassword) { Text(s.cancel) } }
         )
     }
 
@@ -1082,8 +1071,8 @@ private fun DocListActionDialogs(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text(if (isBangla) "ফাইলের নোট" else "File Notes") }, minLines = 2)
-                    OutlinedTextField(value = tagName, onValueChange = { tagName = it.take(40) }, label = { Text(if (isBangla) "নতুন ট্যাগ" else "New Tag") }, singleLine = true)
+                    OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("File Notes") }, minLines = 2)
+                    OutlinedTextField(value = tagName, onValueChange = { tagName = it.take(40) }, label = { Text("New Tag") }, singleLine = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FolderColorPalette.take(6).forEach { hex ->
                             Box(
@@ -1099,12 +1088,12 @@ private fun DocListActionDialogs(
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                SlatePrimaryButton(onClick = {
                     viewModel.updateNotesAndTags(doc, notes, tagName.ifBlank { null }, tagColor)
                     onDismissNotesTags()
                 }) { Text(s.save) }
             },
-            dismissButton = { TextButton(onClick = onDismissNotesTags) { Text(s.cancel) } }
+            dismissButton = { SlateTextButton(onClick = onDismissNotesTags) { Text(s.cancel) } }
         )
     }
 
@@ -1123,21 +1112,21 @@ private fun DocListActionDialogs(
                     OutlinedTextField(
                         value = mins,
                         onValueChange = { mins = it.filter { c -> c.isDigit() }.take(6) },
-                        label = { Text(if (isBangla) "কত মিনিট পরে মনে করাবে" else "Remind after (minutes)") },
+                        label = { Text("Remind after (minutes)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                SlatePrimaryButton(onClick = {
                     com.example.pdf.BackupAndReminderManager
                         .requestNotificationPermissionIfNeeded(context)
                     viewModel.scheduleReminder(doc, mins.toLongOrNull() ?: 60L)
                     onDismissReminder()
                 }) { Text(s.save) }
             },
-            dismissButton = { TextButton(onClick = onDismissReminder) { Text(s.cancel) } }
+            dismissButton = { SlateTextButton(onClick = onDismissReminder) { Text(s.cancel) } }
         )
     }
 }

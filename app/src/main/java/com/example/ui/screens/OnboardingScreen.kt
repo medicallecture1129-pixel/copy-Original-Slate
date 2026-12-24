@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import com.example.ui.components.SlateOutlinedButton
+import com.example.ui.components.SlatePrimaryButton
+import com.example.ui.components.SlateTextButton
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -149,13 +153,13 @@ fun OnboardingScreen(
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = slateTheme.dockActiveBg,
-                    border = BorderStroke(1.dp, slateTheme.accent.copy(alpha = 0.45f))
+                    border = BorderStroke(1.dp, slateTheme.accentFg.copy(alpha = 0.18f))
                 ) {
                     Text(
                         text = s.onboardingTwoStepsBadge,
                         style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = slateTheme.accent,
+                        fontWeight = FontWeight.Bold,
+                        color = slateTheme.accentFg,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                     )
                 }
@@ -190,13 +194,13 @@ fun OnboardingScreen(
                         Surface(
                             shape = RoundedCornerShape(999.dp),
                             color = slateTheme.dockActiveBg,
-                            border = BorderStroke(1.dp, slateTheme.accent.copy(alpha = 0.5f))
+                            border = BorderStroke(1.dp, slateTheme.accentFg.copy(alpha = 0.18f))
                         ) {
                             Text(
                                 text = if (hasAllFilesAccess) s.onboardingGrantedBadge else s.onboardingRequiredBadge,
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = slateTheme.accent,
+                                fontWeight = FontWeight.Bold,
+                                color = slateTheme.accentFg,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                             )
                         }
@@ -215,7 +219,7 @@ fun OnboardingScreen(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(slateTheme.dockActiveBg)
-                                .border(1.dp, slateTheme.accent.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                                .border(1.dp, slateTheme.accentFg.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
                                 .padding(horizontal = 14.dp, vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -223,18 +227,18 @@ fun OnboardingScreen(
                             Icon(
                                 AppIcons.CheckCircle,
                                 contentDescription = null,
-                                tint = slateTheme.accent,
+                                tint = slateTheme.accentFg,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
                                 text = s.allFilesAccessGranted,
                                 style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = slateTheme.accent
+                                fontWeight = FontWeight.Bold,
+                                color = slateTheme.accentFg
                             )
                         }
                     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        Button(
+                        SlatePrimaryButton(
                             onClick = {
                                 val appPermIntent = Intent(
                                     Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
@@ -332,7 +336,7 @@ fun OnboardingScreen(
                         )
                     }
 
-                    OutlinedButton(
+                    SlateOutlinedButton(
                         onClick = { syncFolderLauncher.launch(null) },
                         shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(1.dp, slateTheme.border),
@@ -382,7 +386,7 @@ fun OnboardingScreen(
                             Text(
                                 text = s.onboardingIfDeniedBadge,
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Bold,
                                 color = slateTheme.accent,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                             )
@@ -401,7 +405,7 @@ fun OnboardingScreen(
             Spacer(Modifier.height(6.dp))
 
             // Primary Continue + Limited Mode action
-            Button(
+            SlatePrimaryButton(
                 onClick = { onComplete(false) },
                 enabled = hasAllFilesAccess || syncRootDisplay != null,
                 colors = ButtonDefaults.buttonColors(
@@ -421,7 +425,7 @@ fun OnboardingScreen(
                 )
             }
 
-            TextButton(
+            SlateTextButton(
                 onClick = { onComplete(true) },
                 colors = ButtonDefaults.textButtonColors(contentColor = slateTheme.muted),
                 modifier = Modifier.align(Alignment.CenterHorizontally)

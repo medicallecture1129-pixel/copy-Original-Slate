@@ -1,5 +1,11 @@
 package com.example.ui.screens
 
+import com.example.ui.components.SlateFilterChip
+import com.example.ui.components.SlateIconButton
+import com.example.ui.components.SlateOutlinedButton
+import com.example.ui.components.SlatePrimaryButton
+import com.example.ui.components.SlateTextButton
+
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -28,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -173,7 +180,7 @@ fun SettingsScreen(
                     title = { Text(s.settingsTitle, color = slateTheme.text) },
                     navigationIcon = {
                         if (onBack != null) {
-                            IconButton(onClick = {
+                            SlateIconButton(onClick = {
                                 ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
                                 onBack()
                             }) {
@@ -224,8 +231,8 @@ fun SettingsScreen(
                             )
                             .slateBorderEffect(
                                 cornerRadiusDp = designSpec.cardRadiusDp,
-                                borderColor = slateTheme.accent,
-                                glowColor = slateTheme.accent,
+                                borderColor = Color.White.copy(alpha = 0.18f),
+                                glowColor = Color.White.copy(alpha = 0.18f),
                                 isHighlighted = true
                             )
                     ) {
@@ -242,8 +249,9 @@ fun SettingsScreen(
                                     ThemedIcon(
                                         imageVector = AppIcons.ColorLens,
                                         contentDescription = s.themeStoreTitle,
-                                        tint = slateTheme.accent,
+                                        tint = Color.White,
                                         selected = true,
+                                        drawSelectedBackground = false,
                                         slot = com.example.data.preferences.SlateIconSlot.THEME_STORE,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -251,27 +259,34 @@ fun SettingsScreen(
                                         s.themeStoreTitle,
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = slateTheme.accent
+                                        color = Color.White
                                     )
                                 }
                                 Text(
                                     "${slateTheme.preset.name} • " + when (settings.themeMode) {
-                                        com.example.data.preferences.ThemeMode.LIGHT -> if (isBn) "হালকা" else "Light"
-                                        com.example.data.preferences.ThemeMode.DARK -> if (isBn) "গাঢ়" else "Dark"
+                                        com.example.data.preferences.ThemeMode.LIGHT -> "Light"
+                                        com.example.data.preferences.ThemeMode.DARK -> "Dark"
                                         com.example.data.preferences.ThemeMode.SYSTEM ->
-                                            (if (isBn) "সিস্টেম" else "System") +
-                                                " (${if (slateTheme.isDark) (if (isBn) "গাঢ়" else "Dark") else (if (isBn) "হালকা" else "Light")})"
+                                            ("System") +
+                                                " (${if (slateTheme.isDark) ("Dark") else ("Light")})"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = slateTheme.text,
+                                    color = Color.White.copy(alpha = 0.85f),
                                     maxLines = 2
                                 )
                             }
                             Spacer(Modifier.width(8.dp))
-                            Button(onClick = {
-                                ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
-                                onOpenThemeStore()
-                            }) {
+                            SlatePrimaryButton(
+                                onClick = {
+                                    ThemeSoundHapticEngine.playTap(view, customSpec.soundHaptic)
+                                    onOpenThemeStore()
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color.White,
+                                    contentColor = slateTheme.accentEnd
+                                )
+                            ) {
                                 Text(s.themeStoreOpenBtn)
                             }
                         }
@@ -285,8 +300,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         listOf(
-                            AppLanguage.ENGLISH to "English",
-                            AppLanguage.BANGLA to "বাংলা"
+                            AppLanguage.ENGLISH to "English"
                         ).forEach { (lang, label) ->
                             val isSel = settings.language == lang
                             val langShape = RoundedCornerShape(designSpec.smallRadiusDp)
@@ -306,8 +320,8 @@ fun SettingsScreen(
                                     )
                                     .slateBorderEffect(
                                         cornerRadiusDp = designSpec.smallRadiusDp,
-                                        borderColor = if (isSel) slateTheme.accent else slateTheme.border,
-                                        glowColor = slateTheme.accent,
+                                        borderColor = if (isSel) Color.White.copy(alpha = 0.18f) else slateTheme.border,
+                                        glowColor = Color.White.copy(alpha = 0.18f),
                                         isHighlighted = isSel
                                     )
                             ) {
@@ -319,7 +333,7 @@ fun SettingsScreen(
                                         text = if (isSel) "✓ $label" else label,
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSel) slateTheme.accent else slateTheme.text
+                                        color = if (isSel) Color.White else slateTheme.text
                                     )
                                 }
                             }
@@ -373,13 +387,13 @@ fun SettingsScreen(
                             )
                         }
                     }
-                    Button(
+                    SlatePrimaryButton(
                         onClick = { showPageLayoutDialog = true },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(AppIcons.ViewList, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(if (isBn) "${s.pageLayoutTitle} সাজান" else "Configure ${s.pageLayoutTitle}")
+                        Text("Configure ${s.pageLayoutTitle}")
                     }
                 }
             }
@@ -412,8 +426,8 @@ fun SettingsScreen(
                                     )
                                     .slateBorderEffect(
                                         cornerRadiusDp = designSpec.smallRadiusDp,
-                                        borderColor = if (isSel) slateTheme.accent else slateTheme.border,
-                                        glowColor = slateTheme.accent,
+                                        borderColor = if (isSel) Color.White.copy(alpha = 0.18f) else slateTheme.border,
+                                        glowColor = Color.White.copy(alpha = 0.18f),
                                         isHighlighted = isSel
                                     )
                             ) {
@@ -425,7 +439,7 @@ fun SettingsScreen(
                                         text = mode.localizedLabel(s),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSel) slateTheme.accent else slateTheme.text,
+                                        color = if (isSel) Color.White else slateTheme.text,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -438,12 +452,12 @@ fun SettingsScreen(
                     val chipShape = resolveUiShape(customSpec.buttonShape, designSpec.smallRadiusDp)
                     val chipColors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = slateTheme.dockActiveBg,
-                        selectedLabelColor = slateTheme.accent,
+                        selectedLabelColor = Color.White,
                         containerColor = slateTheme.surface2,
                         labelColor = slateTheme.text
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
+                        SlateFilterChip(
                             selected = settings.saveMode == SaveMode.EDITABLE,
                             onClick = { viewModel.setSaveMode(SaveMode.EDITABLE) },
                             shape = chipShape,
@@ -452,11 +466,11 @@ fun SettingsScreen(
                                 enabled = true,
                                 selected = settings.saveMode == SaveMode.EDITABLE,
                                 borderColor = slateTheme.border,
-                                selectedBorderColor = slateTheme.accent
+                                selectedBorderColor = Color.White.copy(alpha = 0.18f)
                             ),
                             label = { Text(s.saveModeEditable) }
                         )
-                        FilterChip(
+                        SlateFilterChip(
                             selected = settings.saveMode == SaveMode.FLATTEN,
                             onClick = { viewModel.setSaveMode(SaveMode.FLATTEN) },
                             shape = chipShape,
@@ -465,7 +479,7 @@ fun SettingsScreen(
                                 enabled = true,
                                 selected = settings.saveMode == SaveMode.FLATTEN,
                                 borderColor = slateTheme.border,
-                                selectedBorderColor = slateTheme.accent
+                                selectedBorderColor = Color.White.copy(alpha = 0.18f)
                             ),
                             label = { Text(s.saveModeFlatten) }
                         )
@@ -478,9 +492,11 @@ fun SettingsScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(15, 30, 60).forEach { sec ->
-                            FilterChip(
+                            SlateFilterChip(
                                 selected = settings.autoSaveIntervalSec == sec,
                                 onClick = { viewModel.setAutoSave(settings.autoSaveEnabled, sec) },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = slateSettingsChipColors(),
                                 label = { Text("${sec}s") }
                             )
                         }
@@ -502,7 +518,7 @@ fun SettingsScreen(
                         mutableFloatStateOf(settings.maxVersionHistory.toFloat())
                     }
                     Text(
-                        if (isBn) "ভার্সন ইতিহাসের সীমা: ${versionDraft.toInt()}" else "Version History Limit: ${versionDraft.toInt()}",
+                        "Version History Limit: ${versionDraft.toInt()}",
                         style = MaterialTheme.typography.labelSmall
                     )
                     Slider(
@@ -525,13 +541,13 @@ fun SettingsScreen(
                     ) { viewModel.setHandwritingSmoothing(it) }
                     SettingsToggleRow(s.scribbleToErase, settings.scribbleToErase) { viewModel.setScribbleToErase(it) }
                     SettingsToggleRow(s.shapeRecognition, settings.shapeRecognition) { viewModel.setShapeRecognition(it) }
-                    Text(if (isBn) "স্টাইলাস বাটনের কাজ" else "Stylus Button Action", style = MaterialTheme.typography.labelMedium)
+                    Text("Stylus Button Action", style = MaterialTheme.typography.labelMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         StylusButtonAction.entries.forEach { act ->
-                            FilterChip(selected = settings.stylusButtonAction == act, onClick = { viewModel.setStylusButton(act) }, label = { Text(when (act) {
-                                StylusButtonAction.ERASER -> if (isBn) "ইরেজার" else "Eraser"
-                                StylusButtonAction.LASSO -> if (isBn) "ল্যাসো" else "Lasso"
-                                StylusButtonAction.NEXT_TOOL -> if (isBn) "পরের টুল" else "Next Tool"
+                            SlateFilterChip(selected = settings.stylusButtonAction == act, onClick = { viewModel.setStylusButton(act) }, shape = RoundedCornerShape(16.dp), colors = slateSettingsChipColors(), label = { Text(when (act) {
+                                StylusButtonAction.ERASER -> "Eraser"
+                                StylusButtonAction.LASSO -> "Lasso"
+                                StylusButtonAction.NEXT_TOOL -> "Next Tool"
                             }) })
                         }
                     }
@@ -543,7 +559,7 @@ fun SettingsScreen(
                 SettingsCard(s.oneHandedAndAccess) {
                     var fontDraft by remember(settings.fontScale) { mutableFloatStateOf(settings.fontScale) }
                     Text(
-                        if (isBn) "ফন্টের আকার: ${(fontDraft * 100).toInt()}%" else "Font Scale: ${(fontDraft * 100).toInt()}%",
+                        "Font Scale: ${(fontDraft * 100).toInt()}%",
                         style = MaterialTheme.typography.labelSmall
                     )
                     Slider(
@@ -587,12 +603,12 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(if (isBn) "পাসওয়ার্ড / ৪-সংখ্যার PIN" else "Password / 4-Digit PIN", style = MaterialTheme.typography.bodyMedium)
+                            Text("Password / 4-Digit PIN", style = MaterialTheme.typography.bodyMedium)
                             Text(
                                 text = when {
-                                    !lockEnabled -> if (isBn) "অ্যাপ লক বন্ধ থাকলে বদলানো যাবে না" else "Locked while App Lock is OFF"
-                                    settings.pinHash.isNotEmpty() -> if (isBn) "PIN সেট করা আছে (••••)" else "PIN is configured (••••)"
-                                    else -> if (isBn) "সেট করা নেই" else "Not configured"
+                                    !lockEnabled -> "Locked while App Lock is OFF"
+                                settings.pinHash.isNotEmpty() -> "PIN is configured (••••)"
+                                    else -> "Not configured"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -600,23 +616,23 @@ fun SettingsScreen(
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (lockEnabled && settings.pinHash.isNotEmpty()) {
-                                TextButton(onClick = {
+                                SlateTextButton(onClick = {
                                     pinAction = "remove"
                                     showPinSetupDialog = true
                                 }) {
-                                    Text(if (isBn) "সরান" else "Remove")
+                                    Text("Remove")
                                 }
                             }
-                            OutlinedButton(
+                            SlateOutlinedButton(
                                 onClick = { if (lockEnabled) showPinSetupDialog = true },
                                 enabled = lockEnabled
                             ) {
-                                Text(if (settings.pinHash.isNotEmpty()) (if (isBn) "PIN বদলান" else "Change PIN") else (if (isBn) "PIN সেট করুন" else "Set PIN"))
+                                Text(if (settings.pinHash.isNotEmpty()) ("Change PIN") else ("Set PIN"))
                             }
                         }
                     }
                     SettingsToggleRow(
-                        label = if (isBn) "ফিঙ্গারপ্রিন্ট (বায়োমেট্রিক আনলক)" else "Fingerprint (Biometric Unlock)",
+                        label = "Fingerprint (Biometric Unlock)",
                         checked = bioAllowed && settings.biometricEnabled,
                         enabled = bioAllowed
                     ) { enableBio ->
@@ -628,9 +644,9 @@ fun SettingsScreen(
                             } else {
                                 biometricErrorMsg = when (biometricStatus) {
                                     BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED ->
-                                        if (isBn) "এই ডিভাইসে ফিঙ্গারপ্রিন্ট সেট করা নেই। Android Security Settings থেকে যোগ করুন।" else "No fingerprint enrolled on this device. Add one in Android Security Settings."
-                                    else ->
-                                        if (isBn) "এই ডিভাইসে বায়োমেট্রিক নেই।" else "Biometric hardware unavailable on this device."
+                                        "No fingerprint enrolled on this device. Add one in Android Security Settings."
+                                else ->
+                                        "Biometric hardware unavailable on this device."
                                 }
                             }
                         } else {
@@ -651,9 +667,11 @@ fun SettingsScreen(
                             60 to s.timeout1m,
                             300 to s.timeout5m
                         ).forEach { (sec, label) ->
-                            FilterChip(
+                            SlateFilterChip(
                                 selected = settings.secureLockTimeoutSec == sec,
                                 onClick = { viewModel.setSecureLockTimeoutSec(sec) },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = slateSettingsChipColors(),
                                 label = { Text(label) }
                             )
                         }
@@ -666,22 +684,22 @@ fun SettingsScreen(
                 SettingsCard(s.storageAndBackup) {
                     val totalKb = storageUsage.values.sum() / 1024L
                     val cacheKb = (storageUsage["cache"] ?: 0L) / 1024L
-                    Text(if (isBn) "মোট লোকাল ব্যবহার: ${totalKb} KB (ক্যাশ: ${cacheKb} KB)" else "Total Local Usage: ${totalKb} KB (Cache: ${cacheKb} KB)", style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = { viewModel.clearCache() }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Total Local Usage: ${totalKb} KB (Cache: ${cacheKb} KB)", style = MaterialTheme.typography.bodySmall)
+                    SlateOutlinedButton(onClick = { viewModel.clearCache() }, modifier = Modifier.fillMaxWidth()) {
                         Text(s.clearCache)
                     }
                     Text(s.recycleRetention, style = MaterialTheme.typography.labelMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(7, 30).forEach { d ->
-                            FilterChip(selected = settings.recycleBinDays == d, onClick = { viewModel.setRecycleBinDays(d) }, label = { Text(if (isBn) "$d দিন" else "$d days") })
+                            SlateFilterChip(selected = settings.recycleBinDays == d, onClick = { viewModel.setRecycleBinDays(d) }, shape = RoundedCornerShape(16.dp), colors = slateSettingsChipColors(), label = { Text("$d days") })
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
+                        SlatePrimaryButton(
                             onClick = { exportZipLauncher.launch("SLATE_Backup_${System.currentTimeMillis() % 10000}.zip") },
                             modifier = Modifier.weight(1f)
                         ) { Text(s.backupZipExport) }
-                        OutlinedButton(
+                        SlateOutlinedButton(
                             onClick = { importZipLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
                             modifier = Modifier.weight(1f)
                         ) { Text(s.restoreZipImport) }
@@ -697,7 +715,7 @@ fun SettingsScreen(
                             )
                         }
                         if (!hasAllFilesAccess) {
-                            OutlinedButton(
+                            SlateOutlinedButton(
                                 onClick = {
                                     val appPermIntent = Intent(
                                         Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
@@ -732,7 +750,7 @@ fun SettingsScreen(
                     }
                     if (!linkedUriLabel.isNullOrBlank()) {
                         Text(
-                            if (isBn) "সিঙ্ক রুট: $linkedUriLabel" else "Sync Root: $linkedUriLabel",
+                            "Sync Root: $linkedUriLabel",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -756,11 +774,11 @@ fun SettingsScreen(
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
+                        SlatePrimaryButton(
                             onClick = { workspaceTreeLauncher.launch(null) },
                             modifier = Modifier.weight(1f)
                         ) { Text(s.chooseWorkspaceFolder) }
-                        OutlinedButton(
+                        SlateOutlinedButton(
                             onClick = { viewModel.syncWorkspaceFolderNow(silent = false) },
                             enabled = !settings.workspaceTreeUri.isNullOrBlank() && !isSyncingWorkspace,
                             modifier = Modifier.weight(1f)
@@ -815,10 +833,10 @@ fun SettingsScreen(
                 EnforceImmersiveStickyIfFullscreen(isImmersivePin)
                 Text(
                     when (action) {
-                        "remove" -> if (isBn) "PIN সরাবেন?" else "Remove PIN?"
-                        "disable" -> if (isBn) "অ্যাপ লক বন্ধ করবেন?" else "Disable App Lock?"
-                        else -> if (hasCurrentPin) (if (isBn) "PIN বদলান" else "Change PIN")
-                        else (if (isBn) "৪-সংখ্যার PIN সেট করুন" else "Set 4-Digit PIN")
+                        "remove" -> "Remove PIN?"
+                            "disable" -> "Disable App Lock?"
+                            else -> if (hasCurrentPin) ("Change PIN")
+                        else ("Set 4-Digit PIN")
                     }
                 )
             },
@@ -826,8 +844,7 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (action == "remove") {
                         Text(
-                            if (isBn) "PIN সরালে অ্যাপ লক ও ফিঙ্গারপ্রিন্ট আনলক দুটোই বন্ধ হয়ে যাবে, যাতে শুধু ফিঙ্গারপ্রিন্টে আটকে না যান।"
-                            else "Removing the PIN also turns off App Lock and fingerprint unlock, so you cannot be locked out with biometric only.",
+                            "Removing the PIN also turns off App Lock and fingerprint unlock, so you cannot be locked out with biometric only.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -835,7 +852,7 @@ fun SettingsScreen(
                         OutlinedTextField(
                             value = currentPin,
                             onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) currentPin = it },
-                            label = { Text(if (isBn) "বর্তমান PIN" else "Current PIN") },
+                            label = { Text("Current PIN") },
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
@@ -845,7 +862,7 @@ fun SettingsScreen(
                         OutlinedTextField(
                             value = pin,
                             onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) pin = it },
-                            label = { Text(if (isBn) "নতুন ৪-সংখ্যার PIN" else "New 4-Digit PIN") },
+                            label = { Text("New 4-Digit PIN") },
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
@@ -853,7 +870,7 @@ fun SettingsScreen(
                         OutlinedTextField(
                             value = confirmPin,
                             onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) confirmPin = it },
-                            label = { Text(if (isBn) "নতুন PIN আবার দিন" else "Confirm New PIN") },
+                            label = { Text("Confirm New PIN") },
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
@@ -865,20 +882,20 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                Button(
+                SlatePrimaryButton(
                     onClick = {
                         val currentOk = !hasCurrentPin ||
                             SettingsRepository.hashSecret(currentPin) == settings.pinHash
                         when {
                             !currentOk -> pinError =
-                                if (isBn) "বর্তমান PIN ভুল" else "Current PIN is wrong"
+                                "Current PIN is wrong"
                             action == "remove" || action == "disable" -> {
                                 viewModel.setAppLock(false, "", AppLockType.PIN, false)
                                 showPinSetupDialog = false
                                 pinAction = null
                             }
                             pin != confirmPin -> pinError =
-                                if (isBn) "দুই PIN মেলেনি" else "PINs do not match"
+                                "PINs do not match"
                             else -> {
                                 viewModel.setAppLock(true, pin, AppLockType.PIN, settings.biometricEnabled)
                                 showPinSetupDialog = false
@@ -888,14 +905,23 @@ fun SettingsScreen(
                     },
                     enabled = (!hasCurrentPin || currentPin.length == 4) &&
                         (action != null || (pin.length == 4 && confirmPin.length == 4))
-                ) { Text(if (action == null) s.save else (if (isBn) "নিশ্চিত করুন" else "Confirm")) }
+                ) { Text(if (action == null) s.save else ("Confirm")) }
             },
             dismissButton = {
-                TextButton(onClick = { showPinSetupDialog = false; pinAction = null }) { Text(s.cancel) }
+                SlateTextButton(onClick = { showPinSetupDialog = false; pinAction = null }) { Text(s.cancel) }
             }
         )
     }
 }
+
+@Composable
+private fun slateSettingsChipColors() = FilterChipDefaults.filterChipColors(
+    selectedContainerColor = LocalSlateTheme.current.dockActiveBg,
+    selectedLabelColor = Color.White,
+    selectedLeadingIconColor = Color.White,
+    containerColor = LocalSlateTheme.current.surface2,
+    labelColor = LocalSlateTheme.current.text
+)
 
 @Composable
 private fun SettingsCard(title: String, content: @Composable () -> Unit) {

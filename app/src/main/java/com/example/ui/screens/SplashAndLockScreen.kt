@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import com.example.ui.components.SlateTextButton
+
+import com.example.ui.components.SlateOutlinedButton
+import com.example.ui.components.SlatePrimaryButton
+
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.animateColorAsState
@@ -118,11 +123,7 @@ fun LockScreen(
     val isBanglaUi = s.wrongPin.any { it in '\u0980'..'\u09FF' }
     fun lockoutMessage(): String {
         val sec = ((lockoutUntilMs - System.currentTimeMillis() + 999L) / 1000L).coerceAtLeast(1L)
-        return if (isBanglaUi) {
-            "অনেকবার ভুল চেষ্টা হয়েছে। $sec সেকেন্ড পরে আবার চেষ্টা করুন।"
-        } else {
-            "Too many wrong attempts. Try again in ${sec}s."
-        }
+        return "Too many wrong attempts. Try again in ${sec}s."
     }
     fun registerFailedAttempt() {
         val fails = attemptPrefs.getInt("fail_count", 0) + 1
@@ -241,11 +242,11 @@ fun LockScreen(
             Surface(
                 shape = CircleShape,
                 color = slateTheme.dockActiveBg,
-                border = BorderStroke(1.dp, slateTheme.dockBorder),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
                 modifier = Modifier.size(64.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Lock, contentDescription = null, tint = slateTheme.accent, modifier = Modifier.size(30.dp))
+                    Icon(Icons.Default.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -263,7 +264,7 @@ fun LockScreen(
 
             if (recoveryKeySupported && onVerifySecret != null) {
                 Spacer(Modifier.height(10.dp))
-                androidx.compose.material3.TextButton(
+                SlateTextButton(
                     onClick = {
                         useRecoveryMode = !useRecoveryMode
                         errorMsg = null
@@ -286,7 +287,7 @@ fun LockScreen(
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
                 Spacer(Modifier.height(16.dp))
-                Button(
+                SlatePrimaryButton(
                     enabled = recoveryInput.trim().length >= 8 && !isVerifying && !isLockedOut,
                     onClick = {
                         isVerifying = true
@@ -393,7 +394,7 @@ fun LockScreen(
 
                 if (onVerifySecret != null) {
                     Spacer(Modifier.height(18.dp))
-                    Button(
+                    SlatePrimaryButton(
                         enabled = entered.length >= 4 && !isVerifying && !isLockedOut,
                         onClick = {
                             isVerifying = true
@@ -414,20 +415,20 @@ fun LockScreen(
                     }
                 } else if (biometricEnabled && (canBiometric || !hasPin)) {
                     Spacer(Modifier.height(20.dp))
-                    Button(onClick = { launchBiometric() }) {
+                    SlatePrimaryButton(onClick = { launchBiometric() }) {
                         Icon(AppIcons.Fingerprint, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(s.unlockWithBiometric)
                     }
                 } else if (!hasPin) {
                     Spacer(Modifier.height(20.dp))
-                    Button(onClick = onUnlocked) { Text(s.ok) }
+                    SlatePrimaryButton(onClick = onUnlocked) { Text(s.ok) }
                 }
             }
 
             if (onCancel != null) {
                 Spacer(Modifier.height(14.dp))
-                OutlinedButton(onClick = onCancel) { Text(s.cancel) }
+                SlateOutlinedButton(onClick = onCancel) { Text(s.cancel) }
             }
         }
     }
