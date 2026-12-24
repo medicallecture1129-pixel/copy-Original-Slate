@@ -1013,7 +1013,7 @@ fun slateFilterChipColors() = FilterChipDefaults.filterChipColors(
     selectedLeadingIconColor = Color.White,
     containerColor = LocalSlateTheme.current.surface2,
     labelColor = LocalSlateTheme.current.text,
-    leadingIconColor = LocalSlateTheme.current.text
+    iconColor = LocalSlateTheme.current.text
 )
 
 @Composable
