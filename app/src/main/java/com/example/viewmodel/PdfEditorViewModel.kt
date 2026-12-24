@@ -539,6 +539,28 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
      */
     private val editGeneration = AtomicLong(0L)
 
+    /**
+     * True while a stroke/gesture is actively writing on the canvas.
+     * Auto-save waits for this to clear (see awaitWritingIdle) so a save
+     * never lands mid-stroke and interferes with writing.
+     */
+    @Volatile
+    var isWritingActive: Boolean = false
+        private set
+
+    fun setWritingActive(active: Boolean) {
+        isWritingActive = active
+    }
+
+    /** Poll until writing stops, capped so a stuck flag cannot block saving forever. */
+    private suspend fun awaitWritingIdle(maxWaitMs: Long = 30_000L) {
+        var waitedMs = 0L
+        while (isWritingActive && waitedMs < maxWaitMs) {
+            delay(300L)
+            waitedMs += 300L
+        }
+    }
+
     /** Guards disposeSplitPane() so a second dispose is a no-op. */
     private val splitPaneDisposed = AtomicBoolean(false)
 
@@ -621,6 +643,7 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         incrementalDebounceJob?.cancel()
         incrementalDebounceJob = viewModelScope.launch {
             delay(3000L)
+            awaitWritingIdle()
             val s = settingsRepository.settingsFlow.first()
             val doc = _document.value
             if (_hasUnsavedChanges.value && doc != null && !_readOnlyMode.value && s.autoSaveEnabled && s.incrementalAutoSaveEnabled) {
@@ -932,8 +955,9 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 val s = settingsRepository.settingsFlow.first()
                 val intervalMs = s.autoSaveIntervalSec.coerceIn(10, 60) * 1000L
                 delay(intervalMs)
+                awaitWritingIdle()
                 val doc = _document.value
-                if (s.autoSaveEnabled && _hasUnsavedChanges.value && doc != null && !doc.isReadOnly) {
+                if (!isWritingActive && s.autoSaveEnabled && _hasUnsavedChanges.value && doc != null && !doc.isReadOnly) {
                     saveDocumentInternal(
                         isAutoSave = true,
                         overrideSaveMode = SaveMode.EDITABLE,
@@ -979,9 +1003,16 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         withContext(Dispatchers.IO) {
             repository.saveCrashDraftBundle(doc.id, bundle)
             val draftPath = repository.draftFileFor(doc.id).absolutePath
-            if (doc.draftPath != draftPath) {
-                repository.updateDocument(doc.copy(draftPath = draftPath))
-                _document.value = doc.copy(draftPath = draftPath)
+            // Guard against a stale captured doc: only touch _document if it
+            // still holds this same document, and copy from its current
+            // value so newer fields are never rolled back.
+            val current = _document.value
+            if (current != null && current.id == doc.id && current.draftPath != draftPath) {
+                repository.updateDocument(current.copy(draftPath = draftPath))
+                val latest = _document.value
+                if (latest != null && latest.id == doc.id && latest.draftPath != draftPath) {
+                    _document.value = latest.copy(draftPath = draftPath)
+                }
             }
         }
     }
@@ -2043,19 +2074,52 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
         for (ann in current) {
             if (ann.pageIndex != pageIndex || !canEraseAnnotation(ann) ||
                 (ann.type != AnnotationType.INK_STROKE && ann.type != AnnotationType.HIGHLIGHTER) ||
-                ann.points.size < 2
+                ann.points.isEmpty()
             ) {
                 newList.add(ann)
                 continue
             }
 
-            // Visual cursor radiusNorm is in width-units (rPx / w); normalize dy by / asp for 1:1 visual circle match
-            val strokeHalfNorm = if (ann.type == AnnotationType.HIGHLIGHTER) {
-                ((ann.strokeWidth / 420f) * 0.45f).coerceIn(0f, 0.03f)
-            } else {
-                ((ann.strokeWidth / 420f) * 0.35f).coerceIn(0f, 0.014f)
+            // Visual cursor radiusNorm is in width-units (rPx / w); normalize
+            // dy by / asp for a 1:1 visual circle match. The centreline is
+            // cut at radiusNorm + true rendered half-width, so the remaining
+            // ink edge lands exactly on the visible eraser ring: everything
+            // whose visible ink lies inside the ring is removed, everything
+            // outside stays. The old guess (0.35x, capped at 0.014) was far
+            // below the real half-width of Fountain (up to 0.69x), Brush
+            // (0.79x), Calligraphy (0.96x) and Marker (1.075x), which left a
+            // visible ink rim inside the circle — the eraser looked like it
+            // was not deleting pixel-by-pixel. Keep in sync with
+            // inkHalfWidthNorm in AnnotationCanvas.
+            val unit = ann.strokeWidth / 420f
+            val strokeHalfNorm = when {
+                ann.type == AnnotationType.HIGHLIGHTER ->
+                    (unit * 0.5f).coerceIn(0.006f, 0.06f)
+                else -> (unit * when (ann.penStyle) {
+                    PenStyle.BALLPOINT -> 0.39f
+                    PenStyle.HARD_TIPPED -> 0.64f
+                    PenStyle.FOUNTAIN -> 0.69f
+                    PenStyle.BRUSH -> 0.79f
+                    PenStyle.CALLIGRAPHY -> 0.96f
+                    PenStyle.PENCIL -> 0.61f
+                    PenStyle.MARKER -> 1.075f
+                }).coerceIn(0f, 0.06f)
             }
             val effR = radiusNorm + strokeHalfNorm
+
+            // A tap-dot stroke has a single point; it must still erase when
+            // the ring covers it (previously points.size < 2 skipped it).
+            if (ann.points.size == 1) {
+                val p = ann.points[0]
+                val dx = p.x - normX
+                val dy = (p.y - normY) / asp
+                if (dx * dx + dy * dy <= effR * effR) {
+                    changed = true
+                } else {
+                    newList.add(ann)
+                }
+                continue
+            }
             val r2 = effR * effR
             fun inside(x: Float, y: Float): Boolean {
                 val dx = x - normX
@@ -2148,8 +2212,13 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 return sum
             }
+            // Keep every surviving piece outside the ring, however short:
+            // the old 0.003 length filter silently deleted small stroke
+            // tails that lay outside the circle, so the eraser removed more
+            // than the ring covered. Only sub-pixel dust (< ~0.5px on a
+            // 1000px-wide page) is dropped.
             val cleanSegments = segments.filter { sPts ->
-                sPts.size >= 2 && segmentLength(sPts) >= 0.003f
+                sPts.size >= 2 && segmentLength(sPts) >= 0.0005f
             }
             if (!strokeModified) {
                 newList.add(ann)
@@ -4277,14 +4346,63 @@ class PdfEditorViewModel(application: Application) : AndroidViewModel(applicatio
                     _cleanRenderFile.value = cleanDest
                     _pdfPageRevision.value++
                 } else {
-                    repository.savePageAnnotations(doc.id, annotationsSnapshot)
-                    renderCache.invalidateFile(file.absolutePath)
+                    // If the user kept writing during the save, persist the
+                    // current annotations, not the stale snapshot, so the
+                    // newer strokes are not overwritten in the DB.
+                    repository.savePageAnnotations(
+                        doc.id,
+                        if (editedDuringSave) _annotations.value else annotationsSnapshot
+                    )
+                    // Invalidating the render cache mid-writing forces page
+                    // re-renders under the pen; auto-save skips it (the
+                    // editable annotations are drawn live anyway).
+                    if (!isAutoSave) renderCache.invalidateFile(file.absolutePath)
+
+                    // Root cause of "cannot erase after auto-save": an
+                    // EDITABLE save also draws the ink into the working
+                    // file's page content stream (inside /NotePDF marked
+                    // content) so external viewers see it. On screen the
+                    // page bitmap must therefore come from the stripped
+                    // clean-render copy, never from the working file. For a
+                    // document Slate had never saved before, loadDocument
+                    // found no /NotePDF content and set _cleanRenderFile to
+                    // the working file itself; after the first auto-save
+                    // that file contained baked ink, and the render cache
+                    // key (path + lastModified + length) changed, so the
+                    // next page render showed the ink inside the bitmap.
+                    // Erasing then removed the editable overlay but the
+                    // baked copy stayed visible — writing could not be
+                    // erased. Fix: once a save has written ink into the
+                    // working file, switch rendering to a stripped clean
+                    // copy (only needed when rendering still points at the
+                    // working file; an existing separate clean copy stays
+                    // valid because annotation saves never change the base
+                    // page, so no re-render churn on later auto-saves).
+                    val cleanNow = _cleanRenderFile.value
+                    if (annotationsSnapshot.isNotEmpty() &&
+                        (cleanNow == null || cleanNow.absolutePath == file.absolutePath)
+                    ) {
+                        val cleanDest = File(app.cacheDir, "clean_render_${doc.id}.pdf")
+                        if (PdfDocumentEngine.createCleanRenderFile(file, cleanDest)) {
+                            renderCache.invalidateFile(cleanDest.absolutePath)
+                            renderCache.invalidateFile(file.absolutePath)
+                            if (_document.value?.id == doc.id) {
+                                _cleanRenderFile.value = cleanDest
+                                _pdfPageRevision.value++
+                            }
+                        }
+                    }
                 }
                 // A plaintext thumbnail would leak a secure doc's first page
                 // outside the vault; secure docs keep no thumbnail at all.
                 val newThumb = if (doc.isSecureLocked) {
                     runCatching { File(repository.thumbsDir, "${doc.id}.png").delete() }
                     null
+                } else if (isAutoSave) {
+                    // Thumbnail regeneration renders the first page and can
+                    // jank writing; keep the existing thumbnail on auto-save
+                    // (a manual save refreshes it).
+                    doc.thumbPath
                 } else {
                     val thumbSrcFile = _cleanRenderFile.value?.takeIf { it.exists() } ?: file
                     PdfDocumentEngine.generateAnnotatedThumbnail(

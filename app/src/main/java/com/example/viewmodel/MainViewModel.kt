@@ -303,8 +303,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var searchJob: Job? = null
     private var searchSeq = 0L
 
-    private fun msg(bn: String, en: String): String =
-        if (settings.value.language == AppLanguage.BANGLA) bn else en
+    private fun msg(bn: String, en: String): String = en // UI always English
 
     private fun persistUiState() {
         uiPrefs.edit()
@@ -2502,8 +2501,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun activeStrings(): AppStrings =
-        if (settings.value.language == AppLanguage.BANGLA) BanglaStrings else EnglishStrings
+    private fun activeStrings(): AppStrings = EnglishStrings // UI always English
 
     // Settings & Theme Store mutations
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { settingsRepository.setThemeMode(mode) }
