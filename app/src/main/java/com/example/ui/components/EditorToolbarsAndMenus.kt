@@ -147,6 +147,7 @@ import com.example.model.TextFontChoice
 import com.example.model.TextVerticalAlign
 import com.example.pdf.PdfRenderCache
 import com.example.ui.theme.AppIcons
+import com.example.ui.theme.contrastContentColorFor
 import com.example.ui.theme.EnforceImmersiveStickyIfFullscreen
 import com.example.ui.theme.LocalDesignTheme
 import com.example.ui.theme.LocalSlateTheme
@@ -189,8 +190,14 @@ fun PopupCard(
     val designSpec = LocalDesignTheme.current
     val slateTheme = LocalSlateTheme.current
     val isLandscape = cfg.screenWidthDp > cfg.screenHeightDp
-    val maxHeightDp = (cfg.screenHeightDp * (if (isLandscape) 0.72f else 0.76f)).coerceAtLeast(180f).dp
-    val maxWidthDp = if (isLandscape) 520.dp else 420.dp
+    // Note 3 ধাঁচ: panel scroll হবে না — সব option একসাথে এক screen-এ।
+    // তাই panel screen-এর প্রায় পুরো উচ্চতা/প্রস্থ নিতে পারে, ভেতরের
+    // layout grid-এ সাজানো যাতে কিছুই লুকিয়ে না থাকে।
+    val maxHeightDp = (cfg.screenHeightDp * 0.94f).coerceAtLeast(180f).dp
+    val maxWidthDp = minOf(
+        if (isLandscape) 680.dp else 440.dp,
+        (cfg.screenWidthDp * 0.96f).dp
+    )
     val popupShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, designSpec.popupRadiusDp)
     Surface(
         shape = popupShape,
@@ -214,11 +221,7 @@ fun PopupCard(
                 glowColor = slateTheme.accent
             )
     ) {
-        Box(
-            modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(12.dp)
-        ) {
+        Box(modifier = Modifier.padding(14.dp)) {
             content()
         }
     }
@@ -246,7 +249,7 @@ fun TooltipIconButton(
     val resolvedTint = when {
         !enabled -> slateTheme.muted.copy(alpha = 0.35f)
         tint != null -> tint
-        selected -> slateTheme.accent
+        selected -> slateTheme.accentFg
         else -> slateTheme.text
     }
     val btnRadius = designSpec.smallRadiusDp.coerceIn(6.dp, 18.dp)
@@ -270,16 +273,16 @@ fun TooltipIconButton(
                     baseColor = slateTheme.dockActiveBg,
                     accentColor = slateTheme.accent
                 )
-                .border(1.8.dp, slateTheme.accent, btnShape)
+                .border(1.dp, Color.White.copy(alpha = 0.18f), btnShape)
             ringStyle == com.example.data.preferences.SlateToolSelectionRing.UNDERLINE_BAR -> Modifier
-                .background(slateTheme.dockActiveBg.copy(alpha = 0.45f), btnShape)
+                .background(slateTheme.dockActiveBg, btnShape)
             ringStyle == com.example.data.preferences.SlateToolSelectionRing.ELEVATED_BADGE -> Modifier
                 .slateStyledSurface(
                     shape = btnShape,
-                    baseColor = slateTheme.solidSurface2,
+                    baseColor = slateTheme.dockActiveBg,
                     accentColor = slateTheme.accent
                 )
-                .border(1.6.dp, slateTheme.accent.copy(alpha = 0.85f), btnShape)
+                .border(1.dp, Color.White.copy(alpha = 0.18f), btnShape)
             else -> Modifier
                 .slateStyledSurface(
                     shape = btnShape,
@@ -288,8 +291,8 @@ fun TooltipIconButton(
                 )
                 .slateBorderEffect(
                     cornerRadiusDp = btnRadius,
-                    borderColor = slateTheme.accent,
-                    glowColor = slateTheme.accent,
+                    borderColor = Color.White.copy(alpha = 0.18f),
+                    glowColor = Color.White.copy(alpha = 0.18f),
                     isHighlighted = true
                 )
         }
@@ -313,11 +316,11 @@ fun TooltipIconButton(
                 .let { m -> if (testTagName != null) m.testTag(testTagName) else m }
         ) {
             Box(contentAlignment = Alignment.Center) {
-                val iconDp = (buttonSize * 0.56f).coerceIn(14.dp, 20.dp)
+                val iconDp = (buttonSize * 0.62f).coerceIn(18.dp, 26.dp)
                 if (customContent != null) {
                     Box(
                         modifier = Modifier
-                            .size((buttonSize * 0.76f).coerceIn(20.dp, 29.dp))
+                            .size((buttonSize * 0.84f).coerceIn(24.dp, 36.dp))
                             .graphicsLayer(alpha = if (enabled) 1f else 0.36f),
                         contentAlignment = Alignment.Center
                     ) {
@@ -329,6 +332,7 @@ fun TooltipIconButton(
                         contentDescription = tooltip,
                         tint = resolvedTint,
                         selected = selected,
+                        drawSelectedBackground = false,
                         modifier = Modifier.size(iconDp)
                     )
                 }
@@ -340,7 +344,7 @@ fun TooltipIconButton(
                             .width((buttonSize * 0.52f).coerceAtLeast(14.dp))
                             .height(3.dp)
                             .clip(RoundedCornerShape(999.dp))
-                            .background(slateTheme.accent)
+                            .background(Color.White)
                     )
                 }
                 if (indicatorColorArgb != null) {
@@ -479,13 +483,13 @@ fun EditorLeftSmallBar(
                 }
             }
         } else {
-            val btnSize = 37.dp
+            val btnSize = 40.dp
             Row(
                 modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
+                    .fillMaxWidth()
                     .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
             ) {
                 TooltipIconButton(
                     customContent = { SlateToolSvgIcon(kind = SlateToolIconKind.BACK_ARROW, modifier = Modifier.fillMaxSize()) },
@@ -663,11 +667,11 @@ fun EditorRightPageBar(
                     )
                     Surface(
                         onClick = onToggleThumbnailSidebar,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = if (showThumbnailSidebar) slateTheme.dockActiveBg else slateTheme.solidSurface2,
                         border = BorderStroke(
                             width = if (showThumbnailSidebar) 1.5.dp else 1.dp,
-                            color = if (showThumbnailSidebar) slateTheme.accent else slateTheme.border
+                            color = if (showThumbnailSidebar) Color.White.copy(alpha = 0.18f) else slateTheme.border
                         ),
                         modifier = Modifier.testTag("editor_page_pill")
                     ) {
@@ -684,11 +688,11 @@ fun EditorRightPageBar(
                             Text(
                                 text = pageLabel,
                                 style = MaterialTheme.typography.labelSmall,
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false,
-                                color = if (showThumbnailSidebar) slateTheme.accent else slateTheme.text
+                                color = if (showThumbnailSidebar) slateTheme.accentFg else slateTheme.text
                             )
                         }
                     }
@@ -703,13 +707,13 @@ fun EditorRightPageBar(
                 }
             }
         } else {
-            val btnSize = 37.dp
+            val btnSize = 40.dp
             Row(
                 modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
+                    .fillMaxWidth()
                     .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
             ) {
                 TooltipIconButton(
                     tooltip = s.undo,
@@ -761,11 +765,11 @@ fun EditorRightPageBar(
                 )
                 Surface(
                     onClick = onToggleThumbnailSidebar,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = if (showThumbnailSidebar) slateTheme.dockActiveBg else slateTheme.solidSurface2,
                     border = BorderStroke(
                         width = if (showThumbnailSidebar) 1.5.dp else 1.dp,
-                        color = if (showThumbnailSidebar) slateTheme.accent else slateTheme.border
+                        color = if (showThumbnailSidebar) Color.White.copy(alpha = 0.18f) else slateTheme.border
                     ),
                     modifier = Modifier.testTag("editor_page_pill")
                 ) {
@@ -785,7 +789,7 @@ fun EditorRightPageBar(
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false,
-                            color = if (showThumbnailSidebar) slateTheme.accent else slateTheme.text
+                            color = if (showThumbnailSidebar) slateTheme.accentFg else slateTheme.text
                         )
                     }
                 }
@@ -840,21 +844,21 @@ fun EditorSearchBarStrip(
             color = if (totalMatches > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp)
         )
-        IconButton(
+        SlateIconButton(
             onClick = onPrevMatch,
             enabled = totalMatches > 0,
             modifier = Modifier.size(34.dp)
         ) {
             Icon(AppIcons.KeyboardArrowLeft, contentDescription = "Previous Match", modifier = Modifier.size(20.dp))
         }
-        IconButton(
+        SlateIconButton(
             onClick = onNextMatch,
             enabled = totalMatches > 0,
             modifier = Modifier.size(34.dp)
         ) {
             Icon(AppIcons.KeyboardArrowRight, contentDescription = "Next Match", modifier = Modifier.size(20.dp))
         }
-        IconButton(onClick = onClose, modifier = Modifier.size(34.dp)) {
+        SlateIconButton(onClick = onClose, modifier = Modifier.size(34.dp)) {
             Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(18.dp))
         }
     }
@@ -894,14 +898,16 @@ fun EditorCenterToolBar(
     @Suppress("UNUSED_PARAMETER") onOpenMore: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val btnSize = 36.dp
-
     val toolsRow: @Composable (Modifier, Dp?) -> Unit = { rowMod, minWidthDp ->
-        val toolsScrollState = rememberScrollState()
+        // সব tool একসাথে দেখা যাবে — scroll নয়; জায়গা অনুযায়ী button মাপ 36..44dp
+        val btnSize = if (minWidthDp != null) {
+            ((minWidthDp - 32.dp) / 9f).coerceIn(36.dp, 44.dp)
+        } else {
+            40.dp
+        }
         Box(modifier = rowMod) {
         Row(
             modifier = Modifier
-                .horizontalScroll(toolsScrollState)
                 .let { m -> if (minWidthDp != null) m.defaultMinSize(minWidth = minWidthDp) else m },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (centerAlignedOnWide) {
@@ -950,7 +956,7 @@ fun EditorCenterToolBar(
 
                 val penSel = activeTool == EditorTool.PEN || openPopup == EditorPopupType.PEN
                 TooltipIconButton(
-                    tooltip = "Pen / কলম",
+                    tooltip = "Pen",
                     selected = penSel,
                     indicatorColorArgb = penColorArgb,
                     buttonSize = btnSize,
@@ -968,7 +974,7 @@ fun EditorCenterToolBar(
 
                 val hlSel = activeTool == EditorTool.HIGHLIGHTER || openPopup == EditorPopupType.HIGHLIGHTER
                 TooltipIconButton(
-                    tooltip = "Highlighter / হাইলাইটার",
+                    tooltip = "Highlighter",
                     selected = hlSel,
                     indicatorColorArgb = highlighterColorArgb,
                     buttonSize = btnSize,
@@ -990,7 +996,7 @@ fun EditorCenterToolBar(
                     activeTool == EditorTool.ERASER_PIXEL
                 val eraserSel = isEraserActive || openPopup == EditorPopupType.ERASER
                 TooltipIconButton(
-                    tooltip = "Eraser / মুছুন",
+                    tooltip = "Eraser",
                     selected = eraserSel,
                     buttonSize = btnSize,
                     testTagName = "tool_eraser",
@@ -1044,7 +1050,7 @@ fun EditorCenterToolBar(
 
                 val shapeSel = activeTool == EditorTool.SHAPE || openPopup == EditorPopupType.SHAPE
                 TooltipIconButton(
-                    tooltip = "Shapes / আকৃতি",
+                    tooltip = "Shapes",
                     selected = shapeSel,
                     indicatorColorArgb = shapeColorArgb,
                     buttonSize = btnSize,
@@ -1068,7 +1074,7 @@ fun EditorCenterToolBar(
 
                 val insertSel = openPopup == EditorPopupType.INSERT
                 TooltipIconButton(
-                    tooltip = "Insert / যোগ করুন",
+                    tooltip = "Insert",
                     selected = insertSel,
                     buttonSize = btnSize,
                     testTagName = "tool_insert",
@@ -1078,22 +1084,6 @@ fun EditorCenterToolBar(
                     onClick = onToggleInsertPopup
                 )
             }
-        }
-        if (toolsScrollState.canScrollBackward) {
-            Text(
-                "‹",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.align(Alignment.CenterStart)
-            )
-        }
-        if (toolsScrollState.canScrollForward) {
-            Text(
-                "›",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.align(Alignment.CenterEnd)
-            )
         }
         }
     }
@@ -1121,7 +1111,7 @@ fun EditorCenterToolBar(
             color = Color.Transparent,
             contentColor = slateTheme.text,
             shadowElevation = toolbarShadow,
-            modifier = modifier.height(48.dp).then(styledToolbarMod)
+            modifier = modifier.height(56.dp).then(styledToolbarMod)
         ) {
             if (centerAlignedOnWide) {
                 BoxWithConstraints(
@@ -1145,7 +1135,7 @@ fun EditorCenterToolBar(
             color = Color.Transparent,
             contentColor = slateTheme.text,
             shadowElevation = toolbarShadow,
-            modifier = modifier.fillMaxWidth().height(48.dp).then(styledToolbarMod)
+            modifier = modifier.fillMaxWidth().height(56.dp).then(styledToolbarMod)
         ) {
             BoxWithConstraints(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp),
@@ -1322,9 +1312,9 @@ fun AnchoredToolOptionsPopup(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Pen / কলম", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                        IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(16.dp))
+                        Text("Pen", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        SlateIconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(19.dp))
                         }
                     }
 
@@ -1333,9 +1323,9 @@ fun AnchoredToolOptionsPopup(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .background(Color(0xFFF8FAFC))
-                            .border(1.dp, Color(0xFFCBD5E1), RoundedCornerShape(10.dp))
+                            .border(1.dp, Color(0xFFCBD5E1), RoundedCornerShape(16.dp))
                     ) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val baseW = (strokeWidth * 1.35f).coerceIn(2f, 30f)
@@ -1439,46 +1429,36 @@ fun AnchoredToolOptionsPopup(
                         }
                     }
 
-                    // 7 Pen Styles with Dedicated Vector Pen Nib SVGs (Point 10)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        PenStyle.entries.forEach { st ->
-                            val selected = st == penStyle
-                            val displayName = when (st) {
-                                PenStyle.HARD_TIPPED -> "Hard-Tip"
-                                else -> st.name.lowercase().replaceFirstChar { it.uppercase() }
-                            }
-                            val tileShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 10.dp)
-                            Surface(
-                                onClick = { onSelectPenStyle(st) },
-                                shape = tileShape,
-                                color = if (selected) LocalSlateTheme.current.dockActiveBg else LocalSlateTheme.current.surface2,
-                                border = BorderStroke(
-                                    if (selected) 2.2.dp else 1.dp,
-                                    if (selected) LocalSlateTheme.current.accent else LocalSlateTheme.current.border
-                                )
+                    // 7 Pen Styles — সমান মাপের grid, সব একসাথে দেখা যায় (scroll নয়)
+                    val penCfg = LocalConfiguration.current
+                    val penPerRow = if (penCfg.screenWidthDp > penCfg.screenHeightDp) 7 else 4
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PenStyle.entries.chunked(penPerRow).forEach { rowStyles ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    SlateToolSvgIcon(
-                                        kind = st.toSlateToolIconKind(),
-                                        dynamicColor = Color(activeColor),
-                                        isSelected = selected,
-                                        modifier = Modifier.size(26.dp)
-                                    )
-                                    Text(
-                                        text = displayName,
-                                        color = if (selected) LocalSlateTheme.current.accent else LocalSlateTheme.current.text,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontSize = 10.sp
-                                    )
+                                rowStyles.forEach { st ->
+                                    val selected = st == penStyle
+                                    val displayName = when (st) {
+                                        PenStyle.HARD_TIPPED -> "Hard-Tip"
+                                        else -> st.name.lowercase().replaceFirstChar { it.uppercase() }
+                                    }
+                                    SlateToolTile(
+                                        selected = selected,
+                                        label = displayName,
+                                        onClick = { onSelectPenStyle(st) },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        SlateToolSvgIcon(
+                                            kind = st.toSlateToolIconKind(),
+                                            dynamicColor = Color(activeColor),
+                                            isSelected = selected,
+                                            modifier = Modifier.size(32.dp)
+                                        )
+                                    }
                                 }
+                                repeat(penPerRow - rowStyles.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
@@ -1517,7 +1497,7 @@ fun AnchoredToolOptionsPopup(
                                 color = LocalSlateTheme.current.muted
                             )
                             val slateT = LocalSlateTheme.current
-                            val chipShp = resolveUiShape(LocalThemeCustomization.current.buttonShape, 8.dp)
+                            val chipShp = resolveUiShape(LocalThemeCustomization.current.buttonShape, 16.dp)
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -1526,16 +1506,16 @@ fun AnchoredToolOptionsPopup(
                                     onClick = { editingPenPalette = !editingPenPalette },
                                     shape = chipShp,
                                     color = if (editingPenPalette) slateT.dockActiveBg else slateT.solidSurface2,
-                                    contentColor = if (editingPenPalette) slateT.accent else slateT.text,
+                                    contentColor = if (editingPenPalette) slateT.accentFg else slateT.text,
                                     border = BorderStroke(
                                         1.dp,
-                                        if (editingPenPalette) slateT.accent else slateT.border
+                                        if (editingPenPalette) Color.White.copy(alpha = 0.18f) else slateT.border
                                     )
                                 ) {
                                     Text(
                                         text = if (editingPenPalette) "Done" else "Edit",
                                         style = MaterialTheme.typography.labelSmall,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                                     )
                                 }
                                 Surface(
@@ -1549,12 +1529,12 @@ fun AnchoredToolOptionsPopup(
                                     border = BorderStroke(1.dp, slateT.border)
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
-                                        Icon(Icons.Default.Refresh, contentDescription = "Reset / রিসেট", modifier = Modifier.size(12.dp))
-                                        Text("Reset / রিসেট", style = MaterialTheme.typography.labelSmall)
+                                        Icon(Icons.Default.Refresh, contentDescription = "Reset", modifier = Modifier.size(12.dp))
+                                        Text("Reset", style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                             }
@@ -1575,18 +1555,18 @@ fun AnchoredToolOptionsPopup(
                             }
                             Surface(
                                 onClick = { activeBoardTarget = PaletteTarget.PEN },
-                                shape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 12.dp),
+                                shape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 16.dp),
                                 color = LocalSlateTheme.current.solidSurface2,
                                 contentColor = LocalSlateTheme.current.text,
                                 border = BorderStroke(1.dp, LocalSlateTheme.current.border)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Icon(Icons.Default.Add, null, modifier = Modifier.size(14.dp))
-                                    Text("Color / রঙ", style = MaterialTheme.typography.labelSmall)
+                                    Text("Color", style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }
@@ -1599,58 +1579,47 @@ fun AnchoredToolOptionsPopup(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Highlighter / হাইলাইটার", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                        IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(16.dp))
+                        Text("Highlighter", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        SlateIconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(19.dp))
                         }
                     }
 
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        HighlighterMode.entries.forEach { mode ->
-                            val selected = mode == highlighterMode
-                            val label = when (mode) {
-                                HighlighterMode.FREEHAND -> "Freehand"
-                                HighlighterMode.STRAIGHT -> "Straight"
-                                HighlighterMode.TEXT_HIGHLIGHT -> "Text Snap"
-                                HighlighterMode.UNDERLINE -> "Underline"
-                                HighlighterMode.STRIKEOUT -> "Strikeout"
-                                HighlighterMode.SQUIGGLY -> "Squiggly"
-                                HighlighterMode.WAVE_UNDERLINE -> "Wave Line"
-                            }
-                            val hlTileShape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 10.dp)
-                            val hlTheme = LocalSlateTheme.current
-                            Surface(
-                                onClick = { onSelectHighlighterMode(mode) },
-                                shape = hlTileShape,
-                                color = if (selected) hlTheme.dockActiveBg else hlTheme.surface2,
-                                border = BorderStroke(
-                                    if (selected) 2.dp else 1.dp,
-                                    if (selected) hlTheme.accent else hlTheme.border
-                                )
+                    val hlCfg = LocalConfiguration.current
+                    val hlPerRow = if (hlCfg.screenWidthDp > hlCfg.screenHeightDp) 7 else 4
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        HighlighterMode.entries.chunked(hlPerRow).forEach { rowModes ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    SlateToolSvgIcon(
-                                        kind = mode.toSlateToolIconKind(),
-                                        dynamicColor = Color(activeColor),
-                                        isSelected = selected,
-                                        highlighterMode = mode,
-                                        modifier = Modifier.size(28.dp)
-                                    )
-                                    Text(
-                                        label,
-                                        color = if (selected) hlTheme.accent else hlTheme.text,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontSize = 10.sp
-                                    )
+                                rowModes.forEach { mode ->
+                                    val selected = mode == highlighterMode
+                                    val label = when (mode) {
+                                        HighlighterMode.FREEHAND -> "Freehand"
+                                        HighlighterMode.STRAIGHT -> "Straight"
+                                        HighlighterMode.TEXT_HIGHLIGHT -> "Text Snap"
+                                        HighlighterMode.UNDERLINE -> "Underline"
+                                        HighlighterMode.STRIKEOUT -> "Strikeout"
+                                        HighlighterMode.SQUIGGLY -> "Squiggly"
+                                        HighlighterMode.WAVE_UNDERLINE -> "Wave Line"
+                                    }
+                                    SlateToolTile(
+                                        selected = selected,
+                                        label = label,
+                                        onClick = { onSelectHighlighterMode(mode) },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        SlateToolSvgIcon(
+                                            kind = mode.toSlateToolIconKind(),
+                                            dynamicColor = Color(activeColor),
+                                            isSelected = selected,
+                                            highlighterMode = mode,
+                                            modifier = Modifier.size(32.dp)
+                                        )
+                                    }
                                 }
+                                repeat(hlPerRow - rowModes.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
@@ -1693,7 +1662,7 @@ fun AnchoredToolOptionsPopup(
                                 color = LocalSlateTheme.current.muted
                             )
                             val hlThemeChips = LocalSlateTheme.current
-                            val hlChipShp = resolveUiShape(LocalThemeCustomization.current.buttonShape, 8.dp)
+                            val hlChipShp = resolveUiShape(LocalThemeCustomization.current.buttonShape, 16.dp)
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -1702,16 +1671,16 @@ fun AnchoredToolOptionsPopup(
                                     onClick = { editingHlPalette = !editingHlPalette },
                                     shape = hlChipShp,
                                     color = if (editingHlPalette) hlThemeChips.dockActiveBg else hlThemeChips.solidSurface2,
-                                    contentColor = if (editingHlPalette) hlThemeChips.accent else hlThemeChips.text,
+                                    contentColor = if (editingHlPalette) hlThemeChips.accentFg else hlThemeChips.text,
                                     border = BorderStroke(
                                         1.dp,
-                                        if (editingHlPalette) hlThemeChips.accent else hlThemeChips.border
+                                        if (editingHlPalette) Color.White.copy(alpha = 0.18f) else hlThemeChips.border
                                     )
                                 ) {
                                     Text(
                                         text = if (editingHlPalette) "Done" else "Edit",
                                         style = MaterialTheme.typography.labelSmall,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                                     )
                                 }
                                 Surface(
@@ -1725,12 +1694,12 @@ fun AnchoredToolOptionsPopup(
                                     border = BorderStroke(1.dp, hlThemeChips.border)
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
-                                        Icon(Icons.Default.Refresh, contentDescription = "Reset / রিসেট", modifier = Modifier.size(12.dp))
-                                        Text("Reset / রিসেট", style = MaterialTheme.typography.labelSmall)
+                                        Icon(Icons.Default.Refresh, contentDescription = "Reset", modifier = Modifier.size(12.dp))
+                                        Text("Reset", style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                             }
@@ -1751,18 +1720,18 @@ fun AnchoredToolOptionsPopup(
                             }
                             Surface(
                                 onClick = { activeBoardTarget = PaletteTarget.HIGHLIGHTER },
-                                shape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 12.dp),
+                                shape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 16.dp),
                                 color = LocalSlateTheme.current.solidSurface2,
                                 contentColor = LocalSlateTheme.current.text,
                                 border = BorderStroke(1.dp, LocalSlateTheme.current.border)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Icon(Icons.Default.Add, null, modifier = Modifier.size(14.dp))
-                                    Text("Color / রঙ", style = MaterialTheme.typography.labelSmall)
+                                    Text("Color", style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }
@@ -1775,9 +1744,9 @@ fun AnchoredToolOptionsPopup(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Eraser / মুছুন", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                        IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(16.dp))
+                        Text("Eraser", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        SlateIconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(19.dp))
                         }
                     }
 
@@ -1785,7 +1754,7 @@ fun AnchoredToolOptionsPopup(
                         SlateToggleChip(
                             checked = !eraserIsPixel,
                             onClick = { onSetEraserPixel(false) },
-                            label = "Stroke / স্ট্রোক",
+                            label = "Stroke",
                             leadingContent = {
                                 SlateToolSvgIcon(
                                     kind = SlateToolIconKind.ERASER_STROKE,
@@ -1798,7 +1767,7 @@ fun AnchoredToolOptionsPopup(
                         SlateToggleChip(
                             checked = eraserIsPixel,
                             onClick = { onSetEraserPixel(true) },
-                            label = "Pixel / পিক্সেল",
+                            label = "Pixel",
                             leadingContent = {
                                 SlateToolSvgIcon(
                                     kind = SlateToolIconKind.ERASER_PIXEL,
@@ -1836,10 +1805,10 @@ fun AnchoredToolOptionsPopup(
                         SlateToggleChip(checked = eraseLink, onClick = { onToggleEraserFilter("LINK") }, label = s.eraserFilterLink)
                         SlateToggleChip(checked = eraseStamp, onClick = { onToggleEraserFilter("STAMP") }, label = s.eraserFilterStamp)
                         SlateToggleChip(checked = eraseSignature, onClick = { onToggleEraserFilter("SIGNATURE") }, label = s.eraserFilterSignature)
-                        SlateToggleChip(checked = eraseOther, onClick = { onToggleEraserFilter("OTHER") }, label = "Other / অন্যান্য")
+                        SlateToggleChip(checked = eraseOther, onClick = { onToggleEraserFilter("OTHER") }, label = "Other")
                     }
 
-                    OutlinedButton(
+                    SlateOutlinedButton(
                         onClick = { onDismiss(); onClearCurrentPage() },
                         border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.65f)),
                         modifier = Modifier.fillMaxWidth()
@@ -1857,16 +1826,15 @@ fun AnchoredToolOptionsPopup(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(s.laserPointerLabel, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                        IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(16.dp))
+                        SlateIconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(19.dp))
                         }
                     }
 
                     val laserPalette = laserCustomColors.ifEmpty { SettingsRepository.DefaultLaserQuickPalette }
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         laserPalette.forEach { col ->
                             ColorSwatchDot(colorArgb = col, selected = laserColorArgb == col) {
@@ -1942,22 +1910,24 @@ fun AnchoredToolOptionsPopup(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("Shapes / আকৃতি", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Text("Shapes", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                             SlateToggleChip(
                                 checked = shapeAutoMode,
                                 onClick = onToggleShapeAutoMode,
-                                label = "Auto / অটো",
+                                label = "Auto",
                                 leadingIcon = AppIcons.AutoAwesome
                             )
                         }
-                        IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(16.dp))
+                        SlateIconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(19.dp))
                         }
                     }
 
-                    // 1. Compact Shape Grid (6 per row = 2 rows, zero-scroll)
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        ShapeKind.entries.chunked(6).forEach { rowKinds ->
+                    // 1. Shape grid — portrait 6x2, landscape সব এক সারি; scroll নয়
+                    val shapeCfg = LocalConfiguration.current
+                    val shapePerRow = if (shapeCfg.screenWidthDp > shapeCfg.screenHeightDp) 12 else 6
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ShapeKind.entries.chunked(shapePerRow).forEach { rowKinds ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -1967,13 +1937,18 @@ fun AnchoredToolOptionsPopup(
                                     val shpTheme = LocalSlateTheme.current
                                     Surface(
                                         onClick = { onSelectShapeKind(sk) },
-                                        shape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 9.dp),
-                                        color = if (selected) shpTheme.dockActiveBg else shpTheme.surface2,
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = Color.Transparent,
                                         border = BorderStroke(
-                                            if (selected) 2.dp else 1.dp,
-                                            if (selected) shpTheme.accent else shpTheme.border
+                                            1.dp,
+                                            if (selected) Color.White.copy(alpha = 0.18f) else shpTheme.border
                                         ),
-                                        modifier = Modifier.weight(1f).height(38.dp)
+                                        modifier = Modifier.weight(1f).height(46.dp)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .then(
+                                                if (selected) Modifier.background(shpTheme.accentGradient(), RoundedCornerShape(16.dp))
+                                                else Modifier.background(shpTheme.surface2, RoundedCornerShape(16.dp))
+                                            )
                                     ) {
                                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(4.dp)) {
                                             ShapeCanvasPreview(
@@ -1991,7 +1966,7 @@ fun AnchoredToolOptionsPopup(
                                         }
                                     }
                                 }
-                                repeat(6 - rowKinds.size) { Spacer(Modifier.weight(1f)) }
+                                repeat(shapePerRow - rowKinds.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
@@ -2042,10 +2017,9 @@ fun AnchoredToolOptionsPopup(
 
                     // 4. Stroke Color + Thickness
                     val shapeStrokeSwatches = (PresetInkPalette.take(7) + shapeStrokeCustomColors).distinct()
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text("Stroke:", style = MaterialTheme.typography.labelSmall)
                         shapeStrokeSwatches.forEach { col ->
@@ -2069,10 +2043,9 @@ fun AnchoredToolOptionsPopup(
 
                     // 5. Fill Color + Opacity
                     val shapeFillSwatches = (PresetShapeFillPalette.take(6) + shapeFillCustomColors).distinct()
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text("Fill:", style = MaterialTheme.typography.labelSmall)
                         SlateToggleChip(checked = fillColor == null, onClick = { onFillColorChange(null) }, label = "None")
@@ -2118,9 +2091,9 @@ fun AnchoredToolOptionsPopup(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Selection / সিলেকশন", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                        IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(16.dp))
+                        Text("Selection", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        SlateIconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(19.dp))
                         }
                     }
 
@@ -2155,7 +2128,7 @@ fun AnchoredToolOptionsPopup(
                         )
                     }
 
-                    OutlinedButton(
+                    SlateOutlinedButton(
                         onClick = { onSelectAllOnPage(); onDismiss() },
                         border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier.fillMaxWidth()
@@ -2172,25 +2145,37 @@ fun AnchoredToolOptionsPopup(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Insert / যোগ করুন", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                        IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(16.dp))
+                        Text("Insert", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        SlateIconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(19.dp))
                         }
                     }
 
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        InsertActionTile(customIcon = { SlateToolSvgIcon(SlateToolIconKind.INSERT_STICKY_NOTE, Modifier.fillMaxSize()) }, label = "Sticky Note") { onActivateInsertTool(EditorTool.STICKY_NOTE); onDismiss() }
-                        InsertActionTile(customIcon = { SlateToolSvgIcon(SlateToolIconKind.INSERT_IMAGE, Modifier.fillMaxSize()) }, label = "Image") { onActivateInsertTool(EditorTool.IMAGE); onDismiss() }
-                        InsertActionTile(customIcon = { SlateToolSvgIcon(SlateToolIconKind.INSERT_SIGNATURE, Modifier.fillMaxSize()) }, label = "Signature") { onActivateInsertTool(EditorTool.SIGNATURE); onDismiss() }
-                        InsertActionTile(customIcon = { SlateToolSvgIcon(SlateToolIconKind.INSERT_STAMP, Modifier.fillMaxSize()) }, label = "Stamp") { onActivateInsertTool(EditorTool.STAMP); onDismiss() }
-                        InsertActionTile(customIcon = { SlateToolSvgIcon(SlateToolIconKind.INSERT_STICKER, Modifier.fillMaxSize()) }, label = "Sticker") { onActivateInsertTool(EditorTool.STICKER); onDismiss() }
-                        InsertActionTile(customIcon = { SlateToolSvgIcon(SlateToolIconKind.INSERT_LINK, Modifier.fillMaxSize()) }, label = "Link") { onActivateInsertTool(EditorTool.INTERNAL_LINK); onDismiss() }
-                        InsertActionTile(customIcon = { SlateToolSvgIcon(SlateToolIconKind.INSERT_VOICE_NOTE, Modifier.fillMaxSize()) }, label = s.voiceNoteLabel) { onActivateInsertTool(EditorTool.VOICE_NOTE); onDismiss() }
-                        InsertActionTile(icon = AppIcons.Description, label = "Form Fill") { onActivateInsertTool(EditorTool.FORM_FILL); onDismiss() }
-                        InsertActionTile(icon = AppIcons.ColorLens, label = "Eyedropper") { onActivateInsertTool(EditorTool.EYEDROPPER); onDismiss() }
+                    val insCfg = LocalConfiguration.current
+                    val insPerRow = if (insCfg.screenWidthDp > insCfg.screenHeightDp) 5 else 3
+                    val insertTiles: List<@Composable () -> Unit> = listOf(
+                        { InsertActionTile(customIcon = { SlateToolSvgIcon(SlateToolIconKind.INSERT_STICKY_NOTE, Modifier.fillMaxSize()) }, label = "Sticky Note") { onActivateInsertTool(EditorTool.STICKY_NOTE); onDismiss() } },
+                        { InsertActionTile(customIcon = { SlateToolSvgIcon(SlateToolIconKind.INSERT_IMAGE, Modifier.fillMaxSize()) }, label = "Image") { onActivateInsertTool(EditorTool.IMAGE); onDismiss() } },
+                        { InsertActionTile(customIcon = { SlateToolSvgIcon(SlateToolIconKind.INSERT_SIGNATURE, Modifier.fillMaxSize()) }, label = "Signature") { onActivateInsertTool(EditorTool.SIGNATURE); onDismiss() } },
+                        { InsertActionTile(customIcon = { SlateToolSvgIcon(SlateToolIconKind.INSERT_STAMP, Modifier.fillMaxSize()) }, label = "Stamp") { onActivateInsertTool(EditorTool.STAMP); onDismiss() } },
+                        { InsertActionTile(customIcon = { SlateToolSvgIcon(SlateToolIconKind.INSERT_STICKER, Modifier.fillMaxSize()) }, label = "Sticker") { onActivateInsertTool(EditorTool.STICKER); onDismiss() } },
+                        { InsertActionTile(customIcon = { SlateToolSvgIcon(SlateToolIconKind.INSERT_LINK, Modifier.fillMaxSize()) }, label = "Link") { onActivateInsertTool(EditorTool.INTERNAL_LINK); onDismiss() } },
+                        { InsertActionTile(customIcon = { SlateToolSvgIcon(SlateToolIconKind.INSERT_VOICE_NOTE, Modifier.fillMaxSize()) }, label = s.voiceNoteLabel) { onActivateInsertTool(EditorTool.VOICE_NOTE); onDismiss() } },
+                        { InsertActionTile(icon = AppIcons.Description, label = "Form Fill") { onActivateInsertTool(EditorTool.FORM_FILL); onDismiss() } },
+                        { InsertActionTile(icon = AppIcons.ColorLens, label = "Eyedropper") { onActivateInsertTool(EditorTool.EYEDROPPER); onDismiss() } }
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        insertTiles.chunked(insPerRow).forEach { rowTiles ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowTiles.forEach { tile ->
+                                    Box(Modifier.weight(1f)) { tile() }
+                                }
+                                repeat(insPerRow - rowTiles.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
                     }
                 }
 
@@ -2236,7 +2221,7 @@ fun RemovableQuickSwatch(
     onSelect: () -> Unit,
     onDelete: () -> Unit
 ) {
-    Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+    Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
         ColorSwatchDot(colorArgb = colorArgb, selected = selected, onClick = onSelect)
         if (showDelete) {
             Box(
@@ -2269,16 +2254,31 @@ fun ColorSwatchDot(
     val slateTheme = LocalSlateTheme.current
     Box(
         modifier = Modifier
-            .size(28.dp)
+            .size(40.dp)
             .clip(CircleShape)
-            .background(Color(colorArgb))
-            .border(
-                width = if (selected) 2.5.dp else 1.dp,
-                color = if (selected) slateTheme.accent else slateTheme.border,
-                shape = CircleShape
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(Color(colorArgb))
+                .border(
+                    width = if (selected) 3.dp else 1.dp,
+                    color = if (selected) slateTheme.accent else slateTheme.border,
+                    shape = CircleShape
+                )
+        )
+        if (selected) {
+            Icon(
+                Icons.Default.Check,
+                contentDescription = null,
+                tint = contrastContentColorFor(colorArgb, Color.White),
+                modifier = Modifier.size(16.dp)
             )
-            .clickable(onClick = onClick)
-    )
+        }
+    }
 }
 
 @Composable
@@ -2312,18 +2312,25 @@ private fun InsertActionTile(
             )
     ) {
         Column(
-            modifier = Modifier.width(82.dp).padding(vertical = 8.dp, horizontal = 4.dp),
+            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 76.dp)
+                .padding(vertical = 10.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)
         ) {
             if (customIcon != null) {
-                Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
                     customIcon()
                 }
             } else if (icon != null) {
-                Icon(icon, contentDescription = label, modifier = Modifier.size(22.dp), tint = slateTheme.accent)
+                Icon(icon, contentDescription = label, modifier = Modifier.size(30.dp), tint = slateTheme.accent)
             }
-            Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -2430,7 +2437,7 @@ fun UnifiedTextStylePopup(
     val curBoxBorder = if (showTextInput) localBoxBorder else boxBorderArgb
     val curBoxBorderWidth = if (showTextInput) localBoxBorderWidth else boxBorderWidth
 
-    PopupCard(modifier = modifier.widthIn(max = 460.dp)) {
+    PopupCard(modifier = modifier) {
         Column(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -2440,8 +2447,8 @@ fun UnifiedTextStylePopup(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                IconButton(onClick = onDismiss, modifier = Modifier.size(26.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(16.dp))
+                SlateIconButton(onClick = onDismiss, modifier = Modifier.size(26.dp)) {
+                    Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(19.dp))
                 }
             }
 
@@ -2452,7 +2459,7 @@ fun UnifiedTextStylePopup(
                     label = { Text("Text") },
                     trailingIcon = if (onVoiceInputRequest != null) {
                         {
-                            IconButton(
+                            SlateIconButton(
                                 onClick = {
                                     onVoiceInputRequest { spoken ->
                                         val cleanSpoken = spoken.trim()
@@ -2524,6 +2531,18 @@ fun UnifiedTextStylePopup(
                 }
             }
 
+            // Note 3 ধাঁচ: landscape-এ দুই column, portrait-এ এক column —
+            // কোনো অবস্থাতেই panel scroll হবে না, সব option একসাথে।
+            val textCfg = LocalConfiguration.current
+            if (textCfg.screenWidthDp > textCfg.screenHeightDp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
             // 1. Font family (compact wrapping pills, zero-scroll)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -2562,24 +2581,24 @@ fun UnifiedTextStylePopup(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    TooltipIconButton(AppIcons.FormatBold, "Bold", selected = curBold, buttonSize = 32.dp) {
+                    TooltipIconButton(AppIcons.FormatBold, "Bold", selected = curBold, buttonSize = 40.dp) {
                         if (showTextInput) localBold = !localBold else onToggleBold()
                     }
-                    TooltipIconButton(AppIcons.FormatItalic, "Italic", selected = curItalic, buttonSize = 32.dp) {
+                    TooltipIconButton(AppIcons.FormatItalic, "Italic", selected = curItalic, buttonSize = 40.dp) {
                         if (showTextInput) localItalic = !localItalic else onToggleItalic()
                     }
-                    TooltipIconButton(AppIcons.FormatUnderlined, "Underline", selected = curUnderline, buttonSize = 32.dp) {
+                    TooltipIconButton(AppIcons.FormatUnderlined, "Underline", selected = curUnderline, buttonSize = 40.dp) {
                         if (showTextInput) localUnderline = !localUnderline else onToggleUnderline()
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    TooltipIconButton(AppIcons.FormatAlignLeft, "Align Left", selected = curAlign == TextAlignChoice.LEFT, buttonSize = 32.dp) {
+                    TooltipIconButton(AppIcons.FormatAlignLeft, "Align Left", selected = curAlign == TextAlignChoice.LEFT, buttonSize = 40.dp) {
                         if (showTextInput) localAlign = TextAlignChoice.LEFT else onSetAlign(TextAlignChoice.LEFT)
                     }
-                    TooltipIconButton(AppIcons.FormatAlignCenter, "Align Center", selected = curAlign == TextAlignChoice.CENTER, buttonSize = 32.dp) {
+                    TooltipIconButton(AppIcons.FormatAlignCenter, "Align Center", selected = curAlign == TextAlignChoice.CENTER, buttonSize = 40.dp) {
                         if (showTextInput) localAlign = TextAlignChoice.CENTER else onSetAlign(TextAlignChoice.CENTER)
                     }
-                    TooltipIconButton(AppIcons.FormatAlignRight, "Align Right", selected = curAlign == TextAlignChoice.RIGHT, buttonSize = 32.dp) {
+                    TooltipIconButton(AppIcons.FormatAlignRight, "Align Right", selected = curAlign == TextAlignChoice.RIGHT, buttonSize = 40.dp) {
                         if (showTextInput) localAlign = TextAlignChoice.RIGHT else onSetAlign(TextAlignChoice.RIGHT)
                     }
                 }
@@ -2611,13 +2630,16 @@ fun UnifiedTextStylePopup(
                     modifier = Modifier.weight(1f)
                 )
             }
-
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
             // 3. Text Color & Highlight (compact inline strips)
             val textPalette = (PresetInkPalette.take(7) + customTextColors).distinct()
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
+            FlowRow(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
                     "Text:",
@@ -2651,10 +2673,9 @@ fun UnifiedTextStylePopup(
                 0xFFFBCFE8.toInt(),
                 0xFFA5F3FC.toInt()
             ) + customHighlightColors).distinct()
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically
+            FlowRow(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
                     "Highlight:",
@@ -2694,10 +2715,9 @@ fun UnifiedTextStylePopup(
                 0xFFDBEAFE.toInt(),
                 0xFFFFFFFF.toInt()
             ) + customBgColors).distinct()
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically
+            FlowRow(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
                     "Background:",
@@ -2744,10 +2764,9 @@ fun UnifiedTextStylePopup(
 
             // 5. Box Border Color + Width
             val borderPalette = (PresetInkPalette.take(5) + customBorderColors).distinct()
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically
+            FlowRow(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
                     "Border:",
@@ -2790,12 +2809,277 @@ fun UnifiedTextStylePopup(
                     )
                 }
             }
+                    }
+                }
+            } else {
+            // 1. Font family (compact wrapping pills, zero-scroll)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                listOf(
+                    TextFontChoice.ARIAL_SANS to "Sans",
+                    TextFontChoice.SOLAIMAN_STYLE to "Noto BN 2",
+                    TextFontChoice.NOTO_SANS_BENGALI to "Noto BN",
+                    TextFontChoice.HIND_SILIGURI to "Hind",
+                    TextFontChoice.PLUS_JAKARTA_SANS to "Jakarta",
+                    TextFontChoice.JETBRAINS_MONO to "Mono"
+                ).forEach { (choice, lbl) ->
+                    SlateToggleChip(
+                        checked = curFont == choice,
+                        onClick = { if (showTextInput) localFont = choice else onSetFont(choice) },
+                        label = lbl
+                    )
+                }
+            }
+
+            // 2. Font size slider + B/I/U & H-Align & V-Align compact rows
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("${curSize.roundToInt()}sp", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(38.dp))
+                Slider(
+                    value = curSize.coerceIn(4f, 120f),
+                    onValueChange = { if (showTextInput) localSizeSp = it else onSetSizeSp(it) },
+                    valueRange = 4f..120f,
+                    modifier = Modifier.weight(1f).height(24.dp)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    TooltipIconButton(AppIcons.FormatBold, "Bold", selected = curBold, buttonSize = 40.dp) {
+                        if (showTextInput) localBold = !localBold else onToggleBold()
+                    }
+                    TooltipIconButton(AppIcons.FormatItalic, "Italic", selected = curItalic, buttonSize = 40.dp) {
+                        if (showTextInput) localItalic = !localItalic else onToggleItalic()
+                    }
+                    TooltipIconButton(AppIcons.FormatUnderlined, "Underline", selected = curUnderline, buttonSize = 40.dp) {
+                        if (showTextInput) localUnderline = !localUnderline else onToggleUnderline()
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    TooltipIconButton(AppIcons.FormatAlignLeft, "Align Left", selected = curAlign == TextAlignChoice.LEFT, buttonSize = 40.dp) {
+                        if (showTextInput) localAlign = TextAlignChoice.LEFT else onSetAlign(TextAlignChoice.LEFT)
+                    }
+                    TooltipIconButton(AppIcons.FormatAlignCenter, "Align Center", selected = curAlign == TextAlignChoice.CENTER, buttonSize = 40.dp) {
+                        if (showTextInput) localAlign = TextAlignChoice.CENTER else onSetAlign(TextAlignChoice.CENTER)
+                    }
+                    TooltipIconButton(AppIcons.FormatAlignRight, "Align Right", selected = curAlign == TextAlignChoice.RIGHT, buttonSize = 40.dp) {
+                        if (showTextInput) localAlign = TextAlignChoice.RIGHT else onSetAlign(TextAlignChoice.RIGHT)
+                    }
+                }
+            }
+
+            // Box Vertical Alignment (#16: Top / Center / Bottom)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Box Align:", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SlateToggleChip(
+                    checked = curVAlign == TextVerticalAlign.TOP,
+                    onClick = { if (showTextInput) localVAlign = TextVerticalAlign.TOP else onSetVerticalAlign(TextVerticalAlign.TOP) },
+                    label = "Top",
+                    modifier = Modifier.weight(1f)
+                )
+                SlateToggleChip(
+                    checked = curVAlign == TextVerticalAlign.MIDDLE,
+                    onClick = { if (showTextInput) localVAlign = TextVerticalAlign.MIDDLE else onSetVerticalAlign(TextVerticalAlign.MIDDLE) },
+                    label = "Center",
+                    modifier = Modifier.weight(1f)
+                )
+                SlateToggleChip(
+                    checked = curVAlign == TextVerticalAlign.BOTTOM,
+                    onClick = { if (showTextInput) localVAlign = TextVerticalAlign.BOTTOM else onSetVerticalAlign(TextVerticalAlign.BOTTOM) },
+                    label = "Bottom",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            // 3. Text Color & Highlight (compact inline strips)
+            val textPalette = (PresetInkPalette.take(7) + customTextColors).distinct()
+            FlowRow(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    "Text:",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.width(82.dp)
+                )
+                textPalette.forEach { col ->
+                    ColorSwatchDot(colorArgb = col, selected = (curColor and 0xFFFFFF) == (col and 0xFFFFFF)) {
+                        if (showTextInput) localColor = col else onSetTextColor(col)
+                    }
+                }
+                Surface(
+                    onClick = { activeBoardTarget = PaletteTarget.TEXT_COLOR },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.size(26.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(AppIcons.ColorLens, contentDescription = s.colorBoardTitle, modifier = Modifier.size(14.dp))
+                    }
+                }
+            }
+
+            val highlightPalette = (listOf(
+                0xFFFDE047.toInt(),
+                0xFFBBF7D0.toInt(),
+                0xFFFBCFE8.toInt(),
+                0xFFA5F3FC.toInt()
+            ) + customHighlightColors).distinct()
+            FlowRow(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(
+                    "Highlight:",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.width(82.dp)
+                )
+                SlateToggleChip(
+                    checked = curHighlight == null,
+                    onClick = { if (showTextInput) localHighlight = null else onSetTextHighlightColor(null) },
+                    label = "None"
+                )
+                highlightPalette.forEach { col ->
+                    ColorSwatchDot(colorArgb = col, selected = curHighlight == col) {
+                        if (showTextInput) localHighlight = col else onSetTextHighlightColor(col)
+                    }
+                }
+                Surface(
+                    onClick = { activeBoardTarget = PaletteTarget.TEXT_HIGHLIGHT },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.size(26.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(AppIcons.ColorLens, contentDescription = s.colorBoardTitle, modifier = Modifier.size(14.dp))
+                    }
+                }
+            }
+
+            // 4. Box Background Color + Opacity
+            val bgPalette = (listOf(
+                0xFFFEF3C7.toInt(),
+                0xFFD1FAE5.toInt(),
+                0xFFDBEAFE.toInt(),
+                0xFFFFFFFF.toInt()
+            ) + customBgColors).distinct()
+            FlowRow(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(
+                    "Background:",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.width(82.dp)
+                )
+                SlateToggleChip(
+                    checked = curBoxBg == null,
+                    onClick = { if (showTextInput) localBoxBg = null else onSetBoxBgColor(null) },
+                    label = "None"
+                )
+                bgPalette.forEach { col ->
+                    ColorSwatchDot(colorArgb = col, selected = curBoxBg == col) {
+                        if (showTextInput) localBoxBg = col else onSetBoxBgColor(col)
+                    }
+                }
+                Surface(
+                    onClick = { activeBoardTarget = PaletteTarget.TEXT_BG },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.size(26.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(AppIcons.ColorLens, contentDescription = s.colorBoardTitle, modifier = Modifier.size(14.dp))
+                    }
+                }
+            }
+            if (curBoxBg != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(AppIcons.OpacityEye, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${s.fillOpacityLabel} ${(curBoxBgOpacity * 100).roundToInt()}%", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(84.dp))
+                    Slider(
+                        value = curBoxBgOpacity.coerceIn(0.1f, 1f),
+                        onValueChange = { if (showTextInput) localBoxBgOpacity = it else onSetBoxBgOpacity(it) },
+                        valueRange = 0.1f..1f,
+                        modifier = Modifier.weight(1f).height(22.dp)
+                    )
+                }
+            }
+
+            // 5. Box Border Color + Width
+            val borderPalette = (PresetInkPalette.take(5) + customBorderColors).distinct()
+            FlowRow(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(
+                    "Border:",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.width(82.dp)
+                )
+                SlateToggleChip(
+                    checked = curBoxBorder == null,
+                    onClick = { if (showTextInput) localBoxBorder = null else onSetBoxBorderColor(null) },
+                    label = "None"
+                )
+                borderPalette.forEach { col ->
+                    ColorSwatchDot(colorArgb = col, selected = curBoxBorder == col) {
+                        if (showTextInput) localBoxBorder = col else onSetBoxBorderColor(col)
+                    }
+                }
+                Surface(
+                    onClick = { activeBoardTarget = PaletteTarget.TEXT_BORDER },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.size(26.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(AppIcons.ColorLens, contentDescription = s.colorBoardTitle, modifier = Modifier.size(14.dp))
+                    }
+                }
+            }
+            if (curBoxBorder != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("${s.borderWidthLabel} ${curBoxBorderWidth.roundToInt()}dp", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(84.dp))
+                    Slider(
+                        value = curBoxBorderWidth.coerceIn(1f, 8f),
+                        onValueChange = { if (showTextInput) localBoxBorderWidth = it else onSetBoxBorderWidth(it) },
+                        valueRange = 1f..8f,
+                        modifier = Modifier.weight(1f).height(22.dp)
+                    )
+                }
+            }
+            }
 
             if (showTextInput && onConfirmTextBox != null) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text(s.cancel) }
+                    SlateTextButton(onClick = onDismiss) { Text(s.cancel) }
                     Spacer(Modifier.width(8.dp))
-                    Button(
+                    SlatePrimaryButton(
                         onClick = {
                             onConfirmTextBox(
                                 textFieldValue.text,
@@ -2815,13 +3099,13 @@ fun UnifiedTextStylePopup(
                             )
                         },
                         enabled = textFieldValue.text.isNotBlank(),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(16.dp)
                     ) { Text(s.confirm) }
                 }
             } else {
-                Button(
+                SlatePrimaryButton(
                     onClick = onDismiss,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(s.doneLabel)
@@ -2961,23 +3245,23 @@ fun SelectionFloatingActionBar(
                     onDismissRequest = { showLayerMenu = false },
                     isFullscreen = isFullscreen
                 ) {
-                    DropdownMenuItem(
-                        text = { Text("Bring to Front / সামনে") },
+                    SlateMenuItem(
+                        text = { Text("Bring to Front") },
                         leadingIcon = { Icon(AppIcons.FlipToFront, null, modifier = Modifier.size(18.dp)) },
                         onClick = { showLayerMenu = false; onBringFront() }
                     )
-                    DropdownMenuItem(
+                    SlateMenuItem(
                         text = { Text(s.bringForward) },
                         leadingIcon = { Icon(AppIcons.ArrowUpward, null, modifier = Modifier.size(18.dp)) },
                         onClick = { showLayerMenu = false; onBringForward() }
                     )
-                    DropdownMenuItem(
+                    SlateMenuItem(
                         text = { Text(s.sendBackward) },
                         leadingIcon = { Icon(AppIcons.ArrowDownward, null, modifier = Modifier.size(18.dp)) },
                         onClick = { showLayerMenu = false; onSendBackward() }
                     )
-                    DropdownMenuItem(
-                        text = { Text("Send to Back / পেছনে") },
+                    SlateMenuItem(
+                        text = { Text("Send to Back") },
                         leadingIcon = { Icon(AppIcons.FlipToBack, null, modifier = Modifier.size(18.dp)) },
                         onClick = { showLayerMenu = false; onSendBack() }
                     )
@@ -3004,50 +3288,50 @@ fun SelectionFloatingActionBar(
                     isFullscreen = isFullscreen
                 ) {
                     if (onDuplicate != null) {
-                        DropdownMenuItem(
+                        SlateMenuItem(
                             text = { Text(s.duplicate) },
                             leadingIcon = { Icon(AppIcons.NoteAdd, null, modifier = Modifier.size(18.dp)) },
                             onClick = { showMoreMenu = false; onDuplicate() }
                         )
                     }
-                    DropdownMenuItem(
+                    SlateMenuItem(
                         text = { Text(s.copy) },
                         leadingIcon = { Icon(AppIcons.ContentCopy, null, modifier = Modifier.size(18.dp)) },
                         onClick = { showMoreMenu = false; onCopy() }
                     )
-                    DropdownMenuItem(
+                    SlateMenuItem(
                         text = { Text("Cut") },
                         leadingIcon = { Icon(AppIcons.ContentCut, null, modifier = Modifier.size(18.dp)) },
                         onClick = { showMoreMenu = false; onCut() }
                     )
-                    DropdownMenuItem(
+                    SlateMenuItem(
                         text = { Text("Paste") },
                         leadingIcon = { Icon(AppIcons.ContentPaste, null, modifier = Modifier.size(18.dp)) },
                         onClick = { showMoreMenu = false; onPaste() }
                     )
                     if (allowFlip && onFlipHorizontal != null) {
-                        DropdownMenuItem(
+                        SlateMenuItem(
                             text = { Text(s.flipHorizontal) },
                             leadingIcon = { Icon(AppIcons.SwapHoriz, null, modifier = Modifier.size(18.dp)) },
                             onClick = { showMoreMenu = false; onFlipHorizontal() }
                         )
                     }
                     if (allowFlip && onFlipVertical != null) {
-                        DropdownMenuItem(
+                        SlateMenuItem(
                             text = { Text(s.flipVertical) },
                             leadingIcon = { Icon(AppIcons.FlipToFront, null, modifier = Modifier.size(18.dp)) },
                             onClick = { showMoreMenu = false; onFlipVertical() }
                         )
                     }
                     if (count >= 2 && selectionCategory != SelectionBarCategory.PIN) {
-                        DropdownMenuItem(
-                            text = { Text("Group / গ্রুপ") },
+                        SlateMenuItem(
+                            text = { Text("Group") },
                             leadingIcon = { Icon(AppIcons.GroupWork, null, modifier = Modifier.size(18.dp)) },
                             onClick = { showMoreMenu = false; onGroup() }
                         )
                     }
                     HorizontalDivider()
-                    DropdownMenuItem(
+                    SlateMenuItem(
                         text = { Text(s.delete, color = MaterialTheme.colorScheme.error) },
                         leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp)) },
                         onClick = { showMoreMenu = false; onDelete() }
@@ -3142,14 +3426,14 @@ fun ImportDocumentInEditorDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(s.importLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
+                    SlateIconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
                         Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(18.dp))
                     }
                 }
 
-                OutlinedButton(
+                SlateOutlinedButton(
                     onClick = { safLauncher.launch(arrayOf("*/*")) },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(16.dp),
                     border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -3202,7 +3486,7 @@ fun ImportDocumentInEditorDialog(
                         onValueChange = { customPageNum = it.filter { c -> c.isDigit() } },
                         label = { Text("Insert at Page (1..${totalPages + 1})") },
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -3212,14 +3496,14 @@ fun ImportDocumentInEditorDialog(
                     onValueChange = { pageRangeText = it },
                     label = { Text("PDF Page Range (optional, e.g. 1-3, 5)") },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text(s.cancel) }
+                    SlateTextButton(onClick = onDismiss) { Text(s.cancel) }
                     Spacer(Modifier.width(8.dp))
-                    Button(
+                    SlatePrimaryButton(
                         onClick = {
                             val insertPos = when (positionChoice) {
                                 "START" -> 0
@@ -3232,7 +3516,7 @@ fun ImportDocumentInEditorDialog(
                             onDismiss()
                         },
                         enabled = externalUris.isNotEmpty() || selectedDoc != null,
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(16.dp)
                     ) { Text(s.confirm) }
                 }
             }
@@ -3241,6 +3525,7 @@ fun ImportDocumentInEditorDialog(
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun PageLayoutDialog(
     currentLayout: PageLayoutConfig,
     isInAppDocument: Boolean = false,
@@ -3325,7 +3610,7 @@ fun PageLayoutDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(s.pageLayoutTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
+                    SlateIconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
                         Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -3346,7 +3631,7 @@ fun PageLayoutDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(s.pageColorLabel, style = MaterialTheme.typography.labelMedium, color = slateTheme.muted)
-                    val layoutChipShp = resolveUiShape(LocalThemeCustomization.current.buttonShape, 8.dp)
+                    val layoutChipShp = resolveUiShape(LocalThemeCustomization.current.buttonShape, 16.dp)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (editingCustomColors) {
                             Surface(
@@ -3356,15 +3641,15 @@ fun PageLayoutDialog(
                                 contentColor = slateTheme.text,
                                 border = BorderStroke(1.dp, slateTheme.border)
                             ) {
-                                Text("Reset / রিসেট", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                                Text("Reset", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
                             }
                         }
                         Surface(
                             onClick = { editingCustomColors = !editingCustomColors },
                             shape = layoutChipShp,
                             color = if (editingCustomColors) slateTheme.dockActiveBg else slateTheme.solidSurface2,
-                            contentColor = if (editingCustomColors) slateTheme.accent else slateTheme.text,
-                            border = BorderStroke(1.dp, if (editingCustomColors) slateTheme.accent else slateTheme.border)
+                            contentColor = if (editingCustomColors) slateTheme.accentFg else slateTheme.text,
+                            border = BorderStroke(1.dp, if (editingCustomColors) Color.White.copy(alpha = 0.18f) else slateTheme.border)
                         ) {
                             Text(
                                 text = if (editingCustomColors) "Done" else "Edit",
@@ -3374,10 +3659,9 @@ fun PageLayoutDialog(
                         }
                     }
                 }
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     allPageColors.forEach { argb ->
                         RemovableQuickSwatch(
@@ -3395,13 +3679,13 @@ fun PageLayoutDialog(
                     }
                     Surface(
                         onClick = { showColorBoard = true },
-                        shape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 12.dp),
+                        shape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 16.dp),
                         color = slateTheme.solidSurface2,
                         contentColor = slateTheme.text,
                         border = BorderStroke(1.dp, slateTheme.border)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
@@ -3419,20 +3703,21 @@ fun PageLayoutDialog(
                     Text(s.pageSizeLabel, style = MaterialTheme.typography.labelMedium, color = slateTheme.muted)
                     Surface(
                         onClick = { showCustomSizeBuilder = true },
-                        shape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 8.dp),
+                        shape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 16.dp),
                         color = slateTheme.dockActiveBg,
-                        border = BorderStroke(1.dp, slateTheme.accent.copy(alpha = 0.65f))
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
                     ) {
                         Text(
                             "+ Custom Size",
                             style = MaterialTheme.typography.labelSmall,
-                            color = slateTheme.accent,
+                            fontWeight = FontWeight.Bold,
+                            color = slateTheme.accentFg,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
                 }
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PageSizeOption.entries.forEach { opt ->
@@ -3447,14 +3732,14 @@ fun PageLayoutDialog(
                         val isCsSel = selectedCustomSize?.id == cs.id
                         Surface(
                             onClick = { selectedCustomSize = cs },
-                            shape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 12.dp),
+                            shape = resolveUiShape(LocalThemeCustomization.current.buttonShape, 16.dp),
                             color = if (isCsSel) slateTheme.dockActiveBg else slateTheme.surface2,
-                            contentColor = slateTheme.text,
-                            border = BorderStroke(if (isCsSel) 2.dp else 1.dp, if (isCsSel) slateTheme.accent else slateTheme.border),
+                            contentColor = if (isCsSel) slateTheme.accentFg else slateTheme.text,
+                            border = BorderStroke(1.dp, if (isCsSel) Color.White.copy(alpha = 0.18f) else slateTheme.border),
                             modifier = Modifier.width(86.dp).height(68.dp)
                         ) {
                             Box(modifier = Modifier.fillMaxSize().padding(6.dp)) {
-                                IconButton(
+                                SlateIconButton(
                                     onClick = {
                                         onDeleteCustomSize(cs.id)
                                         if (isCsSel) selectedCustomSize = null
@@ -3468,7 +3753,7 @@ fun PageLayoutDialog(
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Text(cs.name, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(cs.subtitleLabel(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                    Text(cs.subtitleLabel(), style = MaterialTheme.typography.labelSmall, color = if (isCsSel) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                 }
                             }
                         }
@@ -3488,8 +3773,8 @@ fun PageLayoutDialog(
                 }
 
                 Text(s.pageTemplateLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PageTemplate.entries.forEach { opt ->
@@ -3519,8 +3804,8 @@ fun PageLayoutDialog(
                         )
                     }
                     if (includeCover) {
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        FlowRow(
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             NotebookCoverStyle.entries.filter { it != NotebookCoverStyle.NONE }.forEach { opt ->
@@ -3536,9 +3821,9 @@ fun PageLayoutDialog(
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text(s.cancel) }
+                    SlateTextButton(onClick = onDismiss) { Text(s.cancel) }
                     Spacer(Modifier.width(8.dp))
-                    Button(
+                    SlatePrimaryButton(
                         onClick = {
                             val csPts = selectedCustomSize?.toPdfPoints()
                             onApply(
@@ -3558,7 +3843,7 @@ fun PageLayoutDialog(
                             }
                             onDismiss()
                         },
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(16.dp)
                     ) { Text(s.save) }
                 }
             }
@@ -3769,7 +4054,7 @@ fun ContinuousVoiceOverlayBar(
                             else -> "BN_EN"
                         }
                         val langLbl = when (voiceLangMode) {
-                            "BN" -> "বাংলা"
+                            "BN" -> "Bangla"
                             "EN" -> "English"
                             else -> "Auto BN+EN"
                         }

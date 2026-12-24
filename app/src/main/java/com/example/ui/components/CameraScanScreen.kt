@@ -1,6 +1,8 @@
 package com.example.ui.components
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -9,20 +11,31 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.media.ExifInterface
+import android.net.Uri
 import android.view.Surface
+import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import android.util.Size as AndroidSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,11 +83,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -86,14 +105,20 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.ui.theme.AppIcons
 import com.example.ui.theme.EnforceImmersiveStickyIfFullscreen
 import com.example.ui.theme.LocalSlateTheme
+import com.example.ui.theme.MedAtlasGreenEnd
+import com.example.ui.theme.MedAtlasGreenStart
 import com.example.ui.theme.slateThemeBackground
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.Executors
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 enum class ScanFilter(val label: String) {
@@ -109,8 +134,43 @@ enum class ScanFilter(val label: String) {
 enum class ScanAspectGuide(val label: String, val ratio: Float?) {
     AUTO("Auto", null),
     A4("A4", 0.707f),
+    // Standard ID-1 card is 85.60 x 53.98 mm -> landscape ratio 1.586.
+    ID_CARD("ID Card", 1.586f),
+    // Open book spread (two pages side by side) -> landscape ratio ~1.414.
+    // A capture in this mode is split at the spine into two separate pages.
+    BOOK("Book", 1.414f),
     RATIO_4_3("4:3", 0.75f),
     RATIO_16_9("16:9", 0.5625f)
+}
+
+/** CamScanner-style capture flow: SINGLE opens the editor after each shot,
+ *  BATCH stays in the camera and collects pages until Edit is tapped. */
+enum class ScanCaptureMode(val label: String) {
+    SINGLE("Single"),
+    BATCH("Batch")
+}
+
+/** One live document-detection result from the camera analysis stream.
+ *  [quad] corners are normalized (0..1) in upright preview orientation,
+ *  ordered TL, TR, BR, BL. [stableProgress] reaches 1f when the quad has
+ *  stayed still long enough for Auto Capture to fire. */
+internal data class LiveDetection(
+    val quad: List<Offset>,
+    val frameAspect: Float,
+    val confidence: Float,
+    val stableProgress: Float
+)
+
+/** Mutable state shared between the analyzer thread and the UI thread. */
+internal class ScanLiveState {
+    @Volatile var autoCaptureArmed: Boolean = true
+    @Volatile var capturedQuad: List<Offset>? = null
+    @Volatile var lastCaptureStartMs: Long = 0L
+    var lastAnalyzedMs: Long = 0L
+    var prevRawQuad: List<Offset>? = null
+    var smoothedQuad: List<Offset>? = null
+    var stableSinceMs: Long = 0L
+    var lastEmitted: LiveDetection? = null
 }
 
 enum class ScanQualityPreset(val label: String, val maxDimPx: Int, val captureMode: Int) {
@@ -145,9 +205,11 @@ fun CameraScanScreen(
         if (!hasPermission) permLauncher.launch(Manifest.permission.CAMERA)
     }
 
+    val haptic = LocalHapticFeedback.current
     val batchItems = remember { mutableStateListOf<CamScannerBatchItem>() }
     var showCamScannerEditor by remember { mutableStateOf(false) }
     var isDecodingCapture by remember { mutableStateOf(false) }
+    var busyLabel by remember { mutableStateOf("Detecting edges...") }
 
     // Camera HUD controls
     var flashMode by remember { mutableIntStateOf(ImageCapture.FLASH_MODE_AUTO) }
@@ -156,6 +218,42 @@ fun CameraScanScreen(
     var qualityPreset by remember { mutableStateOf(ScanQualityPreset.FULL_HD) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var boundCamera by remember { mutableStateOf<androidx.camera.core.Camera?>(null) }
+
+    // CamScanner flow controls: Batch stays in camera, Single opens editor.
+    var captureMode by remember { mutableStateOf(ScanCaptureMode.BATCH) }
+    var autoCaptureEnabled by remember { mutableStateOf(!singlePhotoMode) }
+    var liveDetection by remember { mutableStateOf<LiveDetection?>(null) }
+    var feedbackMessage by remember { mutableStateOf<String?>(null) }
+    var feedbackNonce by remember { mutableIntStateOf(0) }
+    var zoomRatio by remember { mutableStateOf(1f) }
+    var focusPoint by remember { mutableStateOf<Offset?>(null) }
+    val liveState = remember { ScanLiveState() }
+    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
+    var previewViewRef by remember { mutableStateOf<PreviewView?>(null) }
+    var cameraProviderRef by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+
+    DisposableEffect(Unit) {
+        val window = (context as? Activity)?.window
+        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            analysisExecutor.shutdown()
+        }
+    }
+
+    LaunchedEffect(feedbackNonce) {
+        if (feedbackMessage != null) {
+            delay(2400)
+            feedbackMessage = null
+        }
+    }
+
+    LaunchedEffect(focusPoint) {
+        if (focusPoint != null) {
+            delay(750)
+            focusPoint = null
+        }
+    }
 
     LaunchedEffect(flashMode, imageCapture, boundCamera) {
         imageCapture?.flashMode = flashMode
@@ -166,6 +264,214 @@ fun CameraScanScreen(
     DisposableEffect(boundCamera) {
         onDispose {
             runCatching { boundCamera?.cameraControl?.enableTorch(false) }
+        }
+    }
+
+    fun showFeedback(message: String) {
+        feedbackMessage = message
+        feedbackNonce++
+    }
+
+    // Shared landing path for camera captures and gallery imports.
+    // Batch mode stays in the camera (CamScanner behaviour); Single mode and
+    // single-photo insert go straight to the editor.
+    fun addScannedItems(newItems: List<CamScannerBatchItem>, bookSplit: Boolean) {
+        if (newItems.isEmpty()) {
+            showFeedback("Could not read that image")
+            return
+        }
+        if (singlePhotoMode) batchItems.clear()
+        batchItems.addAll(newItems)
+        showFeedback(
+            when {
+                bookSplit && newItems.size == 2 -> "Book split into 2 pages (${batchItems.size} total)"
+                newItems.size == 1 -> "Page ${batchItems.size} added"
+                else -> "${newItems.size} pages added (${batchItems.size} total)"
+            }
+        )
+        if (singlePhotoMode || captureMode == ScanCaptureMode.SINGLE) {
+            showCamScannerEditor = true
+        }
+    }
+
+    fun performCapture() {
+        if (isDecodingCapture || showCamScannerEditor) return
+        val cap = imageCapture ?: return
+        // Disarm Auto Capture until the page moves or leaves the frame, so the
+        // same page is never captured twice in a row.
+        liveState.autoCaptureArmed = false
+        liveState.capturedQuad = liveDetection?.quad
+        liveState.stableSinceMs = 0L
+        liveState.lastCaptureStartMs = System.currentTimeMillis()
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        cap.flashMode = flashMode
+        cap.targetRotation = hostView.display?.rotation ?: Surface.ROTATION_0
+        val guideSnap = aspectGuide
+        val qualitySnap = qualityPreset
+        val outFile = File(context.cacheDir, "scan_${UUID.randomUUID()}.jpg")
+        val opts = ImageCapture.OutputFileOptions.Builder(outFile).build()
+        busyLabel = "Detecting edges..."
+        isDecodingCapture = true
+        cap.takePicture(
+            opts,
+            ContextCompat.getMainExecutor(context),
+            object : ImageCapture.OnImageSavedCallback {
+                override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                    scope.launch {
+                        val newItems = withContext(Dispatchers.IO) {
+                            val decoded = decodeRotatedScanBitmap(outFile, qualitySnap.maxDimPx)
+                            outFile.delete()
+                            if (decoded == null) emptyList()
+                            else {
+                                val cropped = cropBitmapToAspect(decoded, guideSnap.ratio)
+                                val pages = if (guideSnap == ScanAspectGuide.BOOK) {
+                                    splitBookSpread(cropped)
+                                } else {
+                                    listOf(cropped)
+                                }
+                                pages.map { page ->
+                                    val quad = withContext(Dispatchers.Default) {
+                                        detectDocumentQuad(page)
+                                    }
+                                    CamScannerBatchItem(
+                                        sourceBitmap = page,
+                                        defaultAutoQuad = quad,
+                                        quad = quad,
+                                        autoCropEnabled = true,
+                                        filter = if (singlePhotoMode) CamScannerFilter.ORIGINAL else CamScannerFilter.MAGIC_PRO
+                                    )
+                                }
+                            }
+                        }
+                        isDecodingCapture = false
+                        addScannedItems(newItems, bookSplit = guideSnap == ScanAspectGuide.BOOK)
+                    }
+                }
+
+                override fun onError(exception: ImageCaptureException) {
+                    outFile.delete()
+                    isDecodingCapture = false
+                    showFeedback("Capture failed - try again")
+                }
+            }
+        )
+    }
+
+    // Gallery import: pick one or many photos, run the same edge detection.
+    val galleryLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(50)
+    ) { uris ->
+        if (uris.isEmpty() || isDecodingCapture) return@rememberLauncherForActivityResult
+        val guideSnap = aspectGuide
+        val qualitySnap = qualityPreset
+        busyLabel = "Importing photos..."
+        isDecodingCapture = true
+        scope.launch {
+            val newItems = withContext(Dispatchers.IO) {
+                val items = mutableListOf<CamScannerBatchItem>()
+                for (uri in uris) {
+                    val decoded = decodeUriScanBitmap(context, uri, qualitySnap.maxDimPx) ?: continue
+                    val pages = if (guideSnap == ScanAspectGuide.BOOK) {
+                        splitBookSpread(decoded)
+                    } else {
+                        listOf(decoded)
+                    }
+                    for (page in pages) {
+                        val quad = withContext(Dispatchers.Default) { detectDocumentQuad(page) }
+                        items.add(
+                            CamScannerBatchItem(
+                                sourceBitmap = page,
+                                defaultAutoQuad = quad,
+                                quad = quad,
+                                autoCropEnabled = true,
+                                filter = if (singlePhotoMode) CamScannerFilter.ORIGINAL else CamScannerFilter.MAGIC_PRO
+                            )
+                        )
+                    }
+                }
+                items
+            }
+            isDecodingCapture = false
+            addScannedItems(newItems, bookSplit = guideSnap == ScanAspectGuide.BOOK)
+        }
+    }
+
+    // Auto Capture: fire when the detected quad has been stable long enough.
+    LaunchedEffect(liveDetection) {
+        val det = liveDetection ?: return@LaunchedEffect
+        if (!autoCaptureEnabled || showCamScannerEditor || isDecodingCapture) return@LaunchedEffect
+        if (!liveState.autoCaptureArmed) return@LaunchedEffect
+        if (det.stableProgress < 1f) return@LaunchedEffect
+        if (System.currentTimeMillis() - liveState.lastCaptureStartMs < 1400L) return@LaunchedEffect
+        performCapture()
+    }
+
+    // Entering the editor: stop the camera (preview + analysis), clear quad.
+    // Returning to the camera rebinds via the PreviewView factory.
+    LaunchedEffect(showCamScannerEditor) {
+        if (showCamScannerEditor) {
+            runCatching { boundCamera?.cameraControl?.enableTorch(false) }
+            runCatching { cameraProviderRef?.unbindAll() }
+            liveDetection = null
+            liveState.prevRawQuad = null
+            liveState.smoothedQuad = null
+            liveState.stableSinceMs = 0L
+            liveState.lastEmitted = null
+        }
+    }
+
+    fun bindCamera() {
+        val provider = cameraProviderRef ?: return
+        val previewView = previewViewRef ?: return
+        val preview = Preview.Builder().build().also {
+            it.surfaceProvider = previewView.surfaceProvider
+        }
+        val rot = hostView.display?.rotation ?: Surface.ROTATION_0
+        val cap = ImageCapture.Builder()
+            .setCaptureMode(qualityPreset.captureMode)
+            .setFlashMode(flashMode)
+            .setTargetRotation(rot)
+            .build()
+        val analysis = ImageAnalysis.Builder()
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .setTargetRotation(rot)
+            .setResolutionSelector(
+                ResolutionSelector.Builder()
+                    .setResolutionStrategy(
+                        ResolutionStrategy(
+                            AndroidSize(640, 480),
+                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
+                        )
+                    )
+                    .build()
+            )
+            .build()
+        analysis.setAnalyzer(analysisExecutor) { proxy ->
+            analyzeLiveFrame(proxy, liveState) { det -> liveDetection = det }
+        }
+        imageCapture = cap
+        runCatching {
+            provider.unbindAll()
+            val cam = provider.bindToLifecycle(
+                lifecycleOwner,
+                CameraSelector.DEFAULT_BACK_CAMERA,
+                preview,
+                cap,
+                analysis
+            )
+            boundCamera = cam
+            cam.cameraControl.enableTorch(flashMode == ImageCapture.FLASH_MODE_ON)
+            if (zoomRatio > 1.01f) cam.cameraControl.setZoomRatio(zoomRatio)
+        }
+    }
+
+    // Quality preset changes the capture mode, which needs a rebind.
+    var firstQualityBindDone by remember { mutableStateOf(false) }
+    LaunchedEffect(qualityPreset) {
+        if (!firstQualityBindDone) {
+            firstQualityBindDone = true
+        } else if (boundCamera != null && !showCamScannerEditor) {
+            bindCamera()
         }
     }
 
@@ -210,7 +516,7 @@ fun CameraScanScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    IconButton(onClick = onCancel, modifier = Modifier.testTag("scan_back_btn")) {
+                    SlateIconButton(onClick = onCancel, modifier = Modifier.testTag("scan_back_btn")) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = slateTheme.text)
                     }
                     Text(
@@ -218,7 +524,7 @@ fun CameraScanScreen(
                         style = MaterialTheme.typography.titleMedium,
                         color = slateTheme.text
                     )
-                    Button(
+                    SlatePrimaryButton(
                         onClick = { showCamScannerEditor = true },
                         enabled = batchItems.isNotEmpty(),
                         modifier = Modifier.testTag("scan_finish_btn")
@@ -237,8 +543,23 @@ fun CameraScanScreen(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Camera permission is required to scan documents.")
-                    Button(onClick = { permLauncher.launch(Manifest.permission.CAMERA) }) {
+                    SlatePrimaryButton(onClick = { permLauncher.launch(Manifest.permission.CAMERA) }) {
                         Text("Grant Camera Permission")
+                    }
+                    SlatePrimaryButton(
+                        onClick = {
+                            galleryLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        modifier = Modifier.testTag("scan_gallery_btn")
+                    ) {
+                        Text("Import from Gallery")
+                    }
+                    if (batchItems.isNotEmpty()) {
+                        SlatePrimaryButton(onClick = { showCamScannerEditor = true }) {
+                            Text("Edit (${batchItems.size})")
+                        }
                     }
                 }
             }
@@ -260,44 +581,52 @@ fun CameraScanScreen(
                                 }
                             )
                             .clip(RoundedCornerShape(if (targetRatio != null) 8.dp else 0.dp))
+                            // Tap to focus + pinch to zoom, like CamScanner.
+                            .pointerInput(boundCamera) {
+                                detectTapGestures { offset ->
+                                    val cam = boundCamera ?: return@detectTapGestures
+                                    val pv = previewViewRef ?: return@detectTapGestures
+                                    focusPoint = offset
+                                    runCatching {
+                                        val point = pv.meteringPointFactory.createPoint(offset.x, offset.y)
+                                        val action = FocusMeteringAction.Builder(
+                                            point,
+                                            FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
+                                        ).build()
+                                        cam.cameraControl.startFocusAndMetering(action)
+                                    }
+                                }
+                            }
+                            .pointerInput(boundCamera) {
+                                detectTransformGestures { _, _, zoomChange, _ ->
+                                    if (zoomChange == 1f) return@detectTransformGestures
+                                    val cam = boundCamera ?: return@detectTransformGestures
+                                    val zoomState = cam.cameraInfo.zoomState.value
+                                    val minZoom = zoomState?.minZoomRatio ?: 1f
+                                    val maxZoom = zoomState?.maxZoomRatio ?: 4f
+                                    val newRatio = (zoomRatio * zoomChange).coerceIn(minZoom, maxZoom)
+                                    zoomRatio = newRatio
+                                    runCatching { cam.cameraControl.setZoomRatio(newRatio) }
+                                }
+                            }
                     ) {
                         AndroidView(
                             factory = { ctx ->
                                 val previewView = PreviewView(ctx).apply {
                                     scaleType = PreviewView.ScaleType.FILL_CENTER
                                 }
+                                previewViewRef = previewView
                                 val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
                                 cameraProviderFuture.addListener({
-                                    val cameraProvider = cameraProviderFuture.get()
-                                    val preview = Preview.Builder().build().also {
-                                        it.surfaceProvider = previewView.surfaceProvider
-                                    }
-                                    val rot = hostView.display?.rotation ?: Surface.ROTATION_0
-                                    val cap = ImageCapture.Builder()
-                                        .setCaptureMode(qualityPreset.captureMode)
-                                        .setFlashMode(flashMode)
-                                        .setTargetRotation(rot)
-                                        .build()
-                                    imageCapture = cap
-                                    runCatching {
-                                        cameraProvider.unbindAll()
-                                        val cam = cameraProvider.bindToLifecycle(
-                                            lifecycleOwner,
-                                            CameraSelector.DEFAULT_BACK_CAMERA,
-                                            preview,
-                                            cap
-                                        )
-                                        boundCamera = cam
-                                        cam.cameraControl.enableTorch(flashMode == ImageCapture.FLASH_MODE_ON)
-                                    }
+                                    cameraProviderRef = cameraProviderFuture.get()
+                                    bindCamera()
                                 }, ContextCompat.getMainExecutor(ctx))
                                 previewView
                             },
                             modifier = Modifier.fillMaxSize()
                         )
 
-                        val frameAccent = MaterialTheme.colorScheme.primary
-                        // Optional 3x3 Grid & Document Framing Guide matching resized viewport
+                        // Grid, framing guide and the LIVE detected document quad.
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val cw = size.width
                             val ch = size.height
@@ -308,13 +637,92 @@ fun CameraScanScreen(
                                 drawLine(gridPaint, Offset(0f, ch / 3f), Offset(cw, ch / 3f), strokeWidth = 1.5f)
                                 drawLine(gridPaint, Offset(0f, ch * 2f / 3f), Offset(cw, ch * 2f / 3f), strokeWidth = 1.5f)
                             }
-                            val inset = 10f
-                            drawRect(
-                                color = frameAccent.copy(alpha = 0.85f),
-                                topLeft = Offset(inset, inset),
-                                size = Size((cw - inset * 2f).coerceAtLeast(10f), (ch - inset * 2f).coerceAtLeast(10f)),
-                                style = Stroke(width = 3.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 12f)))
-                            )
+                            val det = liveDetection
+                            if (det == null) {
+                                // Static framing guide until a document is found.
+                                val inset = 10f
+                                if (aspectGuide == ScanAspectGuide.ID_CARD) {
+                                    drawRoundRect(
+                                        color = MedAtlasGreenStart.copy(alpha = 0.9f),
+                                        topLeft = Offset(inset, inset),
+                                        size = Size(
+                                            (cw - inset * 2f).coerceAtLeast(10f),
+                                            (ch - inset * 2f).coerceAtLeast(10f)
+                                        ),
+                                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(28f, 28f),
+                                        style = Stroke(width = 3.5f)
+                                    )
+                                } else {
+                                    drawRect(
+                                        color = MedAtlasGreenStart.copy(alpha = 0.85f),
+                                        topLeft = Offset(inset, inset),
+                                        size = Size(
+                                            (cw - inset * 2f).coerceAtLeast(10f),
+                                            (ch - inset * 2f).coerceAtLeast(10f)
+                                        ),
+                                        style = Stroke(
+                                            width = 3.5f,
+                                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 12f))
+                                        )
+                                    )
+                                }
+                            } else {
+                                // Map normalized quad through FILL_CENTER cropping.
+                                val scale = max(cw / det.frameAspect, ch)
+                                val drawnW = det.frameAspect * scale
+                                val drawnH = scale
+                                val offX = (cw - drawnW) / 2f
+                                val offY = (ch - drawnH) / 2f
+                                val pts = det.quad.map { q ->
+                                    Offset(offX + q.x * drawnW, offY + q.y * drawnH)
+                                }
+                                val path = Path().apply {
+                                    moveTo(pts[0].x, pts[0].y)
+                                    lineTo(pts[1].x, pts[1].y)
+                                    lineTo(pts[2].x, pts[2].y)
+                                    lineTo(pts[3].x, pts[3].y)
+                                    close()
+                                }
+                                val stable = det.stableProgress >= 0.99f
+                                drawPath(
+                                    path,
+                                    color = MedAtlasGreenStart.copy(
+                                        alpha = if (stable) 0.20f else 0.08f + 0.10f * det.stableProgress
+                                    )
+                                )
+                                drawPath(
+                                    path,
+                                    color = if (stable) MedAtlasGreenStart else MedAtlasGreenStart.copy(alpha = 0.9f),
+                                    style = Stroke(
+                                        width = if (stable) 5f else 3.5f,
+                                        cap = StrokeCap.Round,
+                                        join = StrokeJoin.Round
+                                    )
+                                )
+                                pts.forEach { p ->
+                                    drawCircle(color = Color.White, radius = 9f, center = p)
+                                    drawCircle(color = MedAtlasGreenEnd, radius = 6f, center = p)
+                                }
+                            }
+                            if (aspectGuide == ScanAspectGuide.BOOK) {
+                                // Spine line: the capture is split into two pages here.
+                                drawLine(
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    start = Offset(cw / 2f, 0f),
+                                    end = Offset(cw / 2f, ch),
+                                    strokeWidth = 3f,
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f))
+                                )
+                            }
+                            focusPoint?.let { fp ->
+                                drawCircle(
+                                    color = MedAtlasGreenStart,
+                                    radius = 42f,
+                                    center = fp,
+                                    style = Stroke(width = 3f)
+                                )
+                                drawCircle(color = MedAtlasGreenStart, radius = 4f, center = fp)
+                            }
                         }
                     }
 
@@ -357,6 +765,42 @@ fun CameraScanScreen(
                                 val all = ScanQualityPreset.entries
                                 qualityPreset = all[(qualityPreset.ordinal + 1) % all.size]
                             }
+                            if (!singlePhotoMode) {
+                                HudToggleChip(
+                                    "Mode: ${captureMode.label}",
+                                    captureMode == ScanCaptureMode.BATCH
+                                ) {
+                                    captureMode = if (captureMode == ScanCaptureMode.BATCH) {
+                                        ScanCaptureMode.SINGLE
+                                    } else {
+                                        ScanCaptureMode.BATCH
+                                    }
+                                    showFeedback(
+                                        if (captureMode == ScanCaptureMode.BATCH) {
+                                            "Batch mode - stay in camera, tap Edit when done"
+                                        } else {
+                                            "Single mode - editor opens after each capture"
+                                        }
+                                    )
+                                }
+                            }
+                            HudToggleChip(
+                                if (autoCaptureEnabled) "Auto Capture: ON" else "Auto Capture: OFF",
+                                autoCaptureEnabled
+                            ) {
+                                autoCaptureEnabled = !autoCaptureEnabled
+                                if (autoCaptureEnabled) {
+                                    liveState.autoCaptureArmed = true
+                                    liveState.stableSinceMs = 0L
+                                }
+                            }
+                            HudToggleChip("Gallery", false) {
+                                galleryLauncher.launch(
+                                    PickVisualMediaRequest(
+                                        ActivityResultContracts.PickVisualMedia.ImageOnly
+                                    )
+                                )
+                            }
                         }
                     }
 
@@ -378,7 +822,7 @@ fun CameraScanScreen(
                                     strokeWidth = 2.5.dp
                                 )
                                 Text(
-                                    "Detecting edges...",
+                                    busyLabel,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold
@@ -387,65 +831,130 @@ fun CameraScanScreen(
                         }
                     }
 
-                    FloatingActionButton(
-                        onClick = {
-                            if (isDecodingCapture) return@FloatingActionButton
-                            val cap = imageCapture ?: return@FloatingActionButton
-                            cap.flashMode = flashMode
-                            cap.targetRotation = hostView.display?.rotation ?: Surface.ROTATION_0
-                            val outFile = File(context.cacheDir, "scan_${UUID.randomUUID()}.jpg")
-                            val opts = ImageCapture.OutputFileOptions.Builder(outFile).build()
-                            isDecodingCapture = true
-                            cap.takePicture(
-                                opts,
-                                ContextCompat.getMainExecutor(context),
-                                object : ImageCapture.OnImageSavedCallback {
-                                    override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
-                                        val ratioSnap = aspectGuide.ratio
-                                        scope.launch {
-                                            val newItem = withContext(Dispatchers.IO) {
-                                                val decoded = decodeRotatedScanBitmap(outFile)
-                                                outFile.delete()
-                                                if (decoded == null) null
-                                                else {
-                                                    val cropped = cropBitmapToAspect(decoded, ratioSnap)
-                                                    val quad = withContext(Dispatchers.Default) {
-                                                        detectDocumentQuad(cropped)
-                                                    }
-                                                    CamScannerBatchItem(
-                                                        sourceBitmap = cropped,
-                                                        defaultAutoQuad = quad,
-                                                        quad = quad,
-                                                        autoCropEnabled = true,
-                                                        filter = if (singlePhotoMode) CamScannerFilter.ORIGINAL else CamScannerFilter.MAGIC_PRO
-                                                    )
-                                                }
-                                            }
-                                            isDecodingCapture = false
-                                            if (newItem != null) {
-                                                if (singlePhotoMode) batchItems.clear()
-                                                batchItems.add(newItem)
-                                                showCamScannerEditor = true
-                                            }
-                                        }
-                                    }
+                    // Guidance / feedback pill above the capture button.
+                    val hintText = feedbackMessage ?: when {
+                        isDecodingCapture -> null
+                        aspectGuide == ScanAspectGuide.ID_CARD && liveDetection == null ->
+                            "ID Card - fit the card inside the frame"
+                        aspectGuide == ScanAspectGuide.BOOK && liveDetection == null ->
+                            "Book - align the spine with the center line"
+                        liveDetection == null -> "Point at a document"
+                        autoCaptureEnabled && liveState.autoCaptureArmed &&
+                            (liveDetection?.stableProgress ?: 0f) > 0.05f -> "Hold steady..."
+                        autoCaptureEnabled && !liveState.autoCaptureArmed ->
+                            "Page captured - move to the next page"
+                        else -> "Document detected"
+                    }
+                    if (hintText != null) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (feedbackMessage != null) {
+                                MedAtlasGreenEnd.copy(alpha = 0.95f)
+                            } else {
+                                slateTheme.solidPopupBg.copy(alpha = 0.92f)
+                            },
+                            border = BorderStroke(1.dp, MedAtlasGreenStart.copy(alpha = 0.7f)),
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 108.dp)
+                        ) {
+                            Text(
+                                hintText,
+                                color = if (feedbackMessage != null) Color.White else slateTheme.text,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
 
-                                    override fun onError(exception: ImageCaptureException) {
-                                        outFile.delete()
-                                        isDecodingCapture = false
-                                    }
-                                }
+                    // Gallery import shortcut (bottom-left, CamScanner-style).
+                    Surface(
+                        onClick = {
+                            galleryLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                             )
                         },
                         shape = CircleShape,
-                        containerColor = MaterialTheme.colorScheme.primary,
+                        color = slateTheme.solidPopupBg.copy(alpha = 0.92f),
+                        border = BorderStroke(1.dp, slateTheme.dockBorder),
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = 22.dp, bottom = 32.dp)
+                            .size(52.dp)
+                            .testTag("scan_gallery_fab")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                AppIcons.Image,
+                                contentDescription = "Import from Gallery",
+                                tint = slateTheme.text,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+
+                    if (zoomRatio > 1.05f) {
+                        Surface(
+                            onClick = {
+                                zoomRatio = 1f
+                                runCatching { boundCamera?.cameraControl?.setZoomRatio(1f) }
+                            },
+                            shape = RoundedCornerShape(999.dp),
+                            color = slateTheme.solidPopupBg.copy(alpha = 0.92f),
+                            border = BorderStroke(1.dp, MedAtlasGreenStart.copy(alpha = 0.7f)),
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 22.dp, bottom = 42.dp)
+                        ) {
+                            Text(
+                                String.format("%.1fx", zoomRatio),
+                                color = slateTheme.text,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+
+                    // Capture button with Auto Capture stability ring.
+                    Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(bottom = 24.dp)
-                            .size(68.dp)
-                            .testTag("scan_capture_btn")
+                            .padding(bottom = 20.dp)
+                            .size(76.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(AppIcons.CameraAlt, contentDescription = "Capture", tint = MaterialTheme.colorScheme.onPrimary)
+                        val progress = if (autoCaptureEnabled) {
+                            liveDetection?.stableProgress ?: 0f
+                        } else {
+                            0f
+                        }
+                        if (progress > 0.01f) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                drawArc(
+                                    color = MedAtlasGreenStart,
+                                    startAngle = -90f,
+                                    sweepAngle = 360f * progress.coerceIn(0f, 1f),
+                                    useCenter = false,
+                                    style = Stroke(width = 5f, cap = StrokeCap.Round)
+                                )
+                            }
+                        }
+                        FloatingActionButton(
+                            onClick = { performCapture() },
+                            shape = CircleShape,
+                            containerColor = MedAtlasGreenEnd,
+                            modifier = Modifier
+                                .size(68.dp)
+                                .testTag("scan_capture_btn")
+                        ) {
+                            Icon(
+                                AppIcons.CameraAlt,
+                                contentDescription = "Capture",
+                                tint = Color.White
+                            )
+                        }
                     }
                 }
 
@@ -473,6 +982,19 @@ fun CameraScanScreen(
                                         .clickable { batchItems.removeAt(idx) }
                                 ) {
                                     Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.onError, modifier = Modifier.padding(3.dp))
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MedAtlasGreenEnd.copy(alpha = 0.92f),
+                                    modifier = Modifier.align(Alignment.BottomStart).padding(3.dp)
+                                ) {
+                                    Text(
+                                        "${idx + 1}",
+                                        color = Color.White,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                    )
                                 }
                             }
                         }
@@ -504,14 +1026,14 @@ private fun HudToggleChip(label: String, active: Boolean, onClick: () -> Unit) {
     }
 }
 
-internal fun decodeRotatedScanBitmap(file: File): Bitmap? {
+internal fun decodeRotatedScanBitmap(file: File, maxDimPx: Int = 2600): Bitmap? {
     val opts = BitmapFactory.Options().apply {
         inJustDecodeBounds = true
     }
     BitmapFactory.decodeFile(file.absolutePath, opts)
     if (opts.outWidth <= 0 || opts.outHeight <= 0) return null
     var sample = 1
-    while (opts.outWidth / sample > 2600 || opts.outHeight / sample > 2600) {
+    while (opts.outWidth / sample > maxDimPx || opts.outHeight / sample > maxDimPx) {
         sample *= 2
     }
     val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
@@ -519,7 +1041,52 @@ internal fun decodeRotatedScanBitmap(file: File): Bitmap? {
     val orientation = runCatching {
         ExifInterface(file.absolutePath).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
     }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+    return applyExifOrientation(raw, orientation)
+}
 
+/** Decode a gallery image (content Uri) with the same size cap and EXIF
+ *  rotation handling as a camera capture. */
+internal fun decodeUriScanBitmap(context: Context, uri: Uri, maxDimPx: Int = 2600): Bitmap? {
+    val resolver = context.contentResolver
+    val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    runCatching {
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+    }
+    if (opts.outWidth <= 0 || opts.outHeight <= 0) return null
+    var sample = 1
+    while (opts.outWidth / sample > maxDimPx || opts.outHeight / sample > maxDimPx) {
+        sample *= 2
+    }
+    val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
+    val raw = runCatching {
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, decodeOpts) }
+    }.getOrNull() ?: return null
+    val orientation = runCatching {
+        resolver.openInputStream(uri)?.use { stream ->
+            ExifInterface(stream).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
+        }
+    }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
+    return applyExifOrientation(raw, orientation)
+}
+
+/** Split an open-book spread into left and right pages. A 0.5% overlap at
+ *  the spine keeps text near the binding from being cut off. */
+internal fun splitBookSpread(src: Bitmap): List<Bitmap> {
+    if (src.width < 64 || src.height < 32) return listOf(src)
+    val half = src.width / 2
+    val overlap = (src.width * 0.005f).roundToInt()
+    val leftW = (half + overlap).coerceAtMost(src.width)
+    val rightX = (half - overlap).coerceAtLeast(0)
+    val left = Bitmap.createBitmap(src, 0, 0, leftW, src.height)
+    val right = Bitmap.createBitmap(src, rightX, 0, src.width - rightX, src.height)
+    if (left !== src && right !== src) src.recycle()
+    return listOf(left, right)
+}
+
+private fun applyExifOrientation(raw: Bitmap, orientation: Int): Bitmap {
     val m = Matrix()
     when (orientation) {
         ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
@@ -564,19 +1131,22 @@ internal fun cropBitmapToAspect(src: Bitmap, targetAspect: Float?): Bitmap {
     return cropped
 }
 
+internal data class QuadDetection(val quad: List<Offset>, val confidence: Float)
+
+private val DEFAULT_SCAN_QUAD = listOf(
+    Offset(0.06f, 0.06f),
+    Offset(0.94f, 0.06f),
+    Offset(0.94f, 0.94f),
+    Offset(0.06f, 0.94f)
+)
+
 /**
  * Pure-Kotlin Sobel edge projection & document boundary detector (#06).
  * Scans a scaled-down proxy for page perimeter gradients in all 4 quadrants + edges
  * and returns normalized [TL, TR, BR, BL] corner coordinates with safe fallback margins.
  */
 internal fun detectDocumentQuad(src: Bitmap): List<Offset> {
-    val defaultQuad = listOf(
-        Offset(0.06f, 0.06f),
-        Offset(0.94f, 0.06f),
-        Offset(0.94f, 0.94f),
-        Offset(0.06f, 0.94f)
-    )
-    if (src.width < 32 || src.height < 32) return defaultQuad
+    if (src.width < 32 || src.height < 32) return DEFAULT_SCAN_QUAD
 
     val targetW = 160
     val targetH = (targetW * src.height.toFloat() / src.width.toFloat()).roundToInt().coerceIn(64, 260)
@@ -589,6 +1159,21 @@ internal fun detectDocumentQuad(src: Bitmap): List<Offset> {
         val c = px[i]
         0.299f * ((c shr 16) and 0xFF) + 0.587f * ((c shr 8) and 0xFF) + 0.114f * (c and 0xFF)
     }
+    return detectQuadFromLuminance(lum, targetW, targetH)?.quad ?: DEFAULT_SCAN_QUAD
+}
+
+/**
+ * Core detector on a luminance grid. Returns null when the geometry is not
+ * document-like; [QuadDetection.confidence] (0..1) reflects how strong the
+ * weakest of the four page edges is, so live preview can ignore weak hits
+ * while still capture uses the best-effort quad.
+ */
+internal fun detectQuadFromLuminance(
+    lum: FloatArray,
+    targetW: Int,
+    targetH: Int
+): QuadDetection? {
+    if (targetW < 32 || targetH < 32 || lum.size < targetW * targetH) return null
 
     val gx = FloatArray(targetW * targetH)
     val gy = FloatArray(targetW * targetH)
@@ -698,7 +1283,17 @@ internal fun detectDocumentQuad(src: Bitmap): List<Offset> {
 
     val widthOk = (tr.x - tl.x) > 0.35f && (br.x - bl.x) > 0.35f
     val heightOk = (bl.y - tl.y) > 0.35f && (br.y - tr.y) > 0.35f
-    return if (widthOk && heightOk) listOf(tl, tr, br, bl) else defaultQuad
+    if (!widthOk || !heightOk) return null
+
+    // Confidence from the weakest edge: average Sobel magnitude along it.
+    val horizSamples = (targetW * 0.64f).coerceAtLeast(1f)
+    val vertSamples = (targetH * 0.64f).coerceAtLeast(1f)
+    val weakestAvg = min(
+        min(bestTopScore / horizSamples, bestBotScore / horizSamples),
+        min(bestLeftScore / vertSamples, bestRightScore / vertSamples)
+    )
+    val confidence = (weakestAvg / 110f).coerceIn(0f, 1f)
+    return QuadDetection(listOf(tl, tr, br, bl), confidence)
 }
 
 internal fun applyPerspectiveAndFilter(
@@ -948,4 +1543,188 @@ private fun applyFastUnsharpMask(bmp: Bitmap): Bitmap {
     res.setPixels(out, 0, w, 0, 0, w, h)
     bmp.recycle()
     return res
+}
+
+private class LumGrid(val lum: FloatArray, val width: Int, val height: Int)
+
+private fun rotateLuminance(src: LumGrid, rotationDegrees: Int): LumGrid {
+    val w = src.width
+    val h = src.height
+    return when ((rotationDegrees % 360 + 360) % 360) {
+        90 -> {
+            val out = FloatArray(w * h)
+            for (y in 0 until h) {
+                for (x in 0 until w) {
+                    out[x * h + (h - 1 - y)] = src.lum[y * w + x]
+                }
+            }
+            LumGrid(out, h, w)
+        }
+        180 -> {
+            val out = FloatArray(w * h)
+            for (y in 0 until h) {
+                for (x in 0 until w) {
+                    out[(h - 1 - y) * w + (w - 1 - x)] = src.lum[y * w + x]
+                }
+            }
+            LumGrid(out, w, h)
+        }
+        270 -> {
+            val out = FloatArray(w * h)
+            for (y in 0 until h) {
+                for (x in 0 until w) {
+                    out[(w - 1 - x) * h + y] = src.lum[y * w + x]
+                }
+            }
+            LumGrid(out, h, w)
+        }
+        else -> src
+    }
+}
+
+private fun maxQuadDelta(a: List<Offset>, b: List<Offset>): Float {
+    var worst = 0f
+    for (i in 0 until min(a.size, b.size)) {
+        worst = max(worst, abs(a[i].x - b[i].x))
+        worst = max(worst, abs(a[i].y - b[i].y))
+    }
+    return worst
+}
+
+private fun quadAreaFraction(quad: List<Offset>): Float {
+    if (quad.size < 4) return 0f
+    var sum = 0f
+    for (i in quad.indices) {
+        val p = quad[i]
+        val q = quad[(i + 1) % quad.size]
+        sum += p.x * q.y - q.x * p.y
+    }
+    return abs(sum) / 2f
+}
+
+/**
+ * Live document detection on the camera analysis stream (Y plane only, so it
+ * is cheap). Runs on the analyzer thread; results are emitted to the UI as
+ * [LiveDetection] with a smoothed quad and Auto Capture stability progress.
+ * After a capture, Auto Capture stays disarmed until the page moves away or
+ * a clearly different page position is seen, preventing duplicate captures.
+ */
+internal fun analyzeLiveFrame(
+    proxy: ImageProxy,
+    state: ScanLiveState,
+    emit: (LiveDetection?) -> Unit
+) {
+    val now = System.currentTimeMillis()
+    if (now - state.lastAnalyzedMs < 110L) {
+        proxy.close()
+        return
+    }
+    state.lastAnalyzedMs = now
+    try {
+        val plane = proxy.planes.firstOrNull() ?: run {
+            emit(null)
+            return
+        }
+        val buffer = plane.buffer
+        val rowStride = plane.rowStride
+        val pixelStride = plane.pixelStride
+        val srcW = proxy.width
+        val srcH = proxy.height
+        if (srcW < 64 || srcH < 64) {
+            emit(null)
+            return
+        }
+        val gridW = min(160, srcW)
+        val gridH = (gridW * srcH / srcW).coerceIn(48, 280)
+        val lum = FloatArray(gridW * gridH)
+        for (gy in 0 until gridH) {
+            val sy = (gy * srcH / gridH).coerceAtMost(srcH - 1)
+            val rowBase = sy * rowStride
+            for (gx in 0 until gridW) {
+                val sx = (gx * srcW / gridW).coerceAtMost(srcW - 1)
+                lum[gy * gridW + gx] =
+                    (buffer.get(rowBase + sx * pixelStride).toInt() and 0xFF).toFloat()
+            }
+        }
+        val upright = rotateLuminance(
+            LumGrid(lum, gridW, gridH),
+            proxy.imageInfo.rotationDegrees
+        )
+        val detection = detectQuadFromLuminance(upright.lum, upright.width, upright.height)
+        val valid = detection != null &&
+            detection.confidence >= 0.30f &&
+            quadAreaFraction(detection.quad) >= 0.16f
+
+        if (!valid || detection == null) {
+            state.prevRawQuad = null
+            state.smoothedQuad = null
+            state.stableSinceMs = 0L
+            // Page left the frame: the next page may auto-capture again.
+            state.autoCaptureArmed = true
+            if (state.lastEmitted != null) {
+                state.lastEmitted = null
+                emit(null)
+            }
+            return
+        }
+
+        val rawQuad = detection.quad
+        // Re-arm when the page has clearly moved since the last capture.
+        if (!state.autoCaptureArmed) {
+            val captured = state.capturedQuad
+            if (captured == null || maxQuadDelta(rawQuad, captured) > 0.07f) {
+                state.autoCaptureArmed = true
+                state.stableSinceMs = 0L
+            }
+        }
+
+        val prevSmoothed = state.smoothedQuad
+        val smoothed = if (prevSmoothed != null && maxQuadDelta(rawQuad, prevSmoothed) < 0.30f) {
+            rawQuad.mapIndexed { i, p ->
+                Offset(
+                    prevSmoothed[i].x + (p.x - prevSmoothed[i].x) * 0.45f,
+                    prevSmoothed[i].y + (p.y - prevSmoothed[i].y) * 0.45f
+                )
+            }
+        } else {
+            rawQuad
+        }
+        state.smoothedQuad = smoothed
+
+        val prevRaw = state.prevRawQuad
+        val still = prevRaw != null && maxQuadDelta(rawQuad, prevRaw) < 0.016f
+        state.prevRawQuad = rawQuad
+        val progress = if (state.autoCaptureArmed && detection.confidence >= 0.38f) {
+            if (still) {
+                if (state.stableSinceMs == 0L) state.stableSinceMs = now
+                ((now - state.stableSinceMs).toFloat() / 900f).coerceIn(0f, 1f)
+            } else {
+                state.stableSinceMs = now
+                0f
+            }
+        } else {
+            state.stableSinceMs = 0L
+            0f
+        }
+
+        val result = LiveDetection(
+            quad = smoothed,
+            frameAspect = upright.width.toFloat() / upright.height.toFloat(),
+            confidence = detection.confidence,
+            stableProgress = progress
+        )
+        val last = state.lastEmitted
+        val changed = last == null ||
+            maxQuadDelta(result.quad, last.quad) > 0.003f ||
+            abs(result.stableProgress - last.stableProgress) > 0.04f ||
+            (result.stableProgress >= 1f && last.stableProgress < 1f)
+        if (changed) {
+            state.lastEmitted = result
+            emit(result)
+        }
+    } catch (t: Throwable) {
+        // Analysis must never crash the camera; drop this frame.
+    } finally {
+        proxy.close()
+    }
 }

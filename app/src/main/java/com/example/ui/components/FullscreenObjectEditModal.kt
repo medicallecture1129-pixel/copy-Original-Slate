@@ -559,12 +559,12 @@ fun FullscreenObjectEditModal(
                             )
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 if (onDelete != null && single != null && (primaryType == AnnotationType.STICKY_NOTE || primaryType == AnnotationType.VOICE_NOTE)) {
-                                    TextButton(onClick = { onDelete(); onDismiss() }) {
+                                    SlateTextButton(onClick = { onDelete(); onDismiss() }) {
                                         Text(s.delete, color = MaterialTheme.colorScheme.error)
                                     }
                                 }
-                                TextButton(onClick = onDismiss) { Text(s.cancel) }
-                                Button(onClick = { commitAndClose() }, shape = RoundedCornerShape(10.dp)) {
+                                SlateTextButton(onClick = onDismiss) { Text(s.cancel) }
+                                SlatePrimaryButton(onClick = { commitAndClose() }, shape = RoundedCornerShape(16.dp)) {
                                     Text(s.confirm)
                                 }
                             }
@@ -696,17 +696,17 @@ fun FullscreenObjectEditModal(
                                 AnnotationType.SHAPE -> {
                                     if (single != null) {
                                         Text("Shape Type", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Row(
-                                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        FlowRow(
+                                            verticalArrangement = Arrangement.spacedBy(6.dp),
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             ShapeKind.entries.forEach { sk ->
                                                 val isSel = shapeKind == sk
                                                 Surface(
                                                     onClick = { shapeKind = sk },
-                                                    shape = RoundedCornerShape(10.dp),
-                                                    color = if (isSel) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f) else MaterialTheme.colorScheme.surfaceContainerLow,
-                                                    border = BorderStroke(if (isSel) 2.dp else 1.dp, if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                                                    shape = RoundedCornerShape(16.dp),
+                                                    color = slateTheme.surface2,
+                                                    border = BorderStroke(if (isSel) 2.dp else 1.dp, if (isSel) slateTheme.accent else slateTheme.border),
                                                     modifier = Modifier.size(38.dp)
                                                 ) {
                                                     Box(contentAlignment = Alignment.Center) {
@@ -786,7 +786,7 @@ fun FullscreenObjectEditModal(
                                                     voicePaused -> Color(0xFFF59E0B)
                                                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                                                 }
-                                                IconButton(onClick = {
+                                                SlateIconButton(onClick = {
                                                     onVoiceInputRequest { spoken ->
                                                         textContent = if (textContent.isBlank()) spoken else "$textContent $spoken"
                                                     }
@@ -796,7 +796,7 @@ fun FullscreenObjectEditModal(
                                             },
                                             minLines = 2,
                                             maxLines = 4,
-                                            shape = RoundedCornerShape(12.dp),
+                                            shape = RoundedCornerShape(16.dp),
                                             modifier = Modifier.fillMaxWidth()
                                         )
                                         ContinuousVoiceOverlayBar(
@@ -820,15 +820,15 @@ fun FullscreenObjectEditModal(
                                                 checked = true,
                                                 onClick = onCycleVoiceLangMode,
                                                 label = when (voiceLangMode) {
-                                                    "BN" -> "বাংলা"
+                                                    "BN" -> "Bangla"
                                                     "EN" -> "English"
                                                     else -> "Auto BN+EN"
                                                 }
                                             )
                                         }
                                     }
-                                    Row(
-                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    FlowRow(
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         TextFontChoice.entries.forEach { fc ->
@@ -992,7 +992,7 @@ fun FullscreenObjectEditModal(
                                                     voicePaused -> Color(0xFFF59E0B)
                                                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                                                 }
-                                                IconButton(onClick = {
+                                                SlateIconButton(onClick = {
                                                     onVoiceInputRequest { spoken ->
                                                         textContent = if (textContent.isBlank()) spoken else "$textContent $spoken"
                                                     }
@@ -1001,7 +1001,7 @@ fun FullscreenObjectEditModal(
                                                 }
                                             },
                                             minLines = 3,
-                                            shape = RoundedCornerShape(12.dp),
+                                            shape = RoundedCornerShape(16.dp),
                                             modifier = Modifier.fillMaxWidth()
                                         )
                                         ContinuousVoiceOverlayBar(
@@ -1022,7 +1022,7 @@ fun FullscreenObjectEditModal(
                                                 checked = true,
                                                 onClick = onCycleVoiceLangMode,
                                                 label = when (voiceLangMode) {
-                                                    "BN" -> "বাংলা"
+                                                    "BN" -> "Bangla"
                                                     "EN" -> "English"
                                                     else -> "Auto BN+EN"
                                                 }
@@ -1040,7 +1040,7 @@ fun FullscreenObjectEditModal(
 
                                 AnnotationType.INTERNAL_LINK -> {
                                     if (single != null) {
-                                        Button(
+                                        SlatePrimaryButton(
                                             onClick = {
                                                 val updated = buildUpdatedList().first()
                                                 onSave(listOf(updated))
@@ -1116,7 +1116,7 @@ fun FullscreenObjectEditModal(
                                             modifier = Modifier.fillMaxWidth()
                                         )
                                         if (onReRecordVoiceNote != null) {
-                                            OutlinedButton(
+                                            SlateOutlinedButton(
                                                 onClick = {
                                                     val updated = buildUpdatedList().first()
                                                     onSave(listOf(updated))
@@ -1325,10 +1325,10 @@ private fun ColorPaletteStripRow(
             softWrap = false,
             modifier = Modifier.width(82.dp)
         )
-        Row(
-            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalAlignment = Alignment.CenterVertically
+        FlowRow(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             if (includeNone && onSelectNone != null) {
                 SlateToggleChip(
@@ -1432,7 +1432,7 @@ fun StickyNoteReadOnlyDialog(
         text = {
             SelectionContainer {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier
@@ -1452,14 +1452,14 @@ fun StickyNoteReadOnlyDialog(
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onEdit != null) {
-                    OutlinedButton(onClick = {
+                    SlateOutlinedButton(onClick = {
                         onDismiss()
                         onEdit()
                     }) {
                         Text("Edit")
                     }
                 }
-                OutlinedButton(
+                SlateOutlinedButton(
                     onClick = {
                         clipboard.setText(AnnotatedString(ann.text))
                         onCopySuccess()
@@ -1468,7 +1468,7 @@ fun StickyNoteReadOnlyDialog(
                 ) {
                     Text(s.copy)
                 }
-                Button(onClick = onDismiss) {
+                SlatePrimaryButton(onClick = onDismiss) {
                     Text(s.close)
                 }
             }
@@ -1529,7 +1529,7 @@ fun LinkPreviewPopoverCard(
         },
         text = {
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
@@ -1554,7 +1554,7 @@ fun LinkPreviewPopoverCard(
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onEdit != null) {
-                    OutlinedButton(onClick = {
+                    SlateOutlinedButton(onClick = {
                         onDismiss()
                         onEdit()
                     }) {
@@ -1562,14 +1562,14 @@ fun LinkPreviewPopoverCard(
                     }
                 }
                 if (hasUrl && onCopyUrl != null) {
-                    OutlinedButton(onClick = {
+                    SlateOutlinedButton(onClick = {
                         clipboard.setText(AnnotatedString(ann.targetUrl!!))
                         onCopyUrl()
                     }) {
                         Text(s.copy)
                     }
                 }
-                Button(
+                SlatePrimaryButton(
                     onClick = {
                         onDismiss()
                         if (hasUrl) onOpenUrl(ann.targetUrl!!)
@@ -1582,7 +1582,7 @@ fun LinkPreviewPopoverCard(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(s.close) }
+            SlateTextButton(onClick = onDismiss) { Text(s.close) }
         }
     )
 }

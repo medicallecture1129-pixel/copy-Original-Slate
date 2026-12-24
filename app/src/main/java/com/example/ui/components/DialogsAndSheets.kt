@@ -59,6 +59,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -128,6 +129,7 @@ import com.example.ui.theme.PresetShapeFillPalette
 import com.example.ui.theme.SlateAlertDialog
 import com.example.ui.theme.resolveUiShape
 import com.example.ui.theme.slateBorderEffect
+import com.example.ui.theme.slateFilterChipColors
 import com.example.ui.theme.slateStyledSurface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -138,6 +140,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun CreateBlankPdfDialog(
     initialSize: PageSizeOption = PageSizeOption.A4,
     initialOrientation: PageOrientation = PageOrientation.PORTRAIT,
@@ -155,7 +158,7 @@ fun CreateBlankPdfDialog(
     onCreate: (title: String, size: PageSizeOption, orient: PageOrientation, template: PageTemplate, cover: NotebookCoverStyle, pageColorArgb: Int) -> Unit
 ) {
     val s = LocalAppStrings.current
-    var title by remember { mutableStateOf("আমার নোট") }
+    var title by remember { mutableStateOf("My Note") }
     var size by remember(initialSize) { mutableStateOf(initialSize) }
     var orientation by remember(initialOrientation) { mutableStateOf(initialOrientation) }
     var template by remember(initialTemplate) { mutableStateOf(initialTemplate) }
@@ -211,7 +214,7 @@ fun CreateBlankPdfDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(s.newBlankPdf, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(34.dp)) {
+                    SlateIconButton(onClick = onDismiss, modifier = Modifier.size(34.dp)) {
                         Icon(Icons.Default.Close, contentDescription = s.close)
                     }
                 }
@@ -229,9 +232,9 @@ fun CreateBlankPdfDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Title / নাম") },
+                    label = { Text("Title") },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -245,7 +248,7 @@ fun CreateBlankPdfDialog(
                         if (editingCustomColors) {
                             Surface(
                                 onClick = { onResetPageColors() },
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                             ) {
@@ -254,22 +257,23 @@ fun CreateBlankPdfDialog(
                         }
                         Surface(
                             onClick = { editingCustomColors = !editingCustomColors },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (editingCustomColors) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (editingCustomColors) slateTheme.dockActiveBg else MaterialTheme.colorScheme.surfaceContainerHigh,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Text(
                                 text = if (editingCustomColors) "Done" else "Edit",
                                 style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (editingCustomColors) FontWeight.Bold else FontWeight.Medium,
+                                color = if (editingCustomColors) Color.White else MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                     }
                 }
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     allPageColors.forEach { argb ->
                         RemovableQuickSwatch(
@@ -287,7 +291,7 @@ fun CreateBlankPdfDialog(
                     }
                     Surface(
                         onClick = { showColorBoard = true },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
@@ -310,20 +314,21 @@ fun CreateBlankPdfDialog(
                     Text(s.pageSizeLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Surface(
                         onClick = { showCustomSizeBuilder = true },
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        shape = RoundedCornerShape(16.dp),
+                        color = slateTheme.dockActiveBg,
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
                     ) {
                         Text(
                             "+ Custom Size",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
                 }
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PageSizeOption.entries.forEach { opt ->
@@ -338,14 +343,15 @@ fun CreateBlankPdfDialog(
                         val isCsSel = selectedCustomSize?.id == cs.id
                         Surface(
                             onClick = { selectedCustomSize = cs },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isCsSel) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isCsSel) slateTheme.dockActiveBg
                             else MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = BorderStroke(if (isCsSel) 2.dp else 1.dp, if (isCsSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
+                            contentColor = if (isCsSel) Color.White else MaterialTheme.colorScheme.onSurface,
+                            border = BorderStroke(1.dp, if (isCsSel) Color.White.copy(alpha = 0.18f) else MaterialTheme.colorScheme.outline),
                             modifier = Modifier.width(86.dp).height(68.dp)
                         ) {
                             Box(modifier = Modifier.fillMaxSize().padding(6.dp)) {
-                                IconButton(
+                                SlateIconButton(
                                     onClick = {
                                         onDeleteCustomSize(cs.id)
                                         if (isCsSel) selectedCustomSize = null
@@ -359,7 +365,7 @@ fun CreateBlankPdfDialog(
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Text(cs.name, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(cs.subtitleLabel(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                    Text(cs.subtitleLabel(), style = MaterialTheme.typography.labelSmall, color = if (isCsSel) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                 }
                             }
                         }
@@ -382,8 +388,8 @@ fun CreateBlankPdfDialog(
                 }
 
                 Text(s.pageTemplateLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PageTemplate.entries.forEach { opt ->
@@ -401,13 +407,13 @@ fun CreateBlankPdfDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FilterChip(
+                    SlateFilterChip(shape = RoundedCornerShape(16.dp), colors = slateFilterChipColors(),
                         selected = includeCover,
                         onClick = { includeCover = true },
                         label = { Text(s.yesLabel) },
                         modifier = Modifier.weight(1f)
                     )
-                    FilterChip(
+                    SlateFilterChip(shape = RoundedCornerShape(16.dp), colors = slateFilterChipColors(),
                         selected = !includeCover,
                         onClick = { includeCover = false },
                         label = { Text(s.noLabel) },
@@ -415,8 +421,8 @@ fun CreateBlankPdfDialog(
                     )
                 }
                 if (includeCover) {
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    FlowRow(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         NotebookCoverStyle.entries.filter { it != NotebookCoverStyle.NONE }.forEach { opt ->
@@ -435,13 +441,13 @@ fun CreateBlankPdfDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedButton(
+                    SlateOutlinedButton(
                         onClick = onDismiss,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) { Text(s.cancel) }
                     Spacer(Modifier.width(8.dp))
-                    Button(
+                    SlatePrimaryButton(
                         onClick = {
                             if (onCreateWithCustomSize != null) {
                                 onCreateWithCustomSize(title, size, orientation, template, cover, pageColorArgb, selectedCustomSize)
@@ -449,7 +455,7 @@ fun CreateBlankPdfDialog(
                                 onCreate(title, size, orientation, template, cover, pageColorArgb)
                             }
                         },
-                        shape = RoundedCornerShape(14.dp)
+                        shape = RoundedCornerShape(16.dp)
                     ) {
                         Text(s.create)
                     }
@@ -541,7 +547,7 @@ fun CustomPageSizeBuilderDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(s.customSizeLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
+                    SlateIconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
                         Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -551,7 +557,7 @@ fun CustomPageSizeBuilderDialog(
                     onValueChange = { name = it },
                     label = { Text("Size Name") },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -561,7 +567,7 @@ fun CustomPageSizeBuilderDialog(
                         "px" to "px",
                         "ratio" to "Aspect Ratio"
                     ).forEach { (key, label) ->
-                        FilterChip(
+                        SlateFilterChip(shape = RoundedCornerShape(16.dp), colors = slateFilterChipColors(),
                             selected = unit == key,
                             onClick = {
                                 unit = key
@@ -583,7 +589,7 @@ fun CustomPageSizeBuilderDialog(
                         onValueChange = { widthStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
                         label = { Text(if (unit == "ratio") "W Ratio" else "Width ($unit)") },
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
@@ -591,7 +597,7 @@ fun CustomPageSizeBuilderDialog(
                         onValueChange = { heightStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
                         label = { Text(if (unit == "ratio") "H Ratio" else "Height ($unit)") },
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -613,9 +619,9 @@ fun CustomPageSizeBuilderDialog(
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text(s.cancel) }
+                    SlateTextButton(onClick = onDismiss) { Text(s.cancel) }
                     Spacer(Modifier.width(8.dp))
-                    Button(
+                    SlatePrimaryButton(
                         onClick = {
                             if (valid && wVal != null && hVal != null) {
                                 onAdd(
@@ -630,7 +636,7 @@ fun CustomPageSizeBuilderDialog(
                             }
                         },
                         enabled = valid,
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(16.dp)
                     ) { Text(s.save) }
                 }
             }
@@ -690,7 +696,7 @@ fun CreateOrEditFolderDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = parsedFolderColor,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
                         modifier = Modifier.size(48.dp)
@@ -707,7 +713,7 @@ fun CreateOrEditFolderDialog(
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("Folder Name / নাম") },
+                        label = { Text("Folder Name") },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -779,7 +785,7 @@ fun CreateOrEditFolderDialog(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     icons.forEach { ic ->
                         val sel = iconName.equals(ic, ignoreCase = true)
-                        FilterChip(
+                        SlateFilterChip(shape = RoundedCornerShape(16.dp), colors = slateFilterChipColors(),
                             selected = sel,
                             onClick = { iconName = ic },
                             leadingIcon = {
@@ -796,14 +802,14 @@ fun CreateOrEditFolderDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onConfirm(name, colorHex, iconName, iconColorHex) }, enabled = name.isNotBlank()) {
+            SlatePrimaryButton(onClick = { onConfirm(name, colorHex, iconName, iconColorHex) }, enabled = name.isNotBlank()) {
                 Text(s.save)
             }
         },
         dismissButton = {
-            OutlinedButton(
+            SlateOutlinedButton(
                 onClick = onDismiss,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) { Text(s.cancel) }
         }
     )
@@ -901,7 +907,7 @@ fun ColorPickerDialog(
                         color = slateTheme.text
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { onToggleFavorite(currentArgb()) }, modifier = Modifier.size(34.dp)) {
+                        SlateIconButton(onClick = { onToggleFavorite(currentArgb()) }, modifier = Modifier.size(34.dp)) {
                             val isFav = currentArgb() in favoriteColors
                             Icon(
                                 if (isFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
@@ -909,7 +915,7 @@ fun ColorPickerDialog(
                                 tint = if (isFav) Color(0xFFF43F5E) else slateTheme.text
                             )
                         }
-                        IconButton(onClick = onDismiss, modifier = Modifier.size(34.dp)) {
+                        SlateIconButton(onClick = onDismiss, modifier = Modifier.size(34.dp)) {
                             Icon(Icons.Default.Close, contentDescription = s.close, tint = slateTheme.text)
                         }
                     }
@@ -925,8 +931,8 @@ fun ColorPickerDialog(
                         modifier = Modifier
                             .weight(1f)
                             .height(166.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(1.dp, slateTheme.dockBorder, RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(16.dp))
+                            .border(1.dp, slateTheme.dockBorder, RoundedCornerShape(16.dp))
                             .pointerInput(Unit) {
                                 detectTapGestures { pos ->
                                     sat = (pos.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -963,15 +969,15 @@ fun ColorPickerDialog(
                         Column(
                             modifier = Modifier
                                 .size(width = 56.dp, height = 84.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .border(1.5.dp, slateTheme.dockBorder, RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(16.dp))
+                                .border(1.5.dp, slateTheme.dockBorder, RoundedCornerShape(16.dp))
                         ) {
                             Box(modifier = Modifier.weight(1f).fillMaxWidth().background(Color(currentArgb())))
                             Box(modifier = Modifier.weight(1f).fillMaxWidth().background(Color(initialColorArgb)))
                         }
                         Surface(
                             onClick = { onSelectColor(currentArgb()); onDismiss() },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(16.dp),
                             color = slateTheme.accent,
                             modifier = Modifier.size(width = 56.dp, height = 56.dp)
                         ) {
@@ -987,8 +993,8 @@ fun ColorPickerDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(26.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .border(1.dp, slateTheme.dockBorder, RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(16.dp))
+                        .border(1.dp, slateTheme.dockBorder, RoundedCornerShape(16.dp))
                         .pointerInput(Unit) {
                             detectTapGestures { pos ->
                                 hue = ((pos.x / size.width.coerceAtLeast(1)) * 360f).coerceIn(0f, 360f)
@@ -1083,9 +1089,9 @@ fun ColorPickerDialog(
                         modifier = Modifier.weight(1f)
                     )
                     if (onClearColor != null) {
-                        TextButton(onClick = { onClearColor(); onDismiss() }) { Text("No Fill", color = slateTheme.muted) }
+                        SlateTextButton(onClick = { onClearColor(); onDismiss() }) { Text("No Fill", color = slateTheme.muted) }
                     }
-                    Button(onClick = { onSelectColor(currentArgb()); onDismiss() }) {
+                    SlatePrimaryButton(onClick = { onSelectColor(currentArgb()); onDismiss() }) {
                         Text(s.confirm)
                     }
                 }
@@ -1204,7 +1210,7 @@ fun TextBoxEditorDialog(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
-                    IconButton(onClick = { onStopVoice?.invoke(); onDismiss() }, modifier = Modifier.size(30.dp)) {
+                    SlateIconButton(onClick = { onStopVoice?.invoke(); onDismiss() }, modifier = Modifier.size(30.dp)) {
                         Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -1212,14 +1218,14 @@ fun TextBoxEditorDialog(
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text("Text / বাংলা লিখুন") },
+                    label = { Text("Text") },
                     trailingIcon = {
                         val micTint = when {
                             voiceListening -> Color(0xFF4285F4)
                             voicePaused -> Color(0xFFF59E0B)
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
                         }
-                        IconButton(onClick = { onVoiceInputRequest { spoken -> text = if (text.isBlank()) spoken else "$text $spoken" } }) {
+                        SlateIconButton(onClick = { onVoiceInputRequest { spoken -> text = if (text.isBlank()) spoken else "$text $spoken" } }) {
                             Icon(AppIcons.Mic, contentDescription = s.voiceTyping, tint = micTint)
                         }
                     },
@@ -1241,8 +1247,8 @@ fun TextBoxEditorDialog(
                 )
 
                 // 1. Font
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     listOf(
@@ -1253,7 +1259,7 @@ fun TextBoxEditorDialog(
                         TextFontChoice.PLUS_JAKARTA_SANS to "Jakarta",
                         TextFontChoice.JETBRAINS_MONO to "Mono"
                     ).forEach { (choice, lbl) ->
-                        FilterChip(selected = font == choice, onClick = { font = choice }, label = { Text(lbl) })
+                        SlateFilterChip(shape = RoundedCornerShape(16.dp), colors = slateFilterChipColors(), selected = font == choice, onClick = { font = choice }, label = { Text(lbl) })
                     }
                 }
 
@@ -1280,10 +1286,9 @@ fun TextBoxEditorDialog(
                 // 4. Text Color + Color Board
                 val textPalette = (PresetInkPalette.take(9) + customTextColors).distinct()
                 Text("Text Color", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     textPalette.forEach { col ->
                         val isSel = (textColorArgb and 0xFFFFFF) == (col and 0xFFFFFF)
@@ -1317,12 +1322,11 @@ fun TextBoxEditorDialog(
                     0xFFA5F3FC.toInt()
                 ) + customHighlightColors).distinct()
                 Text(s.textHighlightLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    FilterChip(selected = textHighlightColorArgb == null, onClick = { textHighlightColorArgb = null }, label = { Text("None") })
+                    SlateFilterChip(shape = RoundedCornerShape(16.dp), colors = slateFilterChipColors(), selected = textHighlightColorArgb == null, onClick = { textHighlightColorArgb = null }, label = { Text("None") })
                     highlightPalette.forEach { col ->
                         val isSel = textHighlightColorArgb == col
                         Box(
@@ -1356,12 +1360,11 @@ fun TextBoxEditorDialog(
                     0xFF1E293B.toInt()
                 ) + customBgColors).distinct()
                 Text(s.boxBackgroundLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    FilterChip(selected = boxBgArgb == null, onClick = { boxBgArgb = null }, label = { Text("None") })
+                    SlateFilterChip(shape = RoundedCornerShape(16.dp), colors = slateFilterChipColors(), selected = boxBgArgb == null, onClick = { boxBgArgb = null }, label = { Text("None") })
                     bgPalette.forEach { col ->
                         val isSel = boxBgArgb == col
                         Box(
@@ -1410,12 +1413,11 @@ fun TextBoxEditorDialog(
                     0xFF16A34A.toInt()
                 ) + customBorderColors).distinct()
                 Text(s.boxBorderLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    FilterChip(selected = boxBorderArgb == null, onClick = { boxBorderArgb = null }, label = { Text("None") })
+                    SlateFilterChip(shape = RoundedCornerShape(16.dp), colors = slateFilterChipColors(), selected = boxBorderArgb == null, onClick = { boxBorderArgb = null }, label = { Text("None") })
                     borderPalette.forEach { col ->
                         val isSel = boxBorderArgb == col
                         Box(
@@ -1460,9 +1462,9 @@ fun TextBoxEditorDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onDismiss) { Text(s.cancel) }
+                    SlateTextButton(onClick = onDismiss) { Text(s.cancel) }
                     Spacer(Modifier.width(8.dp))
-                    Button(
+                    SlatePrimaryButton(
                         onClick = {
                             onConfirm(
                                 text, font, sizeSp, bold, italic, underline, align,
@@ -1471,7 +1473,7 @@ fun TextBoxEditorDialog(
                             )
                         },
                         enabled = text.isNotBlank(),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(16.dp)
                     ) { Text(s.confirm) }
                 }
             }
@@ -1549,9 +1551,9 @@ fun SignaturePadDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(180.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .background(Color.White)
-                        .border(1.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                        .border(1.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
                         .pointerInput(Unit) {
                             detectDragGestures(
                                 onDragStart = { offset ->
@@ -1635,21 +1637,21 @@ fun SignaturePadDialog(
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    OutlinedButton(
+                    SlateOutlinedButton(
                         onClick = { strokes.clear(); activeStroke.clear(); activeTick++ },
-                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) { Text("Clear Pad") }
                     if (strokes.isNotEmpty()) {
-                        OutlinedButton(
+                        SlateOutlinedButton(
                             onClick = { strokes.removeAt(strokes.lastIndex); activeTick++ },
-                            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                         ) { Text("Undo") }
                     }
                 }
             }
         },
         confirmButton = {
-            Button(
+            SlatePrimaryButton(
                 onClick = {
                     val merged = strokes.flatten()
                     if (merged.size >= 2) {
@@ -1676,9 +1678,9 @@ fun SignaturePadDialog(
             ) { Text("Save & Place") }
         },
         dismissButton = {
-            OutlinedButton(
+            SlateOutlinedButton(
                 onClick = onDismiss,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) { Text("Cancel") }
         }
     )
@@ -1749,7 +1751,7 @@ fun StampAndStickerDialog(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         badgeStickers.forEach { (vec, label) ->
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 modifier = Modifier
@@ -1775,7 +1777,7 @@ fun StampAndStickerDialog(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         arrowAndReactionSymbols.forEach { sym ->
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 modifier = Modifier
@@ -1801,7 +1803,7 @@ fun StampAndStickerDialog(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         mathScienceSymbols.forEach { sym ->
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 modifier = Modifier
@@ -1824,9 +1826,9 @@ fun StampAndStickerDialog(
         },
         confirmButton = {},
         dismissButton = {
-            OutlinedButton(
+            SlateOutlinedButton(
                 onClick = onDismiss,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) { Text("Close") }
         }
     )
@@ -1891,15 +1893,15 @@ fun ShapePickerDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Shapes / শেপ", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(34.dp)) {
+                    Text("Shapes", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    SlateIconButton(onClick = onDismiss, modifier = Modifier.size(34.dp)) {
                         Icon(Icons.Default.Close, contentDescription = s.close)
                     }
                 }
 
                 // Live Animated Preview Stage
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth().height(98.dp)
@@ -1928,12 +1930,11 @@ fun ShapePickerDialog(
                                 val isSel = kind == selectedShape
                                 Surface(
                                     onClick = { onSelect(kind) },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = if (isSel) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                                    else MaterialTheme.colorScheme.surfaceContainerLow,
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = slateTheme.surface2,
                                     border = BorderStroke(
                                         if (isSel) 2.dp else 1.dp,
-                                        if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                                        if (isSel) slateTheme.accent else slateTheme.border
                                     ),
                                     modifier = Modifier.weight(1f).height(52.dp)
                                 ) {
@@ -1958,10 +1959,9 @@ fun ShapePickerDialog(
 
                 // Stroke Color Row
                 Text("Stroke Color", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PresetInkPalette.take(10).forEach { argb ->
                         val isSel = (argb and 0xFFFFFF) == (strokeColorArgb and 0xFFFFFF)
@@ -1988,10 +1988,9 @@ fun ShapePickerDialog(
 
                 // Fill Color Row (No-Fill + Swatches + Custom)
                 Text("Fill Color", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     val isNoFill = fillColorArgb == null
                     Surface(
@@ -2038,10 +2037,9 @@ fun ShapePickerDialog(
                         val isSel = ds == dashStyle
                         Surface(
                             onClick = { onSelectDashStyle(ds) },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSel) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                            else MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = BorderStroke(if (isSel) 2.dp else 1.dp, if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
+                            shape = RoundedCornerShape(16.dp),
+                            color = slateTheme.surface2,
+                            border = BorderStroke(if (isSel) 2.dp else 1.dp, if (isSel) slateTheme.accent else slateTheme.border),
                             modifier = Modifier.weight(1f).height(40.dp)
                         ) {
                             Canvas(modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
@@ -2063,9 +2061,9 @@ fun ShapePickerDialog(
                     }
                 }
 
-                Button(
+                SlatePrimaryButton(
                     onClick = onDismiss,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(s.confirm)
@@ -2089,6 +2087,7 @@ fun SetFolderLockPinDialog(
     var pin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
     var secureAes by remember { mutableStateOf(true) }
+    val slateTheme = LocalSlateTheme.current
     val valid = pin.length in 4..8 && pin == confirmPin
 
     val isFullscreen = LocalImmersiveFullscreen.current
@@ -2105,37 +2104,37 @@ fun SetFolderLockPinDialog(
                 Text(s.lockTypeSimple, style = MaterialTheme.typography.labelLarge)
                 Surface(
                     onClick = { secureAes = false },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (!secureAes) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(if (!secureAes) 1.5.dp else 1.dp, if (!secureAes) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (!secureAes) slateTheme.dockActiveBg else MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, if (!secureAes) Color.White.copy(alpha = 0.18f) else MaterialTheme.colorScheme.outline)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        RadioButton(selected = !secureAes, onClick = { secureAes = false })
+                        RadioButton(selected = !secureAes, onClick = { secureAes = false }, colors = RadioButtonDefaults.colors(selectedColor = Color.White, unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(s.lockTypeSimple, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text(s.lockTypeSimpleDesc, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(s.lockTypeSimple, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = if (!secureAes) Color.White else MaterialTheme.colorScheme.onSurface)
+                            Text(s.lockTypeSimpleDesc, style = MaterialTheme.typography.labelSmall, color = if (!secureAes) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
                 Surface(
                     onClick = { secureAes = true },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (secureAes) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(if (secureAes) 1.5.dp else 1.dp, if (secureAes) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (secureAes) slateTheme.dockActiveBg else MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, if (secureAes) Color.White.copy(alpha = 0.18f) else MaterialTheme.colorScheme.outline)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        RadioButton(selected = secureAes, onClick = { secureAes = true })
+                        RadioButton(selected = secureAes, onClick = { secureAes = true }, colors = RadioButtonDefaults.colors(selectedColor = Color.White, unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(s.lockTypeSecure, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text(s.lockTypeSecureDesc, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(s.lockTypeSecure, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = if (secureAes) Color.White else MaterialTheme.colorScheme.onSurface)
+                            Text(s.lockTypeSecureDesc, style = MaterialTheme.typography.labelSmall, color = if (secureAes) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -2161,14 +2160,14 @@ fun SetFolderLockPinDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onConfirm(pin, secureAes) }, enabled = valid) {
+            SlatePrimaryButton(onClick = { onConfirm(pin, secureAes) }, enabled = valid) {
                 Text(s.lockFolder)
             }
         },
         dismissButton = {
-            OutlinedButton(
+            SlateOutlinedButton(
                 onClick = onDismiss,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Text(s.cancel)
             }
@@ -2198,7 +2197,7 @@ fun RecoveryKeyRevealDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(s.recoveryKeySubtitle, style = MaterialTheme.typography.bodySmall)
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHighest,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
                 ) {
@@ -2213,7 +2212,7 @@ fun RecoveryKeyRevealDialog(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        TextButton(onClick = {
+                        SlateTextButton(onClick = {
                             clipboard.setText(androidx.compose.ui.text.AnnotatedString(recoveryKey))
                         }) {
                             Text("Copy")
@@ -2230,7 +2229,7 @@ fun RecoveryKeyRevealDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onConfirmed, enabled = ackChecked) {
+            SlatePrimaryButton(onClick = onConfirmed, enabled = ackChecked) {
                 Text(s.ok)
             }
         }
@@ -2241,6 +2240,7 @@ fun RecoveryKeyRevealDialog(
  * #04 & Spec 3: Smart Import Options Dialog + Multi-File Destination Mapper
  */
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun SmartImportOptionsDialog(
     fileCount: Int,
     allDocs: List<DocumentEntity>,
@@ -2308,7 +2308,7 @@ fun SmartImportOptionsDialog(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
+                    SlateIconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
                         Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -2323,16 +2323,16 @@ fun SmartImportOptionsDialog(
                                     onOpenSeparate()
                                 }
                             },
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                            shape = RoundedCornerShape(16.dp),
+                            color = slateTheme.dockActiveBg,
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
                         ) {
                             Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
                                 Text(
                                     text = if (fileCount <= 1) "Open as Separate New File" else "Open as Separate Files ($fileCount)",
                                     style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
                                 )
                             }
                         }
@@ -2340,9 +2340,9 @@ fun SmartImportOptionsDialog(
                         if (fileCount >= 2) {
                             Surface(
                                 onClick = { mode = "merge" },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                             ) {
                                 Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
                                     Text(
@@ -2357,9 +2357,9 @@ fun SmartImportOptionsDialog(
                         if (allDocs.isNotEmpty()) {
                             Surface(
                                 onClick = { mode = "append" },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                             ) {
                                 Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
                                     Text(
@@ -2372,9 +2372,9 @@ fun SmartImportOptionsDialog(
                         }
 
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            OutlinedButton(
+                            SlateOutlinedButton(
                                 onClick = onDismiss,
-                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                             ) { Text(s.cancel) }
                         }
                     }
@@ -2385,7 +2385,7 @@ fun SmartImportOptionsDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            OutlinedButton(
+                            SlateOutlinedButton(
                                 onClick = {
                                     mappingItems = mappingItems.map { item ->
                                         val isConv = item.detectedFormat == com.example.pdf.DetectedImportFormat.DOCX ||
@@ -2404,7 +2404,7 @@ fun SmartImportOptionsDialog(
                                 modifier = Modifier.weight(1f),
                                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
                             ) { Text(s.bulkAllOriginal, maxLines = 1, style = MaterialTheme.typography.labelSmall) }
-                            OutlinedButton(
+                            SlateOutlinedButton(
                                 onClick = {
                                     mappingItems = mappingItems.map { item ->
                                         item.copy(target = com.example.viewmodel.ImportDestinationTarget.SYNC_SUBFOLDER)
@@ -2413,7 +2413,7 @@ fun SmartImportOptionsDialog(
                                 modifier = Modifier.weight(1f),
                                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
                             ) { Text(s.bulkAllOneFolder, maxLines = 1, style = MaterialTheme.typography.labelSmall) }
-                            OutlinedButton(
+                            SlateOutlinedButton(
                                 onClick = {
                                     mappingItems = mappingItems.map { item ->
                                         val isConv = item.detectedFormat == com.example.pdf.DetectedImportFormat.DOCX ||
@@ -2437,19 +2437,18 @@ fun SmartImportOptionsDialog(
                         if (mappingItems.any { it.target == com.example.viewmodel.ImportDestinationTarget.SYNC_SUBFOLDER } &&
                             availableFolders.isNotEmpty()
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            FlowRow(
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(s.destSyncSubfolder + ":", style = MaterialTheme.typography.labelSmall)
-                                FilterChip(
+                                SlateFilterChip(shape = RoundedCornerShape(16.dp), colors = slateFilterChipColors(),
                                     selected = sharedSyncFolderId == null,
                                     onClick = { sharedSyncFolderId = null },
                                     label = { Text("Sync Root") }
                                 )
                                 availableFolders.take(8).forEach { folder ->
-                                    FilterChip(
+                                    SlateFilterChip(shape = RoundedCornerShape(16.dp), colors = slateFilterChipColors(),
                                         selected = sharedSyncFolderId == folder.id,
                                         onClick = { sharedSyncFolderId = folder.id },
                                         label = { Text(folder.name, maxLines = 1) }
@@ -2467,7 +2466,7 @@ fun SmartImportOptionsDialog(
                                 val canOrig = !item.resolvedRealPath.isNullOrBlank() ||
                                     item.detectedFormat == com.example.pdf.DetectedImportFormat.PDF
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                 ) {
@@ -2494,12 +2493,12 @@ fun SmartImportOptionsDialog(
                                                 color = MaterialTheme.colorScheme.primary
                                             )
                                         }
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        FlowRow(
+                                            verticalArrangement = Arrangement.spacedBy(6.dp),
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             if (canOrig) {
-                                                FilterChip(
+                                                SlateFilterChip(shape = RoundedCornerShape(16.dp), colors = slateFilterChipColors(),
                                                     selected = item.target == com.example.viewmodel.ImportDestinationTarget.ORIGINAL_LOCATION,
                                                     onClick = {
                                                         mappingItems = mappingItems.toMutableList().also {
@@ -2509,7 +2508,7 @@ fun SmartImportOptionsDialog(
                                                     label = { Text(s.destOriginalLocation) }
                                                 )
                                             }
-                                            FilterChip(
+                                            SlateFilterChip(shape = RoundedCornerShape(16.dp), colors = slateFilterChipColors(),
                                                 selected = item.target == com.example.viewmodel.ImportDestinationTarget.SYNC_SUBFOLDER,
                                                 onClick = {
                                                     mappingItems = mappingItems.toMutableList().also {
@@ -2519,7 +2518,7 @@ fun SmartImportOptionsDialog(
                                                 label = { Text(s.destSyncSubfolder) }
                                             )
                                             val stem = item.displayName.substringBeforeLast('.').ifBlank { item.displayName }
-                                            FilterChip(
+                                            SlateFilterChip(shape = RoundedCornerShape(16.dp), colors = slateFilterChipColors(),
                                                 selected = item.target == com.example.viewmodel.ImportDestinationTarget.SAME_FOLDER_PDF,
                                                 onClick = {
                                                     mappingItems = mappingItems.toMutableList().also {
@@ -2538,11 +2537,11 @@ fun SmartImportOptionsDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
                         ) {
-                            OutlinedButton(
+                            SlateOutlinedButton(
                                 onClick = { mode = "choice" },
-                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                             ) { Text("Back") }
-                            Button(onClick = {
+                            SlatePrimaryButton(onClick = {
                                 onConfirmSeparateWithMapping?.invoke(mappingItems, sharedSyncFolderId)
                             }) { Text(s.confirm) }
                         }
@@ -2564,11 +2563,11 @@ fun SmartImportOptionsDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
                         ) {
-                            OutlinedButton(
+                            SlateOutlinedButton(
                                 onClick = { mode = "choice" },
-                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                             ) { Text("Back") }
-                            Button(
+                            SlatePrimaryButton(
                                 onClick = { onMergeAll(mergeName.ifBlank { "Merged_Import" }, fitSameSize) }
                             ) { Text("Merge & Open") }
                         }
@@ -2592,9 +2591,10 @@ fun SmartImportOptionsDialog(
                                 val isSel = selectedDoc?.id == doc.id
                                 Surface(
                                     onClick = { selectedDoc = doc },
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (isSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-                                    border = BorderStroke(if (isSel) 1.5.dp else 1.dp, if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (isSel) slateTheme.dockActiveBg else MaterialTheme.colorScheme.surfaceContainerLow,
+                                    contentColor = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    border = BorderStroke(1.dp, if (isSel) Color.White.copy(alpha = 0.18f) else MaterialTheme.colorScheme.outline)
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
@@ -2609,7 +2609,7 @@ fun SmartImportOptionsDialog(
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
                                         )
-                                        Text("${doc.pageCount}p", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("${doc.pageCount}p", style = MaterialTheme.typography.labelSmall, color = if (isSel) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -2619,17 +2619,17 @@ fun SmartImportOptionsDialog(
                         if (target != null) {
                             Text("Insert Position:", style = MaterialTheme.typography.labelMedium)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                                FilterChip(
+                                SlateFilterChip(shape = RoundedCornerShape(16.dp), colors = slateFilterChipColors(),
                                     selected = positionMode == "start",
                                     onClick = { positionMode = "start" },
                                     label = { Text("Beginning") }
                                 )
-                                FilterChip(
+                                SlateFilterChip(shape = RoundedCornerShape(16.dp), colors = slateFilterChipColors(),
                                     selected = positionMode == "end",
                                     onClick = { positionMode = "end" },
                                     label = { Text("End (${target.pageCount}p)") }
                                 )
-                                FilterChip(
+                                SlateFilterChip(shape = RoundedCornerShape(16.dp), colors = slateFilterChipColors(),
                                     selected = positionMode == "after",
                                     onClick = { positionMode = "after" },
                                     label = { Text("After Page") }
@@ -2651,11 +2651,11 @@ fun SmartImportOptionsDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
                         ) {
-                            OutlinedButton(
+                            SlateOutlinedButton(
                                 onClick = { mode = "choice" },
-                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                             ) { Text("Back") }
-                            Button(
+                            SlatePrimaryButton(
                                 enabled = target != null,
                                 onClick = {
                                     target?.let { doc ->
@@ -2744,7 +2744,7 @@ fun ImageCropQueueDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
@@ -2758,7 +2758,7 @@ fun ImageCropQueueDialog(
                                 color = MaterialTheme.colorScheme.onSurface,
                                 style = MaterialTheme.typography.bodyMedium
                             )
-                            Button(onClick = onDismiss) { Text("Close") }
+                            SlatePrimaryButton(onClick = onDismiss) { Text("Close") }
                         }
                     }
                 }

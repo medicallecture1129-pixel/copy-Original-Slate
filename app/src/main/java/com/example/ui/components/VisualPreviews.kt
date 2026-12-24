@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.HighlighterMode
+import com.example.ui.theme.LocalSlateTheme
 import com.example.model.NotebookCoverStyle
 import com.example.model.PageOrientation
 import com.example.model.PageSizeOption
@@ -187,7 +188,7 @@ fun AnimatedPaperStagePreview(
                                     Text(
                                         text = title.ifBlank { "SLATE" },
                                         color = coverText,
-                                        fontSize = 9.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
@@ -224,7 +225,7 @@ fun AnimatedPaperStagePreview(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh
             ) {
                 Text(
-                    text = "$specTitle • $dimLabel • ${if (orientation == PageOrientation.PORTRAIT) "Portrait" else "Landscape"}",
+                    text = "$specTitle • $dimLabel • Portrait",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -362,12 +363,14 @@ fun PageSizeMiniCard(
 ) {
     val (name, dim, ratio) = pageSizeSpec(option)
     val rel = pageSizeRelativeScale(option)
-    val borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-    val bgColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainerLow
+    val slateTheme = LocalSlateTheme.current
+    // Option card (preview আছে): selected = surface2 + 2dp accent border + accent title, fill নয়
+    val borderColor = if (selected) slateTheme.accent else slateTheme.border
+    val bgColor = slateTheme.surface2
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         color = bgColor,
         border = BorderStroke(if (selected) 2.dp else 1.dp, borderColor),
         modifier = modifier
@@ -392,12 +395,12 @@ fun PageSizeMiniCard(
                 text = name,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                color = if (selected) slateTheme.accent else slateTheme.text
             )
             Text(
                 text = dim,
                 style = MaterialTheme.typography.labelSmall,
-                fontSize = 9.sp,
+                fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -412,12 +415,14 @@ fun OrientationMiniCard(
     modifier: Modifier = Modifier
 ) {
     val isPortrait = orientation == PageOrientation.PORTRAIT
-    val borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-    val bgColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainerLow
+    val slateTheme = LocalSlateTheme.current
+    // Option card (preview আছে): selected = surface2 + 2dp accent border + accent title, fill নয়
+    val borderColor = if (selected) slateTheme.accent else slateTheme.border
+    val bgColor = slateTheme.surface2
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         color = bgColor,
         border = BorderStroke(if (selected) 2.dp else 1.dp, borderColor),
         modifier = modifier
@@ -438,7 +443,8 @@ fun OrientationMiniCard(
             Text(
                 text = if (isPortrait) "Portrait" else "Landscape",
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) slateTheme.accent else slateTheme.text
             )
         }
     }
@@ -463,12 +469,14 @@ fun PageTemplateMiniCard(
         PageTemplate.MUSIC_STAFF -> "Music"
         PageTemplate.PLANNER_WEEKLY -> "Planner"
     }
-    val borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-    val bgColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainerLow
+    val slateTheme = LocalSlateTheme.current
+    // Option card (preview আছে): selected = surface2 + 2dp accent border + accent title, fill নয়
+    val borderColor = if (selected) slateTheme.accent else slateTheme.border
+    val bgColor = slateTheme.surface2
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         color = bgColor,
         border = BorderStroke(if (selected) 2.dp else 1.dp, borderColor),
         modifier = modifier
@@ -493,6 +501,7 @@ fun PageTemplateMiniCard(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) slateTheme.accent else slateTheme.text,
                 maxLines = 1
             )
         }
@@ -515,12 +524,13 @@ fun NotebookCoverMiniCard(
         NotebookCoverStyle.MIDNIGHT_GOLD -> "Midnight"
         NotebookCoverStyle.MINIMAL_IVORY -> "Ivory"
     }
-    val borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+    val slateTheme = LocalSlateTheme.current
+    val borderColor = if (selected) slateTheme.accent else slateTheme.border
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(16.dp),
+        color = slateTheme.surface2,
         border = BorderStroke(if (selected) 2.dp else 1.dp, borderColor),
         modifier = modifier
     ) {
@@ -544,7 +554,7 @@ fun NotebookCoverMiniCard(
                     }
                 }
             }
-            Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) slateTheme.accent else slateTheme.text, maxLines = 1)
         }
     }
 }
@@ -954,9 +964,9 @@ fun CropMarginPreviewBox(
         modifier = modifier
             .fillMaxWidth()
             .height(92.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.size(width = 64.dp, height = 76.dp)) {
@@ -988,12 +998,12 @@ fun PaperTintMiniCard(
     modifier: Modifier = Modifier
 ) {
     val paperColor = tintArgb?.let { Color(it) } ?: Color.White
-    val designSpec = com.example.ui.theme.LocalDesignTheme.current
+    val slateTheme = LocalSlateTheme.current
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(designSpec.smallRadiusDp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(if (selected) 2.dp else designSpec.cardBorderWidthDp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
+        shape = RoundedCornerShape(16.dp),
+        color = slateTheme.surface2,
+        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) slateTheme.accent else slateTheme.border),
         modifier = modifier
     ) {
         Column(
@@ -1013,7 +1023,7 @@ fun PaperTintMiniCard(
                     Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
                 }
             }
-            Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) slateTheme.accent else slateTheme.text, maxLines = 1)
         }
     }
 }

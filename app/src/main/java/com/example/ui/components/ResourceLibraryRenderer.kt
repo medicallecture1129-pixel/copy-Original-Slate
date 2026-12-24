@@ -13,10 +13,10 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 
 enum class ResourceDiscipline(val titleEn: String, val titleBn: String) {
-    CHEMISTRY("Chemistry", "রসায়ন"),
-    PHYSICS("Physics", "পদার্থবিজ্ঞান"),
-    MATH("Math", "গণিত"),
-    ENGLISH("English", "ইংরেজি")
+    CHEMISTRY("Chemistry", "Chemistry"),
+    PHYSICS("Physics", "Physics"),
+    MATH("Math", "Math"),
+    ENGLISH("English", "English")
 }
 
 data class ResourceCatalogItem(
@@ -30,40 +30,40 @@ data class ResourceCatalogItem(
 object ResourceCatalog {
     val allItems: List<ResourceCatalogItem> = listOf(
         // Chemistry Lab (15 items per F25 spec)
-        ResourceCatalogItem("chem.atomic_structure", "Atomic structure", "পরমাণুর গঠন", ResourceDiscipline.CHEMISTRY, 0xFF2563EB.toInt()),
-        ResourceCatalogItem("chem.periodic_table", "Periodic table", "পর্যায় সারণি", ResourceDiscipline.CHEMISTRY, 0xFF0F766E.toInt()),
-        ResourceCatalogItem("chem.beaker", "Beaker", "বিকার", ResourceDiscipline.CHEMISTRY, 0xFF0284C7.toInt()),
-        ResourceCatalogItem("chem.conical_flask", "Conical flask", "কনিক্যাল ফ্লাস্ক", ResourceDiscipline.CHEMISTRY, 0xFF0369A1.toInt()),
-        ResourceCatalogItem("chem.gas_vessel", "Gas collecting vessel", "গ্যাস পাত্র", ResourceDiscipline.CHEMISTRY, 0xFF0D9488.toInt()),
-        ResourceCatalogItem("chem.test_tube", "Test tube", "টেস্ট টিউব", ResourceDiscipline.CHEMISTRY, 0xFF2563EB.toInt()),
-        ResourceCatalogItem("chem.u_tube", "U-tube", "ইউ-টিউব", ResourceDiscipline.CHEMISTRY, 0xFF4F46E5.toInt()),
-        ResourceCatalogItem("chem.round_flask", "Flask", "গোল ফ্লাস্ক", ResourceDiscipline.CHEMISTRY, 0xFF0284C7.toInt()),
-        ResourceCatalogItem("chem.distillation_flask", "Distillation flask", "পাতন ফ্লাস্ক", ResourceDiscipline.CHEMISTRY, 0xFF0F766E.toInt()),
-        ResourceCatalogItem("chem.acid_burette", "Acid burette", "অ্যাসিড বুরেট", ResourceDiscipline.CHEMISTRY, 0xFFDC2626.toInt()),
-        ResourceCatalogItem("chem.base_burette", "Base burette", "ক্ষার বুরেট", ResourceDiscipline.CHEMISTRY, 0xFF2563EB.toInt()),
-        ResourceCatalogItem("chem.funnel", "Funnel", "ফানেল", ResourceDiscipline.CHEMISTRY, 0xFF334155.toInt()),
-        ResourceCatalogItem("chem.spherical_funnel", "Spherical funnel", "গোলক ফানেল", ResourceDiscipline.CHEMISTRY, 0xFF0284C7.toInt()),
-        ResourceCatalogItem("chem.tripod", "Tripod", "তেপায়া স্ট্যান্ড", ResourceDiscipline.CHEMISTRY, 0xFF1E293B.toInt()),
-        ResourceCatalogItem("chem.bunsen_burner", "Bunsen burner", "বুনসেন বার্নার", ResourceDiscipline.CHEMISTRY, 0xFFD97706.toInt()),
+        ResourceCatalogItem("chem.atomic_structure", "Atomic structure", "Atomic structure", ResourceDiscipline.CHEMISTRY, 0xFF2563EB.toInt()),
+        ResourceCatalogItem("chem.periodic_table", "Periodic table", "Periodic table", ResourceDiscipline.CHEMISTRY, 0xFF0F766E.toInt()),
+        ResourceCatalogItem("chem.beaker", "Beaker", "Beaker", ResourceDiscipline.CHEMISTRY, 0xFF0284C7.toInt()),
+        ResourceCatalogItem("chem.conical_flask", "Conical flask", "Conical flask", ResourceDiscipline.CHEMISTRY, 0xFF0369A1.toInt()),
+        ResourceCatalogItem("chem.gas_vessel", "Gas collecting vessel", "Gas collecting vessel", ResourceDiscipline.CHEMISTRY, 0xFF0D9488.toInt()),
+        ResourceCatalogItem("chem.test_tube", "Test tube", "Test tube", ResourceDiscipline.CHEMISTRY, 0xFF2563EB.toInt()),
+        ResourceCatalogItem("chem.u_tube", "U-tube", "U-tube", ResourceDiscipline.CHEMISTRY, 0xFF4F46E5.toInt()),
+        ResourceCatalogItem("chem.round_flask", "Flask", "Flask", ResourceDiscipline.CHEMISTRY, 0xFF0284C7.toInt()),
+        ResourceCatalogItem("chem.distillation_flask", "Distillation flask", "Distillation flask", ResourceDiscipline.CHEMISTRY, 0xFF0F766E.toInt()),
+        ResourceCatalogItem("chem.acid_burette", "Acid burette", "Acid burette", ResourceDiscipline.CHEMISTRY, 0xFFDC2626.toInt()),
+        ResourceCatalogItem("chem.base_burette", "Base burette", "Base burette", ResourceDiscipline.CHEMISTRY, 0xFF2563EB.toInt()),
+        ResourceCatalogItem("chem.funnel", "Funnel", "Funnel", ResourceDiscipline.CHEMISTRY, 0xFF334155.toInt()),
+        ResourceCatalogItem("chem.spherical_funnel", "Spherical funnel", "Spherical funnel", ResourceDiscipline.CHEMISTRY, 0xFF0284C7.toInt()),
+        ResourceCatalogItem("chem.tripod", "Tripod", "Tripod", ResourceDiscipline.CHEMISTRY, 0xFF1E293B.toInt()),
+        ResourceCatalogItem("chem.bunsen_burner", "Bunsen burner", "Bunsen burner", ResourceDiscipline.CHEMISTRY, 0xFFD97706.toInt()),
 
         // Physics (5 items)
-        ResourceCatalogItem("phys.prism", "Optical prism", "প্রিজম", ResourceDiscipline.PHYSICS, 0xFF7C3AED.toInt()),
-        ResourceCatalogItem("phys.circuit_bulb", "Circuit bulb", "বৈদ্যুতিক বাল্ব", ResourceDiscipline.PHYSICS, 0xFFD97706.toInt()),
-        ResourceCatalogItem("phys.magnet", "Horseshoe magnet", "চুম্বক", ResourceDiscipline.PHYSICS, 0xFFDC2626.toInt()),
-        ResourceCatalogItem("phys.pulley", "Pulley system", "কপিকল", ResourceDiscipline.PHYSICS, 0xFF334155.toInt()),
-        ResourceCatalogItem("phys.lens", "Convex lens", "উত্তল লেন্স", ResourceDiscipline.PHYSICS, 0xFF0284C7.toInt()),
+        ResourceCatalogItem("phys.prism", "Optical prism", "Optical prism", ResourceDiscipline.PHYSICS, 0xFF7C3AED.toInt()),
+        ResourceCatalogItem("phys.circuit_bulb", "Circuit bulb", "Circuit bulb", ResourceDiscipline.PHYSICS, 0xFFD97706.toInt()),
+        ResourceCatalogItem("phys.magnet", "Horseshoe magnet", "Horseshoe magnet", ResourceDiscipline.PHYSICS, 0xFFDC2626.toInt()),
+        ResourceCatalogItem("phys.pulley", "Pulley system", "Pulley system", ResourceDiscipline.PHYSICS, 0xFF334155.toInt()),
+        ResourceCatalogItem("phys.lens", "Convex lens", "Convex lens", ResourceDiscipline.PHYSICS, 0xFF0284C7.toInt()),
 
         // Math (5 items)
-        ResourceCatalogItem("math.axes_xy", "XY Coordinate axes", "XY স্থানাঙ্ক অক্ষ", ResourceDiscipline.MATH, 0xFF0F172A.toInt()),
-        ResourceCatalogItem("math.cube_3d", "3D Cube", "ঘনক", ResourceDiscipline.MATH, 0xFF2563EB.toInt()),
-        ResourceCatalogItem("math.cylinder", "3D Cylinder", "সিলিন্ডার", ResourceDiscipline.MATH, 0xFF059669.toInt()),
-        ResourceCatalogItem("math.cone", "3D Cone", "শঙ্কু", ResourceDiscipline.MATH, 0xFF9333EA.toInt()),
-        ResourceCatalogItem("math.parabola", "Parabola curve", "পরাবৃত্ত", ResourceDiscipline.MATH, 0xFFDC2626.toInt()),
+        ResourceCatalogItem("math.axes_xy", "XY Coordinate axes", "XY Coordinate axes", ResourceDiscipline.MATH, 0xFF0F172A.toInt()),
+        ResourceCatalogItem("math.cube_3d", "3D Cube", "3D Cube", ResourceDiscipline.MATH, 0xFF2563EB.toInt()),
+        ResourceCatalogItem("math.cylinder", "3D Cylinder", "3D Cylinder", ResourceDiscipline.MATH, 0xFF059669.toInt()),
+        ResourceCatalogItem("math.cone", "3D Cone", "3D Cone", ResourceDiscipline.MATH, 0xFF9333EA.toInt()),
+        ResourceCatalogItem("math.parabola", "Parabola curve", "Parabola curve", ResourceDiscipline.MATH, 0xFFDC2626.toInt()),
 
         // English / Language (3 items)
-        ResourceCatalogItem("eng.story_frame", "Story storyboard frame", "গল্পের ফ্রেম", ResourceDiscipline.ENGLISH, 0xFF0F766E.toInt()),
-        ResourceCatalogItem("eng.speech_bubble", "Dialogue bubble", "কথোপকথন বেলুন", ResourceDiscipline.ENGLISH, 0xFF2563EB.toInt()),
-        ResourceCatalogItem("eng.grammar_tree", "Sentence tree", "বাক্য কাঠামো", ResourceDiscipline.ENGLISH, 0xFF7C3AED.toInt())
+        ResourceCatalogItem("eng.story_frame", "Story storyboard frame", "Story storyboard frame", ResourceDiscipline.ENGLISH, 0xFF0F766E.toInt()),
+        ResourceCatalogItem("eng.speech_bubble", "Dialogue bubble", "Dialogue bubble", ResourceDiscipline.ENGLISH, 0xFF2563EB.toInt()),
+        ResourceCatalogItem("eng.grammar_tree", "Sentence tree", "Sentence tree", ResourceDiscipline.ENGLISH, 0xFF7C3AED.toInt())
     )
 
     fun find(id: String?): ResourceCatalogItem? = allItems.firstOrNull { it.id == id }

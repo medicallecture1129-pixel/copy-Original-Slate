@@ -275,7 +275,7 @@ fun ClassRecordingSetupDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(
+                    SlateOutlinedButton(
                         onClick = {
                             onDismiss()
                             onOpenSenderMode()
@@ -287,7 +287,7 @@ fun ClassRecordingSetupDialog(
                         Spacer(Modifier.width(5.dp))
                         Text(s.recSenderModeBtn, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
                     }
-                    OutlinedButton(
+                    SlateOutlinedButton(
                         onClick = {
                             onDismiss()
                             onOpenRecordingsLibrary()
@@ -621,7 +621,7 @@ fun ClassRecordingSetupDialog(
                                             singleLine = true,
                                             modifier = Modifier.weight(1f)
                                         )
-                                        Button(
+                                        SlatePrimaryButton(
                                             onClick = {
                                                 if (remoteConnected) {
                                                     remoteReceiver?.disconnect()
@@ -660,7 +660,7 @@ fun ClassRecordingSetupDialog(
                                     modifier = Modifier.weight(1f)
                                 )
                                 if (remoteConnected) {
-                                    TextButton(onClick = { syncOffsetMs = remoteRecommendedSync.toFloat() }) {
+                                    SlateTextButton(onClick = { syncOffsetMs = remoteRecommendedSync.toFloat() }) {
                                         Text("Auto (${remoteRecommendedSync}ms)", style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
@@ -694,7 +694,7 @@ fun ClassRecordingSetupDialog(
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.SemiBold
                                         )
-                                        OutlinedButton(
+                                        SlateOutlinedButton(
                                             onClick = {
                                                 if (isTestingMic) {
                                                     isTestingMic = false
@@ -780,7 +780,7 @@ fun ClassRecordingSetupDialog(
             }
         },
         confirmButton = {
-            Button(
+            SlatePrimaryButton(
                 onClick = {
                     val effectiveSync = if (
                         (facecamSource == FacecamSourceOption.REMOTE_DEVICE ||
@@ -824,7 +824,7 @@ fun ClassRecordingSetupDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(s.cancel) }
+            SlateTextButton(onClick = onDismiss) { Text(s.cancel) }
         }
     )
 }
@@ -890,7 +890,7 @@ fun RemoteCamSenderDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (!hasPerms) {
                     Text("Camera & Microphone permissions are required to stream this device as a webcam & mic.")
-                    Button(onClick = {
+                    SlatePrimaryButton(onClick = {
                         permLauncher.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO))
                     }) { Text("Grant Permissions") }
                 } else {
@@ -1008,7 +1008,7 @@ fun RemoteCamSenderDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onDismiss) { Text("Stop & Close") }
+            SlatePrimaryButton(onClick = onDismiss) { Text("Stop & Close") }
         }
     )
 }
@@ -1115,9 +1115,9 @@ fun RecordingsLibraryDialog(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    IconButton(
+                                    SlateIconButton(
                                         onClick = {
-                                            val vv = vvRef ?: return@IconButton
+                                            val vv = vvRef ?: return@SlateIconButton
                                             runCatching {
                                                 if (vv.isPlaying) {
                                                     vv.pause()
@@ -1145,7 +1145,7 @@ fun RecordingsLibraryDialog(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
                                     )
-                                    TextButton(onClick = { playingItem = null }) {
+                                    SlateTextButton(onClick = { playingItem = null }) {
                                         Text("Close", color = Color.White, style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
@@ -1176,7 +1176,7 @@ fun RecordingsLibraryDialog(
                                 valueRange = 0f..1f
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
+                                SlatePrimaryButton(
                                     enabled = !isTrimming && endMs > startMs + 500L,
                                     onClick = {
                                         isTrimming = true
@@ -1195,7 +1195,7 @@ fun RecordingsLibraryDialog(
                                 ) {
                                     Text(if (isTrimming) "Trimming..." else "Save Trimmed Clip")
                                 }
-                                TextButton(onClick = { trimmingItem = null }) { Text("Cancel") }
+                                SlateTextButton(onClick = { trimmingItem = null }) { Text("Cancel") }
                             }
                         }
                     }
@@ -1232,10 +1232,10 @@ fun RecordingsLibraryDialog(
                                         Text(item.displayName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text("$dur • $mb", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    IconButton(onClick = { playingItem = item }, modifier = Modifier.size(32.dp)) {
+                                    SlateIconButton(onClick = { playingItem = item }, modifier = Modifier.size(32.dp)) {
                                         Icon(AppIcons.PlayArrow, contentDescription = "Play", modifier = Modifier.size(18.dp))
                                     }
-                                    IconButton(
+                                    SlateIconButton(
                                         onClick = {
                                             trimmingItem = item
                                             trimRange = 0f..1f
@@ -1244,7 +1244,7 @@ fun RecordingsLibraryDialog(
                                     ) {
                                         Icon(AppIcons.ContentCut, contentDescription = "Trim", modifier = Modifier.size(17.dp))
                                     }
-                                    IconButton(
+                                    SlateIconButton(
                                         onClick = {
                                             val shareUri = RecordingLibraryManager.resolveShareUri(context, item)
                                             val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -1260,7 +1260,7 @@ fun RecordingsLibraryDialog(
                                     ) {
                                         Icon(AppIcons.Share, contentDescription = "Share", modifier = Modifier.size(17.dp))
                                     }
-                                    IconButton(
+                                    SlateIconButton(
                                         onClick = {
                                             scope.launch {
                                                 if (RecordingLibraryManager.deleteRecording(context, item)) {
@@ -1281,7 +1281,7 @@ fun RecordingsLibraryDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            SlateTextButton(onClick = onDismiss) { Text("Close") }
         }
     )
 }

@@ -239,11 +239,7 @@ fun SharedDockBarContent(
         SlateDockStyle.SLIM_RAIL -> (buttonSizeDp - 2.dp).coerceAtLeast(24.dp)
         else -> buttonSizeDp
     }
-    val toolBtnShape = when (custom.dockStyle) {
-        SlateDockStyle.FLOATING_PILL -> RoundedCornerShape(10.dp)
-        SlateDockStyle.SLIM_RAIL -> RoundedCornerShape(8.dp)
-        SlateDockStyle.CLASSIC_BAR -> RoundedCornerShape(5.dp)
-    }
+    val toolBtnShape = RoundedCornerShape(16.dp) // MedAtlas radius 16, সব dock style-এ
     val iconSize = (effectiveBtnDp * 0.65f).coerceIn(14.dp, 22.dp)
     val dotSize = (effectiveBtnDp * 0.26f).coerceIn(7.dp, 9.dp)
     fun tap() = ThemeSoundHapticEngine.playTap(view, custom.soundHaptic)
@@ -259,7 +255,7 @@ fun SharedDockBarContent(
                 .rotate(if (isHorizontal) 0f else 90f)
         )
 
-        IconButton(
+        SlateIconButton(
             onClick = { tap(); onToggleOrientation() },
             modifier = Modifier.size(effectiveBtnDp)
         ) {
@@ -276,7 +272,7 @@ fun SharedDockBarContent(
                 onClick = { tap(); onSelectOrToggleTool(EditorTool.PEN) },
                 shape = toolBtnShape,
                 color = if (penActive) slateTheme.dockActiveBg else Color.Transparent,
-                border = if (penActive) BorderStroke(1.8.dp, themeAccent) else null,
+                border = if (penActive) BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)) else null,
                 modifier = Modifier.size(effectiveBtnDp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -303,7 +299,7 @@ fun SharedDockBarContent(
                 onClick = { tap(); onSelectOrToggleTool(EditorTool.HIGHLIGHTER) },
                 shape = toolBtnShape,
                 color = if (hlActive) slateTheme.dockActiveBg else Color.Transparent,
-                border = if (hlActive) BorderStroke(1.8.dp, themeAccent) else null,
+                border = if (hlActive) BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)) else null,
                 modifier = Modifier.size(effectiveBtnDp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -332,7 +328,7 @@ fun SharedDockBarContent(
             onClick = { tap(); onSelectOrToggleTool(EditorTool.ERASER) },
             shape = toolBtnShape,
             color = if (editingEnabled && isEraserActive) slateTheme.dockActiveBg else Color.Transparent,
-            border = if (editingEnabled && isEraserActive) BorderStroke(1.8.dp, themeAccent) else null,
+            border = if (editingEnabled && isEraserActive) BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)) else null,
             modifier = Modifier.size(effectiveBtnDp)
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -351,7 +347,7 @@ fun SharedDockBarContent(
                 onClick = { tap(); onSelectOrToggleTool(EditorTool.LASER_POINTER) },
                 shape = toolBtnShape,
                 color = if (laserActive) slateTheme.dockActiveBg else Color.Transparent,
-                border = if (laserActive) BorderStroke(1.8.dp, themeAccent) else null,
+                border = if (laserActive) BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)) else null,
                 modifier = Modifier.size(effectiveBtnDp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -383,21 +379,21 @@ fun SharedDockBarContent(
             HorizontalDivider(color = slateTheme.dockBorder, modifier = Modifier.width(22.dp))
         }
 
-        IconButton(
+        SlateIconButton(
             onClick = { tap(); onUndo() },
             enabled = canUndo,
             modifier = Modifier.size(effectiveBtnDp).alpha(if (canUndo) 1f else 0.45f)
         ) {
             ThemedIcon(AppIcons.Undo, contentDescription = "Undo", tint = iconTint, modifier = Modifier.size(iconSize * 0.85f))
         }
-        IconButton(
+        SlateIconButton(
             onClick = { tap(); onRedo() },
             enabled = canRedo,
             modifier = Modifier.size(effectiveBtnDp).alpha(if (canRedo) 1f else 0.45f)
         ) {
             ThemedIcon(AppIcons.Redo, contentDescription = "Redo", tint = iconTint, modifier = Modifier.size(iconSize * 0.85f))
         }
-        IconButton(
+        SlateIconButton(
             onClick = { tap(); onClear() },
             modifier = Modifier.size(effectiveBtnDp)
         ) {
@@ -407,7 +403,7 @@ fun SharedDockBarContent(
         if (showPageArrows) {
             val canPrev = currentPageIndex > 0
             val canNext = currentPageIndex < pageCount - 1
-            IconButton(
+            SlateIconButton(
                 onClick = { tap(); onPrevPage() },
                 enabled = canPrev,
                 modifier = Modifier.size(effectiveBtnDp).alpha(if (canPrev) 1f else 0.45f)
@@ -419,7 +415,7 @@ fun SharedDockBarContent(
                     modifier = Modifier.size(iconSize * 0.9f)
                 )
             }
-            IconButton(
+            SlateIconButton(
                 onClick = { tap(); onNextPage() },
                 enabled = canNext,
                 modifier = Modifier.size(effectiveBtnDp).alpha(if (canNext) 1f else 0.45f)
@@ -436,8 +432,8 @@ fun SharedDockBarContent(
         Surface(
             onClick = { tap(); onToggleEditing() },
             shape = toolBtnShape,
-            color = if (editingEnabled) themeAccent else slateTheme.solidSurface2,
-            border = BorderStroke(1.dp, if (editingEnabled) themeAccent else slateTheme.border)
+            color = if (editingEnabled) slateTheme.dockActiveBg else slateTheme.solidSurface2,
+            border = BorderStroke(1.dp, if (editingEnabled) Color.White.copy(alpha = 0.18f) else slateTheme.border)
         ) {
             Text(
                 text = if (editingEnabled) "ON" else "OFF",
@@ -450,7 +446,7 @@ fun SharedDockBarContent(
             )
         }
 
-        IconButton(
+        SlateIconButton(
             onClick = { tap(); onClose() },
             modifier = Modifier.size(effectiveBtnDp)
         ) {
@@ -534,8 +530,7 @@ fun SharedToolOptionsPopup(
         contentColor = slateTheme.text,
         shadowElevation = 0.dp,
         modifier = modifier
-            .width(248.dp)
-            .heightIn(max = maxHeightDp)
+            .width(336.dp)
             .slateStyledSurface(
                 shape = sharedPopupShape,
                 baseColor = slateTheme.popupBg,
@@ -549,10 +544,8 @@ fun SharedToolOptionsPopup(
             )
     ) {
         Column(
-            modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -569,14 +562,14 @@ fun SharedToolOptionsPopup(
                 Text(
                     text = title,
                     color = slateTheme.text,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold
                 )
-                IconButton(
+                SlateIconButton(
                     onClick = onClosePopup,
                     modifier = Modifier.size(22.dp)
                 ) {
-                    ThemedIcon(Icons.Default.Close, contentDescription = "Close", tint = slateTheme.muted, modifier = Modifier.size(14.dp))
+                    ThemedIcon(Icons.Default.Close, contentDescription = "Close", tint = slateTheme.text, modifier = Modifier.size(18.dp))
                 }
             }
 
@@ -590,17 +583,22 @@ fun SharedToolOptionsPopup(
                             val selectedSt = penStyle == st
                             Surface(
                                 onClick = { onSelectPenStyle(st) },
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (selectedSt) slateTheme.dockActiveBg else slateTheme.solidSurface2,
-                                border = BorderStroke(1.2.dp, if (selectedSt) themeAccent else slateTheme.border),
-                                modifier = Modifier.size(28.dp)
+                                shape = RoundedCornerShape(16.dp),
+                                color = Color.Transparent,
+                                border = BorderStroke(1.dp, if (selectedSt) Color.White.copy(alpha = 0.18f) else slateTheme.border),
+                                modifier = Modifier.size(44.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .then(
+                                        if (selectedSt) Modifier.background(slateTheme.accentGradient(), RoundedCornerShape(16.dp))
+                                        else Modifier.background(slateTheme.solidSurface2, RoundedCornerShape(16.dp))
+                                    )
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     SlateToolSvgIcon(
                                         kind = st.toSlateToolIconKind(),
                                         dynamicColor = Color(activeColor),
                                         isSelected = selectedSt,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(32.dp)
                                     )
                                 }
                             }
@@ -615,7 +613,7 @@ fun SharedToolOptionsPopup(
                             val selected = activeColor == col
                             Box(
                                 modifier = Modifier
-                                    .size(24.dp)
+                                    .size(36.dp)
                                     .clip(CircleShape)
                                     .background(Color(col))
                                     .border(
@@ -632,34 +630,34 @@ fun SharedToolOptionsPopup(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text("Size ${sizeLbl}px", color = slateTheme.text, fontSize = 10.sp, modifier = Modifier.width(64.dp), maxLines = 1)
+                        Text("Size ${sizeLbl}px", color = slateTheme.text, fontSize = 12.sp, modifier = Modifier.width(64.dp), maxLines = 1)
                         Slider(
                             value = strokeWidth.coerceIn(0.25f, 28f),
                             onValueChange = onStrokeWidthChange,
                             valueRange = 0.25f..28f,
                             colors = SliderDefaults.colors(
-                                thumbColor = themeAccent,
-                                activeTrackColor = themeAccent,
+                                thumbColor = slateTheme.accentStart,
+                                activeTrackColor = slateTheme.accentStart,
                                 inactiveTrackColor = sliderInactive
                             ),
-                            modifier = Modifier.weight(1f).height(24.dp)
+                            modifier = Modifier.weight(1f).height(32.dp)
                         )
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text("Opacity ${(opacity * 100).roundToInt()}%", color = slateTheme.text, fontSize = 10.sp, modifier = Modifier.width(64.dp), maxLines = 1)
+                        Text("Opacity ${(opacity * 100).roundToInt()}%", color = slateTheme.text, fontSize = 12.sp, modifier = Modifier.width(64.dp), maxLines = 1)
                         Slider(
                             value = opacity.coerceIn(0.1f, 1f),
                             onValueChange = onOpacityChange,
                             valueRange = 0.1f..1f,
                             colors = SliderDefaults.colors(
-                                thumbColor = themeAccent,
-                                activeTrackColor = themeAccent,
+                                thumbColor = slateTheme.accentStart,
+                                activeTrackColor = slateTheme.accentStart,
                                 inactiveTrackColor = sliderInactive
                             ),
-                            modifier = Modifier.weight(1f).height(24.dp)
+                            modifier = Modifier.weight(1f).height(32.dp)
                         )
                     }
                 }
@@ -682,16 +680,22 @@ fun SharedToolOptionsPopup(
                             }
                             Surface(
                                 onClick = { onSelectHighlighterMode(hm) },
-                                shape = RoundedCornerShape(7.dp),
-                                color = if (selectedHm) themeAccent else slateTheme.solidSurface2,
-                                border = BorderStroke(1.dp, if (selectedHm) themeAccent else slateTheme.border)
+                                shape = RoundedCornerShape(16.dp),
+                                color = Color.Transparent,
+                                border = BorderStroke(1.dp, if (selectedHm) Color.White.copy(alpha = 0.18f) else slateTheme.border),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .then(
+                                        if (selectedHm) Modifier.background(slateTheme.accentGradient(), RoundedCornerShape(16.dp))
+                                        else Modifier.background(slateTheme.solidSurface2, RoundedCornerShape(16.dp))
+                                    )
                             ) {
                                 Text(
                                     text = shortLabel,
-                                    color = if (selectedHm) themeOnAccent else slateTheme.text,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                    color = if (selectedHm) Color.White else slateTheme.text,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (selectedHm) FontWeight.Bold else FontWeight.Medium,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
                                 )
                             }
                         }
@@ -701,17 +705,17 @@ fun SharedToolOptionsPopup(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text("${s.waveHeightLabel} ${"%.1fx".format(hlWaveAmplitude)}", color = slateTheme.text, fontSize = 10.sp)
+                            Text("${s.waveHeightLabel} ${"%.1fx".format(hlWaveAmplitude)}", color = slateTheme.text, fontSize = 12.sp)
                             Slider(
                                 value = hlWaveAmplitude.coerceIn(0.4f, 2.5f),
                                 onValueChange = onHlWaveAmplitudeChange,
                                 valueRange = 0.4f..2.5f,
                                 colors = SliderDefaults.colors(
-                                    thumbColor = themeAccent,
-                                    activeTrackColor = themeAccent,
+                                    thumbColor = slateTheme.accentStart,
+                                    activeTrackColor = slateTheme.accentStart,
                                     inactiveTrackColor = sliderInactive
                                 ),
-                                modifier = Modifier.weight(1f).height(24.dp)
+                                modifier = Modifier.weight(1f).height(32.dp)
                             )
                         }
                     }
@@ -724,7 +728,7 @@ fun SharedToolOptionsPopup(
                             val selected = activeColor == col
                             Box(
                                 modifier = Modifier
-                                    .size(24.dp)
+                                    .size(36.dp)
                                     .clip(CircleShape)
                                     .background(Color(col))
                                     .border(
@@ -740,34 +744,34 @@ fun SharedToolOptionsPopup(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text("W ${strokeWidth.roundToInt()}px", color = slateTheme.text, fontSize = 10.sp, modifier = Modifier.width(64.dp), maxLines = 1)
+                        Text("W ${strokeWidth.roundToInt()}px", color = slateTheme.text, fontSize = 12.sp, modifier = Modifier.width(64.dp), maxLines = 1)
                         Slider(
                             value = strokeWidth.coerceIn(6f, 48f),
                             onValueChange = onStrokeWidthChange,
                             valueRange = 6f..48f,
                             colors = SliderDefaults.colors(
-                                thumbColor = themeAccent,
-                                activeTrackColor = themeAccent,
+                                thumbColor = slateTheme.accentStart,
+                                activeTrackColor = slateTheme.accentStart,
                                 inactiveTrackColor = sliderInactive
                             ),
-                            modifier = Modifier.weight(1f).height(24.dp)
+                            modifier = Modifier.weight(1f).height(32.dp)
                         )
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text("Opacity ${(opacity * 100).roundToInt()}%", color = slateTheme.text, fontSize = 10.sp, modifier = Modifier.width(64.dp), maxLines = 1)
+                        Text("Opacity ${(opacity * 100).roundToInt()}%", color = slateTheme.text, fontSize = 12.sp, modifier = Modifier.width(64.dp), maxLines = 1)
                         Slider(
                             value = opacity.coerceIn(0.1f, 1f),
                             onValueChange = onOpacityChange,
                             valueRange = 0.1f..1f,
                             colors = SliderDefaults.colors(
-                                thumbColor = themeAccent,
-                                activeTrackColor = themeAccent,
+                                thumbColor = slateTheme.accentStart,
+                                activeTrackColor = slateTheme.accentStart,
                                 inactiveTrackColor = sliderInactive
                             ),
-                            modifier = Modifier.weight(1f).height(24.dp)
+                            modifier = Modifier.weight(1f).height(32.dp)
                         )
                     }
                 }
@@ -779,9 +783,9 @@ fun SharedToolOptionsPopup(
                     ) {
                         Surface(
                             onClick = { onSetEraserPixel(false) },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (!eraserIsPixel) themeAccent else slateTheme.solidSurface2,
-                            border = BorderStroke(1.dp, if (!eraserIsPixel) themeAccent else slateTheme.border),
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (!eraserIsPixel) slateTheme.dockActiveBg else slateTheme.solidSurface2,
+                            border = BorderStroke(1.dp, if (!eraserIsPixel) Color.White.copy(alpha = 0.18f) else slateTheme.border),
                             modifier = Modifier.weight(1f)
                         ) {
                             Row(
@@ -789,7 +793,7 @@ fun SharedToolOptionsPopup(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                SlateToolSvgIcon(SlateToolIconKind.ERASER_STROKE, modifier = Modifier.size(16.dp))
+                                SlateToolSvgIcon(SlateToolIconKind.ERASER_STROKE, modifier = Modifier.size(24.dp))
                                 Text(
                                     "Stroke",
                                     color = if (!eraserIsPixel) themeOnAccent else slateTheme.text,
@@ -801,9 +805,9 @@ fun SharedToolOptionsPopup(
                         }
                         Surface(
                             onClick = { onSetEraserPixel(true) },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (eraserIsPixel) themeAccent else slateTheme.solidSurface2,
-                            border = BorderStroke(1.dp, if (eraserIsPixel) themeAccent else slateTheme.border),
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (eraserIsPixel) slateTheme.dockActiveBg else slateTheme.solidSurface2,
+                            border = BorderStroke(1.dp, if (eraserIsPixel) Color.White.copy(alpha = 0.18f) else slateTheme.border),
                             modifier = Modifier.weight(1f)
                         ) {
                             Row(
@@ -811,7 +815,7 @@ fun SharedToolOptionsPopup(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                SlateToolSvgIcon(SlateToolIconKind.ERASER_PIXEL, modifier = Modifier.size(16.dp))
+                                SlateToolSvgIcon(SlateToolIconKind.ERASER_PIXEL, modifier = Modifier.size(24.dp))
                                 Text(
                                     "Pixel",
                                     color = if (eraserIsPixel) themeOnAccent else slateTheme.text,
@@ -826,22 +830,22 @@ fun SharedToolOptionsPopup(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text("Size ${eraserSize.roundToInt()}px", color = slateTheme.text, fontSize = 10.sp, modifier = Modifier.width(60.dp), maxLines = 1)
+                        Text("Size ${eraserSize.roundToInt()}px", color = slateTheme.text, fontSize = 12.sp, modifier = Modifier.width(60.dp), maxLines = 1)
                         Slider(
                             value = eraserSize.coerceIn(3f, 60f),
                             onValueChange = onEraserSizeChange,
                             valueRange = 3f..60f,
                             colors = SliderDefaults.colors(
-                                thumbColor = themeAccent,
-                                activeTrackColor = themeAccent,
+                                thumbColor = slateTheme.accentStart,
+                                activeTrackColor = slateTheme.accentStart,
                                 inactiveTrackColor = sliderInactive
                             ),
-                            modifier = Modifier.weight(1f).height(24.dp)
+                            modifier = Modifier.weight(1f).height(32.dp)
                         )
                     }
                     Surface(
                         onClick = { onClosePopup(); onClearAll() },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = dangerBg,
                         border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.7f)),
                         modifier = Modifier.fillMaxWidth()
@@ -867,7 +871,7 @@ fun SharedToolOptionsPopup(
                             val selected = laserColorArgb == col
                             Box(
                                 modifier = Modifier
-                                    .size(26.dp)
+                                    .size(36.dp)
                                     .clip(CircleShape)
                                     .background(Color(col))
                                     .border(
@@ -886,34 +890,34 @@ fun SharedToolOptionsPopup(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text("Size ${laserWidth.roundToInt()}px", color = slateTheme.text, fontSize = 10.sp, modifier = Modifier.width(58.dp), maxLines = 1)
+                        Text("Size ${laserWidth.roundToInt()}px", color = slateTheme.text, fontSize = 12.sp, modifier = Modifier.width(58.dp), maxLines = 1)
                         Slider(
                             value = laserWidth.coerceIn(2f, 20f),
                             onValueChange = { onLaserConfigChange(laserColorArgb, it, laserFadeSec, laserPointOnly, laserBlink) },
                             valueRange = 2f..20f,
                             colors = SliderDefaults.colors(
-                                thumbColor = themeAccent,
-                                activeTrackColor = themeAccent,
+                                thumbColor = slateTheme.accentStart,
+                                activeTrackColor = slateTheme.accentStart,
                                 inactiveTrackColor = sliderInactive
                             ),
-                            modifier = Modifier.weight(1f).height(24.dp)
+                            modifier = Modifier.weight(1f).height(32.dp)
                         )
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text("Fade ${"%.1fs".format(laserFadeSec)}", color = slateTheme.text, fontSize = 10.sp, modifier = Modifier.width(58.dp), maxLines = 1)
+                        Text("Fade ${"%.1fs".format(laserFadeSec)}", color = slateTheme.text, fontSize = 12.sp, modifier = Modifier.width(58.dp), maxLines = 1)
                         Slider(
                             value = laserFadeSec.coerceIn(0.5f, 4.5f),
                             onValueChange = { onLaserConfigChange(laserColorArgb, laserWidth, it, laserPointOnly, laserBlink) },
                             valueRange = 0.5f..4.5f,
                             colors = SliderDefaults.colors(
-                                thumbColor = themeAccent,
-                                activeTrackColor = themeAccent,
+                                thumbColor = slateTheme.accentStart,
+                                activeTrackColor = slateTheme.accentStart,
                                 inactiveTrackColor = sliderInactive
                             ),
-                            modifier = Modifier.weight(1f).height(24.dp)
+                            modifier = Modifier.weight(1f).height(32.dp)
                         )
                     }
                     Row(
@@ -922,15 +926,15 @@ fun SharedToolOptionsPopup(
                     ) {
                         Surface(
                             onClick = { onLaserConfigChange(laserColorArgb, laserWidth, laserFadeSec, !laserPointOnly, laserBlink) },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (!laserPointOnly) themeAccent else slateTheme.solidSurface2,
-                            border = BorderStroke(1.dp, if (!laserPointOnly) themeAccent else slateTheme.border),
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (!laserPointOnly) slateTheme.dockActiveBg else slateTheme.solidSurface2,
+                            border = BorderStroke(1.dp, if (!laserPointOnly) Color.White.copy(alpha = 0.18f) else slateTheme.border),
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(
                                 text = s.pointOnlyLabel,
                                 color = if (!laserPointOnly) themeOnAccent else slateTheme.text,
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(vertical = 5.dp)
@@ -938,15 +942,15 @@ fun SharedToolOptionsPopup(
                         }
                         Surface(
                             onClick = { onLaserConfigChange(laserColorArgb, laserWidth, laserFadeSec, laserPointOnly, !laserBlink) },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (laserBlink) themeAccent else slateTheme.solidSurface2,
-                            border = BorderStroke(1.dp, if (laserBlink) themeAccent else slateTheme.border),
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (laserBlink) slateTheme.dockActiveBg else slateTheme.solidSurface2,
+                            border = BorderStroke(1.dp, if (laserBlink) Color.White.copy(alpha = 0.18f) else slateTheme.border),
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(
                                 text = s.blinkLabel,
                                 color = if (laserBlink) themeOnAccent else slateTheme.text,
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(vertical = 5.dp)

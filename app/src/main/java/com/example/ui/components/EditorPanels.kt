@@ -135,7 +135,7 @@ fun StudySummaryDialog(
                                     )
                                 }
                                 if (ann.text.isNotBlank()) {
-                                    TextButton(onClick = { onCreateFlashcard("Page ${ann.pageIndex + 1} Note", ann.text) }) {
+                                    SlateTextButton(onClick = { onCreateFlashcard("Page ${ann.pageIndex + 1} Note", ann.text) }) {
                                         Text("+Card", style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
@@ -146,14 +146,14 @@ fun StudySummaryDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
+            SlatePrimaryButton(onClick = {
                 val summaryTxt = filtered.joinToString("\n") {
                     "Page ${it.pageIndex + 1} [${it.type.name}]: ${it.text.ifBlank { "Highlight" }}"
                 }
                 onExportSummaryText(summaryTxt)
             }) { Text("Export TXT") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.close) } }
+        dismissButton = { SlateTextButton(onClick = onDismiss) { Text(s.close) } }
     )
 }
 
@@ -188,16 +188,16 @@ fun AiAssistantDialog(
                             "Summaries are extracted sentences, translation is not performed, and practice questions use a fixed template.",
                         style = MaterialTheme.typography.bodySmall
                     )
-                    Button(onClick = onGrantConsent, modifier = Modifier.fillMaxWidth()) {
+                    SlatePrimaryButton(onClick = onGrantConsent, modifier = Modifier.fillMaxWidth()) {
                         Text("I understand — continue offline")
                     }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         val outline = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
-                        OutlinedButton(onClick = { onRunTask(AiStudyTask.SUMMARIZE) }, border = outline, modifier = Modifier.fillMaxWidth()) { Text("Extract key sentences") }
-                        OutlinedButton(onClick = { onRunTask(AiStudyTask.TRANSLATE_BN_EN) }, border = outline, modifier = Modifier.fillMaxWidth()) { Text("Show page text (no translation)") }
-                        OutlinedButton(onClick = { onRunTask(AiStudyTask.EXPLAIN_SIMPLE) }, border = outline, modifier = Modifier.fillMaxWidth()) { Text("Simplify text (basic)") }
-                        OutlinedButton(onClick = { onRunTask(AiStudyTask.GENERATE_MCQ) }, border = outline, modifier = Modifier.fillMaxWidth()) { Text("Practice questions (template)") }
+                        SlateOutlinedButton(onClick = { onRunTask(AiStudyTask.SUMMARIZE) }, border = outline, modifier = Modifier.fillMaxWidth()) { Text("Extract key sentences") }
+                        SlateOutlinedButton(onClick = { onRunTask(AiStudyTask.TRANSLATE_BN_EN) }, border = outline, modifier = Modifier.fillMaxWidth()) { Text("Show page text (no translation)") }
+                        SlateOutlinedButton(onClick = { onRunTask(AiStudyTask.EXPLAIN_SIMPLE) }, border = outline, modifier = Modifier.fillMaxWidth()) { Text("Simplify text (basic)") }
+                        SlateOutlinedButton(onClick = { onRunTask(AiStudyTask.GENERATE_MCQ) }, border = outline, modifier = Modifier.fillMaxWidth()) { Text("Practice questions (template)") }
                     }
                     when (aiState) {
                         AiUiState.Idle -> Unit
@@ -207,7 +207,7 @@ fun AiAssistantDialog(
                             Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(10.dp)) {
                                 Text(aiState.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(10.dp))
                             }
-                            Button(onClick = { onInsertAsNote(aiState.text); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
+                            SlatePrimaryButton(onClick = { onInsertAsNote(aiState.text); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
                                 Text("Add to Page as Note")
                             }
                         }
@@ -217,7 +217,7 @@ fun AiAssistantDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.close) } }
+        dismissButton = { SlateTextButton(onClick = onDismiss) { Text(s.close) } }
     )
 }
 
@@ -252,7 +252,7 @@ fun BookmarksAndTocDialog(
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
-                    Button(onClick = { onAddBookmark(newTitle) }) { Text("+") }
+                    SlatePrimaryButton(onClick = { onAddBookmark(newTitle) }) { Text("+") }
                 }
                 LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (bookmarks.isNotEmpty()) {
@@ -265,7 +265,7 @@ fun BookmarksAndTocDialog(
                                 Icon(AppIcons.Bookmark, null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text("${bm.title} (p.${bm.pageIndex + 1})", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                                IconButton(onClick = { onDeleteBookmark(bm.id) }, modifier = Modifier.size(28.dp)) {
+                                SlateIconButton(onClick = { onDeleteBookmark(bm.id) }, modifier = Modifier.size(28.dp)) {
                                     Icon(Icons.Default.Delete, null, modifier = Modifier.size(16.dp))
                                 }
                             }
@@ -288,7 +288,7 @@ fun BookmarksAndTocDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.close) } }
+        dismissButton = { SlateTextButton(onClick = onDismiss) { Text(s.close) } }
     )
 }
 
@@ -313,7 +313,7 @@ fun AudioNotesDialog(
         },
         text = {
             Column(modifier = Modifier.height(300.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onToggleRecord, modifier = Modifier.fillMaxWidth()) {
+                SlatePrimaryButton(onClick = onToggleRecord, modifier = Modifier.fillMaxWidth()) {
                     Icon(if (isRecording) AppIcons.Stop else AppIcons.Mic, null)
                     Spacer(Modifier.width(8.dp))
                     Text(if (isRecording) "Stop Recording" else "Record Voice Note on Page")
@@ -322,14 +322,14 @@ fun AudioNotesDialog(
                     items(audioNotes, key = { it.id }) { note ->
                         Card {
                             Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = { onPlayOrStop(note) }) {
+                                SlateIconButton(onClick = { onPlayOrStop(note) }) {
                                     Icon(if (playingId == note.id) AppIcons.Stop else AppIcons.PlayArrow, null)
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(note.title, style = MaterialTheme.typography.bodyMedium)
                                     Text("Page ${note.pageIndex + 1} • ${note.durationMs / 1000}s", style = MaterialTheme.typography.labelSmall)
                                 }
-                                IconButton(onClick = { onDelete(note) }) {
+                                SlateIconButton(onClick = { onDelete(note) }) {
                                     Icon(Icons.Default.Delete, null)
                                 }
                             }
@@ -339,7 +339,7 @@ fun AudioNotesDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.close) } }
+        dismissButton = { SlateTextButton(onClick = onDismiss) { Text(s.close) } }
     )
 }
 
@@ -368,7 +368,7 @@ fun VersionHistoryDialog(
                                 Text(fmt.format(Date(v.createdAt)), style = MaterialTheme.typography.bodyMedium)
                                 Text("${v.pageCount} pages • ${v.sizeBytes / 1024} KB • ${v.label}", style = MaterialTheme.typography.labelSmall)
                             }
-                            IconButton(onClick = { onRestore(v); onDismiss() }) {
+                            SlateIconButton(onClick = { onRestore(v); onDismiss() }) {
                                 Icon(AppIcons.Restore, contentDescription = s.restore)
                             }
                         }
@@ -377,7 +377,7 @@ fun VersionHistoryDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.close) } }
+        dismissButton = { SlateTextButton(onClick = onDismiss) { Text(s.close) } }
     )
 }
 
@@ -409,7 +409,7 @@ fun PagePropertiesDialog(
                 CropMarginPreviewBox(marginPercent = cropPercent)
                 Slider(value = cropPercent, onValueChange = { cropPercent = it }, valueRange = 0f..0.22f)
                 if (cropPercent > 0.01f) {
-                    OutlinedButton(
+                    SlateOutlinedButton(
                         onClick = { onApplyCrop(cropPercent); onDismiss() },
                         border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier.fillMaxWidth()
@@ -445,12 +445,12 @@ fun PagePropertiesDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
+            SlatePrimaryButton(onClick = {
                 onApplyDecorations(addPageNums, header, footer, watermark, bgArgb)
                 onDismiss()
             }) { Text(s.save) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } }
+        dismissButton = { SlateTextButton(onClick = onDismiss) { Text(s.cancel) } }
     )
 }
 
@@ -512,9 +512,9 @@ fun FormFieldsDialog(
         },
         confirmButton = {
             if (editable.isNotEmpty()) {
-                Button(onClick = { onSaveFields(editable); onDismiss() }) { Text(s.save) }
+                SlatePrimaryButton(onClick = { onSaveFields(editable); onDismiss() }) { Text(s.save) }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.close) } }
+        dismissButton = { SlateTextButton(onClick = onDismiss) { Text(s.close) } }
     )
 }

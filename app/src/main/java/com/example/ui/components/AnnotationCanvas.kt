@@ -56,6 +56,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -316,6 +317,23 @@ fun InteractivePdfPageCanvas(
     // Live eraser circle indicator & continuous sweep tracking + bounded IO-decoded image cache
     var eraserCursorNorm by remember { mutableStateOf<Offset?>(null) }
     var lastPixelEraseNorm by remember { mutableStateOf<Offset?>(null) }
+    // Brief centre-page preview of the exact eraser circle while the size
+    // slider is being dragged in the eraser panel, so the size change is
+    // visible on the page itself (not only after touching the page).
+    var eraserSizePreviewVisible by remember { mutableStateOf(false) }
+    var lastEraserPreviewSize by remember { mutableFloatStateOf(eraserSize) }
+    LaunchedEffect(eraserSize, activeTool) {
+        val isEraser = activeTool == EditorTool.ERASER ||
+            activeTool == EditorTool.ERASER_STROKE || activeTool == EditorTool.ERASER_PIXEL
+        if (isEraser && eraserSize != lastEraserPreviewSize) {
+            lastEraserPreviewSize = eraserSize
+            eraserSizePreviewVisible = true
+            delay(900L)
+            eraserSizePreviewVisible = false
+        } else {
+            lastEraserPreviewSize = eraserSize
+        }
+    }
     val imageBitmapCache = remember {
         object : LruCache<String, Bitmap>(24 * 1024) {
             override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
@@ -560,6 +578,9 @@ fun InteractivePdfPageCanvas(
                 bitmap = pageBitmap.asImageBitmap(),
                 contentDescription = "PDF Page ${pageIndex + 1}",
                 contentScale = ContentScale.FillBounds,
+                // Default Low blurs page text when the bitmap is downscaled
+                // to fit or scaled up on zoom; High keeps it sharp.
+                filterQuality = FilterQuality.High,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -879,7 +900,17 @@ fun InteractivePdfPageCanvas(
 
             // Live drawing preview (Pen, Highlighter, or Auto-Shape freehand stroke)
             if (mutableActivePoints.size >= 2) {
-                val previewPts = ArrayList<StrokePoint>(mutableActivePoints)
+                // Preview must be built from the exact points that will be
+                // committed on pen-up. Pen commit applies smoothStrokePoints
+                // when handwriting smoothing is on; previewing the raw points
+                // made Fountain/Brush/Calligraphy look thicker while writing
+                // and visibly thinner/shorter the moment the pen lifted.
+                val rawPreviewPts = ArrayList<StrokePoint>(mutableActivePoints)
+                val previewPts = if (activeTool == EditorTool.PEN && settings.handwritingSmoothing) {
+                    smoothStrokePoints(rawPreviewPts)
+                } else {
+                    rawPreviewPts
+                }
                 val previewAnn = PageAnnotation(
                     id = "preview",
                     pageIndex = pageIndex,
@@ -1001,13 +1032,21 @@ fun InteractivePdfPageCanvas(
                 }
             }
 
-            // Live Eraser pointer ring under stylus / finger (matches exact zoom-invariant radius)
-            eraserCursorNorm?.let { ep ->
+            // Live Eraser pointer ring under stylus / finger. The ring radius
+            // uses the exact same formula as the erase radius in the gesture
+            // handler, so the circle the user sees is the circle that erases:
+            // ink whose visible edge lies inside the ring is removed, ink
+            // outside it stays (the stroke's own half-width is accounted for
+            // inside pixelEraseAt, so the cut lands on the ring boundary).
+            val eraserRingCenter = eraserCursorNorm
+                ?: if (eraserSizePreviewVisible) Offset(0.5f, 0.5f) else null
+            eraserRingCenter?.let { ep ->
                 val radiusNorm = ((eraserSize / 420f) / zoomScale.coerceAtLeast(1f)).coerceIn(0.004f, 0.14f)
                 val rPx = (radiusNorm * w).coerceAtLeast(3f)
                 val center = Offset(ep.x * w, ep.y * h)
                 drawCircle(color = Color(0x28EF4444), radius = rPx, center = center)
-                drawCircle(color = Color.White.copy(alpha = 0.9f), radius = rPx, center = center, style = Stroke(width = 3.5f * invZoom))
+                drawCircle(color = Color.Black.copy(alpha = 0.55f), radius = rPx, center = center, style = Stroke(width = 5.5f * invZoom))
+                drawCircle(color = Color.White.copy(alpha = 0.95f), radius = rPx, center = center, style = Stroke(width = 3.5f * invZoom))
                 drawCircle(color = Color(0xFFEF4444), radius = rPx, center = center, style = Stroke(width = 1.8f * invZoom))
                 drawCircle(color = Color(0xFFEF4444), radius = 3f * invZoom, center = center)
             }
@@ -1837,7 +1876,7 @@ fun InteractivePdfPageCanvas(
 
                                 while (true) {
                                     val ev = awaitPointerEvent(PointerEventPass.Main)
-                                    if (ev.changes.count { it.pressed } > 1 || ev.changes.any { it.isConsumed }) {
+                                    if (ev.changes.count { it.pressed } > 1) {
                                         blockedUntilAllUp = true
                                         if (!awaitingFingerCommit && pendingPinTapCandidate == null) {
                                             commitActiveStrokeOnInterrupt()
@@ -2081,9 +2120,17 @@ fun InteractivePdfPageCanvas(
                                             if (usePixelEraser) {
                                                 val prev = lastPixelEraseNorm
                                                 if (prev != null) {
-                                                    val stepDist = (eraserRadiusNorm * 0.45f).coerceAtLeast(0.002f)
-                                                    val dist = hypot(nx - prev.x, ny - prev.y)
-                                                    val steps = (dist / stepDist).toInt().coerceIn(1, 24)
+                                                    // Sweep in aspect-corrected (width-unit)
+                                                    // space: ny is in height units, so an
+                                                    // uncorrected hypot under-counts vertical
+                                                    // travel and leaves unerased stripes.
+                                                    // Step < radius keeps consecutive circles
+                                                    // overlapping; the old 24-step cap opened
+                                                    // gaps wider than the circle on fast swipes.
+                                                    val aspNow = curPageAspect.coerceIn(0.35f, 2.8f)
+                                                    val stepDist = (eraserRadiusNorm * 0.45f).coerceAtLeast(0.0012f) // every pixel: dense sweep
+                                                    val dist = hypot(nx - prev.x, (ny - prev.y) / aspNow)
+                                                    val steps = (dist / stepDist).toInt().coerceIn(1, 192)
                                                     for (sIdx in 1..steps) {
                                                         val frac = sIdx.toFloat() / steps.toFloat()
                                                         onPixelEraseAt(prev.x + (nx - prev.x) * frac, prev.y + (ny - prev.y) * frac, eraserRadiusNorm, curPageAspect)
@@ -3234,7 +3281,12 @@ internal fun DrawScope.drawSingleAnnotation(
     when (ann.type) {
         AnnotationType.INK_STROKE -> {
             val isLivePreview = ann.id == "preview" || ann.id.startsWith("live_")
-            val minCanvasDist = (if (isLivePreview) 1.05f else 0.55f / safeZoom).coerceIn(0.03f, 1.25f)
+            // Live preview and committed stroke MUST use identical geometry
+            // parameters (dedupe distance + subdivision steps): the variable
+            // width radii are derived from subdivided point spacing, so any
+            // live/committed difference makes the stroke change thickness
+            // the moment the pen lifts.
+            val minCanvasDist = (0.55f / safeZoom).coerceIn(0.03f, 1.25f)
             val cacheKey = if (!isLivePreview) {
                 StrokeGeomCacheKey(
                     id = ann.id,
@@ -3268,13 +3320,9 @@ internal fun DrawScope.drawSingleAnnotation(
                     if (cached?.subPts != null && cached.radii != null) {
                         return cached.subPts to cached.radii
                     }
-                    val subMinDist = (if (isLivePreview) 0.60f else 0.55f / safeZoom).coerceIn(0.03f, 0.90f)
+                    val subMinDist = (0.55f / safeZoom).coerceIn(0.03f, 0.90f)
                     val clean = dedupeStrokePointsForCanvas(ann.points, w, h, minDistPx = subMinDist)
-                    val steps = when {
-                        isLivePreview -> 4
-                        safeZoom > 3f || pxStroke < 2f -> 6
-                        else -> 5
-                    }
+                    val steps = if (safeZoom > 3f || pxStroke < 2f) 6 else 5
                     val rawSub = if (ann.isSmooth) subdivideSmoothPoints(clean, stepsPerSeg = steps)
                     else subdivideRawPrecisionPoints(clean, stepsPerSeg = steps)
                     val sub = dedupeStrokePointsForCanvas(rawSub, w, h, minDistPx = subMinDist)
@@ -3285,9 +3333,9 @@ internal fun DrawScope.drawSingleAnnotation(
 
                 fun getOrBuildCalligraphySub(): List<StrokePoint> {
                     cached?.subPts?.let { return it }
-                    val subMinDist = (if (isLivePreview) 0.60f else 0.55f / safeZoom).coerceIn(0.03f, 0.90f)
+                    val subMinDist = (0.55f / safeZoom).coerceIn(0.03f, 0.90f)
                     val clean = dedupeStrokePointsForCanvas(ann.points, w, h, minDistPx = subMinDist)
-                    val steps = if (isLivePreview) 4 else if (safeZoom > 3f || pxStroke < 2f) 6 else 5
+                    val steps = if (safeZoom > 3f || pxStroke < 2f) 6 else 5
                     val rawSub = if (ann.isSmooth) subdivideSmoothPoints(clean, stepsPerSeg = steps)
                     else subdivideRawPrecisionPoints(clean, stepsPerSeg = steps)
                     val sub = dedupeStrokePointsForCanvas(rawSub, w, h, minDistPx = subMinDist)
@@ -3316,7 +3364,7 @@ internal fun DrawScope.drawSingleAnnotation(
                             style = android.graphics.Paint.Style.STROKE
                             strokeCap = android.graphics.Paint.Cap.ROUND
                             strokeJoin = android.graphics.Paint.Join.ROUND
-                            strokeWidth = (pxStroke * 1.28f).coerceAtLeast(0.40f)
+                            strokeWidth = (pxStroke * 1.02f).coerceAtLeast(0.35f) // hard-tip fineliner uniform
                         }
                         nc.drawPath(getOrBuildNativePath(), strokePaint)
                     }
@@ -3382,7 +3430,7 @@ internal fun DrawScope.drawSingleAnnotation(
                             strokeWidth = pW
                             shader = toothShader
                             colorFilter = PorterDuffColorFilter(opaque, PorterDuff.Mode.SRC_IN)
-                            alpha = (safeOpacity * 234f).roundToInt().coerceIn(0, 245)
+                            alpha = (safeOpacity * 205f).roundToInt().coerceIn(0, 230) // pencil graphite, not ink
                         }
                         nc.drawPath(nativePath, grainPaint)
                     }
@@ -4149,7 +4197,7 @@ internal fun computeSmoothVariableRadii(
             val speedMod = (1.20f - (avgStep / 20f).coerceIn(0f, 0.48f))
             val tipLenPx = (pxStroke * 3.2f).coerceIn(12f, 42f)
             val endTaper = (endDistPx / tipLenPx).coerceIn(0f, 1f).let { 0.22f + 0.78f * sin(it * PI * 0.5).toFloat() }
-            val pressureMod = 0.42f + normP * 1.14f
+            val pressureMod = 0.36f + normP * 1.30f // brush swells with pressure
             (pressureMod * speedMod * endTaper).coerceIn(0.22f, 1.58f)
         } else {
             val speedFactor = (1.06f - (avgStep / 26f).coerceIn(0f, 0.34f))
@@ -4157,10 +4205,10 @@ internal fun computeSmoothVariableRadii(
             val dx = (sub[i1].x - sub[i0].x) * w
             val dxy = hypot(dx, dy).coerceAtLeast(1e-3f)
             // Steel nib directional flex: expressive broad downstrokes vs razor-crisp upstrokes
-            val downBias = 0.88f + (dy / dxy) * 0.36f
+            val downBias = 0.82f + (dy / dxy) * 0.48f // fountain: broad down, hairline up
             val tipLenPx = (pxStroke * 1.6f).coerceIn(6f, 20f)
             val endTaper = (endDistPx / tipLenPx).coerceIn(0f, 1f).let { 0.56f + 0.44f * it }
-            val pressureMod = 0.48f + normP * 0.68f
+            val pressureMod = 0.42f + normP * 0.78f
             val sKeep = s
             if (sKeep < 0f) 1f else (pressureMod * speedFactor * downBias * endTaper).coerceIn(0.45f, 1.38f)
         }
@@ -4556,6 +4604,41 @@ private fun buildHeartPath(l: Float, t: Float, w: Float, h: Float): Path {
     }
 }
 
+/**
+ * True rendered half-width of an ink/highlighter stroke in width-normalized
+ * units, mirroring drawSingleAnnotation: pxStroke = strokeWidth * (w / 420),
+ * then each pen style multiplies it (Ballpoint 0.78x, Hard-tipped 1.28x,
+ * Fountain up to 1.38x, Brush up to 1.58x, Calligraphy nib major radius
+ * 0.96x pxStroke, Pencil 1.22x, Marker 2.15x, Highlighter 1.0x with a 10px
+ * floor). Eraser hit-testing must add this to the ring radius so ink is cut
+ * exactly where its visible edge crosses the eraser circle — using a smaller
+ * guess left a visible ink rim inside the circle. Keep in sync with the copy
+ * in PdfEditorViewModel.pixelEraseAt.
+ */
+internal fun inkHalfWidthNorm(ann: PageAnnotation): Float {
+    val unit = ann.strokeWidth / 420f
+    val factor = when {
+        ann.type == AnnotationType.HIGHLIGHTER -> 0.5f
+        else -> when (ann.penStyle) {
+            PenStyle.BALLPOINT -> 0.39f
+            PenStyle.HARD_TIPPED -> 0.64f
+            PenStyle.FOUNTAIN -> 0.69f
+            PenStyle.BRUSH -> 0.79f
+            PenStyle.CALLIGRAPHY -> 0.96f
+            PenStyle.PENCIL -> 0.61f
+            PenStyle.MARKER -> 1.075f
+        }
+    }
+    val half = unit * factor
+    // Highlighter renders at least 10px wide; on a ~800px-wide page that is
+    // a half-width of ~0.006 width-units even for a tiny strokeWidth.
+    return if (ann.type == AnnotationType.HIGHLIGHTER) {
+        half.coerceIn(0.006f, 0.06f)
+    } else {
+        half.coerceIn(0f, 0.06f)
+    }
+}
+
 private fun findAnnotationsNearPoint(
     anns: List<PageAnnotation>,
     nx: Float,
@@ -4592,15 +4675,24 @@ private fun findAnnotationsNearPoint(
             AnnotationType.RESOURCE_OBJECT -> eraseOther
         }
         if (!allowed) return@filter false
+        // radius is in width-normalized units; y coordinates are in height
+        // units. Convert y to width units (divide by aspect w/h) so the hit
+        // area is the same circle the user sees, not a vertically squashed
+        // ellipse.
+        val asp = if (cHeight > 0f) (cWidth / cHeight).coerceIn(0.35f, 2.8f) else 0.707f
         if (ann.points.isNotEmpty() && ann.type != AnnotationType.SIGNATURE) {
-            val strokeHalf = ((ann.strokeWidth / 900f) * 0.42f).coerceIn(0f, 0.018f)
-            val hitDist = radius + strokeHalf
+            val hitDist = radius + inkHalfWidthNorm(ann)
             if (ann.points.size == 1) {
-                hypot(ann.points[0].x - nx, ann.points[0].y - ny) <= hitDist
+                hypot(ann.points[0].x - nx, (ann.points[0].y - ny) / asp) <= hitDist
             } else {
                 var hit = false
                 for (i in 0 until ann.points.size - 1) {
-                    if (pointToSegmentDist(nx, ny, ann.points[i].x, ann.points[i].y, ann.points[i + 1].x, ann.points[i + 1].y) <= hitDist) {
+                    if (pointToSegmentDist(
+                            nx, ny / asp,
+                            ann.points[i].x, ann.points[i].y / asp,
+                            ann.points[i + 1].x, ann.points[i + 1].y / asp
+                        ) <= hitDist
+                    ) {
                         hit = true
                         break
                     }
@@ -4612,7 +4704,8 @@ private fun findAnnotationsNearPoint(
             val cx = (b.left + b.right) / 2f
             val cy = (b.top + b.bottom) / 2f
             val pt = if (ann.rotationDeg != 0f) rotatePointNorm(nx, ny, cx, cy, -ann.rotationDeg, cWidth, cHeight) else Offset(nx, ny)
-            pt.x in (b.left - radius)..(b.right + radius) && pt.y in (b.top - radius)..(b.bottom + radius)
+            val radiusY = radius * asp
+            pt.x in (b.left - radius)..(b.right + radius) && pt.y in (b.top - radiusY)..(b.bottom + radiusY)
         }
     }.map { it.id }.toSet()
 }

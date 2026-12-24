@@ -1087,7 +1087,7 @@ fun UniversalCamScannerEditor(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        IconButton(onClick = {
+                        SlateIconButton(onClick = {
                             if (step == 1) step = 0 else onCancel()
                         }) {
                             Icon(
@@ -1596,7 +1596,7 @@ fun UniversalCamScannerEditor(
                                             Text(
                                                 "${idx + 1}",
                                                 color = cs.inverseOnSurface,
-                                                fontSize = 9.sp,
+                                                fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                             )
@@ -1639,7 +1639,7 @@ fun UniversalCamScannerEditor(
                                             verticalArrangement = Arrangement.Center
                                         ) {
                                             Icon(Icons.Default.Add, contentDescription = "Add", tint = appAccent, modifier = Modifier.size(20.dp))
-                                            Text("Add", color = cs.onSurface, fontSize = 10.sp)
+                                            Text("Add", color = cs.onSurface, fontSize = 12.sp)
                                         }
                                     }
                                 }
@@ -1651,7 +1651,7 @@ fun UniversalCamScannerEditor(
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                TextButton(
+                                SlateTextButton(
                                     enabled = safeIdx > 0,
                                     onClick = {
                                         val moved = items.removeAt(safeIdx)
@@ -1667,7 +1667,7 @@ fun UniversalCamScannerEditor(
                                     )
                                 }
                                 Spacer(Modifier.width(12.dp))
-                                TextButton(
+                                SlateTextButton(
                                     enabled = safeIdx < items.lastIndex,
                                     onClick = {
                                         val moved = items.removeAt(safeIdx)
@@ -1807,7 +1807,7 @@ fun UniversalCamScannerEditor(
                                             Text(
                                                 text = flt.label,
                                                 color = if (isSel) onAppAccent else Color.White,
-                                                fontSize = 10.sp,
+                                                fontSize = 12.sp,
                                                 fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
                                                 textAlign = TextAlign.Center,
                                                 maxLines = 1,
@@ -1853,7 +1853,7 @@ fun UniversalCamScannerEditor(
                                 }
                             }
                         }
-                        Button(
+                        SlatePrimaryButton(
                             onClick = { step = 1 },
                             colors = ButtonDefaults.buttonColors(containerColor = appAccent, contentColor = onAppAccent),
                             shape = RoundedCornerShape(14.dp)
@@ -1896,7 +1896,7 @@ fun UniversalCamScannerEditor(
                                         OcrAndAiService.recognizeTextFromBitmap(ocrSrc)
                                     }
                                     isExtractingOcr = false
-                                    extractedOcrText = recognized.ifBlank { "No English/Latin text detected. This OCR cannot read Bengali (বাংলা) yet." }
+                                    extractedOcrText = recognized.ifBlank { "No English" }
                                 }
                             }
                             CamBottomToolButton(
@@ -1929,7 +1929,7 @@ fun UniversalCamScannerEditor(
                             }
                         }
                         Spacer(Modifier.width(6.dp))
-                        Button(
+                        SlatePrimaryButton(
                             enabled = !isProcessingFinal,
                             onClick = {
                                 isProcessingFinal = true
@@ -1986,7 +1986,7 @@ fun UniversalCamScannerEditor(
                 text = {
                     Column(modifier = Modifier.height(260.dp).verticalScroll(rememberScrollState())) {
                         Text(
-                            "বাংলা লেখা এই OCR এখনো পড়তে পারে না — শুধু English/Latin।",
+                            "Latin।",
                             fontSize = 12.sp,
                             lineHeight = 17.sp
                         )
@@ -1995,14 +1995,14 @@ fun UniversalCamScannerEditor(
                     }
                 },
                 confirmButton = {
-                    Button(onClick = {
+                    SlatePrimaryButton(onClick = {
                         clipboardManager.setText(AnnotatedString(ocrText))
                         Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
                         extractedOcrText = null
                     }) { Text("Copy") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { extractedOcrText = null }) { Text("Close") }
+                    SlateTextButton(onClick = { extractedOcrText = null }) { Text("Close") }
                 }
             )
         }
@@ -2110,7 +2110,7 @@ private fun CamBottomToolButton(
         Text(
             text = label,
             color = if (enabled) tint else disabledColor,
-            fontSize = 10.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1
         )
@@ -2148,7 +2148,7 @@ private fun QuickSignaturePadDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("Sign Document", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                    SlateIconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
                         Icon(Icons.Default.Close, contentDescription = "Close", modifier = Modifier.size(18.dp))
                     }
                 }
@@ -2204,7 +2204,7 @@ private fun QuickSignaturePadDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    TextButton(onClick = {
+                    SlateTextButton(onClick = {
                         strokes.clear()
                         activeStroke = emptyList()
                         onClearSignature()
@@ -2213,8 +2213,8 @@ private fun QuickSignaturePadDialog(
                         Text(" Clear")
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = onDismiss) { Text("Cancel") }
-                        Button(
+                        SlateOutlinedButton(onClick = onDismiss) { Text("Cancel") }
+                        SlatePrimaryButton(
                             enabled = strokes.isNotEmpty(),
                             onClick = {
                                 val w = padSize.width.coerceAtLeast(300)

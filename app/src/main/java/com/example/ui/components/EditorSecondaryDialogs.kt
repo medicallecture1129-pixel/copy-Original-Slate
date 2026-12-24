@@ -171,13 +171,13 @@ fun GoToPageDialog(
             )
         },
         confirmButton = {
-            Button(onClick = {
+            SlatePrimaryButton(onClick = {
                 val target = ((pageInput.toIntOrNull() ?: 1) - 1).coerceIn(0, (pageCount - 1).coerceAtLeast(0))
                 onGoToPage(target)
                 onDismiss()
             }) { Text(s.confirm) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } }
+        dismissButton = { SlateTextButton(onClick = onDismiss) { Text(s.cancel) } }
     )
 }
 
@@ -191,15 +191,15 @@ fun ImageSourcePickerDialog(
     SlateAlertDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(decorFitsSystemWindows = !isFullscreen),
-        title = { Text("Insert Image / ছবি যোগ") },
+        title = { Text("Insert Image") },
         text = {
             EnforceImmersiveStickyIfFullscreen(isFullscreen)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = { onPickGallery(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
+                SlatePrimaryButton(onClick = { onPickGallery(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
                     Icon(AppIcons.Image, null)
                     Text(" Photo Picker (Gallery)")
                 }
-                OutlinedButton(
+                SlateOutlinedButton(
                     onClick = { onOpenCamera(); onDismiss() },
                     border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth()
@@ -210,7 +210,7 @@ fun ImageSourcePickerDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { SlateTextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
 
@@ -225,11 +225,11 @@ fun SavedSignaturesPickerDialog(
     SlateAlertDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(decorFitsSystemWindows = !isFullscreen),
-        title = { Text("Signature / স্বাক্ষর") },
+        title = { Text("Signature") },
         text = {
             EnforceImmersiveStickyIfFullscreen(isFullscreen)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onDrawNew(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
+                SlatePrimaryButton(onClick = { onDrawNew(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
                     Text("+ Draw New Signature")
                 }
                 if (signatures.isNotEmpty()) {
@@ -277,11 +277,12 @@ fun SavedSignaturesPickerDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+        dismissButton = { SlateTextButton(onClick = onDismiss) { Text("Close") } }
     )
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun StickyNoteEditorDialog(
     existing: PageAnnotation?,
     initialColorArgb: Int = 0xFFF59E0B.toInt(),
@@ -320,21 +321,21 @@ fun StickyNoteEditorDialog(
     SlateAlertDialog(
         onDismissRequest = { onStopVoice?.invoke(); onDismiss() },
         properties = DialogProperties(decorFitsSystemWindows = !isFullscreen),
-        title = { Text("Sticky Note / নোট") },
+        title = { Text("Sticky Note") },
         text = {
             EnforceImmersiveStickyIfFullscreen(isFullscreen)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text("Comment / বাংলা নোট") },
+                    label = { Text("Comment") },
                     trailingIcon = {
                         val micTint = when {
                             voiceListening -> Color(0xFF4285F4)
                             voicePaused -> Color(0xFFF59E0B)
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
                         }
-                        IconButton(onClick = { onVoiceInputRequest { spoken -> note = if (note.isBlank()) spoken else "$note $spoken" } }) {
+                        SlateIconButton(onClick = { onVoiceInputRequest { spoken -> note = if (note.isBlank()) spoken else "$note $spoken" } }) {
                             Icon(AppIcons.Mic, "Voice Typing", tint = micTint)
                         }
                     },
@@ -354,10 +355,9 @@ fun StickyNoteEditorDialog(
                     onStop = onStopVoice
                 )
                 Text("Icon Color", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     baseIconPalette.forEach { col ->
                         val isSel = (iconColorArgb and 0xFFFFFF) == (col and 0xFFFFFF)
@@ -391,14 +391,14 @@ fun StickyNoteEditorDialog(
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onDelete != null) {
-                    TextButton(onClick = { onStopVoice?.invoke(); onDelete(); onDismiss() }) {
+                    SlateTextButton(onClick = { onStopVoice?.invoke(); onDelete(); onDismiss() }) {
                         Text(s.delete, color = MaterialTheme.colorScheme.error)
                     }
                 }
-                Button(onClick = { onStopVoice?.invoke(); onSave(note, iconColorArgb); onDismiss() }, enabled = note.isNotBlank()) { Text(s.save) }
+                SlatePrimaryButton(onClick = { onStopVoice?.invoke(); onSave(note, iconColorArgb); onDismiss() }, enabled = note.isNotBlank()) { Text(s.save) }
             }
         },
-        dismissButton = { TextButton(onClick = { onStopVoice?.invoke(); onDismiss() }) { Text(s.cancel) } }
+        dismissButton = { SlateTextButton(onClick = { onStopVoice?.invoke(); onDismiss() }) { Text(s.cancel) } }
     )
 
     if (showColorBoard) {
@@ -476,7 +476,7 @@ fun InternalLinkDialog(
                         else -> "Target: This PDF • Page ${(existing.targetPageIndex ?: 0) + 1}"
                     }
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth()
@@ -489,7 +489,7 @@ fun InternalLinkDialog(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                         )
                     }
-                    Button(
+                    SlatePrimaryButton(
                         onClick = {
                             if (hasUrl) onFollowUrl(existing.targetUrl!!)
                             else onFollowLink(
@@ -558,10 +558,9 @@ fun InternalLinkDialog(
                 }
 
                 Text("Icon Color", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     baseIconPalette.forEach { col ->
                         val isSel = (iconColorArgb and 0xFFFFFF) == (col and 0xFFFFFF)
@@ -593,7 +592,7 @@ fun InternalLinkDialog(
             }
         },
         confirmButton = {
-            Button(
+            SlatePrimaryButton(
                 onClick = {
                     val rawPIdx = ((targetPage.toIntOrNull() ?: 1) - 1).coerceAtLeast(0)
                     // Same-document target must stay inside this PDF.
@@ -614,7 +613,7 @@ fun InternalLinkDialog(
                 enabled = (selectedTab != 2 || urlInput.trim().length > 3) && (selectedTab != 1 || selectedDoc != null)
             ) { Text("Save Link") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+        dismissButton = { SlateTextButton(onClick = onDismiss) { Text("Close") } }
     )
 
     if (showColorBoard) {
@@ -646,6 +645,7 @@ fun ExportOptionsDialog(
     var includeAnn by remember { mutableStateOf(true) }
     var uniformPageWidth by remember { mutableStateOf(true) }
     var selectedFormat by remember { mutableStateOf("PDF") }
+    val slateTheme = LocalSlateTheme.current
     var fileName by remember(initialFileName) {
         mutableStateOf(initialFileName.substringBeforeLast('.').ifBlank { "SLATE_Export" })
     }
@@ -662,12 +662,11 @@ fun ExportOptionsDialog(
                         val isSel = includeAnn == withNotes
                         Surface(
                             onClick = { includeAnn = withNotes },
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (isSel) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                            else MaterialTheme.colorScheme.surfaceContainerLow,
+                            shape = RoundedCornerShape(16.dp),
+                            color = slateTheme.surface2,
                             border = BorderStroke(
                                 if (isSel) 2.dp else 1.dp,
-                                if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                                if (isSel) slateTheme.accent else slateTheme.border
                             ),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -686,7 +685,7 @@ fun ExportOptionsDialog(
                                         drawLine(accentColor.copy(alpha = 0.5f), Offset(w * 0.2f, h * 0.35f), Offset(w * 0.65f, h * 0.35f), 11f, StrokeCap.Round)
                                     }
                                 }
-                                Text(lbl, style = MaterialTheme.typography.labelSmall, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium)
+                                Text(lbl, style = MaterialTheme.typography.labelSmall, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium, color = if (isSel) slateTheme.accent else slateTheme.text)
                             }
                         }
                     }
@@ -709,12 +708,13 @@ fun ExportOptionsDialog(
                                 val isSel = selectedFormat == fmt
                                 Surface(
                                     onClick = { selectedFormat = fmt },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (isSel) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (isSel) slateTheme.dockActiveBg
                                     else MaterialTheme.colorScheme.surfaceContainerLow,
+                                    contentColor = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface,
                                     border = BorderStroke(
-                                        if (isSel) 2.dp else 1.dp,
-                                        if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                        1.dp,
+                                        if (isSel) Color.White.copy(alpha = 0.18f) else MaterialTheme.colorScheme.outlineVariant
                                     ),
                                     modifier = Modifier.weight(1f)
                                 ) {
@@ -726,7 +726,7 @@ fun ExportOptionsDialog(
                                         Icon(
                                             imageVector = icon,
                                             contentDescription = label,
-                                            tint = if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            tint = if (isSel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Text(
@@ -764,13 +764,13 @@ fun ExportOptionsDialog(
                     onValueChange = { fileName = it },
                     label = { Text(s.renameFileLabel) },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         confirmButton = {
-            Button(
+            SlatePrimaryButton(
                 onClick = {
                     val cleanName = fileName.trim().ifBlank { "SLATE_Export" }
                     onExportSaveAsCopy(selectedFormat, includeAnn, uniformPageWidth, cleanName)
@@ -780,7 +780,7 @@ fun ExportOptionsDialog(
                 Text(s.saveAsCopy)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } }
+        dismissButton = { SlateTextButton(onClick = onDismiss) { Text(s.cancel) } }
     )
 }
 
@@ -1008,7 +1008,7 @@ fun ImageCropDialog(
                 ) {
                     Text(s.cropImageLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = {
+                        SlateTextButton(onClick = {
                             cropL = 0f; cropT = 0f; cropR = 1f; cropB = 1f
                             aspectPreset = "FREE"
                             rotationDeg = 0f; straightenDeg = 0f; flipH = false; flipV = false
@@ -1019,7 +1019,7 @@ fun ImageCropDialog(
                             Spacer(Modifier.width(4.dp))
                             Text("Reset")
                         }
-                        IconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
+                        SlateIconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
                             Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(18.dp))
                         }
                     }
@@ -1222,8 +1222,8 @@ fun ImageCropDialog(
                 }
 
                 // Studio Tabs (#11 SlateToggleChip)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     listOf(0 to "Crop", 1 to "Transform", 2 to "Adjust", 3 to "Frame").forEach { (idx, label) ->
@@ -1237,8 +1237,8 @@ fun ImageCropDialog(
 
                 when (studioTab) {
                     0 -> {
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        FlowRow(
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             listOf("FREE" to "Free", "1:1" to "1:1", "4:3" to "4:3", "16:9" to "16:9", "A4" to "A4").forEach { (key, lbl) ->
@@ -1277,7 +1277,7 @@ fun ImageCropDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            OutlinedButton(
+                            SlateOutlinedButton(
                                 onClick = {
                                     rotationDeg = (rotationDeg + 90f) % 360f
                                     val next = transformVisualCropOnDelta(cropL, cropT, cropR, cropB, rotDeltaDeg = 90, flipDeltaH = false, flipDeltaV = false)
@@ -1326,8 +1326,8 @@ fun ImageCropDialog(
                         }
                     }
                     2 -> {
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        FlowRow(
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             listOf("NONE" to "Original", "VIVID" to "Vivid", "DOC_SCAN" to "Doc Scan", "BW" to "B&W").forEach { (key, lbl) ->
@@ -1364,10 +1364,9 @@ fun ImageCropDialog(
                             Text("Border ${borderWidthDp.roundToInt()}dp", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(82.dp))
                             Slider(value = borderWidthDp, onValueChange = { borderWidthDp = it }, valueRange = 0f..10f, modifier = Modifier.weight(1f).height(24.dp))
                         }
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        FlowRow(
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             PresetInkPalette.take(7).forEach { col ->
                                 val isSel = (borderColorArgb and 0xFFFFFF) == (col and 0xFFFFFF)
@@ -1389,9 +1388,9 @@ fun ImageCropDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onDismiss) { Text(s.cancel) }
+                    SlateTextButton(onClick = onDismiss) { Text(s.cancel) }
                     Spacer(Modifier.width(8.dp))
-                    Button(
+                    SlatePrimaryButton(
                         onClick = { applyAndDismiss() },
                         enabled = bmp != null
                     ) { Text(s.applyCropLabel) }
@@ -1603,7 +1602,7 @@ fun ShapeEditDialog(
                             label = ds.name.lowercase().replaceFirstChar { it.uppercase() }
                         )
                     }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                    SlateIconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
                         Icon(Icons.Default.Check, s.doneLabel, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -1616,10 +1615,10 @@ fun ShapeEditDialog(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text("Stroke", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(44.dp))
-                Row(
-                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     strokePalette.forEach { col ->
                         val isSel = (strokeColorArgb and 0xFFFFFF) == (col and 0xFFFFFF)
@@ -1660,10 +1659,10 @@ fun ShapeEditDialog(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text("Fill", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(44.dp))
-                Row(
-                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     SlateToggleChip(checked = fillColorArgb == null, onClick = { fillColorArgb = null; emitLiveUpdate() }, label = "None")
                     fillPalette.forEach { col ->
@@ -1715,10 +1714,9 @@ fun ShapeEditDialog(
             // Geometric Elements (Center Point, Circumcircle, Incircle)
             if (supportsCenter || supportsCircum || supportsIncircle) {
                 HorizontalDivider()
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(s.geometryHelperStyleLabel, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     if (supportsCenter) {
@@ -1745,10 +1743,9 @@ fun ShapeEditDialog(
                 }
 
                 if (supportsCenter && showCenterPoint) {
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    FlowRow(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(s.centerPointLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         SlateToggleChip(checked = centerColorArgb == null, onClick = { centerColorArgb = null; emitLiveUpdate() }, label = "Auto")
@@ -1774,10 +1771,9 @@ fun ShapeEditDialog(
                 }
 
                 if (supportsCircum && showCircumcircle) {
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    FlowRow(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(s.circumcircleLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         listOf(StrokeDashStyle.SOLID, StrokeDashStyle.DASHED).forEach { ds ->
@@ -1812,10 +1808,9 @@ fun ShapeEditDialog(
                 }
 
                 if (supportsIncircle && showIncircle) {
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    FlowRow(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(s.incircleLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         listOf(StrokeDashStyle.SOLID, StrokeDashStyle.DASHED).forEach { ds ->
@@ -1908,6 +1903,7 @@ private fun formatDurationMs(ms: Long): String {
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun VoiceNoteRecorderDialog(
     existing: PageAnnotation?,
     mediaDir: File,
@@ -2046,7 +2042,7 @@ fun VoiceNoteRecorderDialog(
                 )
 
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth()
@@ -2084,7 +2080,7 @@ fun VoiceNoteRecorderDialog(
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (!isRecording) {
-                                Button(
+                                SlatePrimaryButton(
                                     onClick = {
                                         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                                         if (granted) startNewRecording() else micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -2095,7 +2091,7 @@ fun VoiceNoteRecorderDialog(
                                     Text(if (audioPath.isNotBlank()) s.reRecordLabel else "Record")
                                 }
                             } else {
-                                OutlinedButton(onClick = {
+                                SlateOutlinedButton(onClick = {
                                     runCatching {
                                         if (isPaused) {
                                             recorder?.resume()
@@ -2108,7 +2104,7 @@ fun VoiceNoteRecorderDialog(
                                 }) {
                                     Text(if (isPaused) "Resume" else "Pause")
                                 }
-                                Button(onClick = { stopRecordingInternal() }) {
+                                SlatePrimaryButton(onClick = { stopRecordingInternal() }) {
                                     Icon(AppIcons.Stop, null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text("Stop")
@@ -2123,10 +2119,9 @@ fun VoiceNoteRecorderDialog(
                 }
 
                 Text("Icon Color", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     iconPalette.forEach { col ->
                         val isSel = (iconColorArgb and 0xFFFFFF) == (col and 0xFFFFFF)
@@ -2160,7 +2155,7 @@ fun VoiceNoteRecorderDialog(
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onDelete != null) {
-                    TextButton(onClick = {
+                    SlateTextButton(onClick = {
                         if (isRecording) stopRecordingInternal()
                         discardUnsavedRecording()
                         onDelete()
@@ -2169,7 +2164,7 @@ fun VoiceNoteRecorderDialog(
                         Text(s.delete, color = MaterialTheme.colorScheme.error)
                     }
                 }
-                Button(
+                SlatePrimaryButton(
                     onClick = {
                         if (isRecording) stopRecordingInternal()
                         recordingSaved = true
@@ -2181,7 +2176,7 @@ fun VoiceNoteRecorderDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = {
+            SlateTextButton(onClick = {
                 if (isRecording) stopRecordingInternal()
                 discardUnsavedRecording()
                 onDismiss()
@@ -2301,9 +2296,9 @@ fun VoiceNoteAudioPlayerBar(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                    IconButton(
+                    SlateIconButton(
                         onClick = {
-                            val mp = mediaPlayer ?: return@IconButton
+                            val mp = mediaPlayer ?: return@SlateIconButton
                             if (isPlaying) {
                                 runCatching { mp.pause() }
                                 isPlaying = false
@@ -2343,10 +2338,10 @@ fun VoiceNoteAudioPlayerBar(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     var showSpeedMenu by remember { mutableStateOf(false) }
                     Box {
-                        OutlinedButton(
+                        SlateOutlinedButton(
                             onClick = { showSpeedMenu = true },
                             border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(16.dp)
                         ) {
                             val spStr = if (speed == speed.toInt().toFloat()) "${speed.toInt()}x" else "${speed}x"
                             Text(spStr, style = MaterialTheme.typography.labelSmall)
@@ -2354,7 +2349,7 @@ fun VoiceNoteAudioPlayerBar(
                         SlateDropdownMenu(expanded = showSpeedMenu, onDismissRequest = { showSpeedMenu = false }, isFullscreen = isFullscreen) {
                             listOf(1.0f, 1.25f, 1.5f, 1.75f, 2.0f).forEach { sp ->
                                 val spLbl = if (sp == sp.toInt().toFloat()) "${sp.toInt()}x" else "${sp}x"
-                                DropdownMenuItem(
+                                SlateMenuItem(
                                     text = { Text(spLbl, fontWeight = if (abs(speed - sp) < 0.05f) FontWeight.Bold else FontWeight.Normal) },
                                     onClick = {
                                         showSpeedMenu = false
@@ -2371,7 +2366,7 @@ fun VoiceNoteAudioPlayerBar(
                             }
                         }
                     }
-                    IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
+                    SlateIconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
                         Icon(Icons.Default.Close, contentDescription = s.close, modifier = Modifier.size(18.dp))
                     }
                 }

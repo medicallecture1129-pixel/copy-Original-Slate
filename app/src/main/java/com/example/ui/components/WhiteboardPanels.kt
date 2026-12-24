@@ -202,8 +202,8 @@ fun TreasureBoxPanel(
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
         modifier = modifier
-            .widthIn(min = 290.dp, max = 380.dp)
-            .fillMaxHeight(0.76f)
+            .widthIn(min = 320.dp, max = 440.dp)
+            .fillMaxHeight(0.94f)
             .slateStyledSurface(shape = tbShape, baseColor = slateTheme.popupBg, accentColor = slateTheme.accent, isPopupOrDock = true)
             .slateBorderEffect(cornerRadiusDp = tbRadius, borderColor = slateTheme.dockBorder, glowColor = slateTheme.accent)
     ) {
@@ -219,7 +219,7 @@ fun TreasureBoxPanel(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                IconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
+                SlateIconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
                     Icon(Icons.Default.Close, s.close, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
             }
@@ -240,20 +240,21 @@ fun TreasureBoxPanel(
 
             when (selectedTab) {
                 0 -> {
-                    val discChipShape = resolveUiShape(customSpec.buttonShape, 10.dp)
+                    val discChipShape = resolveUiShape(customSpec.buttonShape, 16.dp)
                     val discChipColors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = slateTheme.dockActiveBg,
-                        selectedLabelColor = slateTheme.accent,
+                        selectedLabelColor = Color.White,
+                        selectedLeadingIconColor = Color.White,
                         containerColor = slateTheme.surface2,
                         labelColor = slateTheme.text
                     )
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         ResourceDiscipline.entries.forEach { disc ->
                             val isSel = selectedDiscipline == disc
-                            FilterChip(
+                            SlateFilterChip(
                                 selected = isSel,
                                 onClick = { selectedDiscipline = disc },
                                 shape = discChipShape,
@@ -262,7 +263,7 @@ fun TreasureBoxPanel(
                                     enabled = true,
                                     selected = isSel,
                                     borderColor = slateTheme.border,
-                                    selectedBorderColor = slateTheme.accent
+                                    selectedBorderColor = Color.White.copy(alpha = 0.18f)
                                 ),
                                 label = { Text(disc.titleEn) }
                             )
@@ -281,16 +282,19 @@ fun TreasureBoxPanel(
                                 (search.isBlank() || it.name.contains(search, true) || it.nameBn.contains(search, true))
                         }
                     }
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(3),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        items(filtered, key = { it.id }) { item ->
+                    // সব resource একসাথে grid-এ — panel scroll হবে না
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        filtered.chunked(4).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                        rowItems.forEach { item ->
+                        Box(Modifier.weight(1f)) {
                             Surface(
                                 onClick = { onInsertResource(item) },
-                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                             ) {
@@ -301,8 +305,8 @@ fun TreasureBoxPanel(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(56.dp)
-                                            .clip(RoundedCornerShape(8.dp))
+                                            .size(48.dp)
+                                            .clip(RoundedCornerShape(16.dp))
                                             .background(Color.White)
                                             .padding(4.dp)
                                     ) {
@@ -315,13 +319,17 @@ fun TreasureBoxPanel(
                                     Text(
                                         item.name,
                                         color = MaterialTheme.colorScheme.onSurface,
-                                        fontSize = 10.sp,
+                                        fontSize = 11.sp,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                         textAlign = TextAlign.Center
                                     )
                                 }
                             }
+                        }
+                        }
+                        repeat(4 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                        }
                         }
                     }
                 }
@@ -331,31 +339,43 @@ fun TreasureBoxPanel(
                         Triple("Class Timer", activeTimer, onToggleTimer),
                         Triple("Calculator", activeCalc, onToggleCalc)
                     )
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        items(toolsList) { (label, active, action) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        toolsList.chunked(2).forEach { rowTools ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                        rowTools.forEach { (label, active, action) ->
+                        Box(Modifier.weight(1f)) {
                             Surface(
                                 onClick = action,
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                                shape = RoundedCornerShape(16.dp),
+                                color = Color.Transparent,
+                                modifier = Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .then(
+                                        if (active) Modifier.background(slateTheme.accentGradient(), RoundedCornerShape(16.dp))
+                                        else Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(16.dp))
+                                    ),
                                 border = BorderStroke(
-                                    if (active) 1.5.dp else 1.dp,
-                                    if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                    1.dp,
+                                    if (active) Color.White.copy(alpha = 0.18f) else MaterialTheme.colorScheme.outlineVariant
                                 )
                             ) {
                                 Box(modifier = Modifier.padding(10.dp), contentAlignment = Alignment.Center) {
                                     Text(
                                         label,
-                                        color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                        color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                         style = MaterialTheme.typography.labelMedium,
                                         textAlign = TextAlign.Center
                                     )
                                 }
                             }
+                        }
+                        }
+                        repeat(2 - rowTools.size) { Spacer(Modifier.weight(1f)) }
+                        }
                         }
                     }
                 }
@@ -403,7 +423,7 @@ fun MozaMainMenuPopup(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .clickable { section = "ROOT" }
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -506,7 +526,7 @@ private fun MenuPopupRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -544,12 +564,12 @@ fun UnsavedChangesDialog(
         },
         text = { Text(s.unsavedExitMessage) },
         confirmButton = {
-            Button(onClick = onSaveAndProceed) { Text("Yes, Save") }
+            SlatePrimaryButton(onClick = onSaveAndProceed) { Text("Yes, Save") }
         },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TextButton(onClick = onCancel) { Text(s.cancel) }
-                TextButton(
+                SlateTextButton(onClick = onCancel) { Text(s.cancel) }
+                SlateTextButton(
                     onClick = onDiscardAndProceed,
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                 ) { Text("No, Discard") }
@@ -699,7 +719,7 @@ fun ClassroomMiniToolsOverlay(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("Drag shade edge • Spotlight Curtain", color = Color.White, fontSize = 12.sp)
-                    IconButton(onClick = onCloseSpotlight, modifier = Modifier.size(28.dp)) {
+                    SlateIconButton(onClick = onCloseSpotlight, modifier = Modifier.size(28.dp)) {
                         Icon(Icons.Default.Close, "Close Shade", tint = Color(0xFFFCA5A5))
                     }
                 }
@@ -758,14 +778,14 @@ fun ClassroomMiniToolsOverlay(
                     ) {
                         Surface(
                             onClick = { running = false; isTimerMode = true },
-                            shape = RoundedCornerShape((8f * uiScale).coerceAtLeast(5f).dp),
+                            shape = RoundedCornerShape((16f * uiScale).coerceAtLeast(10f).dp),
                             color = if (isTimerMode) timerTheme.dockActiveBg else timerTheme.solidSurface2,
-                            border = BorderStroke(1.dp, if (isTimerMode) timerTheme.accent else timerTheme.border),
+                            border = BorderStroke(1.dp, if (isTimerMode) Color.White.copy(alpha = 0.18f) else timerTheme.border),
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(
                                 text = s.timerLabel,
-                                color = if (isTimerMode) timerTheme.accent else timerTheme.text,
+                                color = if (isTimerMode) timerTheme.accentFg else timerTheme.text,
                                 fontSize = (10.5f * uiScale).coerceIn(8f, 15f).sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -777,14 +797,14 @@ fun ClassroomMiniToolsOverlay(
                         }
                         Surface(
                             onClick = { running = false; isTimerMode = false },
-                            shape = RoundedCornerShape((8f * uiScale).coerceAtLeast(5f).dp),
+                            shape = RoundedCornerShape((16f * uiScale).coerceAtLeast(10f).dp),
                             color = if (!isTimerMode) timerTheme.dockActiveBg else timerTheme.solidSurface2,
-                            border = BorderStroke(1.dp, if (!isTimerMode) timerTheme.accent else timerTheme.border),
+                            border = BorderStroke(1.dp, if (!isTimerMode) Color.White.copy(alpha = 0.18f) else timerTheme.border),
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(
                                 text = s.stopwatchLabel,
-                                color = if (!isTimerMode) timerTheme.accent else timerTheme.text,
+                                color = if (!isTimerMode) timerTheme.accentFg else timerTheme.text,
                                 fontSize = (10.5f * uiScale).coerceIn(8f, 15f).sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -825,9 +845,9 @@ fun ClassroomMiniToolsOverlay(
                                             presetTotalMinutes = mins
                                             remainingSec = mins * 60
                                         },
-                                        shape = RoundedCornerShape((7f * uiScale).coerceAtLeast(4f).dp),
-                                        color = if (selected) timerTheme.accent else timerTheme.solidSurface2,
-                                        border = BorderStroke(1.dp, if (selected) timerTheme.accent else timerTheme.border),
+                                        shape = RoundedCornerShape((16f * uiScale).coerceAtLeast(10f).dp),
+                                        color = if (selected) timerTheme.dockActiveBg else timerTheme.solidSurface2,
+                                        border = BorderStroke(1.dp, if (selected) Color.White.copy(alpha = 0.18f) else timerTheme.border),
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         Text(
@@ -859,7 +879,7 @@ fun ClassroomMiniToolsOverlay(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy((6f * uiScale).coerceAtLeast(3f).dp)
                     ) {
-                        Button(
+                        SlatePrimaryButton(
                             onClick = {
                                 if (isTimerMode && remainingSec == 0) {
                                     remainingSec = presetTotalMinutes.coerceAtLeast(1) * 60
@@ -876,7 +896,7 @@ fun ClassroomMiniToolsOverlay(
                                 softWrap = false
                             )
                         }
-                        OutlinedButton(
+                        SlateOutlinedButton(
                             onClick = {
                                 running = false
                                 if (isTimerMode) {
@@ -978,7 +998,7 @@ fun ClassroomMiniToolsOverlay(
                 Column(verticalArrangement = Arrangement.spacedBy((5f * uiScale).dp)) {
                     Surface(
                         color = calcTheme.solidSurface2,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(1.dp, calcTheme.border),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -1015,13 +1035,13 @@ fun ClassroomMiniToolsOverlay(
                     ) {
                         Surface(
                             onClick = { scientificExpanded = !scientificExpanded },
-                            shape = RoundedCornerShape(7.dp),
+                            shape = RoundedCornerShape(16.dp),
                             color = if (scientificExpanded) calcTheme.dockActiveBg else calcTheme.solidSurface2,
-                            border = BorderStroke(1.dp, if (scientificExpanded) calcTheme.accent else calcTheme.border)
+                            border = BorderStroke(1.dp, if (scientificExpanded) Color.White.copy(alpha = 0.18f) else calcTheme.border)
                         ) {
                             Text(
                                 text = if (scientificExpanded) "Scientific ▲" else "Scientific ▼",
-                                color = if (scientificExpanded) calcTheme.accent else calcTheme.text,
+                                color = if (scientificExpanded) calcTheme.accentFg else calcTheme.text,
                                 fontSize = (10f * uiScale).coerceIn(8f, 13f).sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = (8f * uiScale).dp, vertical = (3f * uiScale).dp)
@@ -1057,7 +1077,7 @@ fun ClassroomMiniToolsOverlay(
                                                 }
                                             }
                                         },
-                                        shape = RoundedCornerShape(7.dp),
+                                        shape = RoundedCornerShape(16.dp),
                                         color = calcTheme.solidSurface,
                                         border = BorderStroke(0.8.dp, calcTheme.border),
                                         modifier = Modifier.weight(1f).height((27f * uiScale).coerceIn(22f, 38f).dp)
@@ -1101,9 +1121,9 @@ fun ClassroomMiniToolsOverlay(
                                             else -> pressDigit(key)
                                         }
                                     },
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     color = when {
-                                        isOp -> calcTheme.accent
+                                        isOp -> calcTheme.dockActiveBg
                                         isFn -> calcTheme.dockActiveBg
                                         else -> calcTheme.solidSurface2
                                     },
@@ -1113,7 +1133,7 @@ fun ClassroomMiniToolsOverlay(
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
                                             key,
-                                            color = if (isOp) calcTheme.accentFg else calcTheme.text,
+                                            color = if (isOp || isFn) calcTheme.accentFg else calcTheme.text,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = (13f * uiScale).sp
                                         )
@@ -1245,7 +1265,7 @@ private fun MovableResizableToolWindow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    IconButton(onClick = { isMinimized = true }, modifier = Modifier.size((24f * uiScale).coerceIn(18f, 32f).dp)) {
+                    SlateIconButton(onClick = { isMinimized = true }, modifier = Modifier.size((24f * uiScale).coerceIn(18f, 32f).dp)) {
                         Icon(
                             AppIcons.Remove,
                             contentDescription = "Minimize $title",
@@ -1253,7 +1273,7 @@ private fun MovableResizableToolWindow(
                             modifier = Modifier.size((15f * uiScale).coerceIn(12f, 20f).dp)
                         )
                     }
-                    IconButton(onClick = onClose, modifier = Modifier.size((24f * uiScale).coerceIn(18f, 32f).dp)) {
+                    SlateIconButton(onClick = onClose, modifier = Modifier.size((24f * uiScale).coerceIn(18f, 32f).dp)) {
                         Icon(
                             Icons.Default.Close,
                             contentDescription = "Close $title",

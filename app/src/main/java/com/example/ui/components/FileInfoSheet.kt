@@ -140,7 +140,7 @@ fun FileInfoBottomSheet(
             else -> String.format(Locale.US, "%.1f MB", doc.sizeBytes / (1024.0 * 1024.0))
         }
         val pages = s.pagesCount(doc.pageCount)
-        if (appLanguage == AppLanguage.BANGLA) "${toBanglaDigits(sz)} • $pages" else "$sz • $pages"
+        "$sz • $pages"
     }
 
     val dateLabel = remember(doc.updatedAt, trackedInfo?.diskLastModified) {
@@ -248,7 +248,7 @@ fun FileInfoBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(
+                SlateOutlinedButton(
                     onClick = {
                         if (!isExternal && onOpenInAppFolder != null) {
                             onDismiss()
@@ -280,7 +280,7 @@ fun FileInfoBottomSheet(
                     Text(s.fileInfoOpenLocation, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
 
-                Button(
+                SlatePrimaryButton(
                     onClick = {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                         val clipValue = effectiveRealPath ?: displayPath
