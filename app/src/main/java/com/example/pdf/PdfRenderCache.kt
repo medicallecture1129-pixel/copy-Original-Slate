@@ -17,7 +17,10 @@ import java.io.File
 
 class PdfRenderCache {
     private val maxMemoryKb = (Runtime.getRuntime().maxMemory() / 1024L).toInt()
-    private val cacheSizeKb = (maxMemoryKb / 8).coerceIn(8 * 1024, 64 * 1024)
+    // Zoom re-render-এর বড় bitmap (সর্বোচ্চ ~14Mpx ≈ 56MB) cache-এ না ধরলে
+    // প্রতিবার re-render হয়ে ঝাপসা→sharp ঝলক দেখাত; largeHeap আছে বলে
+    // cache একটু বড় রাখা হলো।
+    private val cacheSizeKb = (maxMemoryKb / 6).coerceIn(16 * 1024, 96 * 1024)
 
     private val bitmapCache = object : LruCache<String, Bitmap>(cacheSizeKb) {
         override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
@@ -32,13 +35,22 @@ class PdfRenderCache {
     private var cachedThumbPfd: ParcelFileDescriptor? = null
     private var cachedThumbRenderer: PdfRenderer? = null
 
-    /** Clamp height so a pathological page aspect cannot OOM the cache. */
-    private fun clampedHeight(width: Int, ratio: Float, maxH: Int): Int {
-        val maxPixels = 10_000_000L
-        val h = (width * ratio).toInt().coerceIn(100, maxH)
-        return if (width.toLong() * h > maxPixels) {
-            (maxPixels / width.coerceAtLeast(1)).toInt().coerceAtLeast(100)
-        } else h
+    /**
+     * Render size ঠিক করা: pixel budget ছাড়ালে শুধু height কেটে নয়,
+     * width-height দুটোই অনুপাতে কমানো হয়। আগে শুধু height কাটা হতো,
+     * ফলে 2800px চওড়া A4 page (2800×3960=11.1Mpx > 10M budget)
+     * উল্লম্বভাবে চেপে যেত — লেখা বিকৃত/ঝাপসা লাগত।
+     */
+    private fun resolveRenderSize(width: Int, ratio: Float, maxPixels: Long): Pair<Int, Int> {
+        var w = width.coerceAtLeast(120)
+        var h = (w * ratio).toInt().coerceAtLeast(100)
+        val pixels = w.toLong() * h.toLong()
+        if (pixels > maxPixels) {
+            val scale = kotlin.math.sqrt(maxPixels.toDouble() / pixels.toDouble())
+            w = (w * scale).toInt().coerceAtLeast(120)
+            h = (w * ratio).toInt().coerceAtLeast(100)
+        }
+        return w to h
     }
 
     private fun closeThumbRendererLocked() {
@@ -77,7 +89,7 @@ class PdfRenderCache {
         nightMode: Boolean = false
     ): Bitmap? {
         if (!file.exists() || file.length() == 0L) return null
-        val safeWidth = targetWidthPx.coerceIn(120, 2800)
+        val safeWidth = targetWidthPx.coerceIn(120, 3400)
         val key = "${file.absolutePath}|${file.lastModified()}|${file.length()}|$pageIndex|$safeWidth|$nightMode"
         return bitmapCache.get(key)?.takeIf { !it.isRecycled }
     }
@@ -106,7 +118,7 @@ class PdfRenderCache {
         nightMode: Boolean = false
     ): Bitmap? = withContext(Dispatchers.IO) {
         if (!file.exists() || file.length() == 0L) return@withContext null
-        val safeWidth = targetWidthPx.coerceIn(120, 2800)
+        val safeWidth = targetWidthPx.coerceIn(120, 3400)
         val modTime = file.lastModified()
         val filePath = file.absolutePath
         val key = "$filePath|$modTime|${file.length()}|$pageIndex|$safeWidth|$nightMode"
@@ -139,8 +151,12 @@ class PdfRenderCache {
                         if (pageIndex !in 0 until renderer.pageCount) return@synchronized null
                         renderer.openPage(pageIndex).use { page ->
                             val ratio = if (page.width > 0) page.height.toFloat() / page.width.toFloat() else 1.414f
-                            val targetHeight = clampedHeight(safeWidth, ratio, 1800)
-                            val cachedThumb = Bitmap.createBitmap(safeWidth, targetHeight, Bitmap.Config.ARGB_8888)
+                            // Thumbnail 1.5x supersample: display-তে downscale
+                            // হলে লেখা sharp থাকে, সরাসরি ছোট render upscale/
+                            // 1:1 দেখালে ঝাপসা লাগে। Cache key আগের width-ই।
+                            val renderWidth = (safeWidth * 3 / 2).coerceAtMost(840)
+                            val (thumbW, thumbH) = resolveRenderSize(renderWidth, ratio, 2_200_000L)
+                            val cachedThumb = Bitmap.createBitmap(thumbW, thumbH, Bitmap.Config.ARGB_8888)
                             cachedThumb.eraseColor(Color.WHITE)
                             page.render(cachedThumb, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                             bitmapCache.put(key, cachedThumb)
@@ -165,13 +181,22 @@ class PdfRenderCache {
                         if (pageIndex !in 0 until renderer.pageCount) return@withContext null
                         renderer.openPage(pageIndex).use { page ->
                             val ratio = if (page.width > 0) page.height.toFloat() / page.width.toFloat() else 1.414f
-                            val targetHeight = clampedHeight(safeWidth, ratio, 4000)
+                            // ছোট render (thumbnail/cover, night mode-সহ) 1.5x
+                            // supersample; বড় page render চাওয়া width-ই।
+                            // Budget 14Mpx: 2800px A4 পুরোটা ধরে, 3400px
+                            // চাইলে ~3140px-এ নেমে আসে (আগে 2800-তে আটকে
+                            // height চেপে যেত) — memory সীমা মাথায় রেখে।
+                            val renderWidth = if (safeWidth <= 560) {
+                                (safeWidth * 3 / 2).coerceAtMost(840)
+                            } else safeWidth
+                            val (targetWidth, targetHeight) =
+                                resolveRenderSize(renderWidth, ratio, 14_000_000L)
                             val bmp = try {
-                                Bitmap.createBitmap(safeWidth, targetHeight, Bitmap.Config.ARGB_8888)
+                                Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
                             } catch (_: OutOfMemoryError) {
                                 bitmapCache.trimToSize(cacheSizeKb / 3)
                                 System.gc()
-                                val fallbackW = (safeWidth / 2).coerceAtLeast(360)
+                                val fallbackW = (targetWidth / 2).coerceAtLeast(360)
                                 val fallbackH = (fallbackW * ratio).toInt().coerceAtLeast(360)
                                 Bitmap.createBitmap(fallbackW, fallbackH, Bitmap.Config.ARGB_8888)
                             }
