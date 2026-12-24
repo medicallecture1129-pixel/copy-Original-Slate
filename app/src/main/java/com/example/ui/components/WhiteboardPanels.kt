@@ -174,6 +174,7 @@ private val MozaBoardSwatches = listOf(
 )
 
 /** F24 + F25: MozaBook Treasure Box / Discipline Tools & Utilities */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TreasureBoxPanel(
     activeSpotlight: Boolean,

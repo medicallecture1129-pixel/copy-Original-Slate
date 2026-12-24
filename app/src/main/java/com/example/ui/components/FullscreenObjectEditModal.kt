@@ -1303,6 +1303,7 @@ private fun normalizePreviewAnnotations(items: List<PageAnnotation>): List<PageA
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColorPaletteStripRow(
     label: String,
