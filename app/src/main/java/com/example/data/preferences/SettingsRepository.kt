@@ -476,7 +476,7 @@ class SettingsRepository(private val context: Context) {
             themeMode = runCatching { ThemeMode.valueOf(p[Keys.THEME_MODE] ?: "DARK") }.getOrDefault(ThemeMode.DARK),
             selectedPaletteId = resolvedThemeId,
             highContrast = false,
-            language = runCatching { AppLanguage.valueOf(p[Keys.LANGUAGE] ?: "ENGLISH") }.getOrDefault(AppLanguage.ENGLISH),
+            language = AppLanguage.ENGLISH, // UI always English (Abd)
             defaultPenStyle = p[Keys.DEFAULT_PEN_STYLE] ?: "BALLPOINT",
             defaultPenColor = p[Keys.DEFAULT_PEN_COLOR] ?: 0xFF2563EB.toInt(),
             defaultPenWidth = (p[Keys.DEFAULT_PEN_WIDTH] ?: 3.5f).let { if (it.isFinite()) it.coerceIn(0.25f, 28f) else 3.5f },

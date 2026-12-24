@@ -571,7 +571,7 @@ object MedAtlasThemes {
         dockBg = bar, dockBgAlpha = 1.0f,
         dockBorder = if (isDark) 0xFFFFFFFF.toInt() else g2,
         dockBorderAlpha = if (isDark) 0.10f else 0.16f,
-        dockActiveBg = g1, dockActiveAlpha = if (isDark) 0.32f else 0.18f,
+        dockActiveBg = g1, dockActiveAlpha = 1.0f, // MedAtlas: selected = solid deep g1 (no mint tint)
         text = text, muted = muted,
         accent = g1, accentFg = 0xFFFFFFFF.toInt(),
         secondary = g2, secondaryFg = 0xFFFFFFFF.toInt()
