@@ -38,6 +38,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -257,6 +258,11 @@ fun resolveSlateTheme(
     } else {
         Color(p.secondary)
     }
+    // Muted লেখা palette-এর হালকা রঙ 그대로 নয়: text রঙের দিকে 30% টেনে
+    // আনা হয়, যাতে ছোট muted লেখা (labelSmall/bodySmall) ঝাপসা না লাগে।
+    // Palette-এর মূল muted contrast ~6.4–7.6:1 ছিল; এই blend-এ ~9–10:1 হয়,
+    // তবু মূল text থেকে আলাদা বোঝা যায়।
+    val readableMuted = Color(ColorUtils.blendARGB(p.muted, p.text, 0.30f))
     return ResolvedSlateTheme(
         preset = preset, isDark = isDark, highContrast = false, palette = p,
         bgBase = Color(p.bgBase), surface = Color(p.surface), solidSurface = Color(p.surface),
@@ -266,7 +272,7 @@ fun resolveSlateTheme(
         dockBorder = Color(p.dockBorder).copy(alpha = p.dockBorderAlpha),
         dockActiveBg = Color(p.dockActiveBg).copy(alpha = p.dockActiveAlpha),
         popupBg = Color(p.surface), solidPopupBg = Color(p.surface),
-        text = Color(p.text), muted = Color(p.muted), accent = accentText,
+        text = Color(p.text), muted = readableMuted, accent = accentText,
         accentFg = Color(p.accentFg), accentStart = Color(p.accent), accentEnd = Color(p.secondary),
         secondary = Color(p.secondary), secondaryFg = Color(p.secondaryFg),
         radii = preset.radii, headingMono = preset.headingMono
@@ -384,6 +390,7 @@ fun ThemedIcon(
     tint: Color = LocalContentColor.current,
     accentOverride: Color? = null,
     selected: Boolean = false,
+    drawSelectedBackground: Boolean = true,
     slot: SlateIconSlot? = null,
     sampleIdOverride: String? = null
 ) {
@@ -409,7 +416,9 @@ fun ThemedIcon(
         contentAlignment = Alignment.Center,
         modifier = modifier.defaultMinSize(minWidth = 24.dp, minHeight = 24.dp)
     ) {
-        if (selected) {
+        if (selected && drawSelectedBackground) {
+            // Parent ইতিমধ্যে deep fill দিলে (toolbar/nav/banner) caller false পাঠায় —
+            // তখন শুধু সাদা tint, দ্বিতীয় box নয়। Menu check-এ box-ই fill, তাই default true।
             Box(
                 modifier = Modifier
                     .matchParentSize()
@@ -768,8 +777,8 @@ fun buildDynamicColorScheme(
 
     return if (!isDark) {
         lightColorScheme(
-            primary = resolved.accent,
-            onPrimary = resolved.accentFg,
+            primary = resolved.accentStart, // MedAtlas: button = deep g1, mint নয়
+            onPrimary = Color.White, // deep fill-এ সবসময় সাদা
             primaryContainer = primaryContainer,
             onPrimaryContainer = onPrimaryContainer,
             secondary = resolved.secondary,
@@ -798,8 +807,8 @@ fun buildDynamicColorScheme(
         )
     } else {
         darkColorScheme(
-            primary = resolved.accent,
-            onPrimary = resolved.accentFg,
+            primary = resolved.accentStart, // MedAtlas: button = deep g1, mint নয়
+            onPrimary = Color.White, // deep fill-এ সবসময় সাদা
             primaryContainer = primaryContainer,
             onPrimaryContainer = onPrimaryContainer,
             secondary = resolved.secondary,
@@ -922,7 +931,7 @@ fun SlateToggleChip(
     }
     val borderColor = when {
         !enabled -> slateTheme.border.copy(alpha = 0.4f)
-        checked -> accent
+        checked -> Color.White.copy(alpha = 0.18f) // deep gradient-এর উপর accent border নয়
         else -> slateTheme.border
     }
     val chipRadius = designSpec.smallRadiusDp.coerceAtLeast(6.dp)
@@ -942,7 +951,7 @@ fun SlateToggleChip(
             .slateBorderEffect(
                 cornerRadiusDp = chipRadius,
                 borderColor = borderColor,
-                glowColor = accent,
+                glowColor = Color.White.copy(alpha = 0.18f),
                 isHighlighted = checked && enabled
             )
     ) {
@@ -995,6 +1004,17 @@ fun SlateToggleChip(
         }
     }
 }
+
+/** MedAtlas FilterChip: selected = deep g1 + সাদা label, unselected = surface2 + text। */
+@Composable
+fun slateFilterChipColors() = FilterChipDefaults.filterChipColors(
+    selectedContainerColor = LocalSlateTheme.current.dockActiveBg,
+    selectedLabelColor = Color.White,
+    selectedLeadingIconColor = Color.White,
+    containerColor = LocalSlateTheme.current.surface2,
+    labelColor = LocalSlateTheme.current.text,
+    leadingIconColor = LocalSlateTheme.current.text
+)
 
 @Composable
 fun NotePdfTheme(
@@ -1136,13 +1156,16 @@ fun NotePdfTheme(
     }
 
     val baseDensity = LocalDensity.current
-    val clampedUiScale = uiScale.coerceIn(0.85f, 1.25f)
+    // uiScale density-কে গুণ করে, তাই লেখাও ছোট হয়; 0.92-এর নিচে নামালে
+    // ছোট label পড়া যায় না বলে নিচের সীমা 0.92।
+    val clampedUiScale = uiScale.coerceIn(0.92f, 1.25f)
     val scaledDensity = Density(
         density = baseDensity.density * clampedUiScale,
         fontScale = baseDensity.fontScale
     )
 
-    val resolvedStrings = if (language == AppLanguage.BANGLA) BanglaStrings else EnglishStrings
+    // Abd: UI always English, no Bangla text anywhere in the app.
+    val resolvedStrings = EnglishStrings
 
     CompositionLocalProvider(
         LocalAppStrings provides resolvedStrings,

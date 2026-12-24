@@ -1047,78 +1047,114 @@ object AppIcons {
     }
 
     val PenBallpoint: ImageVector by lazy {
+        // Real ballpoint: click button, clip, slim barrel, cone, ball tip.
         strokeVec("PenBallpoint") {
-            strokePath {
-                moveTo(17f, 3f); lineTo(21f, 7f); lineTo(10f, 18f); lineTo(5f, 19f); lineTo(6f, 14f); close()
-                moveTo(14f, 6f); lineTo(18f, 10f)
+            fillPath {
+                moveTo(17.2f, 2.6f); lineTo(19.6f, 4.8f); lineTo(10.4f, 15.2f); lineTo(8.0f, 13.0f); close()
+                moveTo(8.0f, 13.0f); lineTo(10.4f, 15.2f); lineTo(5.6f, 19.4f); lineTo(4.6f, 18.4f); close()
+                circleSubpath(4.7f, 19.6f, 1.0f)
+                moveTo(18.9f, 1.8f); lineTo(20.6f, 3.4f); lineTo(19.8f, 4.6f); lineTo(18.1f, 3.0f); close()
+            }
+            strokePath(1.1f) {
+                moveTo(19.9f, 5.6f); lineTo(15.2f, 10.6f)
+                moveTo(13.6f, 8.2f); lineTo(15.9f, 10.4f)
+                moveTo(9.2f, 13.2f); lineTo(11.2f, 15.0f)
             }
         }
     }
 
     val PenHardTip: ImageVector by lazy {
+        // Real fineliner: slim barrel, colour band, long needle sleeve.
         strokeVec("PenHardTip") {
-            strokePath {
-                moveTo(15f, 3f); lineTo(21f, 9f); lineTo(12f, 18f); horizontalLineTo(6f); verticalLineTo(12f); close()
-                moveTo(6f, 18f); lineTo(3f, 21f)
-                moveTo(12f, 6f); lineTo(18f, 12f)
+            fillPath {
+                moveTo(16.8f, 2.8f); lineTo(19.2f, 5.0f); lineTo(11.0f, 14.6f); lineTo(8.6f, 12.4f); close()
+                moveTo(8.6f, 12.4f); lineTo(11.0f, 14.6f); lineTo(9.4f, 16.6f); lineTo(7.8f, 15.2f); close()
+            }
+            strokePath(1.4f) {
+                moveTo(7.8f, 15.8f); lineTo(4.4f, 19.6f)
+                moveTo(14.2f, 6.6f); lineTo(16.6f, 8.8f)
+                moveTo(13.4f, 7.6f); lineTo(15.8f, 9.8f)
             }
         }
     }
 
     val PenFountain: ImageVector by lazy {
+        // Real fountain pen: barrel, cap ring, grip, gold nib with slit.
         strokeVec("PenFountain") {
-            strokePath {
-                moveTo(12f, 19f); lineTo(19f, 12f); lineTo(22f, 15f); lineTo(15f, 22f); close()
-                moveTo(18f, 13f); lineTo(16.5f, 5.5f); lineTo(2f, 2f); lineTo(5.5f, 16.5f); lineTo(13f, 18f); lineTo(18f, 13f); close()
-                moveTo(2f, 2f); lineTo(9.6f, 9.6f)
-                circleSubpath(11f, 11f, 1.8f)
+            fillPath {
+                moveTo(16.6f, 2.4f); lineTo(19.8f, 5.4f); lineTo(13.4f, 12.6f); lineTo(10.2f, 9.6f); close()
+                moveTo(10.2f, 9.6f); lineTo(13.4f, 12.6f); lineTo(12.2f, 14.4f); lineTo(9.8f, 12.0f); close()
+                moveTo(9.8f, 12.0f); lineTo(12.2f, 14.4f); lineTo(11.4f, 17.8f); lineTo(4.2f, 20.6f); lineTo(6.6f, 13.8f); close()
+            }
+            strokePath(1.1f) {
+                moveTo(8.6f, 15.2f); lineTo(5.2f, 19.6f)
+                circleSubpath(8.4f, 15.4f, 0.9f)
+                moveTo(18.6f, 5.8f); lineTo(14.6f, 10.2f)
             }
         }
     }
 
     val PenPencil: ImageVector by lazy {
+        // Real pencil: eraser, ferrule, hex barrel, wood cone, lead.
         strokeVec("PenPencil") {
-            strokePath {
-                moveTo(4f, 20f); lineTo(8f, 19f); lineTo(19.5f, 7.5f)
-                arcTo(2.1f, 2.1f, 0f, false, false, 16.5f, 4.5f)
-                lineTo(5f, 16f); lineTo(4f, 20f); close()
-                moveTo(14.5f, 6.5f); lineTo(17.5f, 9.5f)
-                moveTo(6f, 16f); lineTo(8f, 18f)
+            fillPath {
+                moveTo(16.4f, 2.8f); lineTo(19.4f, 5.6f); lineTo(17.8f, 7.4f); lineTo(14.8f, 4.6f); close()
+                moveTo(14.8f, 4.6f); lineTo(17.8f, 7.4f); lineTo(10.2f, 15.8f); lineTo(7.2f, 13.0f); close()
+                moveTo(7.2f, 13.0f); lineTo(10.2f, 15.8f); lineTo(5.8f, 18.2f); lineTo(4.4f, 16.8f); close()
+                moveTo(5.8f, 18.2f); lineTo(4.0f, 20.4f); lineTo(4.4f, 16.8f); close()
+            }
+            strokePath(1.0f) {
+                moveTo(13.8f, 5.8f); lineTo(16.8f, 8.6f)
+                moveTo(12.9f, 6.8f); lineTo(15.9f, 9.6f)
+                moveTo(15.6f, 5.2f); lineTo(8.4f, 13.4f)
             }
         }
     }
 
     val PenMarker: ImageVector by lazy {
+        // Real broad marker: wide flat barrel, band, chisel felt tip.
         strokeVec("PenMarker") {
-            strokePath {
-                moveTo(13f, 3f); lineTo(21f, 11f); lineTo(13f, 19f); horizontalLineTo(6f); lineTo(3f, 16f); close()
-                moveTo(3f, 16f); lineTo(8f, 21f)
+            fillPath {
+                moveTo(15.8f, 2.2f); lineTo(20.4f, 6.4f); lineTo(12.6f, 15.2f); lineTo(8.0f, 11.0f); close()
+                moveTo(8.0f, 11.0f); lineTo(12.6f, 15.2f); lineTo(10.8f, 17.6f); lineTo(6.8f, 14.0f); close()
+                moveTo(6.8f, 14.0f); lineTo(10.8f, 17.6f); lineTo(8.6f, 20.8f); lineTo(3.8f, 17.2f); close()
+            }
+            strokePath(1.1f) {
+                moveTo(11.4f, 8.4f); lineTo(15.8f, 12.4f)
+                moveTo(18.4f, 6.2f); lineTo(12.2f, 13.2f)
             }
         }
     }
 
     val PenBrush: ImageVector by lazy {
+        // Real paint brush: tapered handle, ferrule, bristles to a point.
         strokeVec("PenBrush") {
-            strokePath {
-                moveTo(9.5f, 15.5f); lineTo(19f, 6f)
-                arcTo(2.1f, 2.1f, 0f, false, false, 16f, 3f)
-                lineTo(6.5f, 12.5f)
-                moveTo(7f, 14f)
-                curveTo(4.8f, 14f, 3.5f, 15.8f, 3.5f, 17.8f)
-                curveTo(3.5f, 19.2f, 2.5f, 20f, 2f, 20.5f)
-                curveTo(3.8f, 21.1f, 6.5f, 21f, 8.2f, 19.3f)
-                curveTo(9.4f, 18.1f, 9.3f, 16.1f, 8f, 15f)
+            fillPath {
+                moveTo(18.2f, 2.2f); lineTo(20.2f, 4.0f); lineTo(13.6f, 11.8f); lineTo(11.2f, 9.6f); close()
+                moveTo(11.2f, 9.6f); lineTo(13.6f, 11.8f); lineTo(11.8f, 13.8f); lineTo(9.6f, 11.8f); close()
+                moveTo(9.6f, 11.8f)
+                curveTo(7.6f, 13.6f, 5.4f, 16.8f, 3.6f, 20.8f)
+                curveTo(7.4f, 19.6f, 10.4f, 16.8f, 11.8f, 13.8f)
                 close()
+            }
+            strokePath(1.0f) {
+                moveTo(10.6f, 10.8f); lineTo(12.8f, 12.8f)
+                moveTo(9.4f, 13.4f); curveTo(7.8f, 15.6f, 6.2f, 18.0f, 5.2f, 19.8f)
             }
         }
     }
 
     val PenCalligraphy: ImageVector by lazy {
+        // Real dip pen: slender holder, flange, flat broad nib.
         strokeVec("PenCalligraphy") {
-            strokePath {
-                moveTo(5f, 19f); lineTo(10f, 18f); lineTo(18f, 10f); lineTo(14f, 6f); lineTo(6f, 14f); close()
-                moveTo(3f, 21f); lineTo(5f, 19f)
-                moveTo(14f, 6f); lineTo(18f, 10f)
+            fillPath {
+                moveTo(17.4f, 2.4f); lineTo(19.6f, 4.4f); lineTo(13.2f, 11.8f); lineTo(11.0f, 9.8f); close()
+                moveTo(10.6f, 9.4f); lineTo(13.6f, 12.2f); lineTo(12.6f, 13.6f); lineTo(9.8f, 11.0f); close()
+                moveTo(9.8f, 11.0f); lineTo(12.6f, 13.6f); lineTo(9.6f, 19.6f); lineTo(3.6f, 17.4f); close()
+            }
+            strokePath(1.0f) {
+                moveTo(9.4f, 13.8f); lineTo(7.4f, 18.2f)
+                circleSubpath(9.6f, 13.6f, 0.8f)
             }
         }
     }
@@ -1134,42 +1170,51 @@ object AppIcons {
     }
 
     val HighlighterTool: ImageVector by lazy {
+        // Real highlighter: wide flat barrel, cap band, chisel tip, mark.
         strokeVec("HighlighterTool") {
-            strokePath(1.9f) {
-                moveTo(15.5f, 3.5f); lineTo(20.5f, 8.5f); lineTo(11f, 18f); lineTo(5.5f, 18.5f); lineTo(6f, 13f); close()
+            fillPath {
+                moveTo(15.6f, 2.4f); lineTo(20.2f, 6.6f); lineTo(12.8f, 15.0f); lineTo(8.2f, 10.8f); close()
+                moveTo(8.2f, 10.8f); lineTo(12.8f, 15.0f); lineTo(11.2f, 17.2f); lineTo(7.0f, 13.4f); close()
+                moveTo(7.0f, 13.4f); lineTo(11.2f, 17.2f); lineTo(9.4f, 20.0f); lineTo(4.6f, 16.6f); close()
             }
-            strokePath(2.4f) {
-                moveTo(4f, 20.5f); horizontalLineTo(18f)
+            strokePath(2.2f) {
+                moveTo(3.6f, 21.2f); horizontalLineTo(17.0f)
+            }
+            strokePath(1.0f) {
+                moveTo(11.2f, 8.2f); lineTo(15.6f, 12.2f)
             }
         }
     }
 
     val LaserPointer: ImageVector by lazy {
+        // Real laser pointer: slim cylinder, button, beam to a dot.
         strokeVec("LaserPointer") {
-            fillPath { circleSubpath(12f, 12f, 2.6f) }
-            strokePath {
-                circleSubpath(12f, 12f, 6.5f)
-                moveTo(12f, 2.5f); verticalLineTo(5f)
-                moveTo(12f, 19f); verticalLineTo(21.5f)
-                moveTo(2.5f, 12f); horizontalLineTo(5f)
-                moveTo(19f, 12f); horizontalLineTo(21.5f)
+            fillPath {
+                moveTo(15.4f, 3.0f); lineTo(18.0f, 5.4f); lineTo(11.2f, 13.2f); lineTo(8.6f, 10.8f); close()
+                moveTo(8.6f, 10.8f); lineTo(11.2f, 13.2f); lineTo(10.0f, 14.8f); lineTo(7.8f, 12.8f); close()
+                circleSubpath(4.2f, 19.8f, 1.9f)
+            }
+            strokePath(1.3f) {
+                moveTo(9.2f, 13.8f); lineTo(5.8f, 18.0f)
+                moveTo(13.8f, 7.2f); lineTo(15.6f, 8.8f)
             }
         }
     }
 
     val EraserStroke: ImageVector by lazy {
+        // Real block eraser: top/front/side faces with a paper sleeve.
         strokeVec("EraserStroke") {
-            strokePath {
-                moveTo(18f, 13f); lineTo(12.5f, 18.5f)
-                arcTo(2.5f, 2.5f, 0f, false, true, 9f, 18.5f)
-                lineTo(4.5f, 14f)
-                arcTo(2.5f, 2.5f, 0f, false, true, 4.5f, 10.5f)
-                lineTo(12f, 3f)
-                arcTo(2.5f, 2.5f, 0f, false, true, 15.5f, 3f)
-                lineTo(20f, 7.5f)
-                arcTo(2.5f, 2.5f, 0f, false, true, 20f, 11f)
-                close()
-                moveTo(7.5f, 11.5f); lineTo(12.5f, 16.5f)
+            fillPath {
+                moveTo(4.5f, 9.5f); lineTo(8.0f, 6.5f); lineTo(19.5f, 6.5f); lineTo(16.0f, 9.5f); close()
+                moveTo(16.0f, 9.5f); lineTo(19.5f, 6.5f); lineTo(19.5f, 15.5f); lineTo(16.0f, 18.5f); close()
+                moveTo(4.5f, 9.5f); lineTo(16.0f, 9.5f); lineTo(16.0f, 18.5f); lineTo(4.5f, 18.5f); close()
+            }
+            strokePath(1.2f) {
+                moveTo(8.5f, 9.5f); verticalLineTo(18.5f)
+                moveTo(12.5f, 9.5f); verticalLineTo(18.5f)
+                moveTo(8.5f, 9.5f); lineTo(12.0f, 6.5f)
+                moveTo(12.5f, 9.5f); lineTo(16.0f, 6.5f)
+                moveTo(3.5f, 21.2f); horizontalLineTo(17.0f)
             }
         }
     }

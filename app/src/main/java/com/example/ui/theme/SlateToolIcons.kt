@@ -101,241 +101,241 @@ object EditorToolSampleCatalog {
 
     fun samplesFor(slot: EditorToolbarIconSlot): List<EditorToolSampleDesign> = when (slot) {
         EditorToolbarIconSlot.HAND_PAN -> listOf(
-            EditorToolSampleDesign("pan_open_palm", "Warm Tactile Palm", "খোলা উষ্ণ হাত", SlateToolIconKind.HAND_PAN),
-            EditorToolSampleDesign("pan_grab_hand", "Violet Drag Grab", "মুষ্টি ড্র্যাগ", SlateToolIconKind.HAND_PAN),
-            EditorToolSampleDesign("pan_move_arrows", "4-Way Move Compass", "৪-দিক কম্পাস", SlateToolIconKind.HAND_PAN),
-            EditorToolSampleDesign("pan_touch_glide", "Sky Touch Glide", "স্কাই টাচ সোয়াইপ", SlateToolIconKind.HAND_PAN)
+            EditorToolSampleDesign("pan_open_palm", "Warm Tactile Palm", "Warm Tactile Palm", SlateToolIconKind.HAND_PAN),
+            EditorToolSampleDesign("pan_grab_hand", "Violet Drag Grab", "Violet Drag Grab", SlateToolIconKind.HAND_PAN),
+            EditorToolSampleDesign("pan_move_arrows", "4-Way Move Compass", "4-Way Move Compass", SlateToolIconKind.HAND_PAN),
+            EditorToolSampleDesign("pan_touch_glide", "Sky Touch Glide", "Sky Touch Glide", SlateToolIconKind.HAND_PAN)
         )
         EditorToolbarIconSlot.SELECT,
         EditorToolbarIconSlot.SELECT_BOX -> listOf(
-            EditorToolSampleDesign("sel_marquee", "Blue Box Marquee", "নীল ড্যাশড বক্স", SlateToolIconKind.SELECT_BOX),
-            EditorToolSampleDesign("sel_corner_brackets", "Emerald Target Box", "কর্নার ফ্রেম", SlateToolIconKind.SELECT_BOX),
-            EditorToolSampleDesign("sel_magic_spark", "Amber Magic Spark", "ম্যাজিক সিলেক্ট", SlateToolIconKind.SELECT_BOX),
-            EditorToolSampleDesign("sel_cursor_pointer", "Precision Pointer", "তীক্ষ্ণ পয়েন্টার", SlateToolIconKind.SELECT_BOX)
+            EditorToolSampleDesign("sel_marquee", "Blue Box Marquee", "Blue Box Marquee", SlateToolIconKind.SELECT_BOX),
+            EditorToolSampleDesign("sel_corner_brackets", "Emerald Target Box", "Emerald Target Box", SlateToolIconKind.SELECT_BOX),
+            EditorToolSampleDesign("sel_magic_spark", "Amber Magic Spark", "Amber Magic Spark", SlateToolIconKind.SELECT_BOX),
+            EditorToolSampleDesign("sel_cursor_pointer", "Precision Pointer", "Precision Pointer", SlateToolIconKind.SELECT_BOX)
         )
         EditorToolbarIconSlot.SELECT_LASSO -> listOf(
-            EditorToolSampleDesign("sel_lasso_violet", "Violet Lasso Loop", "ভায়োলেট ল্যাসো", SlateToolIconKind.SELECT_LASSO),
-            EditorToolSampleDesign("sel_lasso_rose", "Rose Freehand Ribbon", "রোজ ফ্রিহ্যান্ড", SlateToolIconKind.SELECT_LASSO),
-            EditorToolSampleDesign("sel_lasso_cyan", "Cyan Orbit Ring", "সায়ান অরবিট", SlateToolIconKind.SELECT_LASSO),
-            EditorToolSampleDesign("sel_lasso_solid", "Crisp Emerald Loop", "স্পষ্ট লুপ", SlateToolIconKind.SELECT_LASSO)
+            EditorToolSampleDesign("sel_lasso_violet", "Violet Lasso Loop", "Violet Lasso Loop", SlateToolIconKind.SELECT_LASSO),
+            EditorToolSampleDesign("sel_lasso_rose", "Rose Freehand Ribbon", "Rose Freehand Ribbon", SlateToolIconKind.SELECT_LASSO),
+            EditorToolSampleDesign("sel_lasso_cyan", "Cyan Orbit Ring", "Cyan Orbit Ring", SlateToolIconKind.SELECT_LASSO),
+            EditorToolSampleDesign("sel_lasso_solid", "Crisp Emerald Loop", "Crisp Emerald Loop", SlateToolIconKind.SELECT_LASSO)
         )
         EditorToolbarIconSlot.SELECT_STROKE -> listOf(
-            EditorToolSampleDesign("sel_stroke_amber", "Amber Stroke Wand", "অ্যাম্বার স্ট্রোক", SlateToolIconKind.SELECT_STROKE),
-            EditorToolSampleDesign("sel_stroke_sky", "Sky Vector Wave", "স্কাই ওয়েভ", SlateToolIconKind.SELECT_STROKE),
-            EditorToolSampleDesign("sel_stroke_spark", "Magic Spark Slash", "ম্যাজিক স্পার্ক", SlateToolIconKind.SELECT_STROKE),
-            EditorToolSampleDesign("sel_stroke_dash", "Dashed Curve Cut", "ড্যাশড কার্ভ", SlateToolIconKind.SELECT_STROKE)
+            EditorToolSampleDesign("sel_stroke_amber", "Amber Stroke Wand", "Amber Stroke Wand", SlateToolIconKind.SELECT_STROKE),
+            EditorToolSampleDesign("sel_stroke_sky", "Sky Vector Wave", "Sky Vector Wave", SlateToolIconKind.SELECT_STROKE),
+            EditorToolSampleDesign("sel_stroke_spark", "Magic Spark Slash", "Magic Spark Slash", SlateToolIconKind.SELECT_STROKE),
+            EditorToolSampleDesign("sel_stroke_dash", "Dashed Curve Cut", "Dashed Curve Cut", SlateToolIconKind.SELECT_STROKE)
         )
         EditorToolbarIconSlot.PEN,
         EditorToolbarIconSlot.PEN_FOUNTAIN -> listOf(
-            EditorToolSampleDesign("pen_classic_nib", "Gold Fountain Nib", "সোনালী ফাউন্টেন নিব", SlateToolIconKind.PEN_FOUNTAIN),
-            EditorToolSampleDesign("pen_grip_banded", "Executive Gold Ring", "গোল্ড রিং ফাউন্টেন", SlateToolIconKind.PEN_FOUNTAIN),
-            EditorToolSampleDesign("pen_hex_architect", "Drafting Fineliner", "টেক ড্রাফটিং", SlateToolIconKind.PEN_FOUNTAIN),
-            EditorToolSampleDesign("pen_minimal_needle", "Violet Quill Ink", "ভায়োলেট নিডল", SlateToolIconKind.PEN_FOUNTAIN)
+            EditorToolSampleDesign("pen_classic_nib", "Gold Fountain Nib", "Gold Fountain Nib", SlateToolIconKind.PEN_FOUNTAIN),
+            EditorToolSampleDesign("pen_grip_banded", "Executive Gold Ring", "Executive Gold Ring", SlateToolIconKind.PEN_FOUNTAIN),
+            EditorToolSampleDesign("pen_hex_architect", "Drafting Fineliner", "Drafting Fineliner", SlateToolIconKind.PEN_FOUNTAIN),
+            EditorToolSampleDesign("pen_minimal_needle", "Violet Quill Ink", "Violet Quill Ink", SlateToolIconKind.PEN_FOUNTAIN)
         )
         EditorToolbarIconSlot.PEN_BALLPOINT -> listOf(
-            EditorToolSampleDesign("pen_bp_blue", "Classic Blue Gel", "ক্লাসিক ব্লু জেল", SlateToolIconKind.PEN_BALLPOINT),
-            EditorToolSampleDesign("pen_bp_gold", "Executive Gold Trim", "গোল্ড ক্লিক পেন", SlateToolIconKind.PEN_BALLPOINT),
-            EditorToolSampleDesign("pen_bp_hex", "Tech Hex Ballpoint", "টেক হেক্স কলম", SlateToolIconKind.PEN_BALLPOINT),
-            EditorToolSampleDesign("pen_bp_slim", "Minimal Needle Gel", "স্লিম নিডল", SlateToolIconKind.PEN_BALLPOINT)
+            EditorToolSampleDesign("pen_bp_blue", "Classic Blue Gel", "Classic Blue Gel", SlateToolIconKind.PEN_BALLPOINT),
+            EditorToolSampleDesign("pen_bp_gold", "Executive Gold Trim", "Executive Gold Trim", SlateToolIconKind.PEN_BALLPOINT),
+            EditorToolSampleDesign("pen_bp_hex", "Tech Hex Ballpoint", "Tech Hex Ballpoint", SlateToolIconKind.PEN_BALLPOINT),
+            EditorToolSampleDesign("pen_bp_slim", "Minimal Needle Gel", "Minimal Needle Gel", SlateToolIconKind.PEN_BALLPOINT)
         )
         EditorToolbarIconSlot.PEN_HARD_TIP -> listOf(
-            EditorToolSampleDesign("pen_ht_fineliner", "Architectural 0.4", "আর্কিটেক্ট ০.৪", SlateToolIconKind.PEN_HARD_TIP),
-            EditorToolSampleDesign("pen_ht_gold", "Brass Sleeve Tip", "ব্রাস টিপ", SlateToolIconKind.PEN_HARD_TIP),
-            EditorToolSampleDesign("pen_ht_blueprint", "Blueprint Technical", "ব্লুপ্রিন্ট টেক", SlateToolIconKind.PEN_HARD_TIP),
-            EditorToolSampleDesign("pen_ht_minimal", "Ultra Fine Needle", "আল্ট্রা ফাইন", SlateToolIconKind.PEN_HARD_TIP)
+            EditorToolSampleDesign("pen_ht_fineliner", "Architectural 0.4", "Architectural 0.4", SlateToolIconKind.PEN_HARD_TIP),
+            EditorToolSampleDesign("pen_ht_gold", "Brass Sleeve Tip", "Brass Sleeve Tip", SlateToolIconKind.PEN_HARD_TIP),
+            EditorToolSampleDesign("pen_ht_blueprint", "Blueprint Technical", "Blueprint Technical", SlateToolIconKind.PEN_HARD_TIP),
+            EditorToolSampleDesign("pen_ht_minimal", "Ultra Fine Needle", "Ultra Fine Needle", SlateToolIconKind.PEN_HARD_TIP)
         )
         EditorToolbarIconSlot.PEN_PENCIL -> listOf(
-            EditorToolSampleDesign("pen_pc_graphite", "Classic Yellow HB", "ক্লাসিক হলুদ পেন্সিল", SlateToolIconKind.PEN_PENCIL),
-            EditorToolSampleDesign("pen_pc_charcoal", "Charcoal Slate", "চারকোল স্লেট", SlateToolIconKind.PEN_PENCIL),
-            EditorToolSampleDesign("pen_pc_pastel", "Mint Mechanical", "মিন্ট মেকানিক্যাল", SlateToolIconKind.PEN_PENCIL),
-            EditorToolSampleDesign("pen_pc_crimson", "Warm Coral 2B", "কোরাল ২বি পেন্সিল", SlateToolIconKind.PEN_PENCIL)
+            EditorToolSampleDesign("pen_pc_graphite", "Classic Yellow HB", "Classic Yellow HB", SlateToolIconKind.PEN_PENCIL),
+            EditorToolSampleDesign("pen_pc_charcoal", "Charcoal Slate", "Charcoal Slate", SlateToolIconKind.PEN_PENCIL),
+            EditorToolSampleDesign("pen_pc_pastel", "Mint Mechanical", "Mint Mechanical", SlateToolIconKind.PEN_PENCIL),
+            EditorToolSampleDesign("pen_pc_crimson", "Warm Coral 2B", "Warm Coral 2B", SlateToolIconKind.PEN_PENCIL)
         )
         EditorToolbarIconSlot.PEN_MARKER -> listOf(
-            EditorToolSampleDesign("pen_mk_bold", "Studio Chisel Bold", "স্টুডিও চিসেল", SlateToolIconKind.PEN_MARKER),
-            EditorToolSampleDesign("pen_mk_aqua", "Cyan Broad Poster", "সায়ান ব্রড মার্কার", SlateToolIconKind.PEN_MARKER),
-            EditorToolSampleDesign("pen_mk_coral", "Coral Paint Marker", "কোরাল পেইন্ট", SlateToolIconKind.PEN_MARKER),
-            EditorToolSampleDesign("pen_mk_amber", "Gold Craft Marker", "গোল্ড ক্রাফট", SlateToolIconKind.PEN_MARKER)
+            EditorToolSampleDesign("pen_mk_bold", "Studio Chisel Bold", "Studio Chisel Bold", SlateToolIconKind.PEN_MARKER),
+            EditorToolSampleDesign("pen_mk_aqua", "Cyan Broad Poster", "Cyan Broad Poster", SlateToolIconKind.PEN_MARKER),
+            EditorToolSampleDesign("pen_mk_coral", "Coral Paint Marker", "Coral Paint Marker", SlateToolIconKind.PEN_MARKER),
+            EditorToolSampleDesign("pen_mk_amber", "Gold Craft Marker", "Gold Craft Marker", SlateToolIconKind.PEN_MARKER)
         )
         EditorToolbarIconSlot.PEN_BRUSH -> listOf(
-            EditorToolSampleDesign("pen_br_watercolor", "Sumi Ink Plume", "সুমি ব্রাশ কলম", SlateToolIconKind.PEN_BRUSH),
-            EditorToolSampleDesign("pen_br_bamboo", "Bamboo Soft Tip", "বাঁশের নরম ব্রাশ", SlateToolIconKind.PEN_BRUSH),
-            EditorToolSampleDesign("pen_br_rose", "Sakura Rose Brush", "রোজ ব্রাশ পেন", SlateToolIconKind.PEN_BRUSH),
-            EditorToolSampleDesign("pen_br_teal", "Aqua Wash Brush", "অ্যাকোয়া ব্রাশ", SlateToolIconKind.PEN_BRUSH)
+            EditorToolSampleDesign("pen_br_watercolor", "Sumi Ink Plume", "Sumi Ink Plume", SlateToolIconKind.PEN_BRUSH),
+            EditorToolSampleDesign("pen_br_bamboo", "Bamboo Soft Tip", "Bamboo Soft Tip", SlateToolIconKind.PEN_BRUSH),
+            EditorToolSampleDesign("pen_br_rose", "Sakura Rose Brush", "Sakura Rose Brush", SlateToolIconKind.PEN_BRUSH),
+            EditorToolSampleDesign("pen_br_teal", "Aqua Wash Brush", "Aqua Wash Brush", SlateToolIconKind.PEN_BRUSH)
         )
         EditorToolbarIconSlot.PEN_CALLIGRAPHY -> listOf(
-            EditorToolSampleDesign("pen_cg_quill", "Gold Italic Nib", "গোল্ড ইটালিক", SlateToolIconKind.PEN_CALLIGRAPHY),
-            EditorToolSampleDesign("pen_cg_feather", "Violet Feather Quill", "ভায়োলেট কুইল", SlateToolIconKind.PEN_CALLIGRAPHY),
-            EditorToolSampleDesign("pen_cg_ebony", "Broad Ebony Chisel", "ব্রড চিসেল নিব", SlateToolIconKind.PEN_CALLIGRAPHY),
-            EditorToolSampleDesign("pen_cg_emerald", "Emerald Reed Pen", "এমেরাল্ড রিড", SlateToolIconKind.PEN_CALLIGRAPHY)
+            EditorToolSampleDesign("pen_cg_quill", "Gold Italic Nib", "Gold Italic Nib", SlateToolIconKind.PEN_CALLIGRAPHY),
+            EditorToolSampleDesign("pen_cg_feather", "Violet Feather Quill", "Violet Feather Quill", SlateToolIconKind.PEN_CALLIGRAPHY),
+            EditorToolSampleDesign("pen_cg_ebony", "Broad Ebony Chisel", "Broad Ebony Chisel", SlateToolIconKind.PEN_CALLIGRAPHY),
+            EditorToolSampleDesign("pen_cg_emerald", "Emerald Reed Pen", "Emerald Reed Pen", SlateToolIconKind.PEN_CALLIGRAPHY)
         )
         EditorToolbarIconSlot.HIGHLIGHTER -> listOf(
-            EditorToolSampleDesign("hl_chisel", "Fluorescent Chisel", "ফ্লুরোসেন্ট চিসেল", SlateToolIconKind.HIGHLIGHTER),
-            EditorToolSampleDesign("hl_broad_wave", "Aqua Broad Wave", "ঢেউ হাইলাইট", SlateToolIconKind.HIGHLIGHTER),
-            EditorToolSampleDesign("hl_dual_cap", "Coral Rose Glow", "ডুয়াল ক্যাপ", SlateToolIconKind.HIGHLIGHTER),
-            EditorToolSampleDesign("hl_slim_neon", "Mint Text Snapper", "স্লিম নিয়ন", SlateToolIconKind.HIGHLIGHTER)
+            EditorToolSampleDesign("hl_chisel", "Fluorescent Chisel", "Fluorescent Chisel", SlateToolIconKind.HIGHLIGHTER),
+            EditorToolSampleDesign("hl_broad_wave", "Aqua Broad Wave", "Aqua Broad Wave", SlateToolIconKind.HIGHLIGHTER),
+            EditorToolSampleDesign("hl_dual_cap", "Coral Rose Glow", "Coral Rose Glow", SlateToolIconKind.HIGHLIGHTER),
+            EditorToolSampleDesign("hl_slim_neon", "Mint Text Snapper", "Mint Text Snapper", SlateToolIconKind.HIGHLIGHTER)
         )
         EditorToolbarIconSlot.HIGHLIGHTER_FREEHAND -> listOf(
-            EditorToolSampleDesign("hl_freehand_classic", "Classic Neon Chisel", "ক্লাসিক নিয়ন চিসেল", SlateToolIconKind.HL_FREEHAND),
-            EditorToolSampleDesign("hl_freehand_wave", "Fluid Brush Glow", "ফ্লুইড গ্লো", SlateToolIconKind.HL_FREEHAND),
-            EditorToolSampleDesign("hl_freehand_glow", "Dual Band Marker", "ডুয়াল ব্যান্ড", SlateToolIconKind.HL_FREEHAND),
-            EditorToolSampleDesign("hl_freehand_marker", "Slim Pastel Ribbon", "স্লিম প্যাস্টেল", SlateToolIconKind.HL_FREEHAND)
+            EditorToolSampleDesign("hl_freehand_classic", "Classic Neon Chisel", "Classic Neon Chisel", SlateToolIconKind.HL_FREEHAND),
+            EditorToolSampleDesign("hl_freehand_wave", "Fluid Brush Glow", "Fluid Brush Glow", SlateToolIconKind.HL_FREEHAND),
+            EditorToolSampleDesign("hl_freehand_glow", "Dual Band Marker", "Dual Band Marker", SlateToolIconKind.HL_FREEHAND),
+            EditorToolSampleDesign("hl_freehand_marker", "Slim Pastel Ribbon", "Slim Pastel Ribbon", SlateToolIconKind.HL_FREEHAND)
         )
         EditorToolbarIconSlot.HIGHLIGHTER_STRAIGHT -> listOf(
-            EditorToolSampleDesign("hl_straight_ruler", "Laser Edge Strip", "লেজার স্ট্রেইট স্ট্রিপ", SlateToolIconKind.HL_STRAIGHT),
-            EditorToolSampleDesign("hl_straight_bar", "Architectural Bar", "আর্কিটেক্ট বার", SlateToolIconKind.HL_STRAIGHT),
-            EditorToolSampleDesign("hl_straight_dual", "Twin Parallel Guide", "টুইন গাইড", SlateToolIconKind.HL_STRAIGHT),
-            EditorToolSampleDesign("hl_straight_glow", "Neon Ruler Snap", "নিয়ন রুলার", SlateToolIconKind.HL_STRAIGHT)
+            EditorToolSampleDesign("hl_straight_ruler", "Laser Edge Strip", "Laser Edge Strip", SlateToolIconKind.HL_STRAIGHT),
+            EditorToolSampleDesign("hl_straight_bar", "Architectural Bar", "Architectural Bar", SlateToolIconKind.HL_STRAIGHT),
+            EditorToolSampleDesign("hl_straight_dual", "Twin Parallel Guide", "Twin Parallel Guide", SlateToolIconKind.HL_STRAIGHT),
+            EditorToolSampleDesign("hl_straight_glow", "Neon Ruler Snap", "Neon Ruler Snap", SlateToolIconKind.HL_STRAIGHT)
         )
         EditorToolbarIconSlot.HIGHLIGHTER_TEXT_SNAP -> listOf(
-            EditorToolSampleDesign("hl_snap_text", "Smart Text Block", "স্মার্ট টেক্সট ব্লক", SlateToolIconKind.HL_TEXT_SNAP),
-            EditorToolSampleDesign("hl_snap_bracket", "Target Bracket Glow", "টার্গেট ব্র্যাকেট", SlateToolIconKind.HL_TEXT_SNAP),
-            EditorToolSampleDesign("hl_snap_emerald", "Mint Line Snapper", "মিন্ট লাইন স্ন্যাপ", SlateToolIconKind.HL_TEXT_SNAP),
-            EditorToolSampleDesign("hl_snap_pill", "Soft Capsule Band", "ক্যাপসুল ব্যান্ড", SlateToolIconKind.HL_TEXT_SNAP)
+            EditorToolSampleDesign("hl_snap_text", "Smart Text Block", "Smart Text Block", SlateToolIconKind.HL_TEXT_SNAP),
+            EditorToolSampleDesign("hl_snap_bracket", "Target Bracket Glow", "Target Bracket Glow", SlateToolIconKind.HL_TEXT_SNAP),
+            EditorToolSampleDesign("hl_snap_emerald", "Mint Line Snapper", "Mint Line Snapper", SlateToolIconKind.HL_TEXT_SNAP),
+            EditorToolSampleDesign("hl_snap_pill", "Soft Capsule Band", "Soft Capsule Band", SlateToolIconKind.HL_TEXT_SNAP)
         )
         EditorToolbarIconSlot.HIGHLIGHTER_UNDERLINE -> listOf(
-            EditorToolSampleDesign("hl_under_clean", "Crisp Solid Rule", "স্পষ্ট সলিড লাইন", SlateToolIconKind.HL_UNDERLINE),
-            EditorToolSampleDesign("hl_under_double", "Editorial Double Line", "ডাবল আন্ডারলাইন", SlateToolIconKind.HL_UNDERLINE),
-            EditorToolSampleDesign("hl_under_glow", "Luminous Under-Glow", "গ্লো আন্ডারলাইন", SlateToolIconKind.HL_UNDERLINE),
-            EditorToolSampleDesign("hl_under_accent", "Callout Bracket Rule", "কলআউট রুল", SlateToolIconKind.HL_UNDERLINE)
+            EditorToolSampleDesign("hl_under_clean", "Crisp Solid Rule", "Crisp Solid Rule", SlateToolIconKind.HL_UNDERLINE),
+            EditorToolSampleDesign("hl_under_double", "Editorial Double Line", "Editorial Double Line", SlateToolIconKind.HL_UNDERLINE),
+            EditorToolSampleDesign("hl_under_glow", "Luminous Under-Glow", "Luminous Under-Glow", SlateToolIconKind.HL_UNDERLINE),
+            EditorToolSampleDesign("hl_under_accent", "Callout Bracket Rule", "Callout Bracket Rule", SlateToolIconKind.HL_UNDERLINE)
         )
         EditorToolbarIconSlot.HIGHLIGHTER_STRIKEOUT -> listOf(
-            EditorToolSampleDesign("hl_strike_crimson", "Sharp Cross-Out", "শার্প স্ট্রাইকআউট", SlateToolIconKind.HL_STRIKEOUT),
-            EditorToolSampleDesign("hl_strike_dual", "Double Redaction Cut", "ডাবল রিড্যাকশন", SlateToolIconKind.HL_STRIKEOUT),
-            EditorToolSampleDesign("hl_strike_dash", "Dashed Editorial Cut", "ড্যাশড কাট", SlateToolIconKind.HL_STRIKEOUT),
-            EditorToolSampleDesign("hl_strike_bold", "Heavy Mask Bar", "বোল্ড মাস্ক বার", SlateToolIconKind.HL_STRIKEOUT)
+            EditorToolSampleDesign("hl_strike_crimson", "Sharp Cross-Out", "Sharp Cross-Out", SlateToolIconKind.HL_STRIKEOUT),
+            EditorToolSampleDesign("hl_strike_dual", "Double Redaction Cut", "Double Redaction Cut", SlateToolIconKind.HL_STRIKEOUT),
+            EditorToolSampleDesign("hl_strike_dash", "Dashed Editorial Cut", "Dashed Editorial Cut", SlateToolIconKind.HL_STRIKEOUT),
+            EditorToolSampleDesign("hl_strike_bold", "Heavy Mask Bar", "Heavy Mask Bar", SlateToolIconKind.HL_STRIKEOUT)
         )
         EditorToolbarIconSlot.HIGHLIGHTER_SQUIGGLY -> listOf(
-            EditorToolSampleDesign("hl_squiggly_teal", "Sharp Zigzag Note", "জিগজ্যাগ স্কুইগলি", SlateToolIconKind.HL_SQUIGGLY),
-            EditorToolSampleDesign("hl_squiggly_violet", "Proofread Violet Zip", "প্রুফরিড ভায়োলেট", SlateToolIconKind.HL_SQUIGGLY),
-            EditorToolSampleDesign("hl_squiggly_amber", "Warm Amber Stitch", "অ্যাম্বার স্টিচ", SlateToolIconKind.HL_SQUIGGLY),
-            EditorToolSampleDesign("hl_squiggly_dense", "Tight Fine Zigzag", "ফাইন জিগজ্যাগ", SlateToolIconKind.HL_SQUIGGLY)
+            EditorToolSampleDesign("hl_squiggly_teal", "Sharp Zigzag Note", "Sharp Zigzag Note", SlateToolIconKind.HL_SQUIGGLY),
+            EditorToolSampleDesign("hl_squiggly_violet", "Proofread Violet Zip", "Proofread Violet Zip", SlateToolIconKind.HL_SQUIGGLY),
+            EditorToolSampleDesign("hl_squiggly_amber", "Warm Amber Stitch", "Warm Amber Stitch", SlateToolIconKind.HL_SQUIGGLY),
+            EditorToolSampleDesign("hl_squiggly_dense", "Tight Fine Zigzag", "Tight Fine Zigzag", SlateToolIconKind.HL_SQUIGGLY)
         )
         EditorToolbarIconSlot.HIGHLIGHTER_WAVE -> listOf(
-            EditorToolSampleDesign("hl_wave_ocean", "Silk Ocean Sine", "ওশান সাইন ওয়েভ", SlateToolIconKind.HL_WAVE),
-            EditorToolSampleDesign("hl_wave_rose", "Ribbon Petal Wave", "রিবন পেটাল ওয়েভ", SlateToolIconKind.HL_WAVE),
-            EditorToolSampleDesign("hl_wave_emerald", "Smooth Mint Curve", "মিন্ট কার্ভ ওয়েভ", SlateToolIconKind.HL_WAVE),
-            EditorToolSampleDesign("hl_wave_neon", "Luminous Double Wave", "নিয়ন ডাবল ওয়েভ", SlateToolIconKind.HL_WAVE)
+            EditorToolSampleDesign("hl_wave_ocean", "Silk Ocean Sine", "Silk Ocean Sine", SlateToolIconKind.HL_WAVE),
+            EditorToolSampleDesign("hl_wave_rose", "Ribbon Petal Wave", "Ribbon Petal Wave", SlateToolIconKind.HL_WAVE),
+            EditorToolSampleDesign("hl_wave_emerald", "Smooth Mint Curve", "Smooth Mint Curve", SlateToolIconKind.HL_WAVE),
+            EditorToolSampleDesign("hl_wave_neon", "Luminous Double Wave", "Luminous Double Wave", SlateToolIconKind.HL_WAVE)
         )
         EditorToolbarIconSlot.ERASER,
         EditorToolbarIconSlot.ERASER_STROKE -> listOf(
-            EditorToolSampleDesign("era_block", "Pink & Blue Rubber", "গোলাপী-নীল রাবার", SlateToolIconKind.ERASER_STROKE),
-            EditorToolSampleDesign("era_angled_wedge", "Coral Wedged Tip", "তির্যক ইরেজার", SlateToolIconKind.ERASER_STROKE),
-            EditorToolSampleDesign("era_brush_sweep", "Dust Sweep Brush", "ডাস্ট সুইপ", SlateToolIconKind.ERASER_STROKE),
-            EditorToolSampleDesign("era_grid_clean", "Mint Precision Clean", "গ্রিড ক্লিন", SlateToolIconKind.ERASER_STROKE)
+            EditorToolSampleDesign("era_block", "Pink & Blue Rubber", "Pink & Blue Rubber", SlateToolIconKind.ERASER_STROKE),
+            EditorToolSampleDesign("era_angled_wedge", "Coral Wedged Tip", "Coral Wedged Tip", SlateToolIconKind.ERASER_STROKE),
+            EditorToolSampleDesign("era_brush_sweep", "Dust Sweep Brush", "Dust Sweep Brush", SlateToolIconKind.ERASER_STROKE),
+            EditorToolSampleDesign("era_grid_clean", "Mint Precision Clean", "Mint Precision Clean", SlateToolIconKind.ERASER_STROKE)
         )
         EditorToolbarIconSlot.ERASER_PIXEL -> listOf(
-            EditorToolSampleDesign("era_px_grid", "Pixel Checker Wipe", "পিক্সেল চেকার", SlateToolIconKind.ERASER_PIXEL),
-            EditorToolSampleDesign("era_px_vinyl", "Teal Vinyl Sleeve", "ভিনাইল স্লিভ", SlateToolIconKind.ERASER_PIXEL),
-            EditorToolSampleDesign("era_px_spark", "Violet Spark Erase", "ভায়োলেট স্পার্ক", SlateToolIconKind.ERASER_PIXEL),
-            EditorToolSampleDesign("era_px_mint", "Mint Micro Eraser", "মাইক্রো ইরেজার", SlateToolIconKind.ERASER_PIXEL)
+            EditorToolSampleDesign("era_px_grid", "Pixel Checker Wipe", "Pixel Checker Wipe", SlateToolIconKind.ERASER_PIXEL),
+            EditorToolSampleDesign("era_px_vinyl", "Teal Vinyl Sleeve", "Teal Vinyl Sleeve", SlateToolIconKind.ERASER_PIXEL),
+            EditorToolSampleDesign("era_px_spark", "Violet Spark Erase", "Violet Spark Erase", SlateToolIconKind.ERASER_PIXEL),
+            EditorToolSampleDesign("era_px_mint", "Mint Micro Eraser", "Mint Micro Eraser", SlateToolIconKind.ERASER_PIXEL)
         )
         EditorToolbarIconSlot.LASER -> listOf(
-            EditorToolSampleDesign("las_wand", "Ruby Beam Wand", "রুবি বিম ওয়ান্ড", SlateToolIconKind.LASER_POINTER),
-            EditorToolSampleDesign("las_crosshair", "Emerald Target Dot", "টার্গেট রেটিকল", SlateToolIconKind.LASER_POINTER),
-            EditorToolSampleDesign("las_comet", "Amber Halo Trail", "ধূমকেতু রশ্মি", SlateToolIconKind.LASER_POINTER),
-            EditorToolSampleDesign("las_orb", "Cyan Laser Pulse", "সায়ান পালস", SlateToolIconKind.LASER_POINTER)
+            EditorToolSampleDesign("las_wand", "Ruby Beam Wand", "Ruby Beam Wand", SlateToolIconKind.LASER_POINTER),
+            EditorToolSampleDesign("las_crosshair", "Emerald Target Dot", "Emerald Target Dot", SlateToolIconKind.LASER_POINTER),
+            EditorToolSampleDesign("las_comet", "Amber Halo Trail", "Amber Halo Trail", SlateToolIconKind.LASER_POINTER),
+            EditorToolSampleDesign("las_orb", "Cyan Laser Pulse", "Cyan Laser Pulse", SlateToolIconKind.LASER_POINTER)
         )
         EditorToolbarIconSlot.TEXT -> listOf(
-            EditorToolSampleDesign("txt_dashed", "Amber Cursor Box", "ড্যাশড বক্স T", SlateToolIconKind.TEXT_STYLE),
-            EditorToolSampleDesign("txt_solid_card", "Emerald Modern Aa", "কার্ড ব্যাজ Aa", SlateToolIconKind.TEXT_STYLE),
-            EditorToolSampleDesign("txt_serif_badge", "Editorial Serif T", "বুক সেরিফ", SlateToolIconKind.TEXT_STYLE),
-            EditorToolSampleDesign("txt_cursor_bar", "Violet Ribbon T|", "টাইপ কার্সর T|", SlateToolIconKind.TEXT_STYLE)
+            EditorToolSampleDesign("txt_dashed", "Amber Cursor Box", "Amber Cursor Box", SlateToolIconKind.TEXT_STYLE),
+            EditorToolSampleDesign("txt_solid_card", "Emerald Modern Aa", "Emerald Modern Aa", SlateToolIconKind.TEXT_STYLE),
+            EditorToolSampleDesign("txt_serif_badge", "Editorial Serif T", "Editorial Serif T", SlateToolIconKind.TEXT_STYLE),
+            EditorToolSampleDesign("txt_cursor_bar", "Violet Ribbon T|", "Violet Ribbon T|", SlateToolIconKind.TEXT_STYLE)
         )
         EditorToolbarIconSlot.SHAPES -> listOf(
-            EditorToolSampleDesign("shp_trio", "Color Trio Shapes", "ক্লাসিক ৩ শেপ", SlateToolIconKind.SHAPES_DEFAULT),
-            EditorToolSampleDesign("shp_nested_geo", "Hex & Orbit", "হেক্সাগন অরবিট", SlateToolIconKind.SHAPES_DEFAULT),
-            EditorToolSampleDesign("shp_ruler_angle", "Set Square Ruler", "জ্যামিতিক রুলার", SlateToolIconKind.SHAPES_DEFAULT),
-            EditorToolSampleDesign("shp_3d_cube", "3D Cube Prism", "থ্রি-ডি কিউব", SlateToolIconKind.SHAPES_DEFAULT)
+            EditorToolSampleDesign("shp_trio", "Color Trio Shapes", "Color Trio Shapes", SlateToolIconKind.SHAPES_DEFAULT),
+            EditorToolSampleDesign("shp_nested_geo", "Hex & Orbit", "Hex & Orbit", SlateToolIconKind.SHAPES_DEFAULT),
+            EditorToolSampleDesign("shp_ruler_angle", "Set Square Ruler", "Set Square Ruler", SlateToolIconKind.SHAPES_DEFAULT),
+            EditorToolSampleDesign("shp_3d_cube", "3D Cube Prism", "3D Cube Prism", SlateToolIconKind.SHAPES_DEFAULT)
         )
         EditorToolbarIconSlot.INSERT -> listOf(
-            EditorToolSampleDesign("ins_badge", "Sticky Note & Media", "মিডিয়া + ব্যাজ", SlateToolIconKind.INSERT_PLUS),
-            EditorToolSampleDesign("ins_grid_plus", "4-Tile Plus Grid", "৪-টাইল প্লাস", SlateToolIconKind.INSERT_PLUS),
-            EditorToolSampleDesign("ins_layer_stack", "Image Layer Stack", "লেয়ার স্ট্যাক", SlateToolIconKind.INSERT_PLUS),
-            EditorToolSampleDesign("ins_clean_ring", "Emerald Plus Ring", "রিং প্লাস", SlateToolIconKind.INSERT_PLUS)
+            EditorToolSampleDesign("ins_badge", "Sticky Note & Media", "Sticky Note & Media", SlateToolIconKind.INSERT_PLUS),
+            EditorToolSampleDesign("ins_grid_plus", "4-Tile Plus Grid", "4-Tile Plus Grid", SlateToolIconKind.INSERT_PLUS),
+            EditorToolSampleDesign("ins_layer_stack", "Image Layer Stack", "Image Layer Stack", SlateToolIconKind.INSERT_PLUS),
+            EditorToolSampleDesign("ins_clean_ring", "Emerald Plus Ring", "Emerald Plus Ring", SlateToolIconKind.INSERT_PLUS)
         )
         EditorToolbarIconSlot.INSERT_STICKY_NOTE -> listOf(
-            EditorToolSampleDesign("ins_sticky_amber", "Sunny Canary Note", "হলুদ স্টিকি নোট", SlateToolIconKind.INSERT_STICKY_NOTE),
-            EditorToolSampleDesign("ins_sticky_mint", "Fresh Mint Memo", "মিন্ট মেমো নোট", SlateToolIconKind.INSERT_STICKY_NOTE),
-            EditorToolSampleDesign("ins_sticky_pink", "Sakura Rose Card", "রোজ পিন নোট", SlateToolIconKind.INSERT_STICKY_NOTE),
-            EditorToolSampleDesign("ins_sticky_sky", "Sky Tabbed Note", "স্কাই ট্যাব নোট", SlateToolIconKind.INSERT_STICKY_NOTE)
+            EditorToolSampleDesign("ins_sticky_amber", "Sunny Canary Note", "Sunny Canary Note", SlateToolIconKind.INSERT_STICKY_NOTE),
+            EditorToolSampleDesign("ins_sticky_mint", "Fresh Mint Memo", "Fresh Mint Memo", SlateToolIconKind.INSERT_STICKY_NOTE),
+            EditorToolSampleDesign("ins_sticky_pink", "Sakura Rose Card", "Sakura Rose Card", SlateToolIconKind.INSERT_STICKY_NOTE),
+            EditorToolSampleDesign("ins_sticky_sky", "Sky Tabbed Note", "Sky Tabbed Note", SlateToolIconKind.INSERT_STICKY_NOTE)
         )
         EditorToolbarIconSlot.INSERT_IMAGE -> listOf(
-            EditorToolSampleDesign("ins_img_sunset", "Sky Sunset Frame", "সানসেট ফ্রেম", SlateToolIconKind.INSERT_IMAGE),
-            EditorToolSampleDesign("ins_img_polaroid", "Classic Polaroid Snap", "পোলারয়েড ছবি", SlateToolIconKind.INSERT_IMAGE),
-            EditorToolSampleDesign("ins_img_emerald", "Emerald Landscape", "এমেরাল্ড ল্যান্ডস্কেপ", SlateToolIconKind.INSERT_IMAGE),
-            EditorToolSampleDesign("ins_img_gallery", "Dual Photo Stack", "ডুয়াল ফটো স্ট্যাক", SlateToolIconKind.INSERT_IMAGE)
+            EditorToolSampleDesign("ins_img_sunset", "Sky Sunset Frame", "Sky Sunset Frame", SlateToolIconKind.INSERT_IMAGE),
+            EditorToolSampleDesign("ins_img_polaroid", "Classic Polaroid Snap", "Classic Polaroid Snap", SlateToolIconKind.INSERT_IMAGE),
+            EditorToolSampleDesign("ins_img_emerald", "Emerald Landscape", "Emerald Landscape", SlateToolIconKind.INSERT_IMAGE),
+            EditorToolSampleDesign("ins_img_gallery", "Dual Photo Stack", "Dual Photo Stack", SlateToolIconKind.INSERT_IMAGE)
         )
         EditorToolbarIconSlot.INSERT_SIGNATURE -> listOf(
-            EditorToolSampleDesign("ins_sig_ink", "Emerald Quill Sign", "এমেরাল্ড স্বাক্ষর", SlateToolIconKind.INSERT_SIGNATURE),
-            EditorToolSampleDesign("ins_sig_gold", "Executive Gold Nib", "সোনালী স্বাক্ষর", SlateToolIconKind.INSERT_SIGNATURE),
-            EditorToolSampleDesign("ins_sig_violet", "Violet Flourish Line", "ভায়োলেট ফ্লারিশ", SlateToolIconKind.INSERT_SIGNATURE),
-            EditorToolSampleDesign("ins_sig_scroll", "Verified Sign Box", "ভেরিফায়েড বক্স", SlateToolIconKind.INSERT_SIGNATURE)
+            EditorToolSampleDesign("ins_sig_ink", "Emerald Quill Sign", "Emerald Quill Sign", SlateToolIconKind.INSERT_SIGNATURE),
+            EditorToolSampleDesign("ins_sig_gold", "Executive Gold Nib", "Executive Gold Nib", SlateToolIconKind.INSERT_SIGNATURE),
+            EditorToolSampleDesign("ins_sig_violet", "Violet Flourish Line", "Violet Flourish Line", SlateToolIconKind.INSERT_SIGNATURE),
+            EditorToolSampleDesign("ins_sig_scroll", "Verified Sign Box", "Verified Sign Box", SlateToolIconKind.INSERT_SIGNATURE)
         )
         EditorToolbarIconSlot.INSERT_STAMP -> listOf(
-            EditorToolSampleDesign("ins_stamp_teal", "Crimson Rubber Pad", "ক্লাসিক রাবার স্ট্যাম্প", SlateToolIconKind.INSERT_STAMP),
-            EditorToolSampleDesign("ins_stamp_crimson", "Approved Ribbon Seal", "অ্যাপ্রুভড সিল", SlateToolIconKind.INSERT_STAMP),
-            EditorToolSampleDesign("ins_stamp_star", "Gold Crest Medallion", "গোল্ড স্টার সিল", SlateToolIconKind.INSERT_STAMP),
-            EditorToolSampleDesign("ins_stamp_royal", "Royal Blue Press", "রয়্যাল প্রেস স্ট্যাম্প", SlateToolIconKind.INSERT_STAMP)
+            EditorToolSampleDesign("ins_stamp_teal", "Crimson Rubber Pad", "Crimson Rubber Pad", SlateToolIconKind.INSERT_STAMP),
+            EditorToolSampleDesign("ins_stamp_crimson", "Approved Ribbon Seal", "Approved Ribbon Seal", SlateToolIconKind.INSERT_STAMP),
+            EditorToolSampleDesign("ins_stamp_star", "Gold Crest Medallion", "Gold Crest Medallion", SlateToolIconKind.INSERT_STAMP),
+            EditorToolSampleDesign("ins_stamp_royal", "Royal Blue Press", "Royal Blue Press", SlateToolIconKind.INSERT_STAMP)
         )
         EditorToolbarIconSlot.INSERT_STICKER -> listOf(
-            EditorToolSampleDesign("ins_sticker_smile", "Amber Star Peel", "অ্যাম্বার স্টার পিল", SlateToolIconKind.INSERT_STICKER),
-            EditorToolSampleDesign("ins_sticker_sparkle", "Mint Sparkle Badge", "মিন্ট স্পার্কল", SlateToolIconKind.INSERT_STICKER),
-            EditorToolSampleDesign("ins_sticker_heart", "Rose Heart Tag", "রোজ হার্ট স্টিকার", SlateToolIconKind.INSERT_STICKER),
-            EditorToolSampleDesign("ins_sticker_rocket", "Cobalt Flame Badge", "রকেট ব্যাজ", SlateToolIconKind.INSERT_STICKER)
+            EditorToolSampleDesign("ins_sticker_smile", "Amber Star Peel", "Amber Star Peel", SlateToolIconKind.INSERT_STICKER),
+            EditorToolSampleDesign("ins_sticker_sparkle", "Mint Sparkle Badge", "Mint Sparkle Badge", SlateToolIconKind.INSERT_STICKER),
+            EditorToolSampleDesign("ins_sticker_heart", "Rose Heart Tag", "Rose Heart Tag", SlateToolIconKind.INSERT_STICKER),
+            EditorToolSampleDesign("ins_sticker_rocket", "Cobalt Flame Badge", "Cobalt Flame Badge", SlateToolIconKind.INSERT_STICKER)
         )
         EditorToolbarIconSlot.INSERT_LINK -> listOf(
-            EditorToolSampleDesign("ins_link_blue", "Sky Chain Bridge", "স্কাই লিঙ্ক চেইন", SlateToolIconKind.INSERT_LINK),
-            EditorToolSampleDesign("ins_link_emerald", "Emerald Anchor Link", "এমেরাল্ড লিঙ্ক", SlateToolIconKind.INSERT_LINK),
-            EditorToolSampleDesign("ins_link_chain", "Violet Double Loop", "ভায়োলেট ডাবল লুপ", SlateToolIconKind.INSERT_LINK),
-            EditorToolSampleDesign("ins_link_portal", "Amber Jump Portal", "অ্যাম্বার পোর্টাল", SlateToolIconKind.INSERT_LINK)
+            EditorToolSampleDesign("ins_link_blue", "Sky Chain Bridge", "Sky Chain Bridge", SlateToolIconKind.INSERT_LINK),
+            EditorToolSampleDesign("ins_link_emerald", "Emerald Anchor Link", "Emerald Anchor Link", SlateToolIconKind.INSERT_LINK),
+            EditorToolSampleDesign("ins_link_chain", "Violet Double Loop", "Violet Double Loop", SlateToolIconKind.INSERT_LINK),
+            EditorToolSampleDesign("ins_link_portal", "Amber Jump Portal", "Amber Jump Portal", SlateToolIconKind.INSERT_LINK)
         )
         EditorToolbarIconSlot.INSERT_VOICE_NOTE -> listOf(
-            EditorToolSampleDesign("ins_voice_rose", "Emerald Studio Mic", "স্টুডিও মাইক", SlateToolIconKind.INSERT_VOICE_NOTE),
-            EditorToolSampleDesign("ins_voice_teal", "Audio Wave Bubble", "অডিও ওয়েভ বাবল", SlateToolIconKind.INSERT_VOICE_NOTE),
-            EditorToolSampleDesign("ins_voice_violet", "Podcast Violet Mic", "পডকাস্ট মাইক", SlateToolIconKind.INSERT_VOICE_NOTE),
-            EditorToolSampleDesign("ins_voice_amber", "Warm EQ Equalizer", "ইকুয়ালাইজার নোট", SlateToolIconKind.INSERT_VOICE_NOTE)
+            EditorToolSampleDesign("ins_voice_rose", "Emerald Studio Mic", "Emerald Studio Mic", SlateToolIconKind.INSERT_VOICE_NOTE),
+            EditorToolSampleDesign("ins_voice_teal", "Audio Wave Bubble", "Audio Wave Bubble", SlateToolIconKind.INSERT_VOICE_NOTE),
+            EditorToolSampleDesign("ins_voice_violet", "Podcast Violet Mic", "Podcast Violet Mic", SlateToolIconKind.INSERT_VOICE_NOTE),
+            EditorToolSampleDesign("ins_voice_amber", "Warm EQ Equalizer", "Warm EQ Equalizer", SlateToolIconKind.INSERT_VOICE_NOTE)
         )
         EditorToolbarIconSlot.TREASURE_BOX -> listOf(
-            EditorToolSampleDesign("tr_chest", "Golden Clasp Chest", "সোনালী বাক্স", SlateToolIconKind.TREASURE_BOX),
-            EditorToolSampleDesign("tr_briefcase", "Science Formula Kit", "স্টুডিও কিট", SlateToolIconKind.TREASURE_BOX),
-            EditorToolSampleDesign("tr_vault_gem", "Violet Star Vault", "রত্ন ভল্ট", SlateToolIconKind.TREASURE_BOX),
-            EditorToolSampleDesign("tr_drawer_grid", "Pro Geometry Case", "টুল ড্রয়ার", SlateToolIconKind.TREASURE_BOX)
+            EditorToolSampleDesign("tr_chest", "Golden Clasp Chest", "Golden Clasp Chest", SlateToolIconKind.TREASURE_BOX),
+            EditorToolSampleDesign("tr_briefcase", "Science Formula Kit", "Science Formula Kit", SlateToolIconKind.TREASURE_BOX),
+            EditorToolSampleDesign("tr_vault_gem", "Violet Star Vault", "Violet Star Vault", SlateToolIconKind.TREASURE_BOX),
+            EditorToolSampleDesign("tr_drawer_grid", "Pro Geometry Case", "Pro Geometry Case", SlateToolIconKind.TREASURE_BOX)
         )
         EditorToolbarIconSlot.UNDO -> listOf(
-            EditorToolSampleDesign("undo_sky", "Sky Curved Arrow", "স্কাই কার্ভড তীর", SlateToolIconKind.UNDO_ARROW),
-            EditorToolSampleDesign("undo_emerald", "Emerald Loop Back", "এমেরাল্ড লুপ", SlateToolIconKind.UNDO_ARROW),
-            EditorToolSampleDesign("undo_amber", "Amber Step Back", "অ্যাম্বার স্টেপ", SlateToolIconKind.UNDO_ARROW),
-            EditorToolSampleDesign("undo_violet", "Violet Pill Arrow", "ভায়োলেট পিল", SlateToolIconKind.UNDO_ARROW)
+            EditorToolSampleDesign("undo_sky", "Sky Curved Arrow", "Sky Curved Arrow", SlateToolIconKind.UNDO_ARROW),
+            EditorToolSampleDesign("undo_emerald", "Emerald Loop Back", "Emerald Loop Back", SlateToolIconKind.UNDO_ARROW),
+            EditorToolSampleDesign("undo_amber", "Amber Step Back", "Amber Step Back", SlateToolIconKind.UNDO_ARROW),
+            EditorToolSampleDesign("undo_violet", "Violet Pill Arrow", "Violet Pill Arrow", SlateToolIconKind.UNDO_ARROW)
         )
         EditorToolbarIconSlot.REDO -> listOf(
-            EditorToolSampleDesign("redo_sky", "Sky Forward Arrow", "স্কাই ফরোয়ার্ড", SlateToolIconKind.REDO_ARROW),
-            EditorToolSampleDesign("redo_emerald", "Emerald Loop Next", "এমেরাল্ড লুপ", SlateToolIconKind.REDO_ARROW),
-            EditorToolSampleDesign("redo_amber", "Amber Step Next", "অ্যাম্বার স্টেপ", SlateToolIconKind.REDO_ARROW),
-            EditorToolSampleDesign("redo_violet", "Violet Pill Next", "ভায়োলেট পিল", SlateToolIconKind.REDO_ARROW)
+            EditorToolSampleDesign("redo_sky", "Sky Forward Arrow", "Sky Forward Arrow", SlateToolIconKind.REDO_ARROW),
+            EditorToolSampleDesign("redo_emerald", "Emerald Loop Next", "Emerald Loop Next", SlateToolIconKind.REDO_ARROW),
+            EditorToolSampleDesign("redo_amber", "Amber Step Next", "Amber Step Next", SlateToolIconKind.REDO_ARROW),
+            EditorToolSampleDesign("redo_violet", "Violet Pill Next", "Violet Pill Next", SlateToolIconKind.REDO_ARROW)
         )
         EditorToolbarIconSlot.ADD_PAGE -> listOf(
-            EditorToolSampleDesign("pg_fold", "Mint Sheet +", "ভাঁজ করা পেজ", SlateToolIconKind.ADD_PAGE),
-            EditorToolSampleDesign("pg_stack", "Amber Stacked +", "স্তূপীকৃত পেজ", SlateToolIconKind.ADD_PAGE),
-            EditorToolSampleDesign("pg_ruled_pad", "Blue Ruled Page +", "স্পাইরাল প্যাড", SlateToolIconKind.ADD_PAGE),
-            EditorToolSampleDesign("pg_tab_slide", "Violet Grid Page +", "স্লাইড ফ্রেম", SlateToolIconKind.ADD_PAGE)
+            EditorToolSampleDesign("pg_fold", "Mint Sheet +", "Mint Sheet +", SlateToolIconKind.ADD_PAGE),
+            EditorToolSampleDesign("pg_stack", "Amber Stacked +", "Amber Stacked +", SlateToolIconKind.ADD_PAGE),
+            EditorToolSampleDesign("pg_ruled_pad", "Blue Ruled Page +", "Blue Ruled Page +", SlateToolIconKind.ADD_PAGE),
+            EditorToolSampleDesign("pg_tab_slide", "Violet Grid Page +", "Violet Grid Page +", SlateToolIconKind.ADD_PAGE)
         )
         EditorToolbarIconSlot.THUMBNAILS -> listOf(
-            EditorToolSampleDesign("thumb_drawer", "Indigo Sidebar Drawer", "সাইডবার ড্রয়ার", SlateToolIconKind.THUMBNAILS_SIDEBAR),
-            EditorToolSampleDesign("thumb_mosaic", "4-Page Color Mosaic", "৪-পেজ মোজাইক", SlateToolIconKind.THUMBNAILS_SIDEBAR),
-            EditorToolSampleDesign("thumb_stack", "Teal Page Stack", "টিল পেজ স্ট্যাক", SlateToolIconKind.THUMBNAILS_SIDEBAR),
-            EditorToolSampleDesign("thumb_book", "Book Outline View", "বুক আউটলাইন", SlateToolIconKind.THUMBNAILS_SIDEBAR)
+            EditorToolSampleDesign("thumb_drawer", "Indigo Sidebar Drawer", "Indigo Sidebar Drawer", SlateToolIconKind.THUMBNAILS_SIDEBAR),
+            EditorToolSampleDesign("thumb_mosaic", "4-Page Color Mosaic", "4-Page Color Mosaic", SlateToolIconKind.THUMBNAILS_SIDEBAR),
+            EditorToolSampleDesign("thumb_stack", "Teal Page Stack", "Teal Page Stack", SlateToolIconKind.THUMBNAILS_SIDEBAR),
+            EditorToolSampleDesign("thumb_book", "Book Outline View", "Book Outline View", SlateToolIconKind.THUMBNAILS_SIDEBAR)
         )
         EditorToolbarIconSlot.FULLSCREEN -> listOf(
-            EditorToolSampleDesign("fs_emerald", "Emerald Expand", "এমেরাল্ড এক্সপ্যান্ড", SlateToolIconKind.FULLSCREEN_EXPAND),
-            EditorToolSampleDesign("fs_diagonal", "Sky Diagonal Zoom", "স্কাই জুম", SlateToolIconKind.FULLSCREEN_EXPAND),
-            EditorToolSampleDesign("fs_frame", "Amber Frame Focus", "অ্যাম্বার ফ্রেম", SlateToolIconKind.FULLSCREEN_EXPAND),
-            EditorToolSampleDesign("fs_dual", "Violet Dual Arrow", "ভায়োলেট তীর", SlateToolIconKind.FULLSCREEN_EXPAND)
+            EditorToolSampleDesign("fs_emerald", "Emerald Expand", "Emerald Expand", SlateToolIconKind.FULLSCREEN_EXPAND),
+            EditorToolSampleDesign("fs_diagonal", "Sky Diagonal Zoom", "Sky Diagonal Zoom", SlateToolIconKind.FULLSCREEN_EXPAND),
+            EditorToolSampleDesign("fs_frame", "Amber Frame Focus", "Amber Frame Focus", SlateToolIconKind.FULLSCREEN_EXPAND),
+            EditorToolSampleDesign("fs_dual", "Violet Dual Arrow", "Violet Dual Arrow", SlateToolIconKind.FULLSCREEN_EXPAND)
         )
         EditorToolbarIconSlot.MORE -> listOf(
-            EditorToolSampleDesign("more_dots_tri", "Color 3-Dots", "রঙিন ৩ ডট", SlateToolIconKind.MORE_MENU),
-            EditorToolSampleDesign("more_pill", "Emerald Horizontal Pill", "এমেরাল্ড পিল", SlateToolIconKind.MORE_MENU),
-            EditorToolSampleDesign("more_bento", "Bento 4-Grid", "বেন্টো ৪-গ্রিড", SlateToolIconKind.MORE_MENU),
-            EditorToolSampleDesign("more_sliders", "Sliders Toggle", "স্লাইডার্স মেনু", SlateToolIconKind.MORE_MENU)
+            EditorToolSampleDesign("more_dots_tri", "Color 3-Dots", "Color 3-Dots", SlateToolIconKind.MORE_MENU),
+            EditorToolSampleDesign("more_pill", "Emerald Horizontal Pill", "Emerald Horizontal Pill", SlateToolIconKind.MORE_MENU),
+            EditorToolSampleDesign("more_bento", "Bento 4-Grid", "Bento 4-Grid", SlateToolIconKind.MORE_MENU),
+            EditorToolSampleDesign("more_sliders", "Sliders Toggle", "Sliders Toggle", SlateToolIconKind.MORE_MENU)
         )
     }
 
@@ -447,7 +447,7 @@ fun SlateToolSvgIcon(
 ) {
     val slateTheme = LocalSlateTheme.current
     val custom = LocalThemeCustomization.current
-    val toolStyle = custom.toolIconStyle
+    val toolStyle = com.example.data.preferences.SlateToolIconStyle.REALISTIC_STUDIO // always real-object look
     val resolvedSampleId = EditorToolSampleCatalog.resolveSampleId(kind, custom, sampleIdOverride)
     val isDarkSurface = slateTheme.solidDockBg.luminance() < 0.45f
     val selectAnim by animateFloatAsState(
@@ -683,6 +683,37 @@ fun SlateToolSvgIcon(
                     size = Size(25f * u, 5f * u)
                 )
             }
+            // Real-object shading helpers: cylindrical metal/paint gradients
+            // and a thin edge line instead of a thick cartoon outline.
+            val edge = outline.copy(alpha = 0.55f)
+            fun silverBrush(x0: Float, x1: Float) = Brush.linearGradient(
+                colorStops = arrayOf(
+                    0f to Color(0xFF7E8B99), 0.3f to Color(0xFFF2F6FA),
+                    0.55f to Color(0xFFC3CEDA), 0.8f to Color(0xFF8A97A6), 1f to Color(0xFF5F6B78)
+                ),
+                start = pt(x0, 0f), end = pt(x1, 0f)
+            )
+            fun goldBrush(x0: Float, x1: Float) = Brush.linearGradient(
+                colorStops = arrayOf(
+                    0f to Color(0xFF8A5A00), 0.3f to Color(0xFFFFE9A8),
+                    0.55f to Color(0xFFE8B93E), 0.8f to Color(0xFFB57E0A), 1f to Color(0xFF7A5503)
+                ),
+                start = pt(x0, 0f), end = pt(x1, 0f)
+            )
+            fun blackBarrelBrush(x0: Float, x1: Float) = Brush.linearGradient(
+                colorStops = arrayOf(
+                    0f to Color(0xFF05070A), 0.3f to Color(0xFF46525F),
+                    0.52f to Color(0xFF1B232E), 0.8f to Color(0xFF0A0E13), 1f to Color(0xFF000000)
+                ),
+                start = pt(x0, 0f), end = pt(x1, 0f)
+            )
+            fun inkBarrelBrush(x0: Float, x1: Float, ink: Color) = Brush.linearGradient(
+                colorStops = arrayOf(
+                    0f to ink.copy(alpha = 0.95f), 0.3f to Color.White.copy(alpha = 0.55f),
+                    0.42f to ink.copy(alpha = 0.75f), 0.75f to ink, 1f to ink.copy(alpha = 0.9f)
+                ),
+                start = pt(x0, 0f), end = pt(x1, 0f)
+            )
             when (kind) {
                 SlateToolIconKind.HAND_PAN -> {
                     val handFill = Color(0xFFF2B183) // HTML skin tone
@@ -938,278 +969,318 @@ fun SlateToolSvgIcon(
                 }
 
                 SlateToolIconKind.PEN_BALLPOINT -> {
-                    val bpInk = if (dynamicColor == Color.Unspecified) cStroke(Color(0xFF0284C7)) else inkColor
-                    val inkTrail = Path().apply {
-                        moveTo(px(7.0f), py(37.5f))
-                        quadraticTo(px(10.5f), py(41.2f), px(15.5f), py(39.0f))
-                    }
-                    drawPath(inkTrail, bpInk.copy(alpha = 0.85f), style = Stroke(sw(2.0f), cap = StrokeCap.Round))
-                    val ringCol = if (resolvedSampleId == "pen_grip_banded" || resolvedSampleId == "pen_bp_gold") cFill(Color(0xFFF59E0B)) else metallicSilver
-                    val showClip = true
+                    // Real retractable ballpoint: click button, slim barrel, pocket
+                    // clip, grip rings, metal cone and the tiny ball at the tip.
+                    val bpInk = if (dynamicColor == Color.Unspecified) cStroke(Color(0xFF1D4ED8)) else inkColor
+                    val trim = if (resolvedSampleId == "pen_bp_gold") goldBrush(20.6f, 27.4f) else silverBrush(20.6f, 27.4f)
                     rotate(42f, pivot = pt(24f, 24f)) {
-                        drawRoundRect(ringCol, pt(21.5f, 6.2f), Size(5.0f * u, 3.8f * u), CornerRadius(1.4f * u, 1.4f * u))
-                        drawRoundRect(outline, pt(21.5f, 6.2f), Size(5.0f * u, 3.8f * u), CornerRadius(1.4f * u, 1.4f * u), style = Stroke(sw(1.4f)))
-                        if (showClip) {
-                            val clip = Path().apply {
-                                moveTo(px(29.0f), py(11.6f))
-                                lineTo(px(32.5f), py(12.6f))
-                                lineTo(px(32.5f), py(22.4f))
-                            }
-                            drawPath(clip, ringCol, style = Stroke(sw(2.3f), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                            drawPath(clip, outline, style = Stroke(sw(1.3f), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        // click button
+                        drawRoundRect(silverBrush(22.7f, 25.3f), pt(22.7f, 4.2f), Size(2.6f * u, 3.4f * u), CornerRadius(1.1f * u, 1.1f * u))
+                        drawRoundRect(edge, pt(22.7f, 4.2f), Size(2.6f * u, 3.4f * u), CornerRadius(1.1f * u, 1.1f * u), style = Stroke(sw(0.7f)))
+                        // pocket clip hugging the barrel
+                        val clip = Path().apply {
+                            moveTo(px(27.4f), py(8.6f))
+                            cubicTo(px(29.3f), py(9.4f), px(29.6f), py(11f), px(29.5f), py(14f))
+                            lineTo(px(29.2f), py(20.5f))
+                            quadraticTo(px(29.1f), py(22.2f), px(27.8f), py(22.4f))
                         }
-                        drawRoundRect(
-                            Brush.linearGradient(listOf(Color(0xFF5B8DEF), Color(0xFF2456C4), Color(0xFF123A8F)), start = pt(19f, 10f), end = pt(29f, 30f)),
-                            pt(19.0f, 10.0f), Size(10.0f * u, 19.6f * u), CornerRadius(2.4f * u, 2.4f * u)
-                        )
-                        drawRect(Color.White.copy(alpha = 0.38f), pt(20.2f, 11f), Size(2.6f * u, 17.6f * u))
-                        if (resolvedSampleId == "pen_grip_banded" || resolvedSampleId == "pen_bp_gold") {
-                            drawRect(cFill(Color(0xFFF59E0B)), pt(18.5f, 20.0f), Size(11.0f * u, 2.2f * u))
-                        } else if (resolvedSampleId == "pen_hex_architect" || resolvedSampleId == "pen_bp_hex") {
-                            drawLine(outline.copy(alpha = 0.45f), pt(24f, 10.4f), pt(24f, 29.2f), strokeWidth = sw(1.2f))
+                        drawPath(clip, trim, style = Stroke(sw(1.7f), cap = StrokeCap.Round))
+                        drawPath(clip, edge, style = Stroke(sw(0.6f), cap = StrokeCap.Round))
+                        // barrel with cylindrical shading
+                        val barrel = Path().apply {
+                            moveTo(px(20.7f), py(8.2f))
+                            quadraticTo(px(20.7f), py(7.4f), px(21.6f), py(7.4f))
+                            lineTo(px(26.4f), py(7.4f))
+                            quadraticTo(px(27.3f), py(7.4f), px(27.3f), py(8.2f))
+                            lineTo(px(26.9f), py(27.5f))
+                            lineTo(px(21.1f), py(27.5f))
+                            close()
                         }
-                        drawRoundRect(outline, pt(19.0f, 10.0f), Size(10.0f * u, 19.6f * u), CornerRadius(2.4f * u, 2.4f * u), style = Stroke(sw(1.6f)))
-                        drawLine(outline, pt(19.2f, 21.4f), pt(28.8f, 21.4f), strokeWidth = sw(1.2f))
-                        val cone = poly(::px, ::py, 19.4f to 29.6f, 28.6f to 29.6f, 25.3f to 37.6f, 22.7f to 37.6f)
-                        drawPath(cone, ringCol)
-                        drawPath(cone, outline, style = Stroke(sw(1.6f), join = StrokeJoin.Round))
-                        drawCircle(bpInk, radius = 2.1f * u, center = pt(24f, 39.6f))
-                        drawCircle(outline, radius = 2.1f * u, center = pt(24f, 39.6f), style = Stroke(sw(1.2f)))
+                        drawPath(barrel, blackBarrelBrush(20.7f, 27.3f)) // Abd choice Ballpoint 1 Slim Matte
+                        drawPath(barrel, edge, style = Stroke(sw(0.7f), join = StrokeJoin.Round))
+                        // centre band + grip rings
+                        drawRect(trim, pt(21.0f, 17.6f), Size(6.0f * u, 1.5f * u))
+                        listOf(23.4f, 24.9f, 26.4f).forEach { gy ->
+                            drawLine(Color.Black.copy(alpha = 0.35f), pt(21.2f, gy), pt(26.8f, gy), strokeWidth = sw(0.8f))
+                        }
+                        // metal cone tapering to the ball
+                        val cone = Path().apply {
+                            moveTo(px(21.1f), py(27.5f))
+                            lineTo(px(26.9f), py(27.5f))
+                            cubicTo(px(26.2f), py(32.5f), px(25.2f), py(35.8f), px(24.7f), py(38.6f))
+                            lineTo(px(23.3f), py(38.6f))
+                            cubicTo(px(22.8f), py(35.8f), px(21.8f), py(32.5f), px(21.1f), py(27.5f))
+                            close()
+                        }
+                        drawPath(cone, silverBrush(21.1f, 26.9f))
+                        drawPath(cone, edge, style = Stroke(sw(0.7f), join = StrokeJoin.Round))
+                        drawCircle(bpInk, radius = 1.05f * u, center = pt(24f, 39.7f))
+                        drawCircle(Color.White.copy(alpha = 0.75f), radius = 0.38f * u, center = pt(23.65f, 39.35f))
                     }
                 }
 
                 SlateToolIconKind.PEN_HARD_TIP -> {
-                    val htInk = if (dynamicColor == Color.Unspecified) cStroke(Color(0xFF0EA5E9)) else inkColor
-                    drawLine(htInk.copy(alpha = 0.90f), pt(7.0f, 39.8f), pt(15.2f, 39.8f), strokeWidth = sw(2.0f), cap = StrokeCap.Round)
-                    drawCircle(htInk, radius = 1.6f * u, center = pt(7.0f, 39.8f))
-                    val trim = when (resolvedSampleId) {
-                        "pen_grip_banded", "pen_ht_gold" -> cFill(Color(0xFFF59E0B))
-                        "pen_ht_blueprint" -> cFill(Color(0xFF38BDF8))
-                        else -> metallicSilver
-                    }
+                    // Real fineliner: slim matte barrel, cap band, long metal
+                    // needle sleeve with a fine fibre point.
+                    val htInk = if (dynamicColor == Color.Unspecified) cStroke(Color(0xFF111827)) else inkColor
                     rotate(42f, pivot = pt(24f, 24f)) {
-                        drawRoundRect(Color(0xFF1F2937), pt(19.2f, 6.4f), Size(9.6f * u, 4.4f * u), CornerRadius(1.2f * u, 1.2f * u))
-                        drawRoundRect(outline, pt(19.2f, 6.4f), Size(9.6f * u, 4.4f * u), CornerRadius(1.2f * u, 1.2f * u), style = Stroke(sw(1.5f)))
-                        drawRect(
-                            Brush.linearGradient(listOf(Color(0xFF4B5563), Color(0xFF1F2937), Color(0xFF0B1220)), start = pt(19f, 11f), end = pt(29f, 27f)),
-                            pt(19.2f, 10.8f), Size(9.6f * u, 16.0f * u)
-                        )
-                        drawRect(Color.White.copy(alpha = 0.30f), pt(20.4f, 11.4f), Size(2.2f * u, 14.8f * u))
-                        val bandCol = metallicSilver
-                        drawRect(bandCol, pt(19.2f, 16.4f), Size(9.6f * u, 4.2f * u))
-                        if (resolvedSampleId == "pen_hex_architect" || resolvedSampleId == "pen_ht_blueprint") {
-                            drawLine(outline.copy(alpha = 0.45f), pt(22.4f, 10.8f), pt(22.4f, 26.8f), strokeWidth = sw(1.0f))
-                            drawLine(outline.copy(alpha = 0.45f), pt(25.6f, 10.8f), pt(25.6f, 26.8f), strokeWidth = sw(1.0f))
+                        val barrel = Path().apply {
+                            moveTo(px(20.9f), py(6.0f))
+                            quadraticTo(px(20.9f), py(4.8f), px(22.1f), py(4.8f))
+                            lineTo(px(25.9f), py(4.8f))
+                            quadraticTo(px(27.1f), py(4.8f), px(27.1f), py(6.0f))
+                            lineTo(px(26.8f), py(28.5f))
+                            lineTo(px(21.2f), py(28.5f))
+                            close()
                         }
-                        drawRect(outline, pt(19.2f, 10.8f), Size(9.6f * u, 16.0f * u), style = Stroke(sw(1.6f)))
-                        val collar = poly(::px, ::py, 19.6f to 26.8f, 28.4f to 26.8f, 26.6f to 31.8f, 21.4f to 31.8f)
-                        drawPath(collar, trim)
-                        drawPath(collar, outline, style = Stroke(sw(1.5f), join = StrokeJoin.Round))
-                        drawRect(metallicSilver, pt(22.5f, 31.8f), Size(3.0f * u, 5.2f * u))
-                        drawRect(outline, pt(22.5f, 31.8f), Size(3.0f * u, 5.2f * u), style = Stroke(sw(1.3f)))
-                        drawLine(htInk, pt(24f, 37.0f), pt(24f, 41.2f), strokeWidth = sw(2.1f), cap = StrokeCap.Round)
-                        drawCircle(outline, radius = 1.2f * u, center = pt(24f, 41.2f))
+                        drawPath(barrel, blackBarrelBrush(20.9f, 27.1f))
+                        drawPath(barrel, edge, style = Stroke(sw(0.7f), join = StrokeJoin.Round))
+                        // printed colour band showing the ink, like a real fineliner
+                        drawRect(htInk, pt(21.05f, 12.5f), Size(5.9f * u, 2.6f * u))
+                        drawLine(Color.White.copy(alpha = 0.28f), pt(22.3f, 6f), pt(22.5f, 27.5f), strokeWidth = sw(0.9f), cap = StrokeCap.Round)
+                        // collar then needle sleeve
+                        val collar = poly(::px, ::py, 21.2f to 28.5f, 26.8f to 28.5f, 25.9f to 31.6f, 22.1f to 31.6f)
+                        drawPath(collar, silverBrush(21.2f, 26.8f))
+                        drawPath(collar, edge, style = Stroke(sw(0.7f), join = StrokeJoin.Round))
+                        drawRect(silverBrush(22.9f, 25.1f), pt(22.9f, 31.6f), Size(2.2f * u, 5.6f * u))
+                        drawRect(edge, pt(22.9f, 31.6f), Size(2.2f * u, 5.6f * u), style = Stroke(sw(0.6f)))
+                        val point = poly(::px, ::py, 23.2f to 37.2f, 24.8f to 37.2f, 24f to 41.6f)
+                        drawPath(point, htInk)
                     }
                 }
 
                 SlateToolIconKind.PEN_FOUNTAIN -> {
-                    // Iconic luxury fountain pen + per-sample finish (Classic / Executive Ring / Tech Hex / Minimal Flow)
-                    val goldBright = Color(0xFFFDE68A)
-                    val goldRich = Color(0xFFF59E0B)
-                    when (resolvedSampleId) {
-                        "pen_grip_banded" -> {
-                            // Executive dual-gold ring barrel + flowing ink flourish wave
-                            val wave = Path().apply {
-                                moveTo(px(6.5f), py(39.5f))
-                                cubicTo(px(12f), py(35.5f), px(18f), py(42.5f), px(24f), py(38.5f))
-                            }
-                            drawPath(wave, inkColor.copy(alpha = 0.85f), style = Stroke(sw(2.2f), cap = StrokeCap.Round))
-                            rotate(42f, pivot = pt(24f, 24f)) {
-                                drawRoundRect(barrelLight, pt(18.6f, 6.2f), Size(10.8f * u, 14.4f * u), CornerRadius(3.2f * u, 3.2f * u))
-                                drawRect(inkColor, pt(18.6f, 10.6f), Size(10.8f * u, 4.4f * u))
-                                drawRoundRect(outline, pt(18.6f, 6.2f), Size(10.8f * u, 14.4f * u), CornerRadius(3.2f * u, 3.2f * u), style = Stroke(sw(1.6f)))
-                                drawRoundRect(goldRich, pt(17.6f, 19.6f), Size(12.8f * u, 2.2f * u), CornerRadius(1f * u, 1f * u))
-                                drawRoundRect(goldBright, pt(17.6f, 22.2f), Size(12.8f * u, 2.0f * u), CornerRadius(1f * u, 1f * u))
-                                val nib = poly(::px, ::py, 19.6f to 24.4f, 28.4f to 24.4f, 31.2f to 31.2f, 24f to 41.4f, 16.8f to 31.2f)
-                                drawPath(nib, Brush.linearGradient(listOf(goldBright, goldRich), start = pt(17f, 24f), end = pt(30f, 40f)))
-                                drawPath(nib, outline, style = Stroke(sw(1.5f), join = StrokeJoin.Round))
-                                drawCircle(outline, radius = 1.5f * u, center = pt(24f, 31.4f))
-                                drawLine(outline, pt(24f, 33f), pt(24f, 40.4f), strokeWidth = sw(1.5f))
-                                drawCircle(inkColor, radius = 1.6f * u, center = pt(24f, 41.2f))
-                            }
+                    // Real fountain pen: tapered barrel, gold cap ring, black
+                    // grip section, feed and a gold nib with breather hole + slit.
+                    val trimGold = false // Abd choice Fountain 4 Flat Top: grey + silver
+                    rotate(42f, pivot = pt(24f, 24f)) {
+                        val barrel = Path().apply {
+                            moveTo(px(20.4f), py(7.0f))
+                            cubicTo(px(20.4f), py(5.2f), px(21.8f), py(4.4f), px(24f), py(4.4f))
+                            cubicTo(px(26.2f), py(4.4f), px(27.6f), py(5.2f), px(27.6f), py(7.0f))
+                            lineTo(px(27.2f), py(21.5f))
+                            lineTo(px(20.8f), py(21.5f))
+                            close()
                         }
-                        "pen_hex_architect" -> {
-                            // Angular drafting hex pen with metallic collar & crisp dot
-                            drawLine(inkColor, pt(7f, 39.5f), pt(18f, 39.5f), strokeWidth = sw(2.1f), cap = StrokeCap.Round)
-                            rotate(42f, pivot = pt(24f, 24f)) {
-                                drawRect(barrelMid, pt(19f, 6.4f), Size(3.3f * u, 16.2f * u))
-                                drawRect(inkColor, pt(22.3f, 6.4f), Size(3.4f * u, 16.2f * u))
-                                drawRect(barrelLight, pt(25.7f, 6.4f), Size(3.3f * u, 16.2f * u))
-                                drawRect(outline, pt(19f, 6.4f), Size(10f * u, 16.2f * u), style = Stroke(sw(1.6f)))
-                                val collar = poly(::px, ::py, 18.8f to 22.6f, 29.2f to 22.6f, 27.6f to 27.2f, 20.4f to 27.2f)
-                                drawPath(collar, metallicSilver)
-                                drawPath(collar, outline, style = Stroke(sw(1.4f)))
-                                val tip = poly(::px, ::py, 20.4f to 27.2f, 27.6f to 27.2f, 24f to 41.4f)
-                                drawPath(tip, inkColor)
-                                drawPath(tip, outline, style = Stroke(sw(1.6f), join = StrokeJoin.Round))
-                                drawCircle(Color.White, radius = 1.4f * u, center = pt(24f, 32.5f))
-                            }
+                        drawPath(barrel, Brush.linearGradient(listOf(Color(0xFF3A4148), Color(0xFF6B747D), Color(0xFF2E343B)), start = pt(20.4f, 0f), end = pt(27.6f, 0f)))
+                        drawPath(barrel, edge, style = Stroke(sw(0.7f), join = StrokeJoin.Round))
+                        // pocket clip
+                        val clip = Path().apply {
+                            moveTo(px(27.5f), py(8.0f))
+                            cubicTo(px(29.2f), py(8.8f), px(29.5f), py(10.4f), px(29.3f), py(13.5f))
+                            lineTo(px(29.0f), py(18.5f))
+                            quadraticTo(px(28.9f), py(20.0f), px(27.7f), py(20.2f))
                         }
-                        "pen_minimal_needle" -> {
-                            // Streamlined minimal pen silhouette + ink drop
-                            rotate(42f, pivot = pt(24f, 24f)) {
-                                val needle = Path().apply {
-                                    moveTo(px(20.5f), py(6.8f))
-                                    lineTo(px(27.5f), py(6.8f))
-                                    lineTo(px(27.5f), py(27.5f))
-                                    lineTo(px(24f), py(40.8f))
-                                    lineTo(px(20.5f), py(27.5f))
-                                    close()
-                                }
-                                drawPath(needle, barrelLight)
-                                drawPath(needle, inkColor.copy(alpha = 0.28f))
-                                drawPath(needle, outline, style = Stroke(sw(2.0f), join = StrokeJoin.Round))
-                                drawRect(inkColor, pt(20.5f, 18.5f), Size(7f * u, 4.5f * u))
-                                drawCircle(inkColor, radius = 2.0f * u, center = pt(24f, 41.4f))
-                            }
+                        drawPath(clip, if (trimGold) goldBrush(27f, 30f) else silverBrush(27f, 30f), style = Stroke(sw(1.6f), cap = StrokeCap.Round))
+                        // cap ring
+                        drawRect(if (trimGold) goldBrush(20.6f, 27.4f) else silverBrush(20.6f, 27.4f), pt(20.6f, 19.9f), Size(6.8f * u, 1.7f * u))
+                        drawRect(edge, pt(20.6f, 19.9f), Size(6.8f * u, 1.7f * u), style = Stroke(sw(0.6f)))
+                        // grip section
+                        val grip = Path().apply {
+                            moveTo(px(20.9f), py(21.6f))
+                            lineTo(px(27.1f), py(21.6f))
+                            cubicTo(px(26.8f), py(24.5f), px(26.2f), py(26.2f), px(25.7f), py(27.6f))
+                            lineTo(px(22.3f), py(27.6f))
+                            cubicTo(px(21.8f), py(26.2f), px(21.2f), py(24.5f), px(20.9f), py(21.6f))
+                            close()
                         }
-                        else -> {
-                            rotate(42f, pivot = pt(24f, 24f)) {
-                                drawRoundRect(
-                                    Brush.linearGradient(listOf(Color(0xFF4B5563), Color(0xFF1F2937), Color(0xFF0B1220)), start = pt(19f, 6f), end = pt(29f, 21f)),
-                                    pt(19.0f, 6.4f), Size(10.0f * u, 14.2f * u), CornerRadius(3.0f * u, 3.0f * u)
-                                )
-                                drawLine(Color.White.copy(alpha = 0.40f), pt(21.6f, 8.6f), pt(21.6f, 18.6f), strokeWidth = sw(1.4f), cap = StrokeCap.Round)
-                                drawRoundRect(outline, pt(19.0f, 6.4f), Size(10.0f * u, 14.2f * u), CornerRadius(3.0f * u, 3.0f * u), style = Stroke(sw(1.6f)))
-                                drawRoundRect(goldRich, pt(18.0f, 20.6f), Size(12.0f * u, 3.0f * u), CornerRadius(1.0f * u, 1.0f * u))
-                                drawRoundRect(outline, pt(18.0f, 20.6f), Size(12.0f * u, 3.0f * u), CornerRadius(1.0f * u, 1.0f * u), style = Stroke(sw(1.4f)))
-                                val nib = poly(::px, ::py, 20.0f to 23.6f, 28.0f to 23.6f, 31.4f to 30.8f, 24.0f to 41.4f, 16.6f to 30.8f)
-                                drawPath(
-                                    nib,
-                                    Brush.linearGradient(
-                                        listOf(goldBright, goldRich, Color(0xFFD97706)),
-                                        start = pt(17f, 24f),
-                                        end = pt(30f, 40f)
-                                    )
-                                )
-                                drawPath(nib, outline, style = Stroke(sw(1.6f), join = StrokeJoin.Round))
-                                drawCircle(outline, radius = 1.6f * u, center = pt(24f, 31.0f))
-                                drawLine(outline, pt(24f, 32.6f), pt(24f, 40.6f), strokeWidth = sw(1.5f), cap = StrokeCap.Round)
-                                drawCircle(inkColor, radius = 1.5f * u, center = pt(24f, 41.4f))
-                            }
+                        drawPath(grip, blackBarrelBrush(20.9f, 27.1f))
+                        drawPath(grip, edge, style = Stroke(sw(0.7f), join = StrokeJoin.Round))
+                        // feed under the nib
+                        val feed = poly(::px, ::py, 22.4f to 27.6f, 25.6f to 27.6f, 24.9f to 36.5f, 23.1f to 36.5f)
+                        drawPath(feed, Color(0xFF1A1F26))
+                        // gold nib: shoulders, breather hole, slit to the tipping
+                        val nib = Path().apply {
+                            moveTo(px(21.9f), py(27.8f))
+                            lineTo(px(26.1f), py(27.8f))
+                            cubicTo(px(27.6f), py(30.6f), px(27.9f), py(33.2f), px(26.9f), py(36.2f))
+                            cubicTo(px(25.9f), py(39.2f), px(24.9f), py(41.2f), px(24f), py(42.6f))
+                            cubicTo(px(23.1f), py(41.2f), px(22.1f), py(39.2f), px(21.1f), py(36.2f))
+                            cubicTo(px(20.1f), py(33.2f), px(20.4f), py(30.6f), px(21.9f), py(27.8f))
+                            close()
                         }
+                        drawPath(nib, silverBrush(20.1f, 27.9f))
+                        drawPath(nib, Color(0xFF7A5503).copy(alpha = 0.8f), style = Stroke(sw(0.7f), join = StrokeJoin.Round))
+                        drawLine(Color(0xFF7A5503).copy(alpha = 0.55f), pt(21.6f, 30.2f), pt(26.4f, 30.2f), strokeWidth = sw(0.7f))
+                        drawCircle(Color(0xFF4A3403), radius = 0.95f * u, center = pt(24f, 33.6f))
+                        drawLine(Color(0xFF4A3403), pt(24f, 34.5f), pt(24f, 42.2f), strokeWidth = sw(0.85f), cap = StrokeCap.Round)
+                        drawCircle(inkColor, radius = 0.8f * u, center = pt(24f, 43.0f))
                     }
                 }
 
                 SlateToolIconKind.PEN_PENCIL -> {
-                    val (b1, b2, b3, eraserTop) = when (resolvedSampleId) {
-                        "pen_pc_charcoal" -> listOf(Color(0xFF94A3B8), Color(0xFF64748B), Color(0xFF334155), Color(0xFFFB7185))
-                        "pen_pc_pastel" -> listOf(Color(0xFF6EE7B7), Color(0xFF34D399), Color(0xFF10B981), Color(0xFFFDE047))
-                        "pen_pc_crimson" -> listOf(Color(0xFFFDA4AF), Color(0xFFFB7185), Color(0xFFE11D48), Color(0xFF38BDF8))
-                        else -> listOf(Color(0xFFFDE047), Color(0xFFF59E0B), Color(0xFFD97706), Color(0xFFF472B6))
+                    // Real wooden pencil: pink eraser, crimped ferrule, hex
+                    // painted barrel, sharpened wood cone, graphite lead.
+                    val paint = when (resolvedSampleId) {
+                        "pen_pc_charcoal" -> listOf(Color(0xFF6B7280), Color(0xFF9CA3AF), Color(0xFF374151))
+                        "pen_pc_pastel" -> listOf(Color(0xFF34D399), Color(0xFFA7F3D0), Color(0xFF059669))
+                        "pen_pc_crimson" -> listOf(Color(0xFFE11D48), Color(0xFFFDA4AF), Color(0xFF9F1239))
+                        else -> listOf(Color(0xFF4A5560), Color(0xFF7A8794), Color(0xFF2E363E)) // Abd choice Pencil 4 Minimal Ferrule
                     }
                     rotate(42f, pivot = pt(24f, 24f)) {
-                        drawRoundRect(cFill(eraserTop), pt(19.2f, 6.4f), Size(9.6f * u, 4.4f * u), CornerRadius(2.0f * u, 2.0f * u))
-                        drawRoundRect(outline, pt(19.2f, 6.4f), Size(9.6f * u, 4.4f * u), CornerRadius(2.0f * u, 2.0f * u), style = Stroke(sw(1.5f)))
-                        drawRect(metallicSilver, pt(19.2f, 10.8f), Size(9.6f * u, 3.6f * u))
-                        drawRect(outline, pt(19.2f, 10.8f), Size(9.6f * u, 3.6f * u), style = Stroke(sw(1.4f)))
-                        drawRect(cFill(b1), pt(19.2f, 14.4f), Size(3.2f * u, 13.6f * u))
-                        drawRect(cFill(b2), pt(22.4f, 14.4f), Size(3.2f * u, 13.6f * u))
-                        drawRect(cFill(b3), pt(25.6f, 14.4f), Size(3.2f * u, 13.6f * u))
-                        drawRect(cFill(b3), pt(19.2f, 28.0f), Size(9.6f * u, 2.4f * u))
-                        drawRect(outline, pt(19.2f, 14.4f), Size(9.6f * u, 16.0f * u), style = Stroke(sw(1.6f)))
-                        val wood = poly(::px, ::py, 19.2f to 30.4f, 28.8f to 30.4f, 25.5f to 36.8f, 22.5f to 36.8f)
-                        drawPath(wood, Color(0xFFFEF3C7))
-                        drawPath(wood, outline, style = Stroke(sw(1.5f), join = StrokeJoin.Round))
-                        val lead = poly(::px, ::py, 22.3f to 36.6f, 25.7f to 36.6f, 24.0f to 41.4f)
-                        drawPath(lead, inkColor) // ডগায় বাছাই করা কালির রঙ
-                        drawPath(lead, outline, style = Stroke(sw(1.2f), join = StrokeJoin.Round))
+                        // eraser
+                        drawRoundRect(
+                            Brush.linearGradient(listOf(Color(0xFFF9A8C9), Color(0xFFF472B6), Color(0xFFDB2777)), start = pt(20.8f, 0f), end = pt(27.2f, 0f)),
+                            pt(20.8f, 4.6f), Size(6.4f * u, 3.8f * u), CornerRadius(1.6f * u, 1.6f * u)
+                        )
+                        drawRoundRect(edge, pt(20.8f, 4.6f), Size(6.4f * u, 3.8f * u), CornerRadius(1.6f * u, 1.6f * u), style = Stroke(sw(0.7f)))
+                        // ferrule with crimp grooves
+                        drawRect(silverBrush(20.8f, 27.2f), pt(20.8f, 8.4f), Size(6.4f * u, 3.6f * u))
+                        drawRect(edge, pt(20.8f, 8.4f), Size(6.4f * u, 3.6f * u), style = Stroke(sw(0.6f)))
+                        listOf(9.5f, 10.8f).forEach { fy ->
+                            drawLine(Color(0xFF5B6774).copy(alpha = 0.8f), pt(20.8f, fy), pt(27.2f, fy), strokeWidth = sw(0.7f))
+                        }
+                        // hex barrel: three painted facets
+                        drawRect(paint[2], pt(20.8f, 12.0f), Size(2.1f * u, 17.5f * u))
+                        drawRect(paint[1], pt(22.9f, 12.0f), Size(2.2f * u, 17.5f * u))
+                        drawRect(paint[0], pt(25.1f, 12.0f), Size(2.1f * u, 17.5f * u))
+                        drawRect(edge, pt(20.8f, 12.0f), Size(6.4f * u, 17.5f * u), style = Stroke(sw(0.7f)))
+                        // sharpened wood cone with grain
+                        val wood = Path().apply {
+                            moveTo(px(20.8f), py(29.5f))
+                            lineTo(px(27.2f), py(29.5f))
+                            cubicTo(px(26.4f), py(33.5f), px(25.4f), py(36.8f), px(24.8f), py(38.8f))
+                            lineTo(px(23.2f), py(38.8f))
+                            cubicTo(px(22.6f), py(36.8f), px(21.6f), py(33.5f), px(20.8f), py(29.5f))
+                            close()
+                        }
+                        drawPath(wood, Brush.linearGradient(listOf(Color(0xFFF3D9A4), Color(0xFFEBCB8B), Color(0xFFD9AE62)), start = pt(20.8f, 0f), end = pt(27.2f, 0f)))
+                        drawPath(wood, edge, style = Stroke(sw(0.7f), join = StrokeJoin.Round))
+                        drawLine(Color(0xFFC79A4B).copy(alpha = 0.8f), pt(22.2f, 30.2f), pt(23.4f, 37.5f), strokeWidth = sw(0.6f))
+                        drawLine(Color(0xFFC79A4B).copy(alpha = 0.8f), pt(25.8f, 30.2f), pt(24.7f, 37.5f), strokeWidth = sw(0.6f))
+                        // graphite lead
+                        val lead = poly(::px, ::py, 23.1f to 38.7f, 24.9f to 38.7f, 24f to 42.8f)
+                        drawPath(lead, Brush.linearGradient(listOf(Color(0xFF4B5563), Color(0xFF111827)), start = pt(23f, 0f), end = pt(25f, 0f)))
                     }
                 }
 
                 SlateToolIconKind.PEN_MARKER -> {
-                    val mkColor = inkColor // ডগা ও band-এ বাছাই করা কালি
-                    drawRoundRect(
-                        color = mkColor.copy(alpha = 0.36f),
-                        topLeft = pt(7.0f, 36.8f),
-                        size = Size(16.0f * u, 5.0f * u),
-                        cornerRadius = CornerRadius(1.8f * u, 1.8f * u)
-                    )
-                    rotate(42f, pivot = pt(24f, 23f)) {
-                        drawRoundRect(
-                            Brush.linearGradient(listOf(Color(0xFF4B5563), Color(0xFF1F2937), Color(0xFF0B1220)), start = pt(17f, 6f), end = pt(31f, 24f)),
-                            pt(17.0f, 6.2f), Size(14.0f * u, 17.8f * u), CornerRadius(2.8f * u, 2.8f * u)
-                        )
-                        drawRect(Color.White.copy(alpha = 0.32f), pt(18.6f, 7.2f), Size(3.4f * u, 16f * u))
-                        drawRect(mkColor, pt(17.0f, 19.8f), Size(14.0f * u, 4.2f * u))
-                        drawRoundRect(outline, pt(17.0f, 6.2f), Size(14.0f * u, 17.8f * u), CornerRadius(2.8f * u, 2.8f * u), style = Stroke(sw(1.6f)))
-                        drawLine(outline, pt(17.2f, 15.6f), pt(30.8f, 15.6f), strokeWidth = sw(1.2f))
-                        val collar = poly(::px, ::py, 17.6f to 24.0f, 30.4f to 24.0f, 28.4f to 30.0f, 19.6f to 30.0f)
-                        drawPath(collar, metallicSilver)
-                        drawPath(collar, outline, style = Stroke(sw(1.5f), join = StrokeJoin.Round))
-                        val chisel = poly(::px, ::py, 19.8f to 30.0f, 28.2f to 30.0f, 28.2f to 36.8f, 19.8f to 40.4f)
-                        drawPath(chisel, mkColor)
-                        drawPath(chisel, outline, style = Stroke(sw(1.6f), join = StrokeJoin.Round))
+                    // Real broad marker: wide flat barrel, cap ridges, colour
+                    // band and a slanted chisel felt tip.
+                    val mk = inkColor
+                    rotate(42f, pivot = pt(24f, 24f)) {
+                        val barrel = Path().apply {
+                            moveTo(px(18.6f), py(6.4f))
+                            quadraticTo(px(18.6f), py(5.0f), px(20.0f), py(5.0f))
+                            lineTo(px(28.0f), py(5.0f))
+                            quadraticTo(px(29.4f), py(5.0f), px(29.4f), py(6.4f))
+                            lineTo(px(29.0f), py(27.0f))
+                            lineTo(px(19.0f), py(27.0f))
+                            close()
+                        }
+                        drawPath(barrel, blackBarrelBrush(18.6f, 29.4f))
+                        drawPath(barrel, edge, style = Stroke(sw(0.7f), join = StrokeJoin.Round))
+                        // cap grip ridges
+                        listOf(20.6f, 22.4f, 24.2f, 26.0f).forEach { rx ->
+                            drawLine(Color.White.copy(alpha = 0.16f), pt(rx, 6.2f), pt(rx - 0.2f, 13.5f), strokeWidth = sw(0.9f), cap = StrokeCap.Round)
+                        }
+                        drawLine(Color.Black.copy(alpha = 0.45f), pt(18.8f, 14.6f), pt(29.2f, 14.6f), strokeWidth = sw(0.9f))
+                        // ink colour band
+                        drawRect(mk, pt(18.95f, 21.5f), Size(10.1f * u, 3.4f * u))
+                        drawLine(Color.White.copy(alpha = 0.35f), pt(20.4f, 21.5f), pt(20.4f, 24.9f), strokeWidth = sw(1.1f))
+                        // neck + chisel felt
+                        val neck = poly(::px, ::py, 19.6f to 27.0f, 28.4f to 27.0f, 27.6f to 30.6f, 20.4f to 30.6f)
+                        drawPath(neck, silverBrush(19.6f, 28.4f))
+                        drawPath(neck, edge, style = Stroke(sw(0.7f), join = StrokeJoin.Round))
+                        val chisel = Path().apply {
+                            moveTo(px(20.6f), py(30.6f))
+                            lineTo(px(27.4f), py(30.6f))
+                            lineTo(px(27.4f), py(37.4f))
+                            lineTo(px(20.6f), py(41.2f))
+                            close()
+                        }
+                        drawPath(chisel, Brush.linearGradient(listOf(mk.copy(alpha = 0.75f), mk, mk.copy(alpha = 0.9f)), start = pt(20.6f, 0f), end = pt(27.4f, 0f)))
+                        drawPath(chisel, edge, style = Stroke(sw(0.7f), join = StrokeJoin.Round))
                     }
                 }
 
                 SlateToolIconKind.PEN_BRUSH -> {
-                    val handleTop = Color(0xFFF3C98B)
-                    val handleBot = Color(0xFFA96A26)
-                    val plumeCol = inkColor // ব্রাশের ডগায় বাছাই করা কালি
-                    val wave = Path().apply {
-                        moveTo(px(7.0f), py(40.5f))
-                        cubicTo(px(11.0f), py(36.2f), px(15.2f), py(42.2f), px(19.5f), py(38.8f))
-                    }
-                    drawPath(wave, plumeCol.copy(alpha = 0.85f), style = Stroke(sw(2.8f), cap = StrokeCap.Round))
+                    // Real paint brush: long tapered wooden handle, metal
+                    // ferrule with crimps, ink-loaded bristles to a fine point.
+                    val plume = inkColor
                     rotate(42f, pivot = pt(24f, 24f)) {
-                        val handle = poly(::px, ::py, 21.8f to 6.2f, 26.2f to 6.2f, 28.4f to 22.0f, 19.6f to 22.0f)
-                        drawPath(
-                            handle,
-                            Brush.linearGradient(
-                                listOf(handleTop, handleBot),
-                                start = pt(20f, 6f),
-                                end = pt(28f, 22f)
-                            )
-                        )
-                        drawPath(handle, outline, style = Stroke(sw(1.5f), join = StrokeJoin.Round))
-                        drawRoundRect(metallicSilver, pt(19.4f, 22.0f), Size(9.2f * u, 4.0f * u), CornerRadius(1.0f * u, 1.0f * u))
-                        drawRoundRect(outline, pt(19.4f, 22.0f), Size(9.2f * u, 4.0f * u), CornerRadius(1.0f * u, 1.0f * u), style = Stroke(sw(1.4f)))
-                        val bristles = Path().apply {
-                            moveTo(px(19.8f), py(26.0f))
-                            lineTo(px(28.2f), py(26.0f))
-                            cubicTo(px(31.0f), py(32.0f), px(27.8f), py(37.6f), px(22.2f), py(41.4f))
-                            cubicTo(px(20.8f), py(37.6f), px(17.6f), py(32.4f), px(19.8f), py(26.0f))
+                        val handle = Path().apply {
+                            moveTo(px(22.9f), py(4.2f))
+                            quadraticTo(px(24f), py(3.4f), px(25.1f), py(4.2f))
+                            cubicTo(px(25.9f), py(10f), px(26.6f), py(16f), px(27.0f), py(21.5f))
+                            lineTo(px(21.0f), py(21.5f))
+                            cubicTo(px(21.4f), py(16f), px(22.1f), py(10f), px(22.9f), py(4.2f))
                             close()
                         }
-                        drawPath(bristles, plumeCol)
-                        drawPath(bristles, outline, style = Stroke(sw(1.5f), join = StrokeJoin.Round))
-                        drawLine(Color.White.copy(alpha = 0.42f), pt(26.2f, 28.6f), pt(25.2f, 34.4f), strokeWidth = sw(1.2f), cap = StrokeCap.Round)
+                        drawPath(handle, Brush.linearGradient(
+                            colorStops = arrayOf(0f to Color(0xFF8A5A24), 0.35f to Color(0xFFE8BC7E), 0.62f to Color(0xFFC68A3E), 1f to Color(0xFF6E4212)),
+                            start = pt(21f, 0f), end = pt(27f, 0f)
+                        ))
+                        drawPath(handle, edge, style = Stroke(sw(0.7f), join = StrokeJoin.Round))
+                        drawLine(Color(0xFF8A5A24).copy(alpha = 0.55f), pt(23.8f, 6f), pt(23.2f, 20f), strokeWidth = sw(0.6f))
+                        // ferrule
+                        val ferrule = Path().apply {
+                            moveTo(px(21.0f), py(21.5f))
+                            lineTo(px(27.0f), py(21.5f))
+                            lineTo(px(26.6f), py(27.5f))
+                            lineTo(px(21.4f), py(27.5f))
+                            close()
+                        }
+                        drawPath(ferrule, silverBrush(21f, 27f))
+                        drawPath(ferrule, edge, style = Stroke(sw(0.7f), join = StrokeJoin.Round))
+                        listOf(23.2f, 25.4f).forEach { fy ->
+                            drawLine(Color(0xFF5B6774).copy(alpha = 0.75f), pt(21.15f, fy), pt(26.85f, fy), strokeWidth = sw(0.7f))
+                        }
+                        // bristles: full at the ferrule, sweeping to one point
+                        val bristles = Path().apply {
+                            moveTo(px(21.4f), py(27.5f))
+                            lineTo(px(26.6f), py(27.5f))
+                            cubicTo(px(27.2f), py(33f), px(26.0f), py(38.5f), px(22.6f), py(43.2f))
+                            cubicTo(px(21.2f), py(38.8f), px(20.9f), py(33f), px(21.4f), py(27.5f))
+                            close()
+                        }
+                        drawPath(bristles, Brush.linearGradient(listOf(plume.copy(alpha = 0.72f), plume, plume.copy(alpha = 0.92f)), start = pt(21f, 0f), end = pt(27f, 0f)))
+                        drawPath(bristles, edge, style = Stroke(sw(0.6f), join = StrokeJoin.Round))
+                        // individual hair strands
+                        drawLine(Color.White.copy(alpha = 0.30f), pt(23.2f, 28.5f), pt(22.9f, 40.5f), strokeWidth = sw(0.6f), cap = StrokeCap.Round)
+                        drawLine(Color.Black.copy(alpha = 0.28f), pt(25.2f, 28.5f), pt(24.0f, 39.5f), strokeWidth = sw(0.6f), cap = StrokeCap.Round)
                     }
                 }
 
                 SlateToolIconKind.PEN_CALLIGRAPHY -> {
-                    val nibCol = inkColor // flat nib-এর কিনারায় বাছাই করা কালি
-                    val collarCol = cFill(Color(0xFFE8B93E))
-                    val flourish = Path().apply {
-                        moveTo(px(7.0f), py(40.2f))
-                        cubicTo(px(12.2f), py(35.8f), px(18.5f), py(42.6f), px(25.5f), py(38.6f))
-                    }
-                    drawPath(flourish, nibCol.copy(alpha = 0.88f), style = Stroke(sw(3.1f), cap = StrokeCap.Round))
-                    rotate(42f, pivot = pt(24f, 23f)) {
-                        val body = poly(::px, ::py, 20.2f to 6.2f, 27.8f to 6.2f, 29.6f to 18.8f, 18.4f to 18.8f)
-                        drawPath(body, Brush.linearGradient(listOf(Color(0xFF4B5563), Color(0xFF0B1220)), start = pt(19f, 6f), end = pt(29f, 19f)))
-                        drawPath(body, outline, style = Stroke(sw(1.5f), join = StrokeJoin.Round))
-                        drawRoundRect(collarCol, pt(17.8f, 18.8f), Size(12.4f * u, 3.0f * u), CornerRadius(1.0f * u, 1.0f * u))
-                        drawRoundRect(outline, pt(17.8f, 18.8f), Size(12.4f * u, 3.0f * u), CornerRadius(1.0f * u, 1.0f * u), style = Stroke(sw(1.4f)))
-                        val nib = poly(::px, ::py, 18.4f to 21.8f, 29.6f to 21.8f, 31.8f to 34.0f, 16.2f to 37.8f)
-                        drawPath(nib, Brush.linearGradient(listOf(Color(0xFFFFE9A8), Color(0xFFE8B93E), Color(0xFFA87408)), start = pt(17f, 22f), end = pt(31f, 37f)))
-                        drawPath(nib, outline, style = Stroke(sw(1.6f), join = StrokeJoin.Round))
-                        drawCircle(Color(0xFF7A5503), radius = 1.4f * u, center = pt(24f, 27.0f))
-                        drawLine(Color(0xFF7A5503), pt(24f, 28.0f), pt(24f, 34.6f), strokeWidth = sw(1.5f), cap = StrokeCap.Round)
-                        val inkEdge = poly(::px, ::py, 16.2f to 37.8f, 31.8f to 34.0f, 32.4f to 37.2f, 16.8f to 41.0f)
-                        drawPath(inkEdge, nibCol)
-                        drawPath(inkEdge, outline, style = Stroke(sw(1.3f), join = StrokeJoin.Round))
+                    // Real dip pen: slender holder, flange and a flat broad
+                    // metal nib with reservoir slit, ink along the edge.
+                    val nibInk = inkColor
+                    rotate(42f, pivot = pt(24f, 24f)) {
+                        val holder = Path().apply {
+                            moveTo(px(22.6f), py(4.4f))
+                            quadraticTo(px(24f), py(3.6f), px(25.4f), py(4.4f))
+                            cubicTo(px(26.2f), py(10f), px(26.9f), py(15f), px(27.2f), py(19.5f))
+                            lineTo(px(20.8f), py(19.5f))
+                            cubicTo(px(21.1f), py(15f), px(21.8f), py(10f), px(22.6f), py(4.4f))
+                            close()
+                        }
+                        drawPath(holder, Brush.linearGradient(
+                            colorStops = arrayOf(0f to Color(0xFF3B2410), 0.35f to Color(0xFF9A6630), 0.65f to Color(0xFF5E3A16), 1f to Color(0xFF241305)),
+                            start = pt(20.8f, 0f), end = pt(27.2f, 0f)
+                        ))
+                        drawPath(holder, edge, style = Stroke(sw(0.7f), join = StrokeJoin.Round))
+                        drawLine(Color(0xFFE8BC7E).copy(alpha = 0.5f), pt(23.4f, 6f), pt(22.9f, 18f), strokeWidth = sw(0.7f), cap = StrokeCap.Round)
+                        // flange ring
+                        drawRect(goldBrush(20.6f, 27.4f), pt(20.6f, 19.5f), Size(6.8f * u, 2.0f * u))
+                        drawRect(edge, pt(20.6f, 19.5f), Size(6.8f * u, 2.0f * u), style = Stroke(sw(0.6f)))
+                        // flat nib, angled writing edge
+                        val nib = Path().apply {
+                            moveTo(px(21.6f), py(21.5f))
+                            lineTo(px(26.4f), py(21.5f))
+                            cubicTo(px(28.2f), py(27f), px(29.4f), py(32f), px(29.8f), py(36.6f))
+                            lineTo(px(18.6f), py(40.6f))
+                            cubicTo(px(19.2f), py(34f), px(20.2f), py(27.5f), px(21.6f), py(21.5f))
+                            close()
+                        }
+                        drawPath(nib, goldBrush(18.6f, 29.8f))
+                        drawPath(nib, Color(0xFF7A5503).copy(alpha = 0.8f), style = Stroke(sw(0.7f), join = StrokeJoin.Round))
+                        drawCircle(Color(0xFF4A3403), radius = 0.9f * u, center = pt(24.2f, 28.5f))
+                        drawLine(Color(0xFF4A3403), pt(24.2f, 29.4f), pt(24.0f, 37.8f), strokeWidth = sw(0.8f), cap = StrokeCap.Round)
+                        // ink held along the writing edge
+                        val inkEdge = poly(::px, ::py, 18.6f to 40.6f, 29.8f to 36.6f, 30.1f to 39.4f, 19.0f to 43.4f)
+                        drawPath(inkEdge, nibInk)
+                        drawPath(inkEdge, edge, style = Stroke(sw(0.6f), join = StrokeJoin.Round))
                     }
                 }
 
@@ -1221,6 +1292,10 @@ fun SlateToolSvgIcon(
                 SlateToolIconKind.HL_STRIKEOUT,
                 SlateToolIconKind.HL_SQUIGGLY,
                 SlateToolIconKind.HL_WAVE -> {
+                    // Real highlighter: wide flat translucent barrel so the ink
+                    // reservoir shows, cap band, chisel felt tip. The mark
+                    // under the tip shows the mode (underline, strike, wave...).
+                    val hl = inkColor
                     val effectiveHlMode = when (kind) {
                         SlateToolIconKind.HL_FREEHAND -> HighlighterMode.FREEHAND
                         SlateToolIconKind.HL_STRAIGHT -> HighlighterMode.STRAIGHT
@@ -1231,299 +1306,178 @@ fun SlateToolSvgIcon(
                         SlateToolIconKind.HL_WAVE -> HighlighterMode.WAVE_UNDERLINE
                         else -> highlighterMode
                     }
-                    val hlTint = inkColor // ডগা ও দাগে বাছাই করা কালি
+                    // mode mark on the paper
                     when (effectiveHlMode) {
-                        HighlighterMode.FREEHAND -> {
-                            when (resolvedSampleId) {
-                                "hl_broad_wave", "hl_freehand_wave" -> {
-                                    val wv = Path().apply {
-                                        moveTo(px(7f), py(38.5f))
-                                        cubicTo(px(14f), py(33.5f), px(22f), py(42.5f), px(30f), py(37f))
-                                        quadraticTo(px(35.5f), py(34f), px(40.5f), py(38f))
-                                    }
-                                    drawPath(wv, hlTint.copy(alpha = 0.62f), style = Stroke(sw(6.0f), cap = StrokeCap.Round))
-                                }
-                                "hl_dual_cap", "hl_freehand_glow" -> {
-                                    drawRoundRect(hlTint.copy(alpha = 0.45f), pt(8f, 33f), Size(32f * u, 4.2f * u), CornerRadius(2f * u, 2f * u))
-                                    drawRoundRect(hlTint.copy(alpha = 0.78f), pt(8f, 38.5f), Size(25f * u, 4.2f * u), CornerRadius(2f * u, 2f * u))
-                                }
-                                "hl_slim_neon", "hl_freehand_marker" -> {
-                                    drawRoundRect(hlTint.copy(alpha = 0.30f), pt(6.5f, 34.5f), Size(35f * u, 8.8f * u), CornerRadius(4.4f * u, 4.4f * u))
-                                    drawRoundRect(hlTint.copy(alpha = 0.85f), pt(9f, 37f), Size(30f * u, 3.8f * u), CornerRadius(2f * u, 2f * u))
-                                }
-                                else -> {
-                                    drawRoundRect(
-                                        color = hlTint.copy(alpha = 0.65f),
-                                        topLeft = pt(7.5f, 35.8f),
-                                        size = Size(33f * u, 6.4f * u),
-                                        cornerRadius = CornerRadius(3f * u, 3f * u)
-                                    )
-                                }
-                            }
-                        }
-                        HighlighterMode.STRAIGHT -> {
-                            when (resolvedSampleId) {
-                                "hl_straight_bar" -> {
-                                    drawRoundRect(hlTint.copy(alpha = 0.78f), pt(6.5f, 35.5f), Size(35f * u, 6.0f * u), CornerRadius(1.2f * u, 1.2f * u))
-                                    drawLine(outline, pt(6.5f, 35.5f), pt(41.5f, 35.5f), strokeWidth = sw(1.2f))
-                                }
-                                "hl_straight_dual" -> {
-                                    drawLine(hlTint, pt(7f, 34.8f), pt(41f, 34.8f), strokeWidth = sw(3.0f), cap = StrokeCap.Round)
-                                    drawLine(hlTint.copy(alpha = 0.6f), pt(10f, 40.5f), pt(38f, 40.5f), strokeWidth = sw(3.0f), cap = StrokeCap.Round)
-                                }
-                                "hl_straight_glow" -> {
-                                    drawRoundRect(hlTint.copy(alpha = 0.28f), pt(6f, 33.8f), Size(36f * u, 9.5f * u), CornerRadius(4.7f * u, 4.7f * u))
-                                    drawRoundRect(hlTint.copy(alpha = 0.85f), pt(7.5f, 36.4f), Size(33f * u, 4.2f * u), CornerRadius(2.1f * u, 2.1f * u))
-                                }
-                                else -> {
-                                    drawRoundRect(hlTint.copy(alpha = 0.68f), pt(7.5f, 36.2f), Size(33f * u, 5.0f * u), CornerRadius(2.5f * u, 2.5f * u))
-                                    drawCircle(outline, radius = 2.1f * u, center = pt(7.5f, 38.7f))
-                                    drawCircle(outline, radius = 2.1f * u, center = pt(40.5f, 38.7f))
-                                }
-                            }
+                        HighlighterMode.FREEHAND, HighlighterMode.STRAIGHT -> {
+                            drawRoundRect(hl.copy(alpha = 0.55f), pt(7f, 39.5f), Size(30f * u, 4.6f * u), CornerRadius(2.2f * u, 2.2f * u))
                         }
                         HighlighterMode.TEXT_HIGHLIGHT -> {
-                            when (resolvedSampleId) {
-                                "hl_snap_bracket" -> {
-                                    drawRoundRect(hlTint.copy(alpha = 0.58f), pt(9f, 34f), Size(30f * u, 8.5f * u), CornerRadius(2f * u, 2f * u))
-                                    drawPath(Path().apply { moveTo(px(11f), py(33f)); lineTo(px(7f), py(33f)); lineTo(px(7f), py(43.5f)); lineTo(px(11f), py(43.5f)) }, outline, style = Stroke(sw(1.9f), cap = StrokeCap.Round))
-                                    drawPath(Path().apply { moveTo(px(37f), py(33f)); lineTo(px(41f), py(33f)); lineTo(px(41f), py(43.5f)); lineTo(px(37f), py(43.5f)) }, outline, style = Stroke(sw(1.9f), cap = StrokeCap.Round))
-                                }
-                                "hl_snap_pill" -> {
-                                    drawRoundRect(hlTint.copy(alpha = 0.62f), pt(7.5f, 34f), Size(33f * u, 8.6f * u), CornerRadius(4.3f * u, 4.3f * u))
-                                    drawLine(outline, pt(12f, 38.3f), pt(36f, 38.3f), strokeWidth = sw(2.1f), cap = StrokeCap.Round)
-                                }
-                                else -> {
-                                    drawRoundRect(hlTint.copy(alpha = 0.58f), pt(8f, 34.2f), Size(32f * u, 8.2f * u), CornerRadius(2.5f * u, 2.5f * u))
-                                    drawLine(outline, pt(11f, 38.3f), pt(24f, 38.3f), strokeWidth = sw(2.1f), cap = StrokeCap.Round)
-                                    drawLine(outline, pt(27f, 38.3f), pt(37f, 38.3f), strokeWidth = sw(2.1f), cap = StrokeCap.Round)
-                                }
-                            }
+                            drawRoundRect(hl.copy(alpha = 0.55f), pt(7f, 37.5f), Size(30f * u, 6.4f * u), CornerRadius(1.6f * u, 1.6f * u))
+                            drawLine(outline.copy(alpha = 0.65f), pt(10.5f, 40.7f), pt(33.5f, 40.7f), strokeWidth = sw(1.7f), cap = StrokeCap.Round)
                         }
                         HighlighterMode.UNDERLINE -> {
-                            when (resolvedSampleId) {
-                                "hl_under_double" -> {
-                                    drawLine(outline.copy(alpha = 0.55f), pt(12f, 33.2f), pt(36f, 33.2f), strokeWidth = sw(1.7f), cap = StrokeCap.Round)
-                                    drawLine(hlTint, pt(8f, 37.5f), pt(40f, 37.5f), strokeWidth = sw(2.4f), cap = StrokeCap.Round)
-                                    drawLine(hlTint, pt(10f, 41.5f), pt(38f, 41.5f), strokeWidth = sw(2.4f), cap = StrokeCap.Round)
-                                }
-                                "hl_under_glow" -> {
-                                    drawLine(outline.copy(alpha = 0.55f), pt(11f, 34f), pt(37f, 34f), strokeWidth = sw(1.8f), cap = StrokeCap.Round)
-                                    drawLine(hlTint.copy(alpha = 0.30f), pt(7f, 39.8f), pt(41f, 39.8f), strokeWidth = sw(7.5f), cap = StrokeCap.Round)
-                                    drawLine(hlTint, pt(8f, 39.8f), pt(40f, 39.8f), strokeWidth = sw(3.1f), cap = StrokeCap.Round)
-                                }
-                                "hl_under_accent" -> {
-                                    drawLine(outline.copy(alpha = 0.55f), pt(11f, 34f), pt(37f, 34f), strokeWidth = sw(1.8f), cap = StrokeCap.Round)
-                                    drawLine(hlTint, pt(8f, 39.8f), pt(40f, 39.8f), strokeWidth = sw(3.4f), cap = StrokeCap.Round)
-                                    drawCircle(hlTint, radius = 2.0f * u, center = pt(8f, 39.8f))
-                                    drawCircle(hlTint, radius = 2.0f * u, center = pt(40f, 39.8f))
-                                }
-                                else -> {
-                                    drawLine(outline.copy(alpha = 0.55f), pt(11f, 34.5f), pt(37f, 34.5f), strokeWidth = sw(1.8f), cap = StrokeCap.Round)
-                                    drawLine(hlTint, pt(8f, 39.8f), pt(40f, 39.8f), strokeWidth = sw(3.4f), cap = StrokeCap.Round)
-                                }
-                            }
+                            drawLine(outline.copy(alpha = 0.6f), pt(10f, 37.8f), pt(34f, 37.8f), strokeWidth = sw(1.7f), cap = StrokeCap.Round)
+                            drawLine(hl, pt(7.5f, 42.2f), pt(36.5f, 42.2f), strokeWidth = sw(2.6f), cap = StrokeCap.Round)
                         }
                         HighlighterMode.STRIKEOUT -> {
-                            when (resolvedSampleId) {
-                                "hl_strike_dual" -> {
-                                    drawLine(outline.copy(alpha = 0.5f), pt(11f, 37.8f), pt(37f, 37.8f), strokeWidth = sw(2.0f), cap = StrokeCap.Round)
-                                    drawLine(hlTint, pt(7f, 35.6f), pt(41f, 35.6f), strokeWidth = sw(2.5f), cap = StrokeCap.Round)
-                                    drawLine(hlTint, pt(7f, 40.0f), pt(41f, 40.0f), strokeWidth = sw(2.5f), cap = StrokeCap.Round)
-                                }
-                                "hl_strike_dash" -> {
-                                    drawLine(outline.copy(alpha = 0.45f), pt(10f, 37.8f), pt(38f, 37.8f), strokeWidth = sw(2.0f), cap = StrokeCap.Round)
-                                    drawLine(hlTint, pt(7f, 37.8f), pt(41f, 37.8f), strokeWidth = sw(3.2f), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f * u, 3.5f * u)))
-                                }
-                                "hl_strike_bold" -> {
-                                    drawRoundRect(hlTint.copy(alpha = 0.85f), pt(7f, 35.2f), Size(34f * u, 5.4f * u), CornerRadius(2.7f * u, 2.7f * u))
-                                }
-                                else -> {
-                                    drawLine(outline.copy(alpha = 0.48f), pt(10f, 37.8f), pt(38f, 37.8f), strokeWidth = sw(2.0f), cap = StrokeCap.Round)
-                                    drawLine(hlTint, pt(7f, 37.8f), pt(41f, 37.8f), strokeWidth = sw(3.6f), cap = StrokeCap.Round)
-                                }
-                            }
+                            drawLine(outline.copy(alpha = 0.6f), pt(10f, 40.6f), pt(34f, 40.6f), strokeWidth = sw(1.7f), cap = StrokeCap.Round)
+                            drawLine(hl, pt(7.5f, 40.6f), pt(36.5f, 40.6f), strokeWidth = sw(2.6f), cap = StrokeCap.Round)
                         }
                         HighlighterMode.SQUIGGLY -> {
                             val zz = Path().apply {
-                                moveTo(px(7.5f), py(40f))
-                                if (resolvedSampleId == "hl_squiggly_dense") {
-                                    lineTo(px(11.5f), py(35f)); lineTo(px(15.5f), py(40f)); lineTo(px(19.5f), py(35f))
-                                    lineTo(px(23.5f), py(40f)); lineTo(px(27.5f), py(35f)); lineTo(px(31.5f), py(40f))
-                                    lineTo(px(35.5f), py(35f)); lineTo(px(40.5f), py(40f))
-                                } else {
-                                    lineTo(px(13f), py(35f)); lineTo(px(18.5f), py(40f)); lineTo(px(24f), py(35f))
-                                    lineTo(px(29.5f), py(40f)); lineTo(px(35f), py(35f)); lineTo(px(40.5f), py(40f))
-                                }
+                                moveTo(px(7.5f), py(42f))
+                                lineTo(px(12f), py(37.8f)); lineTo(px(16.5f), py(42f)); lineTo(px(21f), py(37.8f))
+                                lineTo(px(25.5f), py(42f)); lineTo(px(30f), py(37.8f)); lineTo(px(36.5f), py(42f))
                             }
-                            drawPath(zz, hlTint, style = Stroke(sw(2.8f), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                            drawPath(zz, hl, style = Stroke(sw(2.4f), cap = StrokeCap.Round, join = StrokeJoin.Round))
                         }
                         HighlighterMode.WAVE_UNDERLINE -> {
                             val wv = Path().apply {
-                                moveTo(px(7.5f), py(38f))
-                                cubicTo(px(13.5f), py(32.5f), px(19.5f), py(43.5f), px(25.5f), py(38f))
-                                cubicTo(px(31.5f), py(32.5f), px(36.5f), py(42.5f), px(40.5f), py(37f))
+                                moveTo(px(7.5f), py(40.5f))
+                                cubicTo(px(13f), py(36.5f), px(18f), py(44.5f), px(23.5f), py(40.5f))
+                                cubicTo(px(28.5f), py(37f), px(32.5f), py(43.5f), px(36.5f), py(40f))
                             }
-                            if (resolvedSampleId == "hl_wave_neon") {
-                                drawPath(wv, hlTint.copy(alpha = 0.30f), style = Stroke(sw(6.5f), cap = StrokeCap.Round))
-                            }
-                            drawPath(wv, hlTint, style = Stroke(sw(3.2f), cap = StrokeCap.Round))
+                            drawPath(wv, hl, style = Stroke(sw(2.6f), cap = StrokeCap.Round))
                         }
                     }
-                    // Draw highlighter body respecting resolvedSampleId
-                    when (resolvedSampleId) {
-                        "hl_broad_wave", "hl_freehand_wave", "hl_straight_bar", "hl_wave_rose" -> rotate(40f, pivot = pt(24f, 20f)) {
-                            drawRoundRect(hlTint.copy(alpha = 0.25f), pt(16.5f, 6f), Size(15f * u, 19f * u), CornerRadius(4f * u, 4f * u))
-                            drawRoundRect(outline, pt(16.5f, 6f), Size(15f * u, 19f * u), CornerRadius(4f * u, 4f * u), style = Stroke(sw(1.9f)))
-                            drawRect(hlTint, pt(16.5f, 11f), Size(15f * u, 5f * u))
-                            val chisel = poly(::px, ::py, 19.2f to 25f, 28.8f to 25f, 28f to 35f, 20f to 31.5f)
-                            drawPath(chisel, hlTint)
-                            drawPath(chisel, outline, style = Stroke(sw(1.6f)))
+                    rotate(42f, pivot = pt(24f, 21f)) {
+                        val barrel = Path().apply {
+                            moveTo(px(18.4f), py(6.2f))
+                            quadraticTo(px(18.4f), py(4.8f), px(19.8f), py(4.8f))
+                            lineTo(px(28.2f), py(4.8f))
+                            quadraticTo(px(29.6f), py(4.8f), px(29.6f), py(6.2f))
+                            lineTo(px(29.2f), py(25.5f))
+                            lineTo(px(18.8f), py(25.5f))
+                            close()
                         }
-                        "hl_dual_cap", "hl_freehand_glow", "hl_under_double", "hl_strike_dual", "hl_squiggly_amber" -> rotate(42f, pivot = pt(24f, 19.5f)) {
-                            drawRoundRect(barrelLight, pt(17f, 6f), Size(14f * u, 18f * u), CornerRadius(3f * u, 3f * u))
-                            drawRoundRect(hlTint, pt(17f, 6f), Size(14f * u, 6.2f * u), CornerRadius(2.4f * u, 2.4f * u))
-                            drawRoundRect(outline, pt(17f, 6f), Size(14f * u, 18f * u), CornerRadius(3f * u, 3f * u), style = Stroke(sw(1.7f)))
-                            val chisel = poly(::px, ::py, 19f to 24f, 29f to 24f, 28.2f to 34f, 19.8f to 30.8f)
-                            drawPath(chisel, hlTint)
-                            drawPath(chisel, outline, style = Stroke(sw(1.6f)))
+                        // translucent body: ink colour washed with white, darker edges
+                        drawPath(barrel, Brush.linearGradient(
+                            colorStops = arrayOf(
+                                0f to hl.copy(alpha = 0.85f),
+                                0.3f to hl.copy(alpha = 0.38f),
+                                0.55f to hl.copy(alpha = 0.62f),
+                                1f to hl.copy(alpha = 0.95f)
+                            ),
+                            start = pt(18.4f, 0f), end = pt(29.6f, 0f)
+                        ))
+                        drawPath(barrel, edge, style = Stroke(sw(0.7f), join = StrokeJoin.Round))
+                        // ink reservoir visible inside
+                        drawRoundRect(hl.copy(alpha = 0.75f), pt(21.2f, 10.5f), Size(5.6f * u, 12.5f * u), CornerRadius(2.4f * u, 2.4f * u))
+                        drawLine(Color.White.copy(alpha = 0.55f), pt(20.2f, 6.5f), pt(20.0f, 23.5f), strokeWidth = sw(1.2f), cap = StrokeCap.Round)
+                        // cap band
+                        drawRect(hl, pt(18.7f, 15.8f), Size(10.6f * u, 2.2f * u))
+                        // neck + chisel felt
+                        val neck = poly(::px, ::py, 19.4f to 25.5f, 28.6f to 25.5f, 27.8f to 29.2f, 20.2f to 29.2f)
+                        drawPath(neck, silverBrush(19.4f, 28.6f))
+                        drawPath(neck, edge, style = Stroke(sw(0.7f), join = StrokeJoin.Round))
+                        val chisel = Path().apply {
+                            moveTo(px(20.4f), py(29.2f))
+                            lineTo(px(27.6f), py(29.2f))
+                            lineTo(px(27.6f), py(35.6f))
+                            lineTo(px(20.4f), py(39.2f))
+                            close()
                         }
-                        "hl_slim_neon", "hl_freehand_marker", "hl_straight_glow", "hl_under_glow", "hl_wave_neon" -> rotate(42f, pivot = pt(24f, 20f)) {
-                            drawRoundRect(barrelLight, pt(19.5f, 6f), Size(9f * u, 20f * u), CornerRadius(4.5f * u, 4.5f * u))
-                            drawRoundRect(outline, pt(19.5f, 6f), Size(9f * u, 20f * u), CornerRadius(4.5f * u, 4.5f * u), style = Stroke(sw(1.8f)))
-                            val tip = poly(::px, ::py, 20.5f to 26f, 27.5f to 26f, 27f to 35f, 21f to 32f)
-                            drawPath(tip, hlTint)
-                            drawPath(tip, outline, style = Stroke(sw(1.5f)))
-                        }
-                        else -> rotate(42f, pivot = pt(24f, 20.2f)) {
-                            drawRoundRect(
-                                Brush.linearGradient(listOf(Color(0xFFFFE082), Color(0xFFF9A825), Color(0xFFC17900)), start = pt(17f, 6f), end = pt(31f, 25f)),
-                                pt(17.5f, 6.2f), Size(13f * u, 18.5f * u), CornerRadius(3.2f * u, 3.2f * u)
-                            )
-                            drawRect(Color.White.copy(alpha = 0.42f), pt(19.2f, 7.2f), Size(3.2f * u, 16.5f * u))
-                            drawRoundRect(outline, pt(17.5f, 6.2f), Size(13f * u, 18.5f * u), CornerRadius(3.2f * u, 3.2f * u), style = Stroke(sw(1.8f)))
-                            val chisel = poly(::px, ::py, 19.2f to 24.7f, 28.8f to 24.7f, 28.0f to 35.2f, 20.0f to 31.8f)
-                            drawPath(chisel, hlTint)
-                            drawPath(chisel, outline, style = Stroke(sw(1.7f), join = StrokeJoin.Round))
-                        }
-                    }
-                }
-
-                SlateToolIconKind.ERASER_STROKE -> {
-                    val sleeveCol = Color(0xFF2F7FE0)
-                    when (resolvedSampleId) {
-                        "era_angled_wedge" -> {
-                            val coral = Color(0xFFFB7185)
-                            val wedge = poly(::px, ::py, 10f to 29f, 26f to 10f, 38f to 19f, 22f to 38f)
-                            drawPath(wedge, coral)
-                            drawPath(wedge, outline, style = Stroke(sw(2.1f), join = StrokeJoin.Round))
-                            val rubber = poly(::px, ::py, 10f to 29f, 17f to 20.5f, 29f to 29.5f, 22f to 38f)
-                            drawPath(rubber, Color(0xFFF8FAFC))
-                            drawPath(rubber, outline, style = Stroke(sw(2.0f), join = StrokeJoin.Round))
-                            drawLine(coral, pt(14f, 39.5f), pt(39f, 39.5f), strokeWidth = sw(2.4f), cap = StrokeCap.Round)
-                        }
-                        "era_brush_sweep" -> {
-                            drawRoundRect(themeAccent, pt(14f, 7f), Size(20f * u, 11f * u), CornerRadius(3.5f * u, 3.5f * u))
-                            drawRoundRect(outline, pt(14f, 7f), Size(20f * u, 11f * u), CornerRadius(3.5f * u, 3.5f * u), style = Stroke(sw(1.8f)))
-                            val bristles = poly(::px, ::py, 13f to 18f, 35f to 18f, 39f to 33f, 9f to 33f)
-                            drawPath(bristles, Color(0xFFFEF3C7))
-                            drawPath(bristles, outline, style = Stroke(sw(1.9f), join = StrokeJoin.Round))
-                            listOf(pt(19f, 18f) to pt(17f, 33f), pt(24f, 18f) to pt(24f, 33f), pt(29f, 18f) to pt(31f, 33f)).forEach { (a, b) ->
-                                drawLine(outline.copy(alpha = 0.6f), a, b, strokeWidth = sw(1.5f))
-                            }
-                            listOf(pt(13f, 39f), pt(21f, 40f), pt(31f, 38.5f), pt(37f, 40f)).forEach { d ->
-                                drawCircle(themeAccent, radius = 1.8f * u, center = d)
-                            }
-                        }
-                        "era_grid_clean" -> {
-                            rotate(-36f, pivot = pt(21f, 20f)) {
-                                drawRoundRect(themeAccent, pt(14.5f, 7.5f), Size(13f * u, 24f * u), CornerRadius(3f * u, 3f * u))
-                                drawRect(Color(0xFFF8FAFC), pt(14.5f, 20f), Size(13f * u, 11.5f * u))
-                                drawRoundRect(outline, pt(14.5f, 7.5f), Size(13f * u, 24f * u), CornerRadius(3f * u, 3f * u), style = Stroke(sw(1.8f)))
-                            }
-                            drawRoundRect(outline.copy(alpha = 0.25f), pt(25f, 29f), Size(14f * u, 11f * u), CornerRadius(2f * u, 2f * u), style = Stroke(sw(1.4f), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.5f * u, 2.5f * u))))
-                            drawLine(themeAccent, pt(28f, 34.5f), pt(36f, 34.5f), strokeWidth = sw(2.1f), cap = StrokeCap.Round)
-                        }
-                        else -> {
-                            rotate(-38f, pivot = pt(23f, 20.5f)) {
-                                drawRoundRect(sleeveCol, pt(15.2f, 7.2f), Size(13.6f * u, 14f * u), CornerRadius(2.6f * u, 2.6f * u))
-                                drawRoundRect(outline, pt(15.2f, 7.2f), Size(13.6f * u, 14f * u), CornerRadius(2.6f * u, 2.6f * u), style = Stroke(sw(1.8f)))
-                                drawRoundRect(Color(0xFFF8BBD0), pt(15.2f, 21.2f), Size(13.6f * u, 11f * u), CornerRadius(2.2f * u, 2.2f * u))
-                                drawRoundRect(outline, pt(15.2f, 21.2f), Size(13.6f * u, 11f * u), CornerRadius(2.2f * u, 2.2f * u), style = Stroke(sw(1.8f)))
-                            }
-                            drawLine(sleeveCol, pt(8f, 38.5f), pt(17.5f, 36.2f), strokeWidth = sw(3.0f), cap = StrokeCap.Round)
-                            drawLine(
-                                sleeveCol.copy(alpha = 0.55f),
-                                pt(23.5f, 37.0f),
-                                pt(40f, 39.2f),
-                                strokeWidth = sw(2.4f),
-                                cap = StrokeCap.Round,
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.2f * u, 2.8f * u))
-                            )
-                        }
+                        drawPath(chisel, Brush.linearGradient(listOf(hl.copy(alpha = 0.8f), hl), start = pt(20.4f, 0f), end = pt(27.6f, 0f)))
+                        drawPath(chisel, edge, style = Stroke(sw(0.7f), join = StrokeJoin.Round))
                     }
                 }
 
-                SlateToolIconKind.ERASER_PIXEL -> {
-                    val pxBlue = when (resolvedSampleId) {
-                        "era_px_vinyl", "era_angled_wedge" -> cFill(Color(0xFF14B8A6))
-                        "era_px_spark", "era_brush_sweep" -> cFill(Color(0xFFA855F7))
-                        "era_px_mint", "era_grid_clean" -> cFill(Color(0xFF10B981))
-                        else -> cFill(Color(0xFF2563EB))
+                SlateToolIconKind.ERASER_STROKE, SlateToolIconKind.ERASER_PIXEL -> {
+                    // Real block eraser in 3D: top, front and side faces with
+                    // paper sleeve around the middle, bevelled rubber end.
+                    val sleeve = if (kind == SlateToolIconKind.ERASER_PIXEL) Color(0xFF2563EB) else Color(0xFF0F766E)
+                    // ground shadow
+                    drawOval(Color.Black.copy(alpha = 0.18f), topLeft = pt(9f, 38.5f), size = Size(30f * u, 5.5f * u))
+                    // side face (right)
+                    val side = poly(::px, ::py, 33f to 17f, 39.5f to 12.5f, 39.5f to 27.5f, 33f to 32f)
+                    drawPath(side, Color(0xFFD8DEE6))
+                    drawPath(side, edge, style = Stroke(sw(0.7f), join = StrokeJoin.Round))
+                    // top face
+                    val top = poly(::px, ::py, 11f to 17f, 17.5f to 12.5f, 39.5f to 12.5f, 33f to 17f)
+                    drawPath(top, Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFE8EDF3)), start = pt(11f, 12f), end = pt(39f, 17f)))
+                    drawPath(top, edge, style = Stroke(sw(0.7f), join = StrokeJoin.Round))
+                    // front face
+                    val front = Path().apply {
+                        moveTo(px(11f), py(17f))
+                        lineTo(px(33f), py(17f))
+                        lineTo(px(33f), py(32f))
+                        quadraticTo(px(33f), py(33.6f), px(31.4f), py(33.6f))
+                        lineTo(px(12.6f), py(33.6f))
+                        quadraticTo(px(11f), py(33.6f), px(11f), py(32f))
+                        close()
                     }
-                    rotate(-38f, pivot = pt(22f, 20.2f)) {
-                        drawRoundRect(pxBlue, pt(15f, 7.8f), Size(12.5f * u, 13f * u), CornerRadius(2.5f * u, 2.5f * u))
-                        drawRoundRect(outline, pt(15f, 7.8f), Size(12.5f * u, 13f * u), CornerRadius(2.5f * u, 2.5f * u), style = Stroke(sw(1.8f)))
-                        drawRoundRect(Color(0xFFF8FAFC), pt(15f, 20.8f), Size(12.5f * u, 10f * u), CornerRadius(2f * u, 2f * u))
-                        drawRoundRect(outline, pt(15f, 20.8f), Size(12.5f * u, 10f * u), CornerRadius(2f * u, 2f * u), style = Stroke(sw(1.8f)))
+                    drawPath(front, Brush.linearGradient(listOf(Color(0xFFF4F7FA), Color(0xFFDDE5EE)), start = pt(11f, 0f), end = pt(33f, 0f)))
+                    drawPath(front, edge, style = Stroke(sw(0.7f), join = StrokeJoin.Round))
+                    // paper sleeve wrapping front + top + side
+                    drawRect(
+                        Brush.linearGradient(listOf(sleeve.copy(alpha = 0.82f), sleeve, sleeve.copy(alpha = 0.9f)), start = pt(17f, 0f), end = pt(29f, 0f)),
+                        pt(17.5f, 17f), Size(11f * u, 16.6f * u)
+                    )
+                    val sleeveTop = poly(::px, ::py, 17.5f to 17f, 24f to 12.5f, 35f to 12.5f, 28.5f to 17f)
+                    drawPath(sleeveTop, sleeve.copy(alpha = 0.88f))
+                    drawPath(sleeveTop, edge, style = Stroke(sw(0.6f), join = StrokeJoin.Round))
+                    // sleeve side only where it overlaps the side face band
+                    drawPath(poly(::px, ::py, 33f to 17f, 35f to 15.6f, 35f to 27.5f, 33f to 29f), sleeve.copy(alpha = 0.75f))
+                    drawRect(edge, pt(17.5f, 17f), Size(11f * u, 16.6f * u), style = Stroke(sw(0.6f)))
+                    // white stripe + label line on the sleeve
+                    drawRect(Color.White.copy(alpha = 0.92f), pt(17.5f, 22.6f), Size(11f * u, 3.2f * u))
+                    drawLine(sleeve, pt(19.5f, 24.2f), pt(26.5f, 24.2f), strokeWidth = sw(1.3f), cap = StrokeCap.Round)
+                    if (kind == SlateToolIconKind.ERASER_PIXEL) {
+                        // pixel squares dissolving at the rubber end
+                        drawRect(sleeve, pt(35.5f, 33.5f), Size(4.6f * u, 4.6f * u))
+                        drawRect(sleeve.copy(alpha = 0.35f), pt(41f, 33.5f), Size(4.6f * u, 4.6f * u))
+                        drawRect(sleeve.copy(alpha = 0.35f), pt(35.5f, 39f), Size(4.6f * u, 4.6f * u))
+                        drawRect(sleeve.copy(alpha = 0.75f), pt(41f, 39f), Size(4.6f * u, 4.6f * u))
+                    } else {
+                        // erased clean line trailing from the rubber
+                        drawLine(sleeve.copy(alpha = 0.85f), pt(8f, 40.5f), pt(20f, 40.5f), strokeWidth = sw(2.2f), cap = StrokeCap.Round)
+                        drawLine(
+                            sleeve.copy(alpha = 0.4f), pt(24f, 40.5f), pt(40f, 40.5f),
+                            strokeWidth = sw(2.2f), cap = StrokeCap.Round,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.4f * u, 3f * u))
+                        )
                     }
-                    val pCol = cStroke(pxBlue)
-                    drawRect(pCol, pt(25.5f, 29f), Size(5.2f * u, 5.2f * u))
-                    drawRect(pCol.copy(alpha = 0.28f), pt(31.8f, 29f), Size(5.2f * u, 5.2f * u))
-                    drawRect(pCol.copy(alpha = 0.28f), pt(25.5f, 35.3f), Size(5.2f * u, 5.2f * u))
-                    drawRect(pCol, pt(31.8f, 35.3f), Size(5.2f * u, 5.2f * u))
                 }
 
                 SlateToolIconKind.LASER_POINTER -> {
-                    val dotCol = if (dynamicColor == Color.Unspecified) Color(0xFFEF4444) else dynamicColor
-                    when (resolvedSampleId) {
-                        "las_crosshair" -> {
-                            drawCircle(dotCol.copy(alpha = 0.16f), radius = 15f * u, center = pt(24f, 24f))
-                            drawCircle(dotCol, radius = 15f * u, center = pt(24f, 24f), style = Stroke(sw(2.2f)))
-                            drawLine(dotCol, pt(24f, 5.5f), pt(24f, 15.5f), strokeWidth = sw(2.4f), cap = StrokeCap.Round)
-                            drawLine(dotCol, pt(24f, 32.5f), pt(24f, 42.5f), strokeWidth = sw(2.4f), cap = StrokeCap.Round)
-                            drawLine(dotCol, pt(5.5f, 24f), pt(15.5f, 24f), strokeWidth = sw(2.4f), cap = StrokeCap.Round)
-                            drawLine(dotCol, pt(32.5f, 24f), pt(42.5f, 24f), strokeWidth = sw(2.4f), cap = StrokeCap.Round)
-                            drawCircle(dotCol, radius = 4.6f * u, center = pt(24f, 24f))
-                            drawCircle(Color.White, radius = 1.8f * u, center = pt(24f, 24f))
+                    // Real laser pointer: slim metal cylinder with button and
+                    // aperture, thin beam to a glowing dot on the paper.
+                    val dot = if (dynamicColor == Color.Unspecified) Color(0xFFEF4444) else dynamicColor
+                    // beam
+                    drawLine(dot.copy(alpha = 0.30f), pt(31.5f, 31.5f), pt(39f, 39f), strokeWidth = sw(3.4f), cap = StrokeCap.Round)
+                    drawLine(dot.copy(alpha = 0.9f), pt(31.5f, 31.5f), pt(39f, 39f), strokeWidth = sw(1.3f), cap = StrokeCap.Round)
+                    // glowing dot
+                    drawCircle(dot.copy(alpha = 0.22f), radius = 5.2f * u, center = pt(39.5f, 39.5f))
+                    drawCircle(Brush.radialGradient(listOf(Color.White, dot, dot.copy(alpha = 0.85f)), center = pt(39.5f, 39.5f), radius = 3.2f * u), radius = 3.0f * u, center = pt(39.5f, 39.5f))
+                    rotate(45f, pivot = pt(24f, 24f)) {
+                        val body = Path().apply {
+                            moveTo(px(21.2f), py(6.2f))
+                            quadraticTo(px(21.2f), py(4.8f), px(22.6f), py(4.8f))
+                            lineTo(px(25.4f), py(4.8f))
+                            quadraticTo(px(26.8f), py(4.8f), px(26.8f), py(6.2f))
+                            lineTo(px(26.5f), py(30.5f))
+                            lineTo(px(21.5f), py(30.5f))
+                            close()
                         }
-                        "las_comet" -> {
-                            drawLine(dotCol.copy(alpha = 0.28f), pt(8f, 40f), pt(33f, 15f), strokeWidth = sw(7.2f), cap = StrokeCap.Round)
-                            drawLine(dotCol, pt(10f, 38f), pt(33f, 15f), strokeWidth = sw(3.0f), cap = StrokeCap.Round)
-                            val burst = poly(::px, ::py, 34f to 7f, 36.2f to 12.2f, 41.5f to 14f, 36.2f to 15.8f, 34f to 21f, 31.8f to 15.8f, 26.5f to 14f, 31.8f to 12.2f)
-                            drawPath(burst, dotCol)
-                            drawCircle(Color.White, radius = 2.0f * u, center = pt(34f, 14f))
+                        drawPath(body, blackBarrelBrush(21.2f, 26.8f))
+                        drawPath(body, edge, style = Stroke(sw(0.7f), join = StrokeJoin.Round))
+                        // pocket clip
+                        val clip = Path().apply {
+                            moveTo(px(26.7f), py(8f))
+                            cubicTo(px(28.3f), py(8.8f), px(28.6f), py(10.4f), px(28.4f), py(13.5f))
+                            lineTo(px(28.1f), py(18f))
+                            quadraticTo(px(28f), py(19.4f), px(26.9f), py(19.6f))
                         }
-                        "las_orb" -> {
-                            drawCircle(dotCol.copy(alpha = 0.14f), radius = 17.5f * u, center = pt(24f, 24f))
-                            drawCircle(dotCol.copy(alpha = 0.55f), radius = 15.5f * u, center = pt(24f, 24f), style = Stroke(sw(1.8f)))
-                            drawCircle(dotCol.copy(alpha = 0.85f), radius = 10.2f * u, center = pt(24f, 24f), style = Stroke(sw(2.2f)))
-                            drawCircle(dotCol, radius = 5.4f * u, center = pt(24f, 24f))
-                            drawCircle(Color.White, radius = 2.1f * u, center = pt(24f, 24f))
-                        }
-                        else -> {
-                            // HTML laser: লাল crosshair target
-                            drawCircle(dotCol, radius = 12.8f * u, center = pt(24f, 24f), style = Stroke(sw(2.6f)))
-                            drawCircle(dotCol.copy(alpha = 0.65f), radius = 6.4f * u, center = pt(24f, 24f), style = Stroke(sw(2.0f)))
-                            drawLine(dotCol, pt(24f, 3f), pt(24f, 12f), strokeWidth = sw(2.7f), cap = StrokeCap.Round)
-                            drawLine(dotCol, pt(24f, 36f), pt(24f, 45f), strokeWidth = sw(2.7f), cap = StrokeCap.Round)
-                            drawLine(dotCol, pt(3f, 24f), pt(12f, 24f), strokeWidth = sw(2.7f), cap = StrokeCap.Round)
-                            drawLine(dotCol, pt(36f, 24f), pt(45f, 24f), strokeWidth = sw(2.7f), cap = StrokeCap.Round)
-                            drawCircle(
-                                Brush.radialGradient(listOf(Color(0xFFFF8A80), Color(0xFFE53935), Color(0xFF9E1410)), center = pt(24f, 24f), radius = 4f * u),
-                                radius = 3.4f * u, center = pt(24f, 24f)
-                            )
-                        }
+                        drawPath(clip, silverBrush(26f, 29f), style = Stroke(sw(1.5f), cap = StrokeCap.Round))
+                        // power button
+                        drawRoundRect(dot, pt(22.9f, 13.5f), Size(2.2f * u, 5.5f * u), CornerRadius(1.1f * u, 1.1f * u))
+                        drawRoundRect(edge, pt(22.9f, 13.5f), Size(2.2f * u, 5.5f * u), CornerRadius(1.1f * u, 1.1f * u), style = Stroke(sw(0.6f)))
+                        // head + aperture
+                        val head = poly(::px, ::py, 21.5f to 30.5f, 26.5f to 30.5f, 25.8f to 34.5f, 22.2f to 34.5f)
+                        drawPath(head, silverBrush(21.5f, 26.5f))
+                        drawPath(head, edge, style = Stroke(sw(0.7f), join = StrokeJoin.Round))
+                        drawCircle(dot, radius = 1.15f * u, center = pt(24f, 35.6f))
+                        drawCircle(Color.White.copy(alpha = 0.8f), radius = 0.42f * u, center = pt(23.65f, 35.25f))
                     }
                 }
 
