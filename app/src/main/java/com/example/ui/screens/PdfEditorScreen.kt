@@ -5766,7 +5766,7 @@ private fun SelectionStyleInspectorCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Size $sizeLabelsp",
+                        text = "Size ${sizeLabel}sp",
                         style = MaterialTheme.typography.labelSmall
                     )
                     Slider(

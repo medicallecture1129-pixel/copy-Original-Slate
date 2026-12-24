@@ -254,7 +254,7 @@ private fun DocSectionHeader(title: String, count: Int, isBangla: Boolean) {
             overflow = TextOverflow.Ellipsis
         )
         Text(
-            text = if (isBangla) "$countটি আইটেম" else "$count items",
+            text = if (isBangla) "${count}টি আইটেম" else "$count items",
             style = MaterialTheme.typography.bodySmall,
             color = slateTheme.muted
         )
